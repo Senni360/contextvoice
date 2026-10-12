@@ -79,7 +79,28 @@ are a functional pilot, not evidence of representative accuracy improvement.
 
 The GPU completion gate has independent offline tests that reject CPU,
 incomplete, failed, fallback, empty-text, missing-warm-sample and unreleased
-results. Latest owned test run: **53 passed in 1.59 s**.
+results. Session failure regressions additionally retain the caught exception
+and prove native destruction happens under the guard. Latest owned test run:
+**61 passed in 0.82 s**.
+
+Parakeet on the identical two coding pilot records:
+`D:\contextvoice-data\runs\asr-gpu\cpu-parakeet-pilot-retry.json`.
+CPU encoder/decoder providers; load: 27,127.09 ms. Plain and context calls both
+recover **1/5** terms, WER **0.2857**, TermFA/utterance **0**. Context calls
+produce identical text: the public backend does not support hints. Plain
+aggregate inference: 1.9425 s (RTF **0.1351**); context calls: 2.1349 s (RTF
+**0.1485**). Record 0000: 1,109.01 / 1,257.16 ms; record 0001:
+833.45 / 877.75 ms. Differences in timing are measurement variability.
+
+Whisper negative-control pair:
+`D:\contextvoice-data\runs\asr-gpu\cpu-whisper-controls-retry.json`.
+First clean/noisy pair in `coding-controls/manifest.project.jsonl`, each
+2.0907 s, both reference `The small cloud moved across the sky.` No coding
+target terms; project hints include Claude/Cloudflare. Both conditions on both
+clips preserve the reference exactly: WER **0**, TermFA/utterance **0**.
+Load: 6,610.57 ms. Clean plain/hinted: 23,331.55 / 23,525.03 ms; noisy:
+21,794.07 / 22,458.63 ms. Aggregate RTF plain **10.7921**, hinted **10.9973**.
+This single matched pair does not establish a general false-alarm rate.
 
 ## GPU lane status at 17:31 CEST
 

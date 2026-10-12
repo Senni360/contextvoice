@@ -2,7 +2,7 @@
 
 import builtins
 import sys
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -71,7 +71,8 @@ def test_auto_checks_actual_cuda_availability(monkeypatch, engine_cls, torch_ava
 
 
 @pytest.mark.parametrize("failure", ["conversion", "generator", "close"])
-def test_whisper_stream_failure_destroys_native_backend_while_locked(monkeypatch, failure):
+@pytest.mark.parametrize("session", [False, True])
+def test_whisper_stream_failure_destroys_native_backend_while_locked(monkeypatch, failure, session):
     state = {"depth": 0, "destroyed": None}
 
     @contextmanager
@@ -118,13 +119,16 @@ def test_whisper_stream_failure_destroys_native_backend_while_locked(monkeypatch
 
     monkeypatch.setattr("contextvoice.util.gpu_lock", guard)
     engine = WhisperEngine(device="cuda", backend_factory=lambda *a, **kw: Backend())
-    with pytest.raises(ValueError):
-        engine.transcribe(np.zeros(1600, np.float32))
+    with pytest.raises(ValueError) as caught:
+        with engine.session() if session else nullcontext():
+            engine.transcribe(np.zeros(1600, np.float32))
+    assert any("ASR stack" in note for note in caught.value.__notes__)
     assert not engine.loaded and state["destroyed"] is True and state["depth"] == 0
 
 
 @pytest.mark.parametrize("failure", ["conversion", "recognize", "timestamps"])
-def test_parakeet_failure_destroys_backend_inside_lock(monkeypatch, failure):
+@pytest.mark.parametrize("session", [False, True])
+def test_parakeet_failure_destroys_backend_inside_lock(monkeypatch, failure, session):
     state = {"depth": 0, "destroyed": None}
 
     @contextmanager
@@ -152,9 +156,22 @@ def test_parakeet_failure_destroys_backend_inside_lock(monkeypatch, failure):
     monkeypatch.setattr("contextvoice.util.gpu_lock", guard)
     engine = ParakeetEngine(device="cuda", backend_factory=lambda *a, **kw: Backend())
     with pytest.raises(ValueError) as caught:
-        engine.transcribe(np.zeros(1600, np.float32))
+        with engine.session() if session else nullcontext():
+            engine.transcribe(np.zeros(1600, np.float32))
     assert caught.value.__traceback__ is not None
     assert not engine.loaded and state == {"depth": 0, "destroyed": True}
+
+
+@pytest.mark.parametrize("engine_cls", [WhisperEngine, ParakeetEngine])
+def test_auto_cuda_capability_without_torch_resolves_cpu(monkeypatch, engine_cls):
+    monkeypatch.setitem(sys.modules, "ctranslate2", NS(get_cuda_device_count=lambda: 1))
+    monkeypatch.setitem(
+        sys.modules,
+        "onnxruntime",
+        NS(get_available_providers=lambda: ["CUDAExecutionProvider", "CPUExecutionProvider"]),
+    )
+    monkeypatch.setitem(sys.modules, "torch", None)
+    assert engine_cls(device="auto").effective_device == "cpu"
 
 
 def test_context_hints_share_decoder_token_budget():

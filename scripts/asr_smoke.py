@@ -269,7 +269,11 @@ def main():
             )
         except Exception as error:  # noqa: BLE001 - record each engine's smoke failure
             failed = True
-            report["engines"][name] = {"error_type": type(error).__name__, "error": str(error)}
+            report["engines"][name] = {
+                "error_type": type(error).__name__,
+                "error": str(error),
+                "stack_notes": getattr(error, "__notes__", []),
+            }
             print(f"{name}: {type(error).__name__}: {error}", flush=True)
         finally:
             if engine is not None:
