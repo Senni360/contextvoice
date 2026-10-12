@@ -161,13 +161,20 @@ class PipelineWorker:
 
     def _finish(self) -> None:
         try:
-            self._release_session()
-        finally:
             try:
+                self._release_session()
+            except BaseException:
+                try:
+                    if self.close_pipeline:
+                        self.pipeline.close()
+                except BaseException:  # noqa: BLE001, S110 - preserve session failure without logging
+                    pass  # The original session failure takes precedence.
+                raise
+            else:
                 if self.close_pipeline:
                     self.pipeline.close()
-            finally:
-                self._state("closed")
+        finally:
+            self._state("closed")
 
     def close(self) -> None:
         if threading.current_thread() is self._model_thread:

@@ -13,11 +13,13 @@ from urllib.parse import urlsplit
 from .pipeline import (
     CloudNotAllowed,
     ComponentUnavailable,
+    ConfigurationError,
     Pipeline,
     PipelineError,
     PipelineOptions,
     create_pipeline,
     read_audio,
+    validate_duration_limit,
 )
 from .worker import PipelineWorker
 
@@ -74,8 +76,17 @@ def create_app(
         from starlette.staticfiles import StaticFiles
     except ImportError as exc:
         raise ComponentUnavailable("Server requires fastapi and uvicorn.") from exc
-    if max_audio_bytes <= 0 or max_duration_seconds <= 0:
-        raise ValueError("Audio limits must be positive")
+    validate_duration_limit(max_duration_seconds, name="max_duration_seconds / --max-seconds")
+    if (
+        isinstance(max_audio_bytes, bool)
+        or not isinstance(max_audio_bytes, int)
+        or max_audio_bytes <= 0
+    ):
+        raise ConfigurationError("max_audio_bytes must be a positive integer")
+    if token is not None and (
+        not isinstance(token, str) or not token or any(not 33 <= ord(c) <= 126 for c in token)
+    ):
+        raise ConfigurationError("Bearer token must contain only visible ASCII characters")
     if pipeline is not None and options is not None:
         raise ValueError("Pass pipeline or options, not both")
     owned = pipeline is None
@@ -122,8 +133,12 @@ def create_app(
                 status_code=403,
             )
         elif token:
-            supplied = request.headers.get("authorization", "")
-            if not secrets.compare_digest(supplied, f"Bearer {token}"):
+            supplied = request.headers.getlist("authorization")
+            if (
+                len(supplied) != 1
+                or not supplied[0].isascii()
+                or not secrets.compare_digest(supplied[0], f"Bearer {token}")
+            ):
                 response = JSONResponse({"detail": "Bearer token required."}, status_code=401)
             else:
                 response = await call_next(request)

@@ -6,6 +6,7 @@ import contextlib
 import importlib
 import inspect
 import io
+import math
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -30,6 +31,15 @@ from .context_cache import ContextCache
 
 class PipelineError(RuntimeError):
     """An actionable application error, safe to show to a local user."""
+
+
+class ConfigurationError(PipelineError, ValueError):
+    """Invalid app configuration, including direct API and CLI callers."""
+
+
+def validate_duration_limit(seconds: float, *, name: str) -> None:
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise ConfigurationError(f"{name} must be finite and positive")
 
 
 class ComponentUnavailable(PipelineError):
@@ -64,6 +74,8 @@ class PipelineOptions:
     keep_model_loaded: bool = False
 
     def validate(self) -> None:
+        if not math.isfinite(self.context_max_age) or self.context_max_age < 0:
+            raise ConfigurationError("context_max_age must be finite and nonnegative")
         if not isinstance(self.keep_model_loaded, bool):
             raise PipelineError("keep_model_loaded must be a boolean")
         if not isinstance(self.asr_hints, bool):
@@ -242,10 +254,16 @@ class _LazyEngine:
 
     def close(self) -> None:
         if self.instance is not None:
-            close = getattr(self.instance, "close", None) or getattr(self.instance, "unload", None)
-            if callable(close):
-                close()
-            self.instance = None
+            try:
+                close = getattr(self.instance, "close", None) or getattr(
+                    self.instance, "unload", None
+                )
+                if callable(close):
+                    close()
+            finally:
+                # A closed owner must not reuse a partly shut down native instance.
+                # Detaching is not a guarantee that failed native cleanup succeeded.
+                self.instance = None
 
 
 def _supports_asr_context(engine: ASREngine) -> bool:
@@ -546,9 +564,18 @@ class Pipeline:
         from contextvoice.util import gpu_lock
 
         with gpu_lock() if self.use_gpu_lock else contextlib.nullcontext():
+            failure = None
             for engine in (self.asr, self.phonetic):
                 if isinstance(engine, _LazyEngine):
-                    engine.close()
+                    try:
+                        engine.close()
+                    except BaseException as exc:  # noqa: BLE001 - cleanup must survive interrupts
+                        # Give every owned engine its cleanup opportunity, then
+                        # propagate the first failure with its original traceback.
+                        if failure is None:
+                            failure = exc
+            if failure is not None:
+                raise failure
 
 
 def _lazy_function(targets: list[str], *, llm: bool = False) -> Callable:
