@@ -136,6 +136,15 @@ The three DEV-derived vetoes remain heuristic guards, with no generalization
 guarantee. Schema fallbacks can improve negative insertion counts by preserving
 base text while losing positive corrections; both effects must be reported.
 
+Another frozen span-boundary limitation affects `useState`: the slot in
+`Update U-State inside the search component` covers only `State`. Selecting
+the offered canonical option produces `Update U-useState ...`. The shared
+bounded-presence metric counts `useState` as a TermAcc hit after the hyphen,
+but normalized WER still records one wrong word. Thus the original 12/15
+TermAcc does not mean 12 fully repaired sentences. The frozen scorer and
+candidate ranges remain unchanged; neither target presence nor an in-range
+choice guarantees a correct complete identifier phrase.
+
 Git changed two inherited Python files from LF to CRLF during rebase. The
 verifier permits this exact line-ending conversion for Python source only;
 all dataset/report hashes remain byte-exact, and exact system/payload hashes
