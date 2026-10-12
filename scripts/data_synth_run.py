@@ -35,7 +35,9 @@ def main():
     for phase, arguments in [
         ("tests", ["-m", "pytest", "tests/data_synth", "-q"]),
         ("pilot", ["scripts/data_synth_build.py", "pilot"]),
+        ("pilot-audit", ["scripts/data_synth_audit.py", str(root / "datasets/synth-coding-pilot")]),
         ("full", ["scripts/data_synth_build.py", "build"]),
+        ("full-audit", ["scripts/data_synth_audit.py", str(root / "datasets/synth-coding")]),
     ]:
         before = time.monotonic()
         with (run / f"{phase}.log").open("w", encoding="utf-8") as log:

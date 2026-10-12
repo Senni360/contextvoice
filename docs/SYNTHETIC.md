@@ -20,7 +20,8 @@ $python='D:/contextvoice-data/venv/Scripts/python.exe'
 
 While the CUDA environment installs, the lead-authorized CPU fallback is
 `D:/contextvoice-data/lead-check-venv/Scripts/python.exe`. Use that as `$python`.
-`scripts/data_synth_run.py` runs tests, pilot, then full build with per-stage logs and
+`scripts/data_synth_run.py` runs tests, pilot, then full build, auditing each dataset,
+with per-stage logs and
 timings in `runs/data-synth/`; invoke it using whichever authorized environment is ready.
 
 Pilot: `datasets/synth-coding-pilot/manifest.jsonl` (3 per repo, 30 total).
@@ -103,6 +104,13 @@ attributions. Keep upstream notices/model card with any redistributed artifacts.
 This is synthetic research audio, not a benchmark for human speech quality.
 
 ## Measurement status
+
+The early pilot completed on 2026-10-12 in 172.266 seconds using the authorized CPU
+fallback environment. It has 30 utterances, 161.323 seconds of audio, eight voices,
+21 dev / 9 test clips, 49 target occurrences, and 46 distinct target strings.
+All 30 WAV hashes and physical audio checks passed. Audio occupies 5,163,666 bytes.
+The offline suite currently has 21 passing tests, including interrupted TTS recovery.
+The full dataset's final measured results will be recorded here after completion.
 
 Runtime counts/durations are written to each dataset's `validation.json` and the
 durable progress file. ASR accuracy and human speech realism are not measured by
