@@ -5,7 +5,7 @@ import pytest
 from contextvoice.context import collect
 from contextvoice.context.pronunciation import EnrichmentOptions, enrich_context
 from contextvoice.context.serialization import from_dict, to_dict
-from contextvoice.fusion import fuse_no_phones
+from contextvoice.fusion import FusionConfig, fuse_no_phones
 from contextvoice.types import ContextBundle, Term, Transcript
 
 
@@ -86,8 +86,10 @@ def test_no_semantic_aliases_or_absent_packages():
 def test_real_collector_pytest_miss_and_written_protection():
     ctx = collect(markdown="Update `pytest_configure` and `pyTorch`.")
     enriched = enrich_context(ctx)
+    heard = Transcript("update pie test configure")
+    assert fuse_no_phones(heard, enriched).plain() == heard.text
     assert (
-        fuse_no_phones(Transcript("update pie test configure"), enriched).plain()
+        fuse_no_phones(heard, enriched, config=FusionConfig(mode="identifier_dictation")).plain()
         == "update pytest_configure"
     )
     assert (
