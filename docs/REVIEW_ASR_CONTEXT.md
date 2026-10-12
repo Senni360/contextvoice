@@ -86,7 +86,10 @@ New-Item -ItemType Directory -Force D:\contextvoice-data\runs\review-asr-context
 
 First run: 71 passed, 1 skipped (unprivileged Windows symlink creation),
 9 expected failures, 1.04 s. After native G2P/app review: 78 passed, 1 skipped,
-10 expected failures, 1.89 s. Final results are recorded below.
+10 expected failures, 1.89 s. Final run after rebase onto main `56bc648`:
+**78 passed, 1 skipped, 11 expected failures in 1.81 s**. All 11 failures
+were also run without xfail masking and checked for the intended assertion or
+missing-torch exception. Ruff check and format check pass.
 Junction reproduction runs without symlink privilege.
 One initial harness run had a missing D: parent directory; corrected before
 recorded results. Test inputs contain synthetic sentinel strings only.
