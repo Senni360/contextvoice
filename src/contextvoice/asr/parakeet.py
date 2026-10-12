@@ -142,7 +142,17 @@ class ParakeetEngine(LazyEngine):
             factory = onnx_asr.load_model
         providers = {
             "cpu": ["CPUExecutionProvider"],
-            "cuda": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+            "cuda": [
+                (
+                    "CUDAExecutionProvider",
+                    {
+                        "cudnn_conv_use_max_workspace": "0",
+                        "cudnn_conv_algo_search": "HEURISTIC",
+                        "arena_extend_strategy": "kSameAsRequested",
+                    },
+                ),
+                "CPUExecutionProvider",
+            ],
         }[self.effective_device]
         # Do not create model_dir first: onnx-asr treats an existing path as an
         # offline model directory. A missing path is downloaded on first load.

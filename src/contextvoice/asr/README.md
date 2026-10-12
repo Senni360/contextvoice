@@ -64,6 +64,9 @@ lock_timeout=-1, backend_factory=None)`. Default local model directory:
 CPU; `device="auto"` resolves available CUDA hardware/providers. CUDA requires onnxruntime-gpu. CUDA
 provider availability is checked, but ORT itself may fall back on provider
 initialization errors; inspect ORT logs before claiming GPU measurements.
+CUDA uses a bounded cuDNN workspace, heuristic convolution selection and
+`kSameAsRequested` arena growth. The default maximum-workspace/arena policy
+exhausted the RTX 3060 during the first real Parakeet CUDA smoke.
 Auto now resolves CPU/CUDA before loading and supplies explicit providers.
 Optional `cpu_threads` sets ORT intra-op threads (inter-op is one); the smoke
 and pilot scripts use two. The adapter default leaves ORT's thread policy intact.

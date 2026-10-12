@@ -2,6 +2,9 @@
 
 Worker: `asr-gpu-retry`, branch `w/asr-gpu-retry`. No LLM calls or paid API
 usage. All models, audio, reports and pytest temporary files are on D:.
+**Both genuine CUDA smokes completed at 18:01 CEST.** The validated handoff
+marker is `D:\contextvoice-data\runs\asr-gpu\gpu-complete.json`; GPU models were
+released before publishing it. The phonetics lane may proceed.
 
 ## Recovered real CPU smoke
 
@@ -126,7 +129,7 @@ selected categories and a single hardware run limit generalization.
 Final applicable offline review run: **69 passed, 14 deselected in 1.84 s**
 (61 owned tests plus eight independent checks). Ruff lint and formatting pass.
 
-## GPU lane status at 17:31 CEST
+## GPU preparation state (historical)
 
 Both downloads are complete and their recorded file sizes are available under
 `models/whisper/large-v3-turbo/contextvoice-download.json` and
@@ -137,9 +140,9 @@ Parakeet external encoder weights: 2,435,420,160 bytes; no ASR downloader runs.
 
 The shared CUDA environment is still installing: existing `uv sync` process
 35332, `D:\contextvoice-data\runs\uv-sync2.log` says `Downloading torch (2.6GiB)`.
-Torch is not yet present in the shared environment. Neither the sync nor the
-environment was changed. **GPU latency is not measured yet.** The completion
-marker is deliberately absent until both engines genuinely pass CUDA smoke.
+At that time Torch was not yet present in the shared environment. Neither the
+sync nor environment was changed while installation was running. The completion
+marker remained absent until both engines genuinely passed CUDA smoke below.
 
 At **17:45 CEST**, the replacement log reports `Downloaded torch` and
 `Prepared 2 packages in 29m 05s`. Sync PID 35332 is still finishing installation;
@@ -184,7 +187,58 @@ The same-version GPU distribution was reinstalled after sync completion using
 against the shared interpreter, with D: cache and copy linking. No new dependency
 or shared source-file change was made. Lead should resolve the dual-distribution
 collision in dependency policy so a future sync cannot overwrite CUDA again.
-The dual-engine CUDA smoke was restarted after repair; its results follow when complete.
+That restored the advertised CUDA provider, but native initialization revealed
+`cublasLt64_13.dll` missing: the PyPI GPU 1.31.0 build requires CUDA 13, while
+Torch supplies CUDA 12.8. Installed **onnxruntime-gpu 1.24.4** with the same
+no-deps/D:-cache/copy command. Actual ORT module runtime is **1.24.4**; the CPU
+distribution metadata remains **1.31.0**. Package-version fields in reports
+are distribution metadata, not proof of which shared module files won.
+Official [CUDA compatibility requirements](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html#requirements)
+identify 1.21–1.26 GPU wheels as CUDA 12.8 builds and 1.27+ default PyPI wheels
+as CUDA 13 builds. Lead should pin a compatible CUDA build and address the
+CPU/GPU distribution collision in shared dependency files.
+
+The first compatible native Parakeet inference still exhausted GPU arena memory
+(`Failed to allocate ... buffer of size 256`). The owned adapter now passes
+`cudnn_conv_use_max_workspace=0`, `cudnn_conv_algo_search=HEURISTIC`, and
+`arena_extend_strategy=kSameAsRequested`. The complete retry below then passed.
+
+## Final genuine CUDA smoke
+
+Report: `D:\contextvoice-data\runs\asr-gpu\gpu-smoke-retry.json`; identical
+validated marker: `D:\contextvoice-data\runs\asr-gpu\gpu-complete.json`.
+Status **success**, 5.000 s input, RTX 3060 12 GB, Torch 2.11.0+cu128 with
+CUDA available. Actual ORT runtime 1.24.4 exposes CUDAExecutionProvider.
+Models ran serially, with cold standalone calls and warm batches inside
+`engine.session()`/`util.gpu_lock()`. Each session includes an unmeasured warm-up,
+three measured plain runs and one context call. Both backends are released
+before marker publication; post-run GPU usage returned to the desktop baseline
+of 1,370 MiB, with zero reported utilization.
+
+Whisper large-v3-turbo: actual **CUDA/float16**, device index 0.
+
+- Cold adapter **14,231.07 ms**; cold wall **14,321.87 ms**.
+- Warm-session model reload **2,760.80 ms**.
+- Warm samples **444.50 / 406.95 / 382.40 ms**; median **406.95 ms**, RTF **0.08139**.
+- Plain: `Rename use state in the authentication provider. Then run the unit tests.`
+- Hinted: `rename useState in the Authentication Provider then run the unit tests`.
+  The hint does not guarantee recovering AuthProvider; output is preserved honestly.
+
+Parakeet TDT v3: actual encoder **and** decoder primary provider is
+**CUDAExecutionProvider**, with CPU available for fallback operators.
+
+- Cold adapter **23,385.10 ms**; cold wall **23,560.44 ms**.
+- Warm-session model reload **5,257.47 ms**.
+- Warm samples **73.53 / 68.25 / 70.16 ms**; median **70.16 ms**, RTF **0.01403**.
+- Text: `Rename Use State in the authentication provider. Then run the unit tests.`
+  Context remains unsupported. ORT logged two host/device memcpy nodes, with
+  no missing-DLL, provider-fallback or allocation errors in the successful run.
+
+These are cache/contention-dependent smoke latencies on one synthetic clip,
+not representative throughput or accuracy measurements. Failed attempts did
+not publish a marker. No paid calls, Torch fallback, new dependency, main push,
+sync restart or edits outside the worker's owned source scope occurred.
+Latest shared owned tests: **61 passed in 0.75 s**; Ruff lint passes.
 
 ## Reproduction
 

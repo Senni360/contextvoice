@@ -209,6 +209,7 @@ def main():
         report["cuda_preflight"] = {
             "torch_version": torch.__version__,
             "torch_cuda_available": torch.cuda.is_available(),
+            "ort_runtime_version": ort.__version__,
             "ort_available_providers": ort.get_available_providers(),
         }
         if not report["cuda_preflight"]["torch_cuda_available"] or (
