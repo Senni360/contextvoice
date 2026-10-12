@@ -275,3 +275,34 @@ def test_authorization_accepts_explicit_live_grant_and_rejects_missing(tmp_path)
     path.write_text(json.dumps(grant), encoding="utf-8")
     with pytest.raises(ValueError, match="timezone"):
         probe.authorize("whisper", True, 180, path=path, now=now)
+
+
+def test_batch_shares_one_180_second_deadline_and_waits_for_exit(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    clock = [0.0]
+    calls = []
+    monkeypatch.setattr(probe, "RUN", tmp_path)
+    monkeypatch.setattr(probe.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(probe, "authorize", lambda *args: {})
+    monkeypatch.setattr(probe, "load_selection", lambda *args: [])
+
+    def supervise(args):
+        calls.append((args.engine, args.max_seconds))
+        clock[0] += 70 if args.engine == "whisper" else 50
+        probe.write_json(
+            args.output.with_suffix(".supervisor.json"),
+            {
+                "process_exited": True,
+                "gpu_lock_acquirable_after_exit": True,
+            },
+        )
+        return 0
+
+    monkeypatch.setattr(probe, "supervise", supervise)
+    args = SimpleNamespace(warm=True, max_seconds=180, selection=Path("unused"))
+    assert probe.batch(args) == 0
+    assert calls == [("whisper", 90), ("parakeet", 109)]
+    report = json.loads((tmp_path / "gpu-complete.json").read_text())
+    assert report["wall_ms"] == 120000
+    assert report["status"] == "complete"

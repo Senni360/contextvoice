@@ -29,6 +29,7 @@ The grant is not written by this worker. Earlier workers' grants do not apply.
 
 ```powershell
 & D:/contextvoice-data/venv/Scripts/python.exe scripts/warm_http_probe.py run --engine whisper --warm --output D:/contextvoice-data/runs/warm-http/whisper-warm.json --max-seconds 180
+& D:/contextvoice-data/venv/Scripts/python.exe scripts/warm_http_probe.py batch --warm --max-seconds 180
 ```
 
 Each hidden Windows child hosts a real loopback uvicorn server. The parent bounds
@@ -36,6 +37,9 @@ the process episode, requests graceful shutdown with a stop marker, waits for
 native inference/session draining, and records any forced termination honestly.
 Shutdown captures native `loaded`, adapter cleanup and worker residency; the
 supervisor confirms child exit and probes the real GPU FileLock after exit.
+`batch` shares one total 180-second deadline across sequential Whisper/Parakeet
+children: Whisper has at most 90 seconds; Parakeet receives only the remaining
+slot. It writes `gpu-started.json` / `gpu-complete.json` coordination markers.
 Warm CUDA residency reserves the GPU for the entire successful ASR session,
 including between requests. No extra model downloads/installations are allowed.
 

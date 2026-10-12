@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
+from copy import copy
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -522,9 +523,59 @@ def supervise(args):
     return int(returncode != 0 or forced or not available)
 
 
+def batch(args):
+    """Two sequential product engines within one shared wall-clock episode."""
+    for engine in ("whisper", "parakeet"):
+        authorize(engine, args.warm, args.max_seconds)
+    load_selection(args.selection)
+    started = time.monotonic()
+    episode = {
+        "started_at": datetime.now(UTC).isoformat(),
+        "max_seconds": args.max_seconds,
+        "engines": ["whisper", "parakeet"],
+        "warm": args.warm,
+        "runs": [],
+    }
+    write_json(RUN / "gpu-started.json", episode)
+    try:
+        for index, engine in enumerate(episode["engines"]):
+            remaining = int(args.max_seconds - (time.monotonic() - started) - 1)
+            if remaining < 45:
+                episode["runs"].append({"engine": engine, "status": "no_remaining_slot"})
+                break
+            child_args = copy(args)
+            child_args.engine = engine
+            child_args.max_seconds = min(90, remaining) if index == 0 else remaining
+            child_args.output = RUN / f"{engine}-{'warm' if args.warm else 'cold'}.json"
+            code = supervise(child_args)
+            external = json.loads(child_args.output.with_suffix(".supervisor.json").read_text())
+            episode["runs"].append(
+                {
+                    "engine": engine,
+                    "returncode": code,
+                    "output": str(child_args.output),
+                    "supervisor": external,
+                }
+            )
+            if not external["process_exited"] or not external["gpu_lock_acquirable_after_exit"]:
+                break
+    finally:
+        episode["completed_at"] = datetime.now(UTC).isoformat()
+        episode["wall_ms"] = (time.monotonic() - started) * 1000
+        episode["status"] = (
+            "complete"
+            if len(episode["runs"]) == 2
+            and all(row.get("returncode") == 0 for row in episode["runs"])
+            else "partial"
+        )
+        write_json(RUN / "gpu-complete.json", episode)
+    print(json.dumps(episode))
+    return int(episode["status"] != "complete")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("prepare", "run", "child"))
+    parser.add_argument("command", choices=("prepare", "run", "batch", "child"))
     parser.add_argument("--engine", choices=("whisper", "parakeet"), default="whisper")
     parser.add_argument("--warm", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--selection", type=Path, default=SELECTION)
@@ -552,6 +603,8 @@ def main():
         if args.stop_file is None:
             parser.error("child requires supervisor stop-file")
         return child(args)
+    if args.command == "batch":
+        return batch(args)
     return supervise(args)
 
 
