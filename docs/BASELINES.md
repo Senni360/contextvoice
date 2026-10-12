@@ -114,6 +114,9 @@ Modes: `readwrite` (default), `readonly` (miss is an error), `off` (fresh/no per
 then use cached intermediates for cheaper quality ablations. Cached engine `latency_ms`
 is preserved as historical model output, never interpreted as fresh inference time.
 
+Dependency versions are also part of the stage identities, so library updates invalidate
+old intermediates. Run metadata fingerprints every participating component source tree.
+
 Each stage reports current wall time, cache hit/miss, fresh observed stage wall time or
 historical stage wall time, and historical creation timestamp. Fresh stage wall includes
 engine-owned lock waits, cold loading and cleanup. Fresh end-to-end latency/RTF is
@@ -148,3 +151,16 @@ No new dependencies or shared-file changes requested. The fallback environment i
 sufficient for fake tests and validation. Production audio loading/scoring needs merged
 eval and its soundfile dependency; model stages need the shared environment to finish
 installation. Real measurements must wait for the lead's ASR smoke and schedule.
+
+Readiness validation at 2026-10-12 17:03 Europe/Amsterdam passed for all six manifest
+snapshots: LibriSpeech 240, ContextASR 120, HearInContext 320, AMI 21, synthetic pilot 30,
+and the in-progress full synthetic manifest 101. This checked entire manifests, asset
+existence and context schemas with the merged eval validator; it did not decode every
+audio file or perform ASR. Evidence with manifest hashes and seeded selected IDs:
+`D:/contextvoice-data/runs/baselines/validation-wave1/validate.json`.
+
+The merged canonical evaluator is covered by a fake-stage integration test, including
+failure coverage, failed-target denominator, written/spoken WER and cache latency exclusion.
+Future NBest/span/resolver composition is exercised only with fake injected stages; the
+production LLM policy block remains in place. No transcription quality or GPU performance
+numbers have been measured.

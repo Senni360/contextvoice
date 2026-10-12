@@ -1,4 +1,5 @@
 """Usage: python scripts/baselines_run.py {validate,plan,run} --help."""
+
 from __future__ import annotations
 
 import argparse
@@ -8,22 +9,51 @@ from dataclasses import asdict
 from pathlib import Path
 
 from baselines_harness import (
-    SCHEMA, VARIANTS, WER_NOTE, RealStages, RunConfig, StageCache, UnavailableVariant,
-    d_path, digest, load_records, metadata, metric_backend, run_variant, seed_runtime,
-    select_records, strict_json, summarize, utc_now, validate_variant, write_json,
+    SCHEMA,
+    VARIANTS,
+    WER_NOTE,
+    RealStages,
+    RunConfig,
+    StageCache,
+    UnavailableVariant,
+    assert_local_source,
+    d_path,
+    digest,
+    implementation_digest,
+    load_records,
+    metadata,
+    metric_backend,
+    run_variant,
+    seed_runtime,
+    select_records,
+    strict_json,
+    summarize,
+    utc_now,
+    validate_variant,
+    write_json,
 )
 
 
 def parser():
     p = argparse.ArgumentParser(description="Bounded $0 ContextVoice ablation harness")
     p.add_argument("action", choices=("validate", "plan", "run"))
-    p.add_argument("--manifest", type=Path, action="append", required=True,
-                   help="repeat to select datasets; each is validated in full")
-    p.add_argument("--dataset", action="append", default=[],
-                   help="optional exact manifest parent name filter")
+    p.add_argument(
+        "--manifest",
+        type=Path,
+        action="append",
+        required=True,
+        help="repeat to select datasets; each is validated in full",
+    )
+    p.add_argument(
+        "--dataset", action="append", default=[], help="optional exact manifest parent name filter"
+    )
     p.add_argument("--split", action="append", default=[])
-    p.add_argument("--repo", action="append", default=[],
-                   help="exact context_id (datasets do not have a repo manifest field)")
+    p.add_argument(
+        "--repo",
+        action="append",
+        default=[],
+        help="exact context_id (datasets do not have a repo manifest field)",
+    )
     p.add_argument("--limit", type=int, default=20, help="maximum utterances PER dataset")
     p.add_argument("--per-repo", type=int)
     p.add_argument("--seed", type=int, default=0)
@@ -33,43 +63,68 @@ def parser():
     p.add_argument("--compute-type")
     p.add_argument("--beam-size", type=int, default=5)
     p.add_argument("--variant", choices=VARIANTS, action="append")
-    p.add_argument("--downstream-hints", action="store_true",
-                   help="apply ASR hints before aliases/fusion (Whisper only)")
+    p.add_argument(
+        "--downstream-hints",
+        action="store_true",
+        help="apply ASR hints before aliases/fusion (Whisper only)",
+    )
     p.add_argument("--phone-model", default="facebook/wav2vec2-xlsr-53-espeak-cv-ft")
     p.add_argument("--trie-model", default="tiny.en")
     p.add_argument("--trie-strength", type=float, default=2.0)
     for stage in ("asr", "phone", "fusion"):
         p.add_argument(f"--{stage}-options", default="{}", help="bounded JSON constructor options")
     p.add_argument("--cache", type=Path, default=Path("D:/contextvoice-data/cache/baselines"))
-    p.add_argument("--cache-mode", choices=("readwrite", "readonly", "off", "refresh"),
-                   default="readwrite")
+    p.add_argument(
+        "--cache-mode", choices=("readwrite", "readonly", "off", "refresh"), default="readwrite"
+    )
     p.add_argument("--output", type=Path, help="new run directory on D:; refuses overwrite")
     return p
 
 
 def execute(args) -> int:
-    config = RunConfig(engine=args.engine, device=args.device,
-                       model=args.model or ("large-v3-turbo" if args.engine == "whisper"
-                                            else "nemo-parakeet-tdt-0.6b-v3"),
-                       seed=args.seed, compute_type=args.compute_type, beam_size=args.beam_size,
-                       downstream_hints=args.downstream_hints, phone_model=args.phone_model,
-                       trie_model=args.trie_model, trie_strength=args.trie_strength,
-                       asr_options=strict_json(args.asr_options),
-                       phone_options=strict_json(args.phone_options),
-                       fusion_options=strict_json(args.fusion_options))
+    assert_local_source()
+    config = RunConfig(
+        engine=args.engine,
+        device=args.device,
+        model=args.model
+        or ("large-v3-turbo" if args.engine == "whisper" else "nemo-parakeet-tdt-0.6b-v3"),
+        seed=args.seed,
+        compute_type=args.compute_type,
+        beam_size=args.beam_size,
+        downstream_hints=args.downstream_hints,
+        phone_model=args.phone_model,
+        trie_model=args.trie_model,
+        trie_strength=args.trie_strength,
+        asr_options=strict_json(args.asr_options),
+        phone_options=strict_json(args.phone_options),
+        fusion_options=strict_json(args.fusion_options),
+    )
     variants = list(dict.fromkeys(args.variant or ["plain", "hints", "aliases", "fusion"]))
     datasets = []
     for manifest in args.manifest:
         if args.dataset and manifest.parent.name not in args.dataset:
             continue
         records, checksum = load_records(manifest)
-        selected = select_records(records, limit=args.limit, seed=args.seed,
-                                  splits=tuple(args.split), repos=tuple(args.repo),
-                                  per_repo=args.per_repo)
-        datasets.append(dict(manifest=str(manifest.resolve()), manifest_sha256=checksum,
-                             dataset=manifest.parent.name, validated_count=len(records),
-                             selected_count=len(selected), selected_ids=[r.id for r in selected],
-                             selection_sha256=digest([r.id for r in selected]), records=selected))
+        selected = select_records(
+            records,
+            limit=args.limit,
+            seed=args.seed,
+            splits=tuple(args.split),
+            repos=tuple(args.repo),
+            per_repo=args.per_repo,
+        )
+        datasets.append(
+            {
+                "manifest": str(manifest.resolve()),
+                "manifest_sha256": checksum,
+                "dataset": manifest.parent.name,
+                "validated_count": len(records),
+                "selected_count": len(selected),
+                "selected_ids": [r.id for r in selected],
+                "selection_sha256": digest([r.id for r in selected]),
+                "records": selected,
+            }
+        )
     if not datasets:
         raise ValueError("no datasets match selection")
     names = [d["dataset"] for d in datasets]
@@ -82,14 +137,25 @@ def execute(args) -> int:
             availability[variant] = {"enabled": True}
         except UnavailableVariant as exc:
             availability[variant] = {"enabled": False, "reason": str(exc)}
-    plan = dict(schema_version=SCHEMA, kind="baseline_plan", created_at=utc_now(),
-                config=asdict(config), variants=availability,
-                selection=dict(limit_per_dataset=args.limit, per_repo=args.per_repo,
-                               splits=args.split, repos=args.repo, seed=args.seed,
-                               method="sha256(seed,id) sorted; exact context_id repo filter"),
-                datasets=[{k: v for k, v in d.items() if k != "records"} for d in datasets],
-                wer_note=WER_NOTE, max_attempts=sum(d["selected_count"] for d in datasets) *
-                sum(v["enabled"] for v in availability.values()))
+    plan = {
+        "schema_version": SCHEMA,
+        "kind": "baseline_plan",
+        "created_at": utc_now(),
+        "config": asdict(config),
+        "variants": availability,
+        "selection": {
+            "limit_per_dataset": args.limit,
+            "per_repo": args.per_repo,
+            "splits": args.split,
+            "repos": args.repo,
+            "seed": args.seed,
+            "method": "sha256(seed,id) sorted; exact context_id repo filter",
+        },
+        "datasets": [{k: v for k, v in d.items() if k != "records"} for d in datasets],
+        "wer_note": WER_NOTE,
+        "max_attempts": sum(d["selected_count"] for d in datasets)
+        * sum(v["enabled"] for v in availability.values()),
+    }
     if args.action in {"validate", "plan"}:
         if args.output:
             destination = d_path(args.output)
@@ -104,8 +170,11 @@ def execute(args) -> int:
     if not enabled:
         raise ValueError("no enabled variants")
     scorer, aggregator = metric_backend()  # Missing eval blocks before loading any models.
-    output = d_path(args.output or Path("D:/contextvoice-data/runs/baselines") /
-                    (utc_now().replace(":", "-") + "-" + digest(plan)[:8]))
+    output = d_path(
+        args.output
+        or Path("D:/contextvoice-data/runs/baselines")
+        / (utc_now().replace(":", "-") + "-" + digest(plan)[:8])
+    )
     cache_root = d_path(args.cache)
     output.mkdir(parents=True, exist_ok=False)
     cache = StageCache(cache_root, args.cache_mode)
@@ -113,8 +182,19 @@ def execute(args) -> int:
     details = metadata(config)
     details["seeds"]["torch"] = config.seed if torch_seeded else "unavailable"
     details.update(cache_root=str(cache_root), cache_mode=args.cache_mode)
-    report = dict(schema_version=SCHEMA, kind="baseline_run", status="running", started_at=utc_now(),
-                  metadata=details, plan=plan, results=[])
+    details["component_source_sha256"] = {
+        name: implementation_digest(name)
+        for name in ("asr", "phonetics", "fusion", "decoder", "resolve", "eval")
+    }
+    report = {
+        "schema_version": SCHEMA,
+        "kind": "baseline_run",
+        "status": "running",
+        "started_at": utc_now(),
+        "metadata": details,
+        "plan": plan,
+        "results": [],
+    }
     write_json(output / "report.json", report)
     stages = RealStages(config)
     failed = False
@@ -123,20 +203,41 @@ def execute(args) -> int:
             for variant in enabled:
                 log_path = output / f"{dataset['dataset']}--{variant}.jsonl"
                 with log_path.open("x", encoding="utf-8") as handle:
+
                     def append(row):
                         handle.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
                         handle.flush()
 
-                    rows = run_variant(dataset["records"], variant, config, stages, cache,
-                                       scorer=scorer, on_row=append)
+                    rows = run_variant(
+                        dataset["records"],
+                        variant,
+                        config,
+                        stages,
+                        cache,
+                        scorer=scorer,
+                        on_row=append,
+                    )
                 summary = summarize(rows, aggregator)
                 failed |= any(r["status"] == "error" for r in rows)
-                report["results"].append(dict(dataset=dataset["dataset"], variant=variant,
-                                               summary=summary, records=str(log_path)))
+                report["results"].append(
+                    {
+                        "dataset": dataset["dataset"],
+                        "variant": variant,
+                        "summary": summary,
+                        "records": str(log_path),
+                    }
+                )
                 write_json(output / "report.json", report)
-                print(json.dumps(dict(dataset=dataset["dataset"], variant=variant,
-                                      attempted=len(rows), errors=sum(r["status"] == "error"
-                                                                     for r in rows))))
+                print(
+                    json.dumps(
+                        {
+                            "dataset": dataset["dataset"],
+                            "variant": variant,
+                            "attempted": len(rows),
+                            "errors": sum(r["status"] == "error" for r in rows),
+                        }
+                    )
+                )
     except BaseException:
         report.update(status="interrupted", finished_at=utc_now())
         write_json(output / "report.json", report)
