@@ -120,15 +120,32 @@ Held-out failures were retained without subsequent tuning:
   ordinary state-record/assistance requests changed to `useState`.
 - Both missed `AuthProvider` in three utterances heard as `off provider` or
   `off the provider`; greedy lexical proposal selection favored the shorter
-  exact `provider` span, leaving only the wrong `Provider` spelling available
-  there. This is a candidate-coverage failure, not evidence that acoustic phones
-  resolved the ambiguity. Hinted ASR had the correct target on these clips.
+  exact `provider` span. **Historical factual correction (2026-10-12):** the
+  original frozen `v3/test-rows.jsonl` offers indices 0 `provider`, 1 `Provider`,
+  2 `AuthProvider`, and 3 `auth provider` on all six method rows for these three
+  clips. GPT-4.1-mini chose index 1, despite the available target at index 2.
+  This is a choice failure plus span-alignment limitation: choosing
+  `AuthProvider` could recover target presence, but the preceding `off` / `off
+  the` remains outside the editable range. Hinted ASR had the correct target.
+  These lexical candidates provide no recognized acoustic-phone evidence.
+
+The same factual audit confirms all **30 positive TEST inventories** (15 clips,
+two methods) offer their target spelling. Target absence did not explain these
+misses. `Update U-State inside the search component` has a context-only slot
+covering just `State`; its selected output is `Update U-useState inside the
+search component`. The bounded presence scorer counts a `useState` target hit,
+while WER records one error out of six reference words. The original biased
+output is `useState U-useState inside the search component`, with a target hit
+and two word errors. Thus 12/15 TermAcc does not imply 12 fully repaired
+sentences. Frozen prompts, rows, metrics and reported totals are unchanged;
+the evidence is also recorded in `RESOLVER_COMPAT.md` and
+`D:/contextvoice-data/runs/resolver-compat/historical-checks.json`.
 
 All 138 held-out resolver responses passed strict schema validation. **None
 of the three DEV-derived veto patterns fired on held-out outputs**: their
 excellent DEV effect did not establish broad ordinary-language coverage. The
 remaining errors demonstrate that unsupported capitalization and lexical
-candidate coverage remain unresolved. No further prompt/guard tuning or new
+span alignment remain unresolved. No further prompt/guard tuning or new
 held-out inference was performed.
 
 Held-out paid calls: 69 per resolver variant. Context-only cost **$0.03214240**,
