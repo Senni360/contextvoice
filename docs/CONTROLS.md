@@ -26,6 +26,7 @@ $env:OPENBLAS_NUM_THREADS = '2'
 & D:\contextvoice-data\lead-check-venv\Scripts\python.exe scripts/data_controls_build.py --limit 20
 # Same command without --limit finishes the corpus and verifies cached WAV hashes.
 & D:\contextvoice-data\lead-check-venv\Scripts\python.exe scripts/data_controls_build.py
+& D:\contextvoice-data\lead-check-venv\Scripts\python.exe scripts/data_controls_validate.py
 & D:\contextvoice-data\lead-check-venv\Scripts\python.exe -m pytest tests/data_controls -q
 ```
 
@@ -82,7 +83,7 @@ Then score complete paired outputs, optionally on test only:
 & D:\contextvoice-data\lead-check-venv\Scripts\python.exe scripts/data_controls_score.py D:\contextvoice-data\runs\data-controls\predictions.jsonl --split test
 ```
 
-`score_predictions(root, predictions, split=...)` rejects unknown, duplicate or
+`score_predictions(root, predictions, split=..., condition=...)` rejects unknown, duplicate or
 missing pairs. It measures negatives' distinct inserted terms per clip and
 fraction with any insertion, positive target accuracy, micro WER, strata by
 category/noise/split, and paired false-alarm deltas relative to empty context.
@@ -92,10 +93,37 @@ empty-context false alarms zero by definition and is unsuitable for this paired
 comparison. Clean/noisy siblings are correlated; the report retains group IDs
 and per-group deltas rather than treating 250 clips as 250 independent speakers.
 
+`scripts/data_controls_evaluate.py` optionally runs a real local faster-whisper
+CPU baseline. It requires a complete local model directory (no remote ID), uses
+int8, two CPU threads, one worker, beam size five, temperature zero, no VAD, and
+no previous-text conditioning. It captures actual hypotheses, per-clip decoding
+latencies, model hash and package versions before invoking the paired scorer.
+`--condition clean` restricts measurement to the 125 distinct clean utterances;
+`--split test` restricts it to 69 held-out clean utterances when combined with
+that condition. These fixed choices precede measurement; no test-family tuning.
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+& D:\contextvoice-data\lead-check-venv\Scripts\python.exe scripts/data_controls_evaluate.py --model D:\contextvoice-data\models\faster-whisper\models--Systran--faster-whisper-tiny.en\snapshots\0d3d19a32d3338f10357c0889762bd8d64bbdeba --condition clean
+```
+
 Builder generation and scorer unit tests do not measure ASR quality. Do not
 report injected test hypotheses, reference echoes, or intended counts as decoding
 results. Actual generated counts/durations are in the dataset summary; false
-insertion remains unmeasured until real pipeline predictions are supplied.
+insertion remains unmeasured until real pipeline predictions are supplied. The
+CPU baseline writes `runs/data-controls/whisper-tiny-cpu/paired-report.json` and
+`predictions.jsonl`; its progress is durable in `progress.json` in that directory.
+
+## Verified generated assets (2026-10-12)
+
+`scripts/data_controls_validate.py` checked **250 WAVs and 1,000 paired manifest
+rows**, totaling **605.78725 seconds** and **19,396,192 audio bytes**. There are
+125 clean and 125 noisy clips: 120 ordinary negative clips, 80 near-homophone
+negative clips and 50 positive clips. There are exactly **100 clean negatives**.
+The 20 disjoint families produce 112 dev and 138 test clips. All eight voices
+are represented, with 30 or 32 clips per voice. The first usable handoff was
+20 negative clips (10 pairs), totaling 46.59225 seconds, before full generation.
+These are asset-validation measurements, not ASR accuracy results.
 
 ## Provenance and limits
 

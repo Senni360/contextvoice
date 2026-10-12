@@ -14,6 +14,7 @@ from contextvoice.data.controls_corpus import (
     validate_specs,
 )
 from contextvoice.data.controls_score import score_predictions
+from contextvoice.data.controls_validate import validate_controls
 from contextvoice.eval.manifest import load_context, load_manifest
 
 
@@ -104,6 +105,9 @@ def test_full_fake_build_and_pair_scoring(tmp_path):
     assert summary["status"] == "complete"
     assert summary["completed_clips"] == 250
     assert summary["clean_negatives"] == 100
+    validation = validate_controls(root)
+    assert validation["validated_paired_rows"] == 1000
+    assert validation["template_families"] == 20
     rows = [json.loads(line) for line in (root / "manifest.jsonl").read_text().splitlines()]
     predictions = []
     for r in rows:
@@ -122,12 +126,24 @@ def test_full_fake_build_and_pair_scoring(tmp_path):
     assert report["summary"]["project"]["term_acc"] == 1
     assert report["paired_deltas"]["homophones"]["mean_fa_delta_vs_none"] == 1
     assert report["paired_deltas"]["homophones"]["distinct_utterance_groups"] == 100
+    clean_report = score_predictions(root, path, condition="clean", split="test")
+    assert clean_report["summary"]["none"]["negative_clips"] == 54
+    assert clean_report["summary"]["none"]["target_count"] == 15
+    assert len(clean_report["utterances"]) == 69 * 4
     path.write_text(json.dumps(predictions[0]) + "\n")
     with pytest.raises(ValueError, match="incomplete"):
         score_predictions(root, path)
     path.write_text((json.dumps(predictions[0]) + "\n") * 2)
     with pytest.raises(ValueError, match="duplicate"):
         score_predictions(root, path)
+    paired_path = root / "manifest.none.jsonl"
+    paired_rows = paired_path.read_text().splitlines()
+    paired_row = json.loads(paired_rows[0])
+    paired_row["text"] = "This reference has been replaced."
+    paired_rows[0] = json.dumps(paired_row)
+    paired_path.write_text("\n".join(paired_rows) + "\n")
+    with pytest.raises(ValueError, match="differs from corpus"):
+        validate_controls(root)
 
 
 def test_changed_definitions_or_audio_fail_resume(tmp_path):

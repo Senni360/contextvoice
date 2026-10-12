@@ -9,7 +9,9 @@ from contextvoice.eval.metrics import score_text
 from .controls_corpus import ABLATIONS, TERM_DEFS
 
 
-def score_predictions(root: Path, predictions: Path, *, split: str | None = None) -> dict:
+def score_predictions(
+    root: Path, predictions: Path, *, split: str | None = None, condition: str | None = None
+) -> dict:
     """Consume JSONL {id, ablation, hypothesis}; reject incomplete or duplicate pairs.
 
     Both empty-context and contextual output use the *same* project-term inventory:
@@ -41,7 +43,14 @@ def score_predictions(root: Path, predictions: Path, *, split: str | None = None
         if row["id"] not in allowed_ids or row["ablation"] not in ABLATIONS:
             raise ValueError("unknown prediction ID or ablation")
         hypotheses[key] = row["hypothesis"]
-    selected = [u for u in dataset if split is None or u.split == split]
+    if condition not in (None, "clean", "noise"):
+        raise ValueError("condition must be clean, noise, or None")
+    selected = [
+        u
+        for u in dataset
+        if (split is None or u.split == split)
+        and (condition is None or by_id[u.id]["condition"] == condition)
+    ]
     if not selected:
         raise ValueError("no selected utterances")
     missing = [(u.id, a) for u in selected for a in ABLATIONS if (u.id, a) not in hypotheses]
@@ -126,6 +135,7 @@ def score_predictions(root: Path, predictions: Path, *, split: str | None = None
         .sha256(Path(predictions).read_bytes())
         .hexdigest(),
         "split": split,
+        "condition": condition,
         "measurement": "supplied predictions, fixed inventory across ablations",
         "term_inventory": inventory,
         "summary": aggregates,

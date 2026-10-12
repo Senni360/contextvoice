@@ -275,7 +275,11 @@ def build_controls(
         expected = definition_hash()
         if (root / "provenance.json").exists():
             prior = json.loads((root / "provenance.json").read_text(encoding="utf-8"))
-            if prior["definition_sha256"] != expected:
+            if (
+                prior["definition_sha256"] != expected
+                or prior.get("seed") != SEED
+                or prior.get("noise", {}).get("snr_db") != SNR_DB
+            ):
                 raise ValueError("corpus definitions changed; use a new output directory")
         started = time.perf_counter()
         engine = synthesizer or KokoroCPU(models, threads)
