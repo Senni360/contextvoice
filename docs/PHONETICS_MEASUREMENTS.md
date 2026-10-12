@@ -86,13 +86,63 @@ Timing checks establish finite, ordered, non-overlapping frame runs within the
 audio and valid probabilities, not forced-alignment accuracy. Candidate top-20
 target recall is a diagnostic retrieval measure, not final TermAcc or TermFA.
 
-Initial state: the shared CUDA torch environment is still installing; no torch
-is installed in the fallback environment, and no fallback torch was added.
-Real acoustic quality/latency remain pending that prerequisite. Per the lead's
+The shared CUDA torch environment is still installing; no torch is installed
+in the fallback environment, and no fallback torch was added. Per the lead's
 GPU schedule, ASR runs first, followed by a 10-clip phonetics CUDA smoke.
 After successful CUDA completion and model cleanup, the runner writes
 `runs/phonetics-real/gpu-complete.json` so heavy baseline GPU batches can start.
 It refuses to publish a CUDA handoff after fewer than five clips.
+
+## Real CPU acoustic measurements: FP32 ONNX
+
+To obtain real acoustic results without installing fallback torch, the optional
+`OnnxPhonemeEngine` loads the local FP32 community export using
+`CPUExecutionProvider` only. It emits the same `PhoneSeq` contract and uses the
+shared CTC decoding, 20 ms stride and per-chunk zero-mean/unit-variance
+normalization. Constructor/imports are lazy. No CUDA or paid service is used.
+
+Source: [ONNX export model card](https://huggingface.co/iwillsolvehardestproblem/wav2vec2-xlsr-53-espeak-cv-ft-onnx),
+Apache-2.0, published as a format conversion of the Facebook base model.
+Pinned export revision: `1bc86aec48933fdced56df9e16bc132152d208e8`.
+Downloaded **1,263,805,388 bytes** (FP32 ONNX, vocabulary and export metadata)
+in **168.86 s**. No int8 model was used. The export's parity metadata includes
+a zero-phone synthetic comparison, so this worker makes **no Torch parity
+claim** until actual speech can be checked in both runtimes.
+
+Measured with ONNX Runtime **1.31.0**, four intra-op threads and one inter-op
+thread, on all **30** existing Kokoro pilot clips across ten repositories.
+The manifest SHA-256 is
+`00ee2a04558eefa00f2b302ffe927c637c856212315aa91e10143e935345b0f0`.
+Clips are mono 16 kHz, **3.029–8.320 s**; none crosses a chunk boundary.
+
+| Measurement | Actual result |
+|---|---:|
+| Audio duration | 161.323 s |
+| Cold first clip, including ONNX session/model initialization | 28,725.46 ms |
+| Warm acoustic median / p95 / max | 1,782.92 / 2,781.78 / 3,411.72 ms |
+| Sum warm acoustic inference | 53.393 s |
+| Aggregate RTF / median clip RTF | 0.331 / 0.323 |
+| Strict diagnostic PER | 226 / 1,860 = **12.15%** |
+| PER ignoring only length marks | 224 / 1,860 = **12.04%** |
+| Strict edits: substitutions / deletions / insertions | 144 / 46 / 36 |
+| Model/reference normalized phone units | 1,850 / 1,860 |
+| Timing-valid clips | **30 / 30** |
+| Context search median / p95 / max | 27.52 / 46.30 / 80.54 ms |
+| Target-term retrieval at top 20 | **49 / 49** |
+
+First clip sanity inspection: the 8.192-second Zod utterance emits 80 phone
+runs, within 0.040–8.000 seconds, run lengths 20–40 ms, with 20.5% nonblank
+coverage. The reference has 82 normalized units; there are 8 substitutions,
+3 deletions and 1 insertion. Observed disagreements include rhotic/vowel
+representations, e.g. reference `ɜː ɹ` versus acoustic `ɚ`, as well as repeated
+consonants. The acoustic output is recognizably the spoken coding sentence;
+CTC's sparse frame runs are **not phoneme duration alignments**.
+
+All 30 usable predictions are in `cpu-onnx/phones/<id>.json`, with matching
+diagnostics and context candidates in separate directories. `cpu-onnx/summary.json`
+contains aggregate measurements. CPU completion does **not** publish the GPU
+handoff marker. GPU latency, Torch/ONNX parity, human-speech accuracy and
+negative-control false alarms remain unmeasured at this point.
 
 ## Reproduce
 
@@ -103,6 +153,8 @@ $phoneticsPython = 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe'
 & $phoneticsPython scripts/phonetics_download.py
 & $phoneticsPython scripts/phonetics_measure_lexicon.py
 & $phoneticsPython -m pytest tests/phonetics -q
+& $phoneticsPython scripts/phonetics_download.py --backend onnx
+& $phoneticsPython scripts/phonetics_pilot.py --backend onnx --device cpu --limit 30
 # Once shared torch is ready; CPU does not require opening the CUDA gate:
 $phoneticsPython = 'D:\contextvoice-data\venv\Scripts\python.exe'
 & $phoneticsPython scripts/phonetics_pilot.py --device cpu --limit 30
@@ -110,8 +162,10 @@ $phoneticsPython = 'D:\contextvoice-data\venv\Scripts\python.exe'
 & $phoneticsPython scripts/phonetics_pilot.py --device cuda --limit 10
 ```
 
-Offline tests: **39 passed, 4.01 s**; Ruff check/format passed. Added meaningful
+Offline tests: **128 passed, 2.62 s** across phonetics and merged fusion;
+Ruff check/format passed. Added meaningful
 PER S/D/I, length normalization, timing-sanity, local-only loader/G2P and
-exhaustive substring alignment tests. Runtime CTC fixes
+exhaustive substring alignment, ONNX normalization/CPU-provider/lazy-loading,
+and end-to-end prediction/reference separation tests. Runtime CTC fixes
 discard word delimiters/whitespace and reject nonfinite stride/duration. No
 changes to shared contracts, configuration, dependencies or main.

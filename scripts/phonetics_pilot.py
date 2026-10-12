@@ -41,6 +41,7 @@ def main():
     parser.add_argument("--dataset", type=Path, default=DATASETS_DIR / "synth-coding-pilot")
     parser.add_argument("--output", type=Path, default=RUNS_DIR / "phonetics-real")
     parser.add_argument("--model", type=Path)
+    parser.add_argument("--backend", choices=["torch", "onnx"], default="torch")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--limit", type=int, default=30)
@@ -48,12 +49,15 @@ def main():
     args = parser.parse_args()
     if args.limit < 1 or args.threads < 1:
         parser.error("limit and threads must be positive")
+    if args.backend == "onnx" and args.device != "cpu":
+        parser.error("the diagnostic ONNX adapter supports CPU only")
     if args.device == "cuda" and args.limit < 5:
         parser.error("CUDA handoff requires at least five acoustic clips")
     if args.device == "cuda" and not (RUNS_DIR / "asr-gpu" / "gpu-complete.json").exists():
         parser.error("CUDA gate closed: asr-gpu/gpu-complete.json is absent")
     if args.model is None:
-        download = json.loads((args.output / "download.json").read_text(encoding="utf-8"))
+        download_name = "download-onnx.json" if args.backend == "onnx" else "download.json"
+        download = json.loads((args.output / download_name).read_text(encoding="utf-8"))
         if download["status"] != "complete":
             parser.error("phoneme checkpoint download is incomplete")
         args.model = Path(download["snapshot_path"])
@@ -69,20 +73,31 @@ def main():
         parser.error("CUDA handoff requires at least five manifest clips")
     # All outputs and third-party cache setup precede imports that could download.
     import soundfile as sf
-    import torch
 
-    torch.set_num_threads(args.threads)
-    torch.set_num_interop_threads(1)
-    run = args.output / args.device
+    if args.backend == "torch":
+        import torch
+
+        torch.set_num_threads(args.threads)
+        torch.set_num_interop_threads(1)
+        packages = ("torch", "transformers", "phonemizer")
+        engine = PhonemeEngine(
+            model_id=str(args.model),
+            device=args.device,
+            local_files_only=True,
+            cache_dir=MODELS_DIR / "phonetics",
+            chunk_seconds=args.chunk_seconds,
+        )
+        model_config_path = args.model / "config.json"
+    else:
+        from contextvoice.phonetics.onnx_engine import OnnxPhonemeEngine
+
+        packages = ("onnxruntime", "phonemizer")
+        engine = OnnxPhonemeEngine(
+            args.model, threads=args.threads, chunk_seconds=args.chunk_seconds
+        )
+        model_config_path = args.model / "export_meta.json"
+    run = args.output / ("cpu-onnx" if args.backend == "onnx" else args.device)
     run.mkdir(parents=True, exist_ok=True)
-    engine = PhonemeEngine(
-        model_id=str(args.model),
-        device=args.device,
-        local_files_only=True,
-        cache_dir=MODELS_DIR / "phonetics",
-        chunk_seconds=args.chunk_seconds,
-    )
-    model_config_path = args.model / "config.json"
     model_config = json.loads(model_config_path.read_text(encoding="utf-8"))
     inference_config = {
         "model": model_config,
@@ -91,9 +106,13 @@ def main():
         "chunk_seconds": args.chunk_seconds,
         "sample_rate": 16000,
         "local_files_only": True,
+        "backend": args.backend,
+        "normalization": "per chunk zero mean unit variance, epsilon 1e-7",
+        "frame_stride_s": 0.02,
     }
     meta = {
         "model_id": model_id,
+        "backend": args.backend,
         "model_path": str(args.model),
         "model_revision": args.model.name,
         "model_config_sha256": hashlib.sha256(model_config_path.read_bytes()).hexdigest(),
@@ -102,7 +121,7 @@ def main():
         "threads": args.threads,
         "platform": platform.platform(),
         "python": platform.python_version(),
-        "versions": {p: version(p) for p in ("torch", "transformers", "phonemizer")},
+        "versions": {p: version(p) for p in packages},
         "dataset": str(args.dataset),
         "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
         "clips": len(records),
