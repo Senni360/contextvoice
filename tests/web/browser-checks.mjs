@@ -195,3 +195,87 @@ export async function runSyntheticMicChecks() {
     for (const context of contexts) if (context.state !== 'closed') await context.close();
   }
 }
+
+/** Delayed fake clipboard promises only; never reads or writes the OS clipboard. */
+export async function runHardeningDOMChecks() {
+  const checks = [];
+  const ok = (condition, label) => { if (!condition) throw new Error(label); checks.push(label); };
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  let settle;
+  let writes = 0;
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+    writeText: () => { writes++; return new Promise((resolve, reject) => { settle = { resolve, reject }; }); },
+  } });
+  const upload = async () => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([await (await fetch('/fixture.wav')).arrayBuffer()], 'clipboard-regression.wav', { type: 'audio/wav' }));
+    $('audio-file').files = transfer.files;
+    $('audio-file').dispatchEvent(new Event('change', { bubbles: true }));
+    await waitFor(() => !$('transcribe').disabled, 'clipboard fixture ready');
+  };
+  const result = async () => {
+    await mode({ health: 'ready', transcribe: 'success', delay: 0 }); await recheck();
+    if ($('audio-summary').hidden) await upload();
+    await submitAndWait(() => !$('copy').disabled);
+  };
+  const unchanged = async (notice, focused, label) => {
+    await sleep(30);
+    ok($('notice').textContent === notice && document.activeElement === focused, label);
+  };
+  try {
+    const placeholder = getComputedStyle($('repo'), '::placeholder');
+    const background = getComputedStyle($('repo')).backgroundColor;
+    const luminance = color => color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => {
+      const channel = value / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+    const contrast = (luminance(background) + 0.05) / (luminance(placeholder.color) + 0.05);
+    ok(contrast >= 4.5 && Number(placeholder.opacity) === 1, 'computed repository placeholder meets 4.5:1 without transparency');
+
+    await result();
+    ok(writes === 0, 'preparing and transcribing never invokes clipboard');
+    $('copy').click(); settle.reject(new Error('Synthetic current failure'));
+    await waitFor(() => $('notice').textContent.includes('Clipboard access failed'), 'current copy rejection');
+    ok(document.activeElement === $('transcript'), 'current copy failure announces manual recovery and focuses visible transcript');
+
+    $('copy').click();
+    document.querySelector('input[value="annotated"]').click();
+    $('repo').focus();
+    const formatNotice = $('notice').textContent;
+    settle.reject(new Error('Synthetic old format failure'));
+    await unchanged(formatNotice, $('repo'), 'old format rejection changes neither feedback nor focus');
+
+    $('copy').click();
+    $('remove-audio').click();
+    const removedNotice = $('notice').textContent;
+    settle.resolve();
+    await unchanged(removedNotice, $('audio-file'), 'old successful copy cannot replace audio removal feedback');
+    ok($('copy').disabled && $('transcript').hidden, 'removed transcript remains hidden and cannot be copied');
+
+    await result();
+    $('copy').click();
+    await mode({ delay: 0.4 });
+    $('transcribe').click();
+    await waitFor(() => !$('cancel-request').hidden, 'new request cancel');
+    $('cancel-request').click();
+    const cancellationNotice = $('notice').textContent;
+    settle.reject(new Error('Synthetic stale failure'));
+    await unchanged(cancellationNotice, $('record'), 'delayed clipboard rejection preserves newer cancellation feedback and focus');
+    ok($('transcript').hidden && $('copy').disabled && $('result-state').textContent === 'REQUEST CANCELLED', 'cancelled request keeps transcript cleared');
+    await sleep(500);
+
+    await result();
+    $('copy').click();
+    const disposalNotice = $('notice').textContent;
+    $('repo').focus();
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    settle.reject(new Error('Synthetic disposed failure'));
+    await unchanged(disposalNotice, $('repo'), 'clipboard rejection after pagehide changes neither feedback nor focus');
+    ok(writes === 5, 'only five explicit simulated Copy clicks invoke fake writes');
+    return { passed: checks.length, checks, measured: { placeholder: placeholder.color, background, contrast, fakeWrites: writes } };
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
+    else delete navigator.clipboard;
+    await mode({ health: 'ready', transcribe: 'success', delay: 0 });
+  }
+}
