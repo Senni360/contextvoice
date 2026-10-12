@@ -147,12 +147,16 @@ def build_pipeline(args):
             return (time.perf_counter() - started) * 1000
 
         def end_batch(self):
+            # Close owned models before giving the next worker the GPU lock.
+            self.asr.close()
             if getattr(self, "batch", None):
                 self.batch.close()
                 self.batch = None
-            self.asr.close()
             self.clear_context()
             return {"thread_id": threading.get_ident(), "loaded": self.asr.loaded}
+
+        def model_state(self):
+            return {"loaded": self.asr.loaded, "thread_id": threading.get_ident()}
 
         def close(self):
             self.end_batch()
@@ -310,6 +314,10 @@ def run(args, report):
                         raise RuntimeError("Cached measurement was not a real cache hit")
                     phase = "first_request" if not records else "subsequent_request"
                     entry = record(row, payload, wall, phase, mode, preparation)
+                    entry["model_state_after_request"] = worker.call("model_state")
+                    entry["model_temperature"] = (
+                        "cold_load_per_clip" if args.lifetime == "app" else "retained_session"
+                    )
                     entry["repeat"] = repeat
                     entry["result_ready_script_elapsed_ms"] = (time.perf_counter() - STARTED) * 1000
                     records.append(entry)

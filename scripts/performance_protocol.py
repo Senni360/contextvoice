@@ -5,10 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 from collections import defaultdict
 from pathlib import Path
 
-OUTPUT = Path("D:/runs/performance-release")
+OUTPUT = Path(os.environ.get("CONTEXTVOICE_PERFORMANCE_OUTPUT", "D:/runs/performance-release"))
 AUTHORIZATION = OUTPUT / "gpu-authorized.json"
 
 
