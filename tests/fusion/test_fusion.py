@@ -62,7 +62,13 @@ def candidates(rich):
 def test_phonetic_correction_requires_timed_evidence_and_preserves_punctuation():
     base = transcript("Ask cloud, please.\n")
     audio = phones(start=1, end=2)
-    rich = fuse(base, audio, ContextBundle([claude()]), g2p=g2p)
+    rich = fuse(
+        base,
+        audio,
+        ContextBundle([claude()]),
+        g2p=g2p,
+        config=FusionConfig(mode="identifier_dictation"),
+    )
     assert isinstance(rich, RichTranscript)
     assert rich.base is base and rich.phones is audio
     assert rich.plain() == "Ask Claude, please.\n"
@@ -86,7 +92,7 @@ def test_multiword_acoustic_match():
 def test_exact_mapping_at_high_confidence_without_phones():
     base = transcript('  Please, "use state"!\n', confidence=1.0)
     ctx = ContextBundle([Term("useState", ["use state"], kind="identifier")])
-    rich = fuse(base, None, ctx)
+    rich = fuse(base, None, ctx, config=FusionConfig(mode="identifier_dictation"))
     assert rich.plain() == '  Please, "useState"!\n'
     assert candidates(rich)[0].source == "context"
     assert "useState" in rich.annotated()
@@ -94,7 +100,10 @@ def test_exact_mapping_at_high_confidence_without_phones():
 
 def test_explicit_ablation_is_distinct_from_phonetic_method():
     base, ctx = transcript("cloud"), ContextBundle([claude()])
-    assert fuse(base, phones(), ctx, g2p=g2p).plain() == "Claude"
+    assert (
+        fuse(base, phones(), ctx, g2p=g2p, config=FusionConfig(mode="identifier_dictation")).plain()
+        == "Claude"
+    )
     ablation = fuse_no_phones(base, ctx)
     assert ablation.plain() == "cloud" and ablation.phones is None
     assert not candidates(ablation)
@@ -104,7 +113,10 @@ def test_explicit_ablation_is_distinct_from_phonetic_method():
 def test_ablation_exact_mapping_and_asr_only_config():
     base = Transcript("use state")
     ctx = ContextBundle([Term("useState", ["use state"])])
-    assert fuse_no_phones(base, ctx).plain() == "useState"
+    assert (
+        fuse_no_phones(base, ctx, config=FusionConfig(mode="identifier_dictation")).plain()
+        == "useState"
+    )
     assert fuse_no_phones(base, ctx, config=FusionConfig(exact_mappings=False)).plain() == base.text
 
 
@@ -177,7 +189,7 @@ def test_acoustic_candidate_cap_fails_closed_on_unsearched_plausible_terms():
 def test_overlapping_exact_replacements_prefer_whole_phrase():
     ctx = ContextBundle([Term("Provider", ["provider"]), Term("AuthProvider", ["auth provider"])])
     rich = fuse_no_phones(transcript("auth provider and provider"), ctx)
-    assert rich.plain() == "AuthProvider and Provider"
+    assert rich.plain() == "AuthProvider and provider"
     assert [c.text for c in candidates(rich)] == ["AuthProvider", "Provider"]
 
 
@@ -196,7 +208,14 @@ def test_ambiguous_whole_phrase_blocks_shorter_exact_replacement():
 
 def test_repeated_terms_are_replaced_once_per_occurrence():
     ctx = ContextBundle([Term("useState", ["use state"])])
-    assert fuse_no_phones(Transcript("use state, use state."), ctx).plain() == "useState, useState."
+    assert (
+        fuse_no_phones(
+            Transcript("use state, use state."),
+            ctx,
+            config=FusionConfig(mode="identifier_dictation"),
+        ).plain()
+        == "useState, useState."
+    )
 
 
 @pytest.mark.parametrize(
@@ -236,7 +255,7 @@ def test_duplicate_terms_and_spoken_forms_do_not_create_ambiguity():
         ]
     )
     rich = fuse_no_phones(Transcript("use state; state hook"), ctx)
-    assert rich.plain() == "useState; useState"
+    assert rich.plain() == "use state; state hook"
     assert len(candidates(rich)) == 2
 
 
@@ -297,13 +316,28 @@ def test_missing_baseline_g2p_keeps_candidate_as_alternative():
 
 def test_cached_ipa_applies_only_to_main_spoken_form():
     term = Term("Claude", ["claude", "assistant"], ipa="k l ɔ d")
-    rich = fuse(transcript("asistent"), phones("ə s ɪ s t ə n t"), ContextBundle([term]), g2p=g2p)
+    rich = fuse(
+        transcript("asistent"),
+        phones("ə s ɪ s t ə n t"),
+        ContextBundle([term]),
+        g2p=g2p,
+        config=FusionConfig(mode="identifier_dictation"),
+    )
     assert rich.plain() == "Claude"
 
 
 def test_uncached_spoken_form_uses_injected_g2p():
     term = replace(claude(), ipa=None)
-    assert fuse(transcript("cloud"), phones(), ContextBundle([term]), g2p=g2p).plain() == "Claude"
+    assert (
+        fuse(
+            transcript("cloud"),
+            phones(),
+            ContextBundle([term]),
+            g2p=g2p,
+            config=FusionConfig(mode="identifier_dictation"),
+        ).plain()
+        == "Claude"
+    )
 
 
 def test_injected_distance_is_used_and_must_be_normalized():
@@ -314,7 +348,12 @@ def test_injected_distance_is_used_and_must_be_normalized():
         return 0.0 if left == right else 0.5
 
     rich = fuse(
-        transcript("cloud"), phones(), ContextBundle([claude()]), g2p=g2p, distance=distance
+        transcript("cloud"),
+        phones(),
+        ContextBundle([claude()]),
+        g2p=g2p,
+        distance=distance,
+        config=FusionConfig(mode="identifier_dictation"),
     )
     assert rich.plain() == "Claude" and len(calls) >= 2
 
@@ -370,7 +409,7 @@ def test_inputs_are_not_mutated_and_spans_partition_original_text():
     )
     before = asdict(base), asdict(audio), asdict(ctx)
     rich = fuse(base, audio, ctx, g2p=g2p)
-    assert rich.plain() == "  Claude, then useState!\n"
+    assert rich.plain() == "  cloud, then use state!\n"
     assert "".join(span.heard for span in rich.spans) == base.text
     assert before == (asdict(base), asdict(audio), asdict(ctx))
     assert all(0 <= c.score <= 1 for s in rich.spans for c in s.candidates)

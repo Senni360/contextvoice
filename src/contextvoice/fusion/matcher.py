@@ -12,6 +12,7 @@ from contextvoice.types import Candidate, ContextBundle, PhoneSeq, Span, Term, T
 
 from .adapters import G2P, PhoneDistance, PhoneticsAdapter
 from .config import FusionConfig
+from .policy import AliasEvidence, alias_authorized, format_restoration
 from .result import FusedTranscript
 
 _WORDS = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
@@ -207,6 +208,7 @@ def _proposal(
     phones: PhoneSeq | None,
     config: FusionConfig,
     adapter: PhoneticsAdapter,
+    alias_evidence: AliasEvidence | None,
 ) -> _Proposal | None:
     start, end = tokens[first].start, tokens[last].end
     heard = transcript.text[start:end]
@@ -214,11 +216,15 @@ def _proposal(
     timing = _timing(transcript, tokens, first, last)
     begin, finish, confidence = timing or (0.0, 0.0, 1.0)
     exact = exact_forms.get(normal, [])
+    ambiguous_forms = {_normal(form) for form in config.ambiguous_spoken_forms}
     if config.exact_mappings and exact:
         candidates = [Candidate(p.term.text, 1.0, "context", p.term) for p in exact]
         # A shared spoken form cannot deterministically identify one written
         # term. Relevance alone never breaks this tie.
-        replace = len(candidates) == 1
+        replace = len(candidates) == 1 and (
+            (normal not in ambiguous_forms and format_restoration(heard, exact[0].term.text))
+            or alias_authorized(transcript, start, end, exact[0].term, config.mode, alias_evidence)
+        )
         return _Proposal(
             start,
             end,
@@ -242,6 +248,7 @@ def _proposal(
             return None
     candidates: list[Candidate] = []
     gains: dict[str, float | None] = {}
+    restorations: dict[str, bool] = {}
     baseline_distance: float | None = None
     baseline_loaded = False
     plausible: list[tuple[_Term, list[_Form]]] = []
@@ -264,7 +271,7 @@ def _proposal(
             plausible.append((prepared, forms))
     search_complete = len(plausible) <= config.max_terms
     for prepared, forms in plausible[: config.max_terms]:
-        best_score, best_gain = -1.0, None
+        best_score, best_gain, best_restoration = -1.0, None, False
         for form in forms:
             ipa = form.cached_ipa or adapter.ipa(form.text)
             if not ipa:
@@ -285,9 +292,13 @@ def _proposal(
             gain = baseline_distance - distance if baseline_distance is not None else None
             if score > best_score:
                 best_score, best_gain = score, gain
+                best_restoration = form.normal not in ambiguous_forms and format_restoration(
+                    form.text, prepared.term.text
+                )
         if best_score >= config.min_candidate_score:
             candidates.append(Candidate(prepared.term.text, best_score, "phonetic", prepared.term))
             gains[prepared.term.text] = best_gain
+            restorations[prepared.term.text] = best_restoration
     if not candidates:
         return None
     candidates.sort(key=lambda c: (-c.score, c.text))
@@ -299,7 +310,12 @@ def _proposal(
         and winner.score >= config.min_replace_score
         and margin >= config.ambiguity_margin
         and gain is not None
+        and gain > 0
         and gain >= config.min_acoustic_gain
+        and (
+            restorations[winner.text]
+            or alias_authorized(transcript, start, end, winner.term, config.mode, alias_evidence)
+        )
     )
     return _Proposal(
         start,
@@ -327,6 +343,7 @@ def _fuse(
     ctx: ContextBundle | None,
     config: FusionConfig,
     adapter: PhoneticsAdapter,
+    alias_evidence: AliasEvidence | None = None,
 ) -> FusedTranscript:
     if not transcript.text:
         return FusedTranscript([], transcript, phones)
@@ -366,7 +383,16 @@ def _fuse(
             if any(left < end and right > start for left, right in protected):
                 continue
             proposal = _proposal(
-                transcript, tokens, first, last, terms, exact_forms, phones, config, adapter
+                transcript,
+                tokens,
+                first,
+                last,
+                terms,
+                exact_forms,
+                phones,
+                config,
+                adapter,
+                alias_evidence,
             )
             if proposal is not None:
                 proposals.append(proposal)
@@ -415,15 +441,24 @@ def fuse(
     config: FusionConfig | None = None,
     g2p: G2P | None = None,
     distance: PhoneDistance | None = None,
+    alias_evidence: AliasEvidence | None = None,
 ) -> FusedTranscript:
     """Fuse conservatively; phone and ASR timestamps must share an audio origin.
 
-    Exact, unique spoken-form mappings may restore identifiers at any ASR
-    confidence. Every other replacement needs timed acoustic evidence that
+    Exact unique forms restore code formatting at any ASR confidence. Other
+    aliases remain suggestions unless identifier intent is explicitly supplied.
+    Nonexact replacement also needs timed acoustic evidence that
     improves on G2P of the heard phrase. Backend functions are injectable;
     defaults lazily adapt contextvoice.phonetics when that module is installed.
     """
-    return _fuse(transcript, phones, ctx, config or FusionConfig(), PhoneticsAdapter(g2p, distance))
+    return _fuse(
+        transcript,
+        phones,
+        ctx,
+        config or FusionConfig(),
+        PhoneticsAdapter(g2p, distance),
+        alias_evidence,
+    )
 
 
 def fuse_no_phones(
@@ -431,10 +466,13 @@ def fuse_no_phones(
     ctx: ContextBundle | None,
     *,
     config: FusionConfig | None = None,
+    alias_evidence: AliasEvidence | None = None,
 ) -> FusedTranscript:
-    """Explicit no-phone ablation: unique exact mappings only; no G2P calls.
+    """No-phone ablation: guarded exact mappings/suggestions; no G2P calls.
 
     This is a lexical/context baseline, not a phonetic method. Set
     config.exact_mappings=False for a lossless ASR-only baseline.
     """
-    return _fuse(transcript, None, ctx, config or FusionConfig(), PhoneticsAdapter())
+    return _fuse(
+        transcript, None, ctx, config or FusionConfig(), PhoneticsAdapter(), alias_evidence
+    )

@@ -95,11 +95,16 @@ def main():
     )
     parser.add_argument("--min-replace-score", type=float, default=0.82)
     parser.add_argument("--min-acoustic-gain", type=float, default=0.04)
+    parser.add_argument(
+        "--mode", choices=("conservative", "identifier_dictation"), default="conservative"
+    )
     args = parser.parse_args()
     if args.repeat < 1 or args.context_size < 0:
         parser.error("repeat must be positive and context-size nonnegative")
     config = FusionConfig(
-        min_replace_score=args.min_replace_score, min_acoustic_gain=args.min_acoustic_gain
+        min_replace_score=args.min_replace_score,
+        min_acoustic_gain=args.min_acoustic_gain,
+        mode=args.mode,
     )
     rows = cases(args.context_size)
     methods = {
@@ -116,6 +121,7 @@ def main():
     }
     report = {
         "real_audio": False,
+        "mode": args.mode,
         "cases": len(rows),
         "extra_context_terms": args.context_size,
         "notes": "Fixed synthetic phones + injected G2P; no downloads, LLM, GPU or calibration.",
