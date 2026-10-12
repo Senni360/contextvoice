@@ -8,43 +8,360 @@ import math
 import os
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from contextvoice.types import ContextBundle, Term
 
 # A deliberately small offline common-word list, not a statistical language model.
-_COMMON = set("""a an the and or of to in on for from with without by as at is are be been
-was were it its this that these those i you we they he she my your our their can could
-will would should may must do does did not no yes if else then when where why how all
-any some more most much very just use using used get set add remove new old make run
-test tests testing file files path name names value values data text string number
-list dict map true false none null return import export class def function const let
-var public private static async await try catch except finally raise throw pass break
-continue while switch case default int float bool str self cls super void type
-read write open close start end input output error errors result results code project
-please want need change update fix help message content user assistant system
-about after before between into also only other each find call called create object
-key keys id index length count time date sort print log len range main module
-interface extends implements package require include namespace select delete insert
-example example implementation request response api http json html css python
-local global directory folder build install version options option configuration
-context summary snippets terms source weight kind spoken forms constructor debug
-assert null undefined typeof instanceof yield lambda elif else and or not in is
-theirs us me them has have had what which who how up down out off one two three""".split())
-_IGNORE_DIRS = {
-    ".git", ".hg", ".svn", "node_modules", "venv", ".venv", "env", "__pycache__",
-    ".pytest_cache", ".ruff_cache", ".mypy_cache", ".next", ".nuxt", ".cache",
-    "dist", "build", "target", "coverage", "vendor", ".tox", ".idea",
+_COMMON = {
+    "a",
+    "an",
+    "the",
+    "and",
+    "or",
+    "of",
+    "to",
+    "in",
+    "on",
+    "for",
+    "from",
+    "with",
+    "without",
+    "by",
+    "as",
+    "at",
+    "is",
+    "are",
+    "be",
+    "been",
+    "was",
+    "were",
+    "it",
+    "its",
+    "this",
+    "that",
+    "these",
+    "those",
+    "i",
+    "you",
+    "we",
+    "they",
+    "he",
+    "she",
+    "my",
+    "your",
+    "our",
+    "their",
+    "can",
+    "could",
+    "will",
+    "would",
+    "should",
+    "may",
+    "must",
+    "do",
+    "does",
+    "did",
+    "not",
+    "no",
+    "yes",
+    "if",
+    "else",
+    "then",
+    "when",
+    "where",
+    "why",
+    "how",
+    "all",
+    "any",
+    "some",
+    "more",
+    "most",
+    "much",
+    "very",
+    "just",
+    "use",
+    "using",
+    "used",
+    "get",
+    "set",
+    "add",
+    "remove",
+    "new",
+    "old",
+    "make",
+    "run",
+    "test",
+    "tests",
+    "testing",
+    "file",
+    "files",
+    "path",
+    "name",
+    "names",
+    "value",
+    "values",
+    "data",
+    "text",
+    "string",
+    "number",
+    "list",
+    "dict",
+    "map",
+    "true",
+    "false",
+    "none",
+    "null",
+    "return",
+    "import",
+    "export",
+    "class",
+    "def",
+    "function",
+    "const",
+    "let",
+    "var",
+    "public",
+    "private",
+    "static",
+    "async",
+    "await",
+    "try",
+    "catch",
+    "except",
+    "finally",
+    "raise",
+    "throw",
+    "pass",
+    "break",
+    "continue",
+    "while",
+    "switch",
+    "case",
+    "default",
+    "int",
+    "float",
+    "bool",
+    "str",
+    "self",
+    "cls",
+    "super",
+    "void",
+    "type",
+    "read",
+    "write",
+    "open",
+    "close",
+    "start",
+    "end",
+    "input",
+    "output",
+    "error",
+    "errors",
+    "result",
+    "results",
+    "code",
+    "project",
+    "please",
+    "want",
+    "need",
+    "change",
+    "update",
+    "fix",
+    "help",
+    "message",
+    "content",
+    "user",
+    "assistant",
+    "system",
+    "about",
+    "after",
+    "before",
+    "between",
+    "into",
+    "also",
+    "only",
+    "other",
+    "each",
+    "find",
+    "call",
+    "called",
+    "create",
+    "object",
+    "key",
+    "keys",
+    "id",
+    "index",
+    "length",
+    "count",
+    "time",
+    "date",
+    "sort",
+    "print",
+    "log",
+    "len",
+    "range",
+    "main",
+    "module",
+    "interface",
+    "extends",
+    "implements",
+    "package",
+    "require",
+    "include",
+    "namespace",
+    "select",
+    "delete",
+    "insert",
+    "example",
+    "implementation",
+    "request",
+    "response",
+    "api",
+    "http",
+    "json",
+    "html",
+    "css",
+    "python",
+    "local",
+    "global",
+    "directory",
+    "folder",
+    "build",
+    "install",
+    "version",
+    "options",
+    "option",
+    "configuration",
+    "context",
+    "summary",
+    "snippets",
+    "terms",
+    "source",
+    "weight",
+    "kind",
+    "spoken",
+    "forms",
+    "constructor",
+    "debug",
+    "assert",
+    "undefined",
+    "typeof",
+    "instanceof",
+    "yield",
+    "lambda",
+    "elif",
+    "theirs",
+    "us",
+    "me",
+    "them",
+    "has",
+    "have",
+    "had",
+    "what",
+    "which",
+    "who",
+    "up",
+    "down",
+    "out",
+    "off",
+    "one",
+    "two",
+    "three",
 }
-_TEXT_EXT = set(""".py .pyi .js .jsx .ts .tsx .mjs .cjs .java .kt .kts .go .rs .c .h
-.cc .cpp .hpp .cs .swift .rb .php .scala .sh .ps1 .sql .vue .svelte .html .css .scss
-.md .mdx .rst .txt .toml .yaml .yml .json .xml .graphql .proto .tf .ex .exs .dart
-.clj .cljs .lua .r .jl .fs .fsx .vb .ipynb""".split())
+_IGNORE_DIRS = {
+    ".git",
+    ".hg",
+    ".svn",
+    "node_modules",
+    "venv",
+    ".venv",
+    "env",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+    ".next",
+    ".nuxt",
+    ".cache",
+    "dist",
+    "build",
+    "target",
+    "coverage",
+    "vendor",
+    ".tox",
+    ".idea",
+}
+_TEXT_EXT = {
+    ".py",
+    ".pyi",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".mjs",
+    ".cjs",
+    ".java",
+    ".kt",
+    ".kts",
+    ".go",
+    ".rs",
+    ".c",
+    ".h",
+    ".cc",
+    ".cpp",
+    ".hpp",
+    ".cs",
+    ".swift",
+    ".rb",
+    ".php",
+    ".scala",
+    ".sh",
+    ".ps1",
+    ".sql",
+    ".vue",
+    ".svelte",
+    ".html",
+    ".css",
+    ".scss",
+    ".md",
+    ".mdx",
+    ".rst",
+    ".txt",
+    ".toml",
+    ".yaml",
+    ".yml",
+    ".json",
+    ".xml",
+    ".graphql",
+    ".proto",
+    ".tf",
+    ".ex",
+    ".exs",
+    ".dart",
+    ".clj",
+    ".cljs",
+    ".lua",
+    ".r",
+    ".jl",
+    ".fs",
+    ".fsx",
+    ".vb",
+    ".ipynb",
+}
 _EXT_NAMES = {extension[1:] for extension in _TEXT_EXT}
-_LOCK_NAMES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "uv.lock",
-               "poetry.lock", "cargo.lock", "composer.lock"}
+_LOCK_NAMES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "uv.lock",
+    "poetry.lock",
+    "cargo.lock",
+    "composer.lock",
+}
 _TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:[.-][A-Za-z0-9_]+)*")
 _PARTS = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[0-9]|$)|[A-Z]?[a-z]+|[0-9]+")
 _SECRET_LINE = re.compile(
@@ -74,17 +391,20 @@ class CollectOptions:
 
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
-            if name != "ignore" and (isinstance(value, bool) or
-                                     not isinstance(value, int) or value < 0):
+            if name != "ignore" and (
+                isinstance(value, bool) or not isinstance(value, int) or value < 0
+            ):
                 raise ValueError(f"{name} must be a nonnegative integer")
 
 
 def spoken_forms(text: str) -> list[str]:
     """Split camel/snake case and acronyms; include filename extension pronunciations."""
+
     def words(part: str) -> str:
         tokens = _PARTS.findall(part)
-        return " ".join(" ".join(t.lower()) if t.isupper() and len(t) > 1
-                        else t.lower() for t in tokens)
+        return " ".join(
+            " ".join(t.lower()) if t.isupper() and len(t) > 1 else t.lower() for t in tokens
+        )
 
     chunks = re.split(r"[./\\]", text)
     spoken = [words(chunk) for chunk in chunks]
@@ -102,17 +422,25 @@ def spoken_forms(text: str) -> list[str]:
 
 def _secret_path(path: Path) -> bool:
     name = path.name.lower()
-    return (name == ".env" or name.startswith(".env.") or name.endswith((".pem", ".key",
-            ".p12", ".pfx", ".keystore")) or any(word in name for word in
-            ("credential", "secret", "id_rsa", "id_ed25519")))
+    return (
+        name == ".env"
+        or name.startswith(".env.")
+        or name.endswith((".pem", ".key", ".p12", ".pfx", ".keystore"))
+        or any(word in name for word in ("credential", "secret", "id_rsa", "id_ed25519"))
+    )
 
 
 def _clean(text: str) -> str:
     # Drop whole secret assignments, private-key blocks, and recognizable tokens.
-    text = re.sub(r"-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----",
-                  "", text, flags=re.S)
-    return "\n".join(_SECRET_VALUE.sub("", line) for line in text.splitlines()
-                     if not _SECRET_LINE.search(line))
+    text = re.sub(
+        r"-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----",
+        "",
+        text,
+        flags=re.DOTALL,
+    )
+    return "\n".join(
+        _SECRET_VALUE.sub("", line) for line in text.splitlines() if not _SECRET_LINE.search(line)
+    )
 
 
 @dataclass
@@ -133,9 +461,12 @@ class _Collector:
         self.bytes_read = 0
 
     def add(self, text: str, source: str, kind: str, count: int, relevance: float) -> None:
-        if (len(text) < 2 or len(text) > self.options.max_term_chars or
-                (text.strip("_").lower() in _COMMON and not text.isupper())
-                or not text.strip("_")):
+        if (
+            len(text) < 2
+            or len(text) > self.options.max_term_chars
+            or (text.strip("_").lower() in _COMMON and not text.isupper())
+            or not text.strip("_")
+        ):
             return
         entry = self.evidence.setdefault(text, _Evidence())
         entry.count += count
@@ -145,8 +476,15 @@ class _Collector:
             entry.kind = kind
         entry.relevance = max(entry.relevance, relevance)
 
-    def document(self, text: str, source: str, *, code: bool = False,
-                 relevance: float = 1.0, snippet: bool = False) -> None:
+    def document(
+        self,
+        text: str,
+        source: str,
+        *,
+        code: bool = False,
+        relevance: float = 1.0,
+        snippet: bool = False,
+    ) -> None:
         text = _clean(text)
         self.document_count += 1
         counts = Counter(_TOKEN.findall(text))
@@ -168,16 +506,15 @@ class _Collector:
                 kind = "jargon"
             self.add(token, source, kind, count, relevance)
         if snippet and self.options.max_snippets and self.options.snippet_chars:
-            excerpt = " ".join(text.split())[:self.options.snippet_chars]
+            excerpt = " ".join(text.split())[: self.options.snippet_chars]
             if excerpt:
                 self.snippets.append(excerpt)
-                self.snippets = self.snippets[-self.options.max_snippets:]
+                self.snippets = self.snippets[-self.options.max_snippets :]
 
     def read(self, path: Path) -> str | None:
         if path.is_symlink() or _secret_path(path):
             return None
-        budget = min(self.options.max_file_bytes,
-                     self.options.max_total_bytes - self.bytes_read)
+        budget = min(self.options.max_file_bytes, self.options.max_total_bytes - self.bytes_read)
         if budget <= 0:
             return None
         try:
@@ -198,13 +535,23 @@ class _Collector:
             distinctive = float(entry.kind in {"identifier", "file", "proper_noun"})
             # Frequency saturates; IDF rewards project-specific terms occurring in fewer docs.
             idf = 1 + math.log((1 + self.document_count) / (1 + len(entry.documents)))
-            weight = ((1 + math.log1p(entry.count)) * (1 + .3 * math.log(idf))
-                      * (.5 + rarity + .5 * distinctive) * entry.relevance)
-            terms.append(Term(text=text, spoken_forms=spoken_forms(text),
-                              weight=round(weight, 6), kind=entry.kind,
-                              source=";".join(sorted(entry.sources)[:5])))
+            weight = (
+                (1 + math.log1p(entry.count))
+                * (1 + 0.3 * math.log(idf))
+                * (0.5 + rarity + 0.5 * distinctive)
+                * entry.relevance
+            )
+            terms.append(
+                Term(
+                    text=text,
+                    spoken_forms=spoken_forms(text),
+                    weight=round(weight, 6),
+                    kind=entry.kind,
+                    source=";".join(sorted(entry.sources)[:5]),
+                )
+            )
         terms.sort(key=lambda term: (-term.weight, term.text))
-        terms = terms[:self.options.max_terms]
+        terms = terms[: self.options.max_terms]
         summary = "Project terms: " + ", ".join(t.text for t in terms[:30]) if terms else ""
         return ContextBundle(terms=terms, snippets=self.snippets, summary=summary)
 
@@ -221,10 +568,12 @@ def _matches(relative: str, is_dir: bool, rules: list[tuple[str, str]]) -> bool:
         if base:
             if not relative.startswith(base + "/"):
                 continue
-            target = relative[len(base) + 1:]
+            target = relative[len(base) + 1 :]
         else:
             target = relative
-        candidates = [target] if "/" in pattern or rule.lstrip("!").startswith("/") else target.split("/")
+        candidates = (
+            [target] if "/" in pattern or rule.lstrip("!").startswith("/") else target.split("/")
+        )
         if any(fnmatch.fnmatchcase(c, pattern) for c in candidates):
             ignored = not negate
     return ignored
@@ -247,8 +596,11 @@ def _repo(collector: _Collector, root: Path) -> None:
         if ignore_path.is_file():
             ignore_text = collector.read(ignore_path)
             if ignore_text:
-                active.extend((relative_dir, line.strip()) for line in ignore_text.splitlines()
-                              if line.strip() and not line.lstrip().startswith("#"))
+                active.extend(
+                    (relative_dir, line.strip())
+                    for line in ignore_text.splitlines()
+                    if line.strip() and not line.lstrip().startswith("#")
+                )
         inherited[relative_dir] = active
         kept = []
         for name in sorted(dirs):
@@ -257,8 +609,12 @@ def _repo(collector: _Collector, root: Path) -> None:
                 return
             relative = f"{relative_dir}/{name}".lstrip("/")
             path = Path(directory) / name
-            if (name.lower() not in _IGNORE_DIRS and not path.is_symlink()
-                    and not _secret_path(path) and not _matches(relative, True, active)):
+            if (
+                name.lower() not in _IGNORE_DIRS
+                and not path.is_symlink()
+                and not _secret_path(path)
+                and not _matches(relative, True, active)
+            ):
                 kept.append(name)
         dirs[:] = kept
         for name in sorted(names):
@@ -267,9 +623,13 @@ def _repo(collector: _Collector, root: Path) -> None:
                 return
             path = Path(directory) / name
             relative = path.relative_to(root).as_posix()
-            if (name.lower() in _LOCK_NAMES or _secret_path(path) or path.is_symlink()
-                    or _matches(relative, False, active)
-                    or path.suffix.lower() not in _TEXT_EXT):
+            if (
+                name.lower() in _LOCK_NAMES
+                or _secret_path(path)
+                or path.is_symlink()
+                or _matches(relative, False, active)
+                or path.suffix.lower() not in _TEXT_EXT
+            ):
                 continue
             content = collector.read(path)
             if content is None:
@@ -277,8 +637,9 @@ def _repo(collector: _Collector, root: Path) -> None:
             files += 1
             source = "repo:" + relative
             collector.add(name, source, "file", 1, 1.15)
-            collector.document(content, source, code=path.suffix.lower() not in
-                               {".md", ".mdx", ".rst", ".txt"})
+            collector.document(
+                content, source, code=path.suffix.lower() not in {".md", ".mdx", ".rst", ".txt"}
+            )
 
 
 def _chat_texts(value: Any) -> list[str]:
@@ -300,7 +661,11 @@ def _chat_texts(value: Any) -> list[str]:
         return _chat_texts(value["message"])
     for key in ("content", "text", "parts"):
         if key in value:
-            return _chat_texts(value[key])
+            parts = _chat_texts(value[key])
+            if parts:
+                # Content blocks belong to one turn; message caps and recency apply
+                # to turns, not to every individual block in a Claude/T3 message.
+                return ["\n".join(parts)]
     return []
 
 
@@ -316,17 +681,21 @@ def _input_text(collector: _Collector, value: str | Path) -> tuple[str, str]:
             return collector.read(candidate) or "", candidate.name
     except (OSError, ValueError):
         pass
-    budget = min(collector.options.max_file_bytes,
-                 collector.options.max_total_bytes - collector.bytes_read)
-    data = value.encode("utf-8")[:max(0, budget)]
+    budget = min(
+        collector.options.max_file_bytes, collector.options.max_total_bytes - collector.bytes_read
+    )
+    data = value.encode("utf-8")[: max(0, budget)]
     collector.bytes_read += len(data)
     return data.decode("utf-8", errors="ignore"), "inline"
 
 
-def collect(*, repo: str | Path | None = None,
-            markdown: Iterable[str | Path] | str | Path | None = None,
-            chat: str | Path | dict | list | None = None,
-            options: CollectOptions | None = None) -> ContextBundle:
+def collect(
+    *,
+    repo: str | Path | None = None,
+    markdown: Iterable[str | Path] | str | Path | None = None,
+    chat: str | Path | dict | list | None = None,
+    options: CollectOptions | None = None,
+) -> ContextBundle:
     """Collect exact project terms from repo, markdown and plain/T3/Claude chat.
 
     String inputs may be existing paths or literal text. Use Path for strict paths.
@@ -351,7 +720,9 @@ def collect(*, repo: str | Path | None = None,
                     chat = [json.loads(line) for line in lines]
                 except ValueError as error:
                     if text.lstrip().startswith(("{", "[")):
-                        raise ValueError("invalid or truncated chat JSON; increase byte limits") from error
+                        raise ValueError(
+                            "invalid or truncated chat JSON; increase byte limits"
+                        ) from error
                     chat = lines
         else:
             # Parsed inputs get the same total-byte bound as on-disk JSON.
@@ -361,11 +732,16 @@ def collect(*, repo: str | Path | None = None,
             except ValueError as error:
                 raise ValueError("parsed chat exceeds collection byte limits") from error
         messages = _chat_texts(chat)
-        messages = messages[-collector.options.max_chat_messages:] if collector.options.max_chat_messages else []
+        messages = (
+            messages[-collector.options.max_chat_messages :]
+            if collector.options.max_chat_messages
+            else []
+        )
         for index, message in enumerate(messages):
             recency = (index + 1) / max(1, len(messages))
-            collector.document(message, f"chat:{index}", relevance=1.3 + .7 * recency,
-                               snippet=True)
+            collector.document(
+                message, f"chat:{index}", relevance=1.3 + 0.7 * recency, snippet=True
+            )
     if repo is not None:
         _repo(collector, Path(repo))
     return collector.bundle()

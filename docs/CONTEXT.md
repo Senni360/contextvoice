@@ -66,3 +66,8 @@ Run offline tests in PowerShell after the shared environment sync completes:
 $env:PYTHONPATH = 'C:\Users\senni\contextvoice-wt\context\src'
 & D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/context -q
 ```
+
+While the shared CUDA environment is installing, use the lead-approved CPU fallback
+`D:\contextvoice-data\lead-check-venv\Scripts\python.exe` with the same `PYTHONPATH`.
+The initial offline suite passed 37 tests in 0.57 seconds; one filesystem symlink
+test skipped because Windows symlink creation privileges were unavailable.
