@@ -13,7 +13,6 @@ from contextvoice.decoder._chat import DecoderChat, decoder_spent_usd
 from contextvoice.decoder.ct2_adapter import CTranslate2NBestAdapter
 from contextvoice.decoder.experiment import (
     heard_first,
-    no_phone_candidates,
     no_phone_choice,
     parse_acoustic_phones,
     phone_choice,
@@ -21,9 +20,11 @@ from contextvoice.decoder.experiment import (
 )
 from contextvoice.fusion.result import FusedTranscript
 from contextvoice.types import (
+    Candidate,
     ContextBundle,
     Phone,
     PhoneSeq,
+    Span,
     Term,
     Transcript,
     WordHyp,
@@ -86,7 +87,22 @@ def lexical():
         ],
     )
     ctx = ContextBundle([Term("useState", ["use state"], source="repo:hooks")])
-    return base, ctx, no_phone_candidates(base, ctx)
+    # Accepted order is an explicit incoming contract, not automatic useState
+    # alias authorization (fusion's conservative semantic policy owns that).
+    rich = FusedTranscript(
+        [
+            Span("Edit:  ", 0, 0.1, [Candidate("Edit:  ", 1)]),
+            Span(
+                "use state",
+                0.1,
+                1,
+                [Candidate("useState", 1, "context", ctx.terms[0]), Candidate("use state", 0.4)],
+            ),
+            Span("!", 1, 1, [Candidate("!", 1)]),
+        ],
+        base=base,
+    )
+    return base, ctx, rich
 
 
 @pytest.mark.parametrize(

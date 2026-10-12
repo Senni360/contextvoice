@@ -387,6 +387,8 @@ def main():
             "frozen_sha256": digest(args.frozen),
             "attempted": len(selected),
             "succeeded": len(rows),
+            "completed_rows": sum(all(v in r for v in variants) for r in rows),
+            "state": "complete" if all(all(v in r for v in variants) for r in rows) else "running",
             "coverage": len(rows) / len(selected),
             "phone_policy": asdict(config),
             "nbest_weight": frozen["nbest_weight"],
@@ -404,7 +406,10 @@ def main():
                 r["phone_provenance"]["status"] == "recognized" for r in rows
             ),
             "spend_delta_usd": decoder_spent_usd(tag=TAG) - before,
-            "summary": {v: variant_summary(rows, v) for v in variants},
+            "summary": {
+                v: variant_summary([r for r in rows if all(k in r for k in variants)], v)
+                for v in variants
+            },
             "rows": rows,
             "failures": failures,
         }
