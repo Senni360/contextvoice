@@ -1,6 +1,6 @@
 # Real ContextVoice baseline measurements
 
-Updated UTC: 2026-10-12T15:57:34.650831+00:00
+Updated UTC: 2026-10-12T16:01:46.134694+00:00
 
 Paid calls: **0**; worker spend: **$0**. LLM decoding and resolver remain blocked.
 
@@ -27,6 +27,10 @@ Paid calls: **0**; worker spend: **$0**. LLM decoding and resolver remain blocke
 | pilot-parakeet-cpu-smoke-test/complete | synth-coding-pilot/test | plain | 9 | 0 | 39.58% | 0.00% | 0.00% | 0.000 | 21.93% | 1750.839 | 9 | 0.352 |
 | pilot-parakeet-phones-replay-v2-dev/complete | synth-coding-pilot/dev | fusion | 21 | 0 | 10.89% | 84.62% | 84.62% | 0.143 | 30.74% | — | 0 | — |
 | pilot-parakeet-phones-replay-v2-test/complete | synth-coding-pilot/test | fusion | 9 | 0 | 29.17% | 50.00% | 50.00% | 0.556 | 34.21% | — | 0 | — |
+| pilot-trie-cpu-dev/complete | synth-coding-pilot/dev | decoder_trie | 21 | 0 | 23.39% | 33.33% | 33.33% | 0.000 | 19.74% | 1303.743 | 21 | 0.235 |
+| pilot-trie-cpu-dev/complete | synth-coding-pilot/dev | decoder_trie_plain | 21 | 0 | 26.21% | 30.77% | 30.77% | 0.000 | 17.80% | 1535.312 | 21 | 0.277 |
+| pilot-trie-cpu-smoke-test/complete | synth-coding-pilot/test | decoder_trie | 9 | 0 | 41.67% | 0.00% | 0.00% | 0.222 | 17.54% | 1296.960 | 9 | 0.261 |
+| pilot-trie-cpu-smoke-test/complete | synth-coding-pilot/test | decoder_trie_plain | 9 | 0 | 42.71% | 0.00% | 0.00% | 0.111 | 18.42% | 1263.644 | 9 | 0.254 |
 | pilot-whisper-phones-replay-v2-dev/complete | synth-coding-pilot/dev | fusion | 21 | 0 | 12.10% | 69.23% | 69.23% | 0.286 | 28.80% | — | 0 | — |
 | pilot-whisper-phones-replay-v2-test/complete | synth-coding-pilot/test | fusion | 9 | 0 | 27.08% | 50.00% | 50.00% | 0.444 | 34.21% | — | 0 | — |
 | public12-parakeet-cpu/complete | ami-technical-test/test | aliases | 12 | 0 | 4.32% | 100.00% | 100.00% | 0.000 | 18400.00% | — | 0 | — |
