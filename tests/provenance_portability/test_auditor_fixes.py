@@ -51,6 +51,16 @@ def test_dormant_addition_preserves_identity_but_executed_addition_is_rejected(s
     assert sys.getprofile() is before
 
 
+def test_checkout_name_does_not_turn_external_auditor_into_package_code(source_tree):
+    root, plan = source_tree
+    driver = root / "contextvoice/scripts/replay_driver.py"
+    driver.parent.mkdir(parents=True)
+    driver.write_bytes(b"def value():\n    return 1\n")
+    external_driver = load_function(driver)
+    with human.pinned_consumer(plan):
+        assert external_driver() == 1
+
+
 @pytest.mark.parametrize("relative", ["fusion/matcher.py", "eval/metrics.py"])
 def test_changed_used_or_other_recorded_source_is_not_hidden_by_addition(source_tree, relative):
     root, plan = source_tree

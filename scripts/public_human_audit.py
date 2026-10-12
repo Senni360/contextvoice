@@ -97,11 +97,22 @@ def pinned_consumer(plan):
     def check(frame, event, arg):
         if event == "call":
             filename = frame.f_code.co_filename
-            if filename not in cache:
+            namespace = frame.f_globals.get("__name__", "")
+            namespace = namespace if isinstance(namespace, str) else ""
+            key = (filename, namespace)
+            if key not in cache:
                 path = Path(filename).resolve()
-                relevant = any(part.casefold() == "contextvoice" for part in path.parts)
-                cache[filename] = not relevant or (path.is_relative_to(root) and path in allowed)
-            if not cache[filename]:
+                parts = tuple(part.casefold() for part in path.parts)
+                package_path = any(
+                    parts[index] in {"src", "site-packages", "dist-packages"}
+                    and parts[index + 1] == "contextvoice"
+                    for index in range(len(parts) - 1)
+                )
+                relevant = package_path or namespace == "contextvoice" or namespace.startswith(
+                    "contextvoice."
+                )
+                cache[key] = not relevant or (path.is_relative_to(root) and path in allowed)
+            if not cache[key]:
                 raise ValueError(f"Replay executed unpinned source: {filename}")
         if previous is not None:
             previous(frame, event, arg)
