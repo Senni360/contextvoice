@@ -76,12 +76,36 @@ The supplied actual12DEV app Whisper per-clip-release baseline is p50/p95
 2471/4466 ms, with 0/12 clips below 1500 ms. Cold loading/release motivates
 this opt-in; it does not establish product warm-mode performance.
 
-The lead's separate retained-session diagnostic artifacts are
-`D:/contextvoice-data/runs/performance-gpu/whisper-session-pipeline-dev12.json`
-and `parakeet-session-pipeline-dev12.json`. Those benchmarks are distinct from
-the new interactive worker lifetime. Exact owner-reported statistics and a
-product-path comparison are pending; no measured speedup or default change is
-claimed here.
+The lead's completed 109-second retained-session diagnostic used 12 frozen DEV
+clips, eight voices, approximately five-second audio, hints off, plain output,
+and a PipelineWorker on the session-owning thread. It explicitly entered
+`engine.session()` rather than enabling this new production option. Its results
+support the residency mechanism; they do not validate the product opt-in or
+establish joint product/quality success.
+
+Owner-reported cached resident p50/p95 was 377/1035 ms for Whisper and 190/898 ms
+for Parakeet. Each had 11/12 clips below 1500 ms; maxima were 1730 and 1595 ms.
+The corresponding cold cached p50/p95 was 2471/4466 and 7183/8529 ms. Fresh
+resident p50/p95 remained 1602/3128 and 844/2711 ms, respectively. Counting real
+cached-context precollection raised p95 to 2859/2729 ms. Session loading cost
+9243/15916 ms and release cost 113/253 ms, outside the cached resident timings.
+
+All 24 text and quality outputs per engine matched cold output exactly by
+clip/context. Whisper TermAcc was 2/18
+(11.11%), WER 47/131 (35.88%), and mean TermFA 0.75; Parakeet was 3/18
+(16.67%), 46/131 (35.11%), and 0.667. Residency improves cached latency in this
+diagnostic without repairing those quality misses. Default retention remains
+off, and a comparison through the actual production option is unmeasured.
+
+Sources: `D:/contextvoice-data/runs/performance-gpu/summary.json`,
+`whisper-session-pipeline-dev12.json`, and `parakeet-session-pipeline-dev12.json`
+in the same directory. The owner reported all models released and child
+processes exited at 18:48:37 Europe/Amsterdam on 2026-10-12. The summary notes
+that device-wide VRAM may include the resumed baseline and HTTP benchmarking
+was incomplete; these results describe the pipeline diagnostic. The final
+owner report is `docs/results/PERFORMANCE_RELEASE.md` on performance branch
+commit `15e19cb` (pending integration if absent from this checkout). Its
+completion marker is final; this does not authorize another GPU run.
 
 Offline app tests use fake native backends and a temporary real FileLock.
 They verify exclusive locking, destruction before unlock, matching session
@@ -93,8 +117,10 @@ This worker's real GPU/model execution requires the lead authorization file
 `D:/contextvoice-data/runs/model-residency/gpu-authorized.json`, containing an
 explicit grant and agreed test slot. File presence alone is not permission if
 the contents do not authorize the planned run. The gate is a worker execution
-policy, not a hard-coded end-user application requirement. After the baseline
-batch completes, request a short exclusive slot for actual12DEV through
+policy, not a hard-coded end-user application requirement. The lead has closed
+GPU testing for this episode: no further GPU execution is authorized. When the
+lead reopens testing after the baseline batch, request a short exclusive slot
+for actual12DEV through
 `PipelineWorker`/HTTP with warm mode off/on; report first-use separately from
 cached clips, end-to-end p50/p95, clips under 1500 ms, transcript equality,
 and post-shutdown lock/VRAM release before considering any default change.
