@@ -139,7 +139,7 @@ def main():
                 f"RTF {median_ms / (clip_duration * 1000):.3f}",
                 flush=True,
             )
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - record each engine's smoke failure
             failed = True
             report["engines"][name] = {"error_type": type(error).__name__, "error": str(error)}
             print(f"{name}: {type(error).__name__}: {error}", flush=True)

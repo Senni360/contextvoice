@@ -13,7 +13,6 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-
 MODELS = {
     "whisper": (
         "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
