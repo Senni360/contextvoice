@@ -176,6 +176,47 @@ def test_reader_preserves_first_hash_when_a_live_artifact_changes(tmp_path):
     assert not fingerprint["stable_across_reads"]
 
 
+def test_missing_context_targets_remain_in_full_denominator():
+    base = [
+        {
+            "id": "paired",
+            "reference": "Alpha Beta",
+            "target_terms": ["Alpha", "Beta"],
+            "hypothesis": "alpha Beta",
+            "context_terms": ["Alpha"],
+            "audio_sha256": "audio",
+            "context_sha256": "context",
+        }
+    ]
+    final = [{**base[0], "hypothesis": "Alpha Beta"}]
+    score = audit.score(
+        final[0]["reference"],
+        final[0]["hypothesis"],
+        final[0]["target_terms"],
+        final[0]["context_terms"],
+    )
+    paired = audit.compare_rows(base, final)
+    assert score["target_hits"] == score["target_count"] == 2
+    assert paired["available_targets"] == paired["conditional_hits"] == 1
+    assert paired["paired_identities_match"]
+
+
+def test_larger_inventory_can_raise_raw_fa_without_any_new_insertions():
+    small = audit.score("ordinary text", "ordinary text Extra", [], [])
+    large = audit.score("ordinary text", "ordinary text Extra", [], ["Extra"])
+    assert small["term_fa"] == 0 and large["term_fa"] == 1
+    row = {
+        "id": "same",
+        "reference": "ordinary text",
+        "hypothesis": "ordinary text Extra",
+        "target_terms": [],
+        "context_terms": ["Extra"],
+    }
+    paired = audit.compare_rows([row], [row])
+    assert paired["new_fa"] == 0
+    assert paired["retained_fa"] == 1
+
+
 def test_missing_external_preparation_is_not_filled_with_zero(tmp_path):
     metric = {
         "target_hits": 0,

@@ -2,9 +2,26 @@
 
 Worker: `review-report`, branch `w/review-report`. This review reads the report owner's
 worktree and saved D: artifacts; it does not modify `REPORT.md` or its inventory.
-The first audit rounds were captured on **2026-10-12, 19:41–19:54 CEST**.
+The first audit rounds were captured on **2026-10-12, 19:41–19:52 CEST**.
 **Final draft reconciliation near 20:45 remains pending.** These findings do not
 certify a completed sprint or a production acceptance test.
+
+The owner's **19:53 draft addresses requests 1–3 and refreshes authoritative spend**.
+Independent paired-row recomputation also verifies the complete production DEV hint
+cohort: disjoint128+292 =420 IDs, identical paired audio/context identities and ASR
+config/source/packages, 169/741 hits, FA188 (53 new/135 retained/82 removed),
+WER1417/4023, fresh p50/p95393.22/495.88 ms from420 samples. The full configs differ
+only in inactive phone/fusion settings. Production holdout conditional recovery45/140
+is confirmed separately from full-denominator52/234. Final refresh remains open.
+
+The **19:59 pass** covers93 baseline groups/15,239 successful saved rows with zero
+metric/summary discrepancies or existing-table timing/FA discrepancies. It finds
+eight newly appeared rows not yet in the captured inventory, including completed
+Parakeet171 quality: standin14→136/234, FA3→16, WER839→625/1603; production14→48/234,
+FA92→99, WER839→778/1603. Aliases and fusion agree. Original22→129 is specifically
+Whisper and must retain that backend label. A cumulative Whisper DEV420 artifact
+was still running at capture. The full-human cache audit additionally reproduces
+all400 cache key hashes, all400 payload hashes and all400 cached/plain text matches.
 
 ## Ranked refresh requests sent to the lead
 
@@ -97,7 +114,7 @@ $env:TMP = $env:TEMP
   scripts/report_review_audit.py tests/report_review
 ```
 
-Eleven offline tests passed; Ruff passed after formatting. No dependencies added,
+Thirteen offline tests passed; Ruff passed after formatting. No dependencies added,
 shared files changed, GPU/model/paid/network/install calls made, or secrets read.
 Spend: **$0**. Only owned review paths are edited; all generated audit/test/temp files
 are under `D:/contextvoice-data/runs/review-report`.

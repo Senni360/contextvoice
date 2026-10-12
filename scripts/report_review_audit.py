@@ -373,6 +373,105 @@ def audit_http(reader: Reader, root: Path) -> dict:
     return result
 
 
+def compare_rows(base: list[dict], final: list[dict]) -> dict:
+    originals = {r["id"]: r for r in base}
+    new = retained = removed = available = conditional = 0
+    identities_match = True
+    for row in final:
+        original = originals[row["id"]]
+        inventory = row["context_terms"]
+        after = score(row["reference"], row["hypothesis"], row["target_terms"], inventory)
+        before = score(
+            original["reference"], original["hypothesis"], original["target_terms"], inventory
+        )
+        new += len(after["false_terms"] - before["false_terms"])
+        retained += len(after["false_terms"] & before["false_terms"])
+        removed += len(before["false_terms"] - after["false_terms"])
+        available += sum(t in inventory for t in set(row["target_terms"]))
+        conditional += sum(
+            t in inventory and contains(row["hypothesis"], t) for t in set(row["target_terms"])
+        )
+        identities_match &= all(
+            row.get(k) == original.get(k)
+            for k in ("reference", "target_terms", "context_sha256", "audio_sha256")
+        )
+    return {
+        "n": len(final),
+        "unique_ids": len({r["id"] for r in final}),
+        "full_id_set_matches_base": {r["id"] for r in final} == set(originals),
+        "paired_identities_match": identities_match,
+        "new_fa": new,
+        "retained_fa": retained,
+        "removed_fa": removed,
+        "available_targets": available,
+        "conditional_hits": conditional,
+    }
+
+
+def audit_pairs(reader: Reader, root: Path) -> dict:
+    result = {"heldout": []}
+    quality = root / "baselines-real/paired-heldout171-whisper-quality"
+    for dataset in ("synth-coding", "synth-coding-production"):
+        base = reader.rows(quality / f"{dataset}--plain.jsonl")
+        for directory, methods in (
+            (quality, ("aliases", "fusion")),
+            (root / "baselines-real/paired-heldout171-whisper-hints", ("hints",)),
+            (root / "baselines-real/paired-heldout171-whisper-cumulative", ("aliases", "fusion")),
+        ):
+            for method in methods:
+                rows = reader.rows(directory / f"{dataset}--{method}.jsonl")
+                result["heldout"].append(
+                    {
+                        "dataset": dataset,
+                        "method": method,
+                        "run": directory.name,
+                        **compare_rows(base, rows),
+                    }
+                )
+    original_run = root / "baselines-real/paired-dev-whisper-gpu-asr"
+    completion = root / "baselines-real/production-dev-whisper-hints-completion"
+    base = reader.rows(original_run / "synth-coding-production--plain.jsonl")
+    first = reader.rows(original_run / "synth-coding-production--hints.jsonl")
+    second = reader.rows(completion / "synth-coding-production--hints.jsonl")
+    combined = first + second
+    metadata = [reader.json(p / "report.json")["metadata"] for p in (original_run, completion)]
+    asr_sources = [
+        {k: v for k, v in m["component_source_sha256"].items() if "asr" in k} for m in metadata
+    ]
+    scored = [
+        score(r["reference"], r["hypothesis"], r["target_terms"], r["context_terms"])
+        for r in combined
+    ]
+    result["production_dev_hints"] = {
+        **compare_rows(base, combined),
+        **sum_scores(scored),
+        "batch_rows": [len(first), len(second)],
+        "full_config_matches": metadata[0]["config"] == metadata[1]["config"],
+        "asr_config_matches": all(
+            metadata[0]["config"].get(k) == metadata[1]["config"].get(k)
+            for k in (
+                "engine",
+                "device",
+                "model",
+                "seed",
+                "compute_type",
+                "beam_size",
+                "cpu_threads",
+                "asr_options",
+            )
+        ),
+        "inactive_config_differences": [
+            k
+            for k in metadata[0]["config"]
+            if metadata[0]["config"][k] != metadata[1]["config"].get(k)
+        ],
+        "asr_source_matches": asr_sources[0] == asr_sources[1],
+        "packages_match": metadata[0]["packages"] == metadata[1]["packages"],
+        "fresh_ms": samples(r.get("fresh_end_to_end_ms") for r in combined),
+    }
+    return result
+
+
 def audit_decoders(reader: Reader, root: Path) -> list[dict]:
     names = [
         "pilot-phone-dev-final.json",
@@ -490,13 +589,24 @@ def audit_human(reader: Reader, root: Path) -> dict:
     grouped = defaultdict(list)
     mismatch = Counter()
     cache_hash_matches = 0
+    payload_matches = key_matches = text_matches = 0
     for row in scored:
         selection = planned[row["dataset"], row["id"]]
         inventory = [t["text"] for t in selection["context"]["terms"]]
         cache_path = Path(row["cache_path"])
-        reader.read(cache_path)
+        cache = reader.json(cache_path)
         cache_hash_matches += (
             reader.fingerprints[str(cache_path)]["sha256"] == row["cache_file_sha256"]
+        )
+        canonical = lambda value: hashlib.sha256(
+            json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False).encode()
+        ).hexdigest()
+        payload_matches += (
+            canonical(cache["result"]) == cache["payload_sha256"] == row["payload_sha256"]
+        )
+        key_matches += canonical(cache["key_inputs"]) == row["cache_key"]
+        text_matches += (
+            cache["result"]["text"] == row["source_text"] == row["variants"]["plain"]["text"]
         )
         for method, variant in row["variants"].items():
             strict = score(row["reference"], variant["text"], row["target_terms"], inventory)
@@ -532,6 +642,9 @@ def audit_human(reader: Reader, root: Path) -> dict:
         "metric_mismatches": dict(mismatch),
         "cache_hash_matches": cache_hash_matches,
         "cache_rows": len(scored),
+        "payload_hash_matches": payload_matches,
+        "key_hash_matches": key_matches,
+        "cached_plain_text_matches": text_matches,
         "report_hash_matches_marker": reader.fingerprints[str(directory / "report.json")]["sha256"]
         == marker["report_sha256"],
         "plan_hash_matches_report": reader.fingerprints[str(directory / "plan.json")]["sha256"]
@@ -775,6 +888,7 @@ def main() -> None:
     result["resolvers"] = audit_resolvers(reader, args.root)
     result["decoders"] = audit_decoders(reader, args.root)
     result["fusion"] = audit_fusion(reader, args.root)
+    result["paired"] = audit_pairs(reader, args.root)
     result["ledger"] = audit_ledger(reader, args.root)
     result["inventory"] = audit_inventory(reader, evidence, result["baseline"])
     result["fingerprints"] = reader.fingerprints
