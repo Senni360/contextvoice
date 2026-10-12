@@ -123,7 +123,9 @@ def search(
         parent, depth, previous, previous_starts = stack.pop()
         for symbol, node in parent.children.items():
             d = depth + 1
-            subs = costs.setdefault(symbol, [substitution_cost(symbol, q) for q in qq])
+            subs = costs.get(symbol)
+            if subs is None:
+                subs = costs[symbol] = [substitution_cost(symbol, q) for q in qq]
             current = [float(d)]
             current_starts = [0]
             for j in range(1, n + 1):

@@ -58,9 +58,8 @@ def g2p(text: str, language: str = "en-us") -> str:
     if not text.strip():
         return ""
     with _LOCK:
-        from phonemizer.separator import Separator
-
         backend = _backend(language)
+        from phonemizer.separator import Separator
         result = backend.phonemize([spoken_text(text)],
                                    separator=Separator(phone=" ", word=" | ", syllable=""),
                                    strip=True, njobs=1)[0]

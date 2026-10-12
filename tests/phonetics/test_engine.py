@@ -1,0 +1,114 @@
+from contextlib import contextmanager
+from types import SimpleNamespace
+import sys
+
+import numpy as np
+import pytest
+
+from contextvoice.phonetics import PhonemeEngine
+from contextvoice.phonetics.engine import decode_ctc
+
+
+def _logits(ids):
+    logits = np.full((len(ids), 5), -10, dtype=np.float32)
+    logits[np.arange(len(ids)), ids] = 10
+    return logits
+
+
+def test_ctc_collapse_blanks_special_tokens_and_timings():
+    seq = decode_ctc(_logits([0, 1, 1, 0, 1, 2, 2, 4]),
+                     {0: "<pad>", 1: "p", 2: "aɪ", 4: "<unk>"},
+                     blank_id=0, frame_stride=.02, duration=.15, special_ids={4})
+    assert [p.symbol for p in seq.phones] == ["p", "p", "aɪ"]
+    assert [(p.start, p.end) for p in seq.phones] == [(.02, .06), (.08, .1), (.1, .14)]
+    assert all(p.prob > .99 for p in seq.phones)
+
+
+def test_ctc_clips_last_frame_and_accepts_empty_logits():
+    seq = decode_ctc(_logits([1, 1]), {1: "p"}, blank_id=0,
+                     frame_stride=.02, duration=.03)
+    assert seq.phones[0].end == .03
+    assert decode_ctc(np.empty((0, 5)), {}, blank_id=0,
+                      frame_stride=.02, duration=0).phones == []
+    assert decode_ctc(_logits([0, 0]), {}, blank_id=0,
+                      frame_stride=.02, duration=.04).phones == []
+
+
+@pytest.mark.parametrize("audio", [np.ones((2, 500), dtype=np.float32),
+                                   np.ones(500, dtype=np.int16),
+                                   np.array([np.nan], dtype=np.float32)])
+def test_engine_rejects_audio_outside_shared_contract(audio):
+    with pytest.raises(ValueError):
+        PhonemeEngine().recognize(audio)
+
+
+def test_construct_and_empty_input_never_load_model():
+    engine = PhonemeEngine()
+    assert engine._model is None
+    assert engine.recognize(np.zeros(399, dtype=np.float32)).phones == []
+    assert engine._model is None
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_cuda_transfer_and_inference_are_locked_and_release_weights(monkeypatch, fail):
+    import contextvoice
+
+    state = {"locked": False, "devices": [], "emptied": False}
+    @contextmanager
+    def lock(timeout):
+        state["locked"] = True
+        try:
+            yield
+        finally:
+            state["locked"] = False
+    class Tensor:
+        def __init__(self, data):
+            self.data = data
+        def to(self, device):
+            assert state["locked"]
+            return self
+        def __getitem__(self, index):
+            return Tensor(self.data[index])
+        def float(self):
+            return self
+        def cpu(self):
+            return self
+        def numpy(self):
+            return self.data
+    class Model:
+        config = SimpleNamespace(conv_stride=[5, 2, 2, 2, 2, 2, 2], pad_token_id=0)
+        def to(self, device):
+            assert state["locked"]
+            state["devices"].append(device)
+            return self
+        def __call__(self, **kwargs):
+            assert state["locked"]
+            if fail:
+                raise RuntimeError("simulated model failure")
+            return SimpleNamespace(logits=Tensor(_logits([1, 1])[None]))
+    @contextmanager
+    def inference_mode():
+        yield
+    def empty_cache():
+        assert state["locked"]
+        state["emptied"] = True
+    torch = SimpleNamespace(device=lambda d: SimpleNamespace(type=d),
+                            inference_mode=inference_mode,
+                            cuda=SimpleNamespace(empty_cache=empty_cache))
+    util = SimpleNamespace(gpu_lock=lock)
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "contextvoice.util", util)
+    monkeypatch.setattr(contextvoice, "util", util, raising=False)
+    engine = PhonemeEngine(device="cuda", chunk_seconds=.1)
+    engine._model = Model()
+    engine._extractor = lambda *args, **kwargs: {"input_values": Tensor(np.zeros(1))}
+    engine._tokenizer = SimpleNamespace(get_vocab=lambda: {"<pad>": 0, "p": 1},
+                                        all_special_ids=[0])
+    audio = np.zeros(3200, dtype=np.float32)
+    if fail:
+        with pytest.raises(RuntimeError, match="simulated"):
+            engine.recognize(audio)
+    else:
+        result = engine.recognize(audio)
+        assert [p.start for p in result.phones] == [0, .1]
+    assert state == {"locked": False, "devices": ["cuda", "cpu"], "emptied": True}
