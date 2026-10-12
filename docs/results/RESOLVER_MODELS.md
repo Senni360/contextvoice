@@ -244,3 +244,12 @@ $env:TMP=$env:TEMP
 
 New dependencies: none. Shared-file changes requested: none. No JavaScript
 changes; JavaScript verification does not apply.
+
+Final verification after rebasing onto current `main`: **83 offline tests
+passed** (25 worker tests plus 58 inherited resolver tests), Ruff passed, and
+the 500-row/488-request offline audit passed again. Frozen data, prompt,
+client, scorer, and resolver checks still pass after rebase. Owned cache tests
+cover changed requests/results, cross-model cache reuse, failed schema
+denominators, unavailable endpoints, actual shared $3/$20 guards, retained
+timeout reservations, corrupt ledgers, preregistration, ledger model/usage
+provenance, and complete-phrase limits of term-presence scoring.
