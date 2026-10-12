@@ -56,8 +56,10 @@ original. The original manifest, context files, recipes, and freezes are never e
 The builder requires both original manifest and frozen fingerprint hashes to match
 the snapshot before materializing any view. `bindings.jsonl` associates each ID with unchanged audio/reference/spoken hashes and
 both original/production context hashes. `fingerprints.json` covers every view file
-except itself. `hint-transport.json` inspects actual Whisper `context_hints()` without
-loading a model, including character limits and fully transported terms.
+except itself. The original `hint-transport.json` inspects the character prefilter
+in `context_hints()` without loading a model. Its historical "fully transported"
+fields mean character-prefilter membership only; they do not verify the engine's
+joint BPE token budget or faster-whisper decoder prompt.
 
 Targets absent from production context are expected coverage outcomes. Retain these
 rows and their original scoring targets. With the canonical evaluator use:

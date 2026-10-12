@@ -35,9 +35,11 @@ Production full context covers 273/543 distinct target strings and all targets f
 315/600 rows. The other 285 rows have 427 missing target occurrences, preserved in
 `missing_targets`. Production top16/top64 cover 21/97 distinct strings and completely
 cover 11/85 rows. Standin top16/top64 cover 104/381 distinct strings and completely
-cover 80/425 rows. Actual Whisper hotwords are untruncated for both collectors at
-16 and 64: production top64 strings span 500–964 characters, below the 1,500 cap.
-Thus these top-k counts match transported hint membership.
+cover 80/425 rows. The original character-only inspection found no prefilter
+omissions at 16 or 64 (production top64 strings span 500–964 characters, below
+the 1,500 cap). This does **not** establish actual Whisper transport: the engine
+also bounds initial prompt and hotwords jointly to 192 BPE tokens. The top-k
+counts above describe requested membership, pending the tokenizer audit below.
 
 For example, the first zod request targets `InferOutput`, `InferInput`, `index.ts`,
 and `z4Schema`; production retains only `index.ts`. Other missing examples include
