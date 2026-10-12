@@ -211,12 +211,17 @@ class WhisperEngine(LazyEngine):
                 text_parts.append(segment.text.strip())
                 for word in segment.words or []:
                     if word.word.strip():
+                        probability = float(word.probability)
+                        if not np.isfinite(probability) or not 0 <= probability <= 1:
+                            raise ValueError(
+                                "Whisper word probability must be finite and between 0 and 1"
+                            )
                         words.append(
                             WordHyp(
                                 text=word.word.strip(),
                                 start=float(word.start),
                                 end=float(word.end),
-                                prob=float(word.probability),
+                                prob=probability,
                             )
                         )
         finally:
