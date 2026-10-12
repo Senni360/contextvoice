@@ -1,0 +1,72 @@
+# App performance release protocol
+
+Owner: performance-release. Outputs: `D:/runs/performance-release/`. Spend cap: $0.
+No microphone, clipboard, paid/local LLM, or model downloads are used. GPU work
+requires `D:/runs/performance-release/gpu-authorized.json`, then holds the shared
+`util.gpu_lock` for a bounded batch and releases all models on the owning thread.
+
+## Frozen DEV selection
+
+Use the production-context coding manifest. Select twelve complete 4.5–5.5 second
+DEV WAVs using sorted-speaker round robin; within each voice use distance from
+five seconds then ID. References, target counts and previous ASR quality never
+affect selection. Store manifest/audio SHA256 and refuse overwriting the freeze.
+These are synthetic Kokoro voices, not human recordings or held-out evidence.
+Do not crop speech or relabel public test corpora as DEV. All configurations use
+the same freeze. Freeze winning settings separately before any held-out test.
+
+## Measurement contract
+
+Measure real Pipeline, app CLI and loopback HTTP routes. Distinguish process
+startup, HTTP health (route readiness only), first model inference, and subsequent
+requests. Do not call `/health` model readiness. End-to-end wall includes WAV
+decode, context, inference, fusion and output serialization; per-stage Pipeline
+timings omit transport and file decoding. Report p50/p95, request count, unique
+clips, voices and fraction under 1500ms for complete five-second clips. Small-N
+p95 is descriptive; never infer a population tail guarantee from a smoke run.
+
+Context modes: **fresh** explicitly forces collection each request; **cached**
+precollects the same repo immediately before each request and records that cost
+separately, requiring a reported cache hit; **provided** precollects a real bundle
+and injects it into Pipeline, reporting precollection separately. Provided is
+not available through the HTTP/CLI public contract. OS file caches remain warm;
+fresh means fresh collector work, not a cold disk. Cache hits cannot be reported
+as fresh. Corpus contexts/reference snippets never enter production collection.
+
+Report strict boundary-aware TermAcc, inserted context terms per utterance and
+micro WER from `contextvoice.eval.metrics` alongside latency, using exactly the
+same outputs. A fast run with failed identifier recovery is not joint success.
+No quality acceptance threshold was assigned: report numbers without inventing
+one. Tiny CPU is a harness smoke, not a candidate for the release claim.
+
+Compare app-default GPU release-after-clip behavior separately from an explicit
+retained ASR session on the same model worker thread. Never enter a session on
+the caller thread then submit inference to another thread. A retained-session
+result does not establish default serving latency. Optional DEV candidates:
+Whisper beam 1/5 × float16/int8_float16, fixed 16 hints; Parakeet no hints (backend
+ignores context). No phoneme replay cache is called fresh acoustic computation.
+
+Memory: sample current-process RSS and device-wide `nvidia-smi` memory during GPU
+runs; label device-wide usage, baseline and post-release explicitly. Torch peak
+allocator counters alone miss CTranslate2/ORT. Record Windows process peak RSS
+separately (includes import/startup). Sampling can miss short allocation spikes.
+Cancellation must drain active inference before shutdown, reject subsequent work,
+and release owned engines/context on the model thread. Test those properties
+offline with a blocking engine; report native cancellation as pending until run.
+
+## Commands
+
+From the assigned worktree in PowerShell:
+
+```powershell
+$env:PYTHONPATH = "$PWD/src;$PWD/scripts"
+$env:PYTHONDONTWRITEBYTECODE = '1'
+$env:TEMP = 'D:/runs/performance-release/tmp'
+$env:TMP = $env:TEMP
+$python = 'D:/contextvoice-data/venv/Scripts/python.exe'
+& $python scripts/performance_protocol.py
+& $python -m pytest tests/performance -q -p no:cacheprovider --basetemp D:/runs/performance-release/pytest
+```
+
+Model settings, runner commands and actual results are recorded with each report.
+No large models/outputs or dependency changes belong in this checkout.
