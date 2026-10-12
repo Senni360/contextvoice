@@ -15,3 +15,17 @@
   conservative reservation against the budget before dispatch, retains unknown
   costs after timeouts, and refuses corrupted accounting. Integer stereo/unsigned
   PCM normalization fixed. Reported spend $0.00. Main CUDA install still active.
+
+- 17:18 CEST: All nine wave-1 components plus fusion and the baseline harness are
+  merged and pushed. Validation: 451 passed, 1 Windows symlink skip, 54 subtests.
+  Shared review findings are fixed. Public corpus: 840 records / 560 unique WAVs,
+  including 400 real recordings (LibriSpeech 240, AMI 160, ContextASR 120,
+  HearInContext 320 paired records). Synthetic corpus: 269/600 at 17:17; pilot 30 ready.
+  First real decoder check: six dev utterances, 5/16 terms and WER 0.3133, unchanged
+  by n-best rescoring. Recognized-phone and GPU trie experiments remain pending.
+  Resolver comparisons are constructed fixtures, not acoustic benchmark results.
+  Active work: ASR runtime/CUDA smoke, phonetics acoustic smoke, real baselines,
+  context hardening, eval/data audits, synthetic generation and negative controls.
+  CUDA package sync still progressing; real Whisper CPU smoke now available.
+  Latest component spend totals sum to ~$0.05; authoritative total: llm.spent_usd().
+  Next: review fixes and held-out phoneme/decoder comparisons. Cutoffs unchanged.
