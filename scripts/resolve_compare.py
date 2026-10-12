@@ -8,6 +8,7 @@ live on D: by default. This script never prints API keys or exception messages.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from dataclasses import dataclass
@@ -105,7 +106,9 @@ def run(args: argparse.Namespace) -> dict:
         prices = {m["id"]: m["pricing"] for m in response.json()["data"]}
     report = {"kind": "constructed-rich-fixture-smoke", "rows": [],
               "cap_usd": args.cap, "shared_spent_before": llm.spent_usd(),
-              "resolver_spent_before": _spent(), "prices": {m: prices.get(m) for m in args.models}}
+              "resolver_spent_before": _spent(), "prices": {m: prices.get(m) for m in args.models},
+              "prompt_sha256": hashlib.sha256(build_messages(fixture[0].rich, fixture[0].ctx)[0]
+                                              ["content"].encode("utf-8")).hexdigest()}
     original_chat = llm.chat
 
     for model in args.models:
@@ -166,6 +169,8 @@ def run(args: argparse.Namespace) -> dict:
                 result = measured_chat(messages, model, tag="resolver", temperature=0,
                                        max_tokens=limits.output_tokens, json_mode=True,
                                        timeout=limits.timeout, budget_usd=args.cap)
+            row.update(raw_response=result.text,
+                       provider_latency_ms=round(result.latency_ms, 1), cost_usd=result.cost_usd)
             parsed = json.loads(result.text)
             output = parsed.get("text") if isinstance(parsed, dict) else None
             row.update(output=output, raw_response=result.text,

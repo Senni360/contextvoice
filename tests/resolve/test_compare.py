@@ -81,3 +81,16 @@ def test_cap_stops_paid_calls_before_request(tmp_path, monkeypatch):
     report = compare.run(SimpleNamespace(models=["test/cheap"], output=tmp_path / "result.json",
                                         cap=.0001, timeout=1, gpu_timeout=1))
     assert all(row["error"] == "BudgetExceeded" for row in report["rows"])
+
+
+def test_raw_empty_probe_preserves_evidence_for_invalid_json(tmp_path, monkeypatch):
+    _setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(compare.llm, "chat", lambda *a, **kw: SimpleNamespace(
+        text="not JSON", cost_usd=.0001, latency_ms=42, usage={}))
+    report = compare.run(SimpleNamespace(models=["test/cheap"], output=tmp_path / "result.json",
+                                        cap=2, timeout=1, gpu_timeout=1))
+    probe = report["rows"][-1]
+    assert probe["error"] == "JSONDecodeError"
+    assert probe["raw_response"] == "not JSON"
+    assert probe["cost_usd"] == .0001
+    assert probe["provider_latency_ms"] == 42
