@@ -330,6 +330,8 @@ class RunConfig:
             type(self.cpu_threads) is not int or not 1 <= self.cpu_threads <= 64
         ):
             raise ValueError("cpu_threads must be an integer in [1,64]")
+        if self.cpu_threads is not None and self.device != "cpu":
+            raise ValueError("cpu_threads is restricted to explicit CPU runs")
         if not math.isfinite(self.trie_strength) or not 0 <= self.trie_strength <= 10:
             raise ValueError("trie_strength must be in [0,10]")
         # These options are bounded JSON settings, never arbitrary injected backends.
@@ -495,6 +497,17 @@ class RealStages:
                         options["backend_factory"] = partial(
                             WhisperModel, cpu_threads=c.cpu_threads, num_workers=1
                         )
+                elif c.cpu_threads is not None:
+                    import onnx_asr
+                    import onnxruntime as ort
+
+                    session_options = ort.SessionOptions()
+                    session_options.intra_op_num_threads = c.cpu_threads
+                    session_options.inter_op_num_threads = 1
+                    session_options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+                    options["backend_factory"] = partial(
+                        onnx_asr.load_model, sess_options=session_options
+                    )
                 engine_type = WhisperEngine if c.engine == "whisper" else ParakeetEngine
                 engine = engine_type(model=c.model, device=c.device, **options)
             elif key == "phones":

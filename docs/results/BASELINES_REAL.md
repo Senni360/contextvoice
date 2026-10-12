@@ -1,6 +1,6 @@
 # Real ContextVoice baseline measurements
 
-Updated UTC: 2026-10-12T15:35:31.503413+00:00
+Updated UTC: 2026-10-12T15:43:22.433804+00:00
 
 Paid calls: **0**; worker spend: **$0**. LLM decoding and resolver remain blocked.
 
@@ -9,7 +9,8 @@ Paid calls: **0**; worker spend: **$0**. LLM decoding and resolver remain blocke
 | pilot-cpu-dev/interrupted | synth-coding-pilot/dev | hints | 6 | 5 | 44.44% | 100.00% | 20.00% | 0.000 | 53.85% | 28407.461 | 1 | 4.484 |
 | pilot-cpu-dev/interrupted | synth-coding-pilot/dev | plain | 21 | 0 | 24.19% | 23.08% | 23.08% | 0.143 | 17.80% | 25417.241 | 21 | 4.578 |
 | pilot-cpu-dev-aliases/complete | synth-coding-pilot/dev | aliases | 21 | 0 | 12.10% | 69.23% | 69.23% | 0.286 | 28.80% | — | 0 | — |
-| pilot-cpu-hints16-dev/running | synth-coding-pilot/dev | hints | 5 | 0 | 25.42% | 14.29% | 14.29% | 0.000 | 7.46% | 28059.327 | 5 | 5.386 |
+| pilot-cpu-hints16-dev/complete | synth-coding-pilot/dev | hints | 21 | 0 | 14.92% | 53.85% | 53.85% | 0.048 | 26.21% | 21666.575 | 21 | 3.903 |
+| pilot-cpu-hints16-smoke-test/running | synth-coding-pilot/test | hints | 6 | 0 | 25.40% | 0.00% | 0.00% | 0.000 | 23.61% | 26772.136 | 6 | 5.586 |
 | pilot-cpu-smoke-test/complete | synth-coding-pilot/test | aliases | 9 | 0 | 27.08% | 50.00% | 50.00% | 0.444 | 34.21% | — | 0 | — |
 | pilot-cpu-smoke-test/complete | synth-coding-pilot/test | plain | 9 | 0 | 37.50% | 0.00% | 0.00% | 0.000 | 21.05% | 23679.187 | 9 | 4.764 |
 
