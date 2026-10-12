@@ -227,8 +227,17 @@ def main():
         )
         result[key] = counts
     result["aggregate_rtf"] = result["acoustic_seconds"] / result["audio_seconds"]
+    if args.device == "cuda":
+        result["cuda_memory"] = {
+            "peak_allocated_bytes": torch.cuda.max_memory_allocated(),
+            "peak_reserved_bytes": torch.cuda.max_memory_reserved(),
+            "allocated_after_close_bytes": torch.cuda.memory_allocated(),
+            "reserved_after_close_bytes": torch.cuda.memory_reserved(),
+        }
     write_json(run / "summary.json", result)
     if args.device == "cuda":
+        if result["cuda_memory"]["allocated_after_close_bytes"]:
+            raise RuntimeError("CUDA tensors remain allocated; refusing baseline handoff")
         # Engine.close and every recognize CUDA cleanup have finished before handoff.
         write_json(
             args.output / "gpu-complete.json",
@@ -242,6 +251,7 @@ def main():
                 "summary": str(run / "summary.json"),
                 "phone_outputs": str(run / "phones"),
                 "cuda_memory_released": True,
+                "cuda_memory": result["cuda_memory"],
             },
         )
     print(json.dumps(result, indent=2))

@@ -24,10 +24,11 @@ on D:, deduplicates written terms, shuffles with seed 42 and keeps 5,000.
 terms; no utterance references are consulted.
 
 Versions: phonemizer **3.4.0**, espeakng-loader **0.2.4**, NumPy **2.2.6**.
-Actual wheel-bundled Windows eSpeak DLL initialization: **413.44 ms**.
-Subsequent 4,999 uncached G2P calls bypass the Python cache: median **0.1119 ms**,
-p95 **0.2374 ms**, total **652.45 ms**. Cached pass over all 5,000 terms:
-median **0.0004 ms**, p95 **0.0010 ms**, total **2.56 ms**. Distinct written
+Actual wheel-bundled Windows eSpeak DLL initialization: **655.38 ms** in the
+final run (**413.44 ms** in the initial run).
+Subsequent 4,999 uncached G2P calls bypass the Python cache: median **0.1094 ms**,
+p95 **0.2260 ms**, total **633.79 ms**. Cached pass over all 5,000 terms:
+median **0.0002 ms**, p95 **0.0004 ms**, total **1.34 ms**. Distinct written
 terms can share spoken forms; bypassing the cache keeps uncached timing honest.
 
 Search builds a lexicon from the primary precomputed IPA. Twenty fixed queries
@@ -38,9 +39,18 @@ queries, **not acoustic recognition accuracy**.
 
 | Terms | Build ms | Whole median / p95 ms | Substring median / p95 ms | Whole top-1 / top-5 | Substring top-1 / top-5 |
 |---:|---:|---:|---:|---:|---:|
-| 100 | 5.40 | 5.66 / 11.40 | 14.88 / 22.49 | 20/20 / 20/20 | 20/20 / 20/20 |
-| 1,000 | 50.32 | 36.20 / 71.49 | 124.79 / 169.33 | 20/20 / 20/20 | 14/20 / 20/20 |
-| 5,000 | 311.05 | 136.58 / 372.72 | 488.32 / 702.51 | 19/20 / 20/20 | 0/20 / 6/20 |
+| 100 | 3.24 | 2.95 / 7.78 | 9.53 / 11.61 | 20/20 / 20/20 | 20/20 / 20/20 |
+| 1,000 | 45.96 | 20.18 / 49.19 | 71.38 / 105.23 | 20/20 / 20/20 | 14/20 / 20/20 |
+| 5,000 | 286.05 | 97.26 / 215.20 | 286.74 / 352.46 | 19/20 / 20/20 | 0/20 / 6/20 |
+
+An owned runtime optimization removes three transient tuples per substring DP
+cell and omits unnecessary whole-span path tracking while preserving tie
+ordering. Before/after at 1,000 terms: whole median **36.20 -> 20.18 ms** and
+substring **124.79 -> 71.38 ms**. At 5,000 terms: **136.58 -> 97.26 ms** and
+**488.32 -> 286.74 ms** respectively. Top-1/top-5 counts are unchanged at every
+scale. Independent exhaustive nonempty-span comparisons validate distances
+and returned spans. Baseline JSON is retained as `lexicon-measurements-before.json`;
+the final figures above are in `lexicon-measurements.json`.
 
 At large lexicon sizes, short exact substrings/homophones crowd out the intended
 term in global top-k. Relevance breaks acoustic-distance ties; the current
@@ -100,7 +110,8 @@ $phoneticsPython = 'D:\contextvoice-data\venv\Scripts\python.exe'
 & $phoneticsPython scripts/phonetics_pilot.py --device cuda --limit 10
 ```
 
-Offline tests: **38 passed, 1.16 s**; Ruff check/format passed. Added meaningful
-PER S/D/I, length normalization, timing-sanity and local-only loader/G2P tests. Runtime CTC fixes
+Offline tests: **39 passed, 4.01 s**; Ruff check/format passed. Added meaningful
+PER S/D/I, length normalization, timing-sanity, local-only loader/G2P and
+exhaustive substring alignment tests. Runtime CTC fixes
 discard word delimiters/whitespace and reject nonfinite stride/duration. No
 changes to shared contracts, configuration, dependencies or main.

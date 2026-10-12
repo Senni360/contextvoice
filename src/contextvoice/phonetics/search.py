@@ -130,16 +130,27 @@ def search(
             if subs is None:
                 subs = costs[symbol] = [substitution_cost(symbol, q) for q in qq]
             current = [float(d)]
-            current_starts = [0]
-            for j in range(1, n + 1):
-                # Prefer latest start for tied local alignments (avoids leading gaps).
-                cost, neg_start = min(
-                    (previous[j - 1] + subs[j - 1], -previous_starts[j - 1]),
-                    (previous[j] + 1, -previous_starts[j]),
-                    (current[j - 1] + 1, -current_starts[j - 1]),
-                )
-                current.append(cost)
-                current_starts.append(-neg_start)
+            if substring:
+                current_starts = [0]
+                for j in range(1, n + 1):
+                    # Same (cost, latest start) ordering without three tuples per cell.
+                    cost = previous[j - 1] + subs[j - 1]
+                    start = previous_starts[j - 1]
+                    deletion, deletion_start = previous[j] + 1, previous_starts[j]
+                    if deletion < cost or (deletion == cost and deletion_start > start):
+                        cost, start = deletion, deletion_start
+                    insertion, insertion_start = current[j - 1] + 1, current_starts[j - 1]
+                    if insertion < cost or (insertion == cost and insertion_start > start):
+                        cost, start = insertion, insertion_start
+                    current.append(cost)
+                    current_starts.append(start)
+            else:
+                # Whole-span alignments always start at zero; no path tracking needed.
+                current_starts = starts
+                for j in range(1, n + 1):
+                    current.append(
+                        min(previous[j - 1] + subs[j - 1], previous[j] + 1, current[-1] + 1)
+                    )
             if node.entries:
                 endpoints = range(1, n + 1) if substring else [n]
                 endpoint = min(endpoints, key=lambda j: (current[j], j))
