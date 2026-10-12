@@ -441,6 +441,24 @@ def test_stage_options_cannot_inject_models_or_labels():
         h.RunConfig(decoder_options={"model": "paid-model"})
 
 
+@pytest.mark.parametrize("threads", [0, -1, True, 65, 1.5])
+def test_cpu_threads_are_bounded(threads):
+    with pytest.raises(ValueError, match="cpu_threads"):
+        h.RunConfig(cpu_threads=threads)
+
+
+def test_cpu_threads_change_cache_identity():
+    a = h.RealStages(h.RunConfig(cpu_threads=2)).identity("asr")
+    b = h.RealStages(h.RunConfig(cpu_threads=3)).identity("asr")
+    assert h.digest(a) != h.digest(b)
+
+
+def test_base_hypothesis_survives_aliases(dataset, tmp_path):
+    rows = run(dataset, tmp_path, "aliases", FakeStages())
+    assert rows[0]["base_transcript"]["text"] == "use state"
+    assert rows[0]["hypothesis"] == "useState"
+
+
 @pytest.mark.parametrize("variant", ["decoder_nbest", "decoder_spans", "resolver"])
 def test_future_llm_adapter_composition_with_fakes_only(dataset, tmp_path, monkeypatch, variant):
     # This removes only the policy guard inside this test; production has no enable switch.

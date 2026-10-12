@@ -1,7 +1,8 @@
 # Reproducible baseline harness
 
 Owned entry point: `scripts/baselines_run.py`; implementation: `scripts/baselines_harness.py`.
-No model/GPU/LLM experiments have been run by this worker. Spend cap is **$0**.
+Real CPU experiments began on 2026-10-12; durable progress and per-row artifacts
+are in `D:/contextvoice-data/runs/baselines-real/`. Spend cap is **$0**.
 Plan/validation and injected fake tests work before component merges; real `run` needs
 the merged `contextvoice.eval`, ASR, and any selected downstream components in this checkout.
 Never add a component worktree to `PYTHONPATH`. Rebase the committed branch onto main first.
@@ -150,7 +151,7 @@ Use their actual manifest counts when ready; progress may describe an unfinished
 No new dependencies or shared-file changes requested. The fallback environment is
 sufficient for fake tests and validation. Production audio loading/scoring needs merged
 eval and its soundfile dependency; model stages need the shared environment to finish
-installation. Real measurements must wait for the lead's ASR smoke and schedule.
+installation. CPU measurements now use the lead-authorized fallback with two threads.
 
 Readiness validation at 2026-10-12 17:03 Europe/Amsterdam passed for all six manifest
 snapshots: LibriSpeech 240, ContextASR 120, HearInContext 320, AMI 21, synthetic pilot 30,
@@ -164,3 +165,41 @@ failure coverage, failed-target denominator, written/spoken WER and cache latenc
 Future NBest/span/resolver composition is exercised only with fake injected stages; the
 production LLM policy block remains in place. No transcription quality or GPU performance
 numbers have been measured.
+
+## Real measurement campaign
+
+`scripts/baselines_freeze.py --source <dataset-dir> --output <new-D-directory>`
+copies a manifest read once, referenced contexts and provenance sidecars;
+it hardlinks immutable published WAVs and records SHA256 for every asset plus
+the manifest and UTC freeze time. Growing source manifests are never rewritten.
+Repeat `--source` for multiple datasets. Frozen directories retain dataset names.
+Wave 1 froze pilot 30 (21 dev / 9 test), growing full synth 249 (all dev),
+LibriSpeech 240, AMI 160, ContextASR 120 and HearInContext 320 at 17:16–17:17 CEST.
+The full synth snapshot is incomplete and is not a full held-out evaluation.
+
+Pilot CPU commands use `--split dev` and `--split test` separately, seed 42,
+large-v3-turbo, int8, beam 5, local-files-only, `--cpu-threads 2` and OMP/MKL/
+OpenBLAS thread limits, plain/hints/aliases. Fresh cache misses include actual
+ASR inference and cache-write overhead in E2E; aliases reusing plain ASR are
+quality measurements without fresh E2E coverage. Use `--cache-mode off` on
+separate subsets for independent complete pipeline latency. Keep settings
+fixed on held-out test; no tuning on public test.
+
+GPU runs require both `runs/asr-gpu/gpu-complete.json` and
+`runs/phonetics-real/gpu-complete.json`; the CLI checks before inference.
+No torch fallback or environment sync is performed.
+`--warm-batch-size 1..16` enters bounded `engine.session()` batches. The engine
+owns `util.gpu_lock`; phone inference keeps its own reentrant guard. Startup
+and lock wait plus total batch wall including cleanup are recorded in
+`session_batches`. Row E2E explicitly excludes session startup/cleanup and
+metadata labels this `warm_session`; it must not be represented as cold
+application latency. Zero (default) uses ordinary calls including engine cold
+load/cleanup where applicable. Cache replay still has zero fresh E2E coverage.
+
+Every successful acoustic stage also writes complete `base_transcript` into
+its row log (selected hypothesis, word timings/confidences and real n-best if
+provided) before downstream transformations. Decoder round 2 can use this
+without reconstructing a downstream hypothesis or accessing scoring truth.
+`scripts/baselines_progress.py` refreshes `runs/baselines-real/progress.md`
+from flushed partial logs, including actual counts, quality, latency coverage
+and $0 cost. These rows are measurements of supplied audio, not offline fakes.

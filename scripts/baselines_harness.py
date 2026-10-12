@@ -17,6 +17,7 @@ import time
 import uuid
 from collections import Counter
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from functools import partial
@@ -307,6 +308,7 @@ class RunConfig:
     seed: int = 0
     compute_type: str | None = None
     beam_size: int = 5
+    cpu_threads: int | None = None
     downstream_hints: bool = False
     asr_options: dict = field(default_factory=dict)
     phone_options: dict = field(default_factory=dict)
@@ -319,6 +321,10 @@ class RunConfig:
             raise ValueError("engine must be whisper/parakeet; device must be cpu/cuda")
         if type(self.seed) is not int or type(self.beam_size) is not int or self.beam_size < 1:
             raise ValueError("seed must be integer and beam_size positive")
+        if self.cpu_threads is not None and (
+            type(self.cpu_threads) is not int or not 1 <= self.cpu_threads <= 64
+        ):
+            raise ValueError("cpu_threads must be an integer in [1,64]")
         if not math.isfinite(self.trie_strength) or not 0 <= self.trie_strength <= 10:
             raise ValueError("trie_strength must be in [0,10]")
         # These options are bounded JSON settings, never arbitrary injected backends.
@@ -421,6 +427,7 @@ class RealStages:
                 "device": config.device,
                 "compute_type": config.compute_type,
                 "beam_size": config.beam_size,
+                "cpu_threads": config.cpu_threads,
                 "options": config.asr_options,
                 "seed": config.seed,
                 "implementation": implementation_digest("asr"),
@@ -470,6 +477,13 @@ class RealStages:
                 options = dict(c.asr_options)
                 if c.engine == "whisper":
                     options.update(compute_type=c.compute_type, beam_size=c.beam_size)
+                    if c.cpu_threads is not None:
+                        # Harness-owned fixed configuration, never a CLI callback.
+                        from faster_whisper import WhisperModel
+
+                        options["backend_factory"] = partial(
+                            WhisperModel, cpu_threads=c.cpu_threads, num_workers=1
+                        )
                 engine_type = WhisperEngine if c.engine == "whisper" else ParakeetEngine
                 engine = engine_type(model=c.model, device=c.device, **options)
             elif key == "phones":
@@ -533,6 +547,17 @@ class RealStages:
         from contextvoice.resolve import resolve
 
         return resolve(rich, ctx, model="ollama/qwen2.5:3b")
+
+    @contextmanager
+    def warm_session(self, variant):
+        """ASR sessions own the shared GPU lock; phones retain their own guard."""
+        key = ("trie" if variant == "decoder_trie" else
+               "trie_plain" if variant == "decoder_trie_plain" else "asr")
+        engine = self._engine(key)
+        if not hasattr(engine, "session"):
+            raise ValueError(f"{key} has no bounded session API")
+        with engine.session():
+            yield
 
     def close(self):
         for engine in self.engines.values():
@@ -746,6 +771,7 @@ def run_variant(
                 active, stages.identity(active), audio_sha, hint_ctx, produce
             )
             row["stages"][first_stage] = timing
+            row["base_transcript"] = asdict(transcript)
             row["cache_replay"] = timing["cache_hit"]
             result = transcript
             if variant == "aliases":

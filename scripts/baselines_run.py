@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from dataclasses import asdict
 from pathlib import Path
 
@@ -62,6 +63,9 @@ def parser():
     p.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     p.add_argument("--compute-type")
     p.add_argument("--beam-size", type=int, default=5)
+    p.add_argument("--cpu-threads", type=int, help="bounded faster-whisper CPU threads")
+    p.add_argument("--warm-batch-size", type=int, default=0,
+                   help="1..16 rows per engine.session; record startup separately")
     p.add_argument("--variant", choices=VARIANTS, action="append")
     p.add_argument(
         "--downstream-hints",
@@ -83,6 +87,8 @@ def parser():
 
 def execute(args) -> int:
     assert_local_source()
+    if not 0 <= args.warm_batch_size <= 16:
+        raise ValueError("warm-batch-size must be in [0,16]")
     config = RunConfig(
         engine=args.engine,
         device=args.device,
@@ -91,6 +97,7 @@ def execute(args) -> int:
         seed=args.seed,
         compute_type=args.compute_type,
         beam_size=args.beam_size,
+        cpu_threads=args.cpu_threads,
         downstream_hints=args.downstream_hints,
         phone_model=args.phone_model,
         trie_model=args.trie_model,
@@ -169,6 +176,11 @@ def execute(args) -> int:
     enabled = [v for v in variants if availability[v]["enabled"]]
     if not enabled:
         raise ValueError("no enabled variants")
+    if args.device == "cuda":
+        for worker in ("asr-gpu", "phonetics-real"):
+            flag = Path("D:/contextvoice-data/runs") / worker / "gpu-complete.json"
+            if not flag.is_file():
+                raise ValueError(f"GPU blocked until completion flag exists: {flag}")
     scorer, aggregator = metric_backend()  # Missing eval blocks before loading any models.
     output = d_path(
         args.output
@@ -182,6 +194,8 @@ def execute(args) -> int:
     details = metadata(config)
     details["seeds"]["torch"] = config.seed if torch_seeded else "unavailable"
     details.update(cache_root=str(cache_root), cache_mode=args.cache_mode)
+    details["warm_batch_size"] = args.warm_batch_size
+    details["latency_mode"] = "warm_session" if args.warm_batch_size else "ordinary_calls"
     details["component_source_sha256"] = {
         name: implementation_digest(name)
         for name in ("asr", "phonetics", "fusion", "decoder", "resolve", "eval")
@@ -194,6 +208,7 @@ def execute(args) -> int:
         "metadata": details,
         "plan": plan,
         "results": [],
+        "session_batches": [],
     }
     write_json(output / "report.json", report)
     stages = RealStages(config)
@@ -208,15 +223,30 @@ def execute(args) -> int:
                         handle.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
                         handle.flush()
 
-                    rows = run_variant(
-                        dataset["records"],
-                        variant,
-                        config,
-                        stages,
-                        cache,
-                        scorer=scorer,
-                        on_row=append,
-                    )
+                    rows = []
+                    size = args.warm_batch_size or len(dataset["records"])
+                    for offset in range(0, len(dataset["records"]), size):
+                        batch = dataset["records"][offset:offset + size]
+                        def run_batch():
+                            return run_variant(batch, variant, config, stages, cache,
+                                               scorer=scorer, on_row=append)
+                        if args.warm_batch_size:
+                            start = time.perf_counter()
+                            with stages.warm_session(variant):
+                                ready = time.perf_counter()
+                                batch_rows = run_batch()
+                            report["session_batches"].append({
+                                "dataset": dataset["dataset"], "variant": variant,
+                                "ids": [r.id for r in batch],
+                                "startup_and_lock_wait_ms": (ready - start) * 1000,
+                                "wall_including_startup_cleanup_ms":
+                                    (time.perf_counter() - start) * 1000,
+                                "note": "row fresh E2E excludes session startup/cleanup",
+                            })
+                            write_json(output / "report.json", report)
+                        else:
+                            batch_rows = run_batch()
+                        rows.extend(batch_rows)
                 summary = summarize(rows, aggregator)
                 failed |= any(r["status"] == "error" for r in rows)
                 report["results"].append(
