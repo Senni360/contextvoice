@@ -45,7 +45,7 @@ def test_selection_is_candidate_only_and_shared_budget(monkeypatch):
     calls = []
     def chat(messages, model, **kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(text='{"choices":[1],"readings":["project"]}', cost_usd=.001, latency_ms=10, usage={})
+        return SimpleNamespace(text='{"choices":[1]}', cost_usd=.001, latency_ms=10, usage={})
     monkeypatch.setattr(controls.llm, "chat", chat)
     out = controls.resolve_choices(controls.lexical_rich("Ask cloud to review.", context()), context(), "openai/test")
     assert out.text == "Ask Claude to review."
@@ -97,9 +97,18 @@ def test_spoken_form_does_not_swallow_punctuation():
     assert all("use, state" != span.heard for span in e.rich.spans)
 
 
-def test_declared_ordinary_reading_cannot_insert_entity(monkeypatch):
+def test_dev_literal_veto_blocks_project_choice(monkeypatch):
     monkeypatch.setattr(controls.llm, "chat", lambda *a, **kw: SimpleNamespace(
-        text='{"choices":[1],"readings":["ordinary"]}', cost_usd=.001, latency_ms=10, usage={}))
-    e = controls.lexical_rich("The cloud moved.", context())
+        text='{"choices":[1]}', cost_usd=.001, latency_ms=10, usage={}))
+    e = controls.lexical_rich("Edit the clause in the agreement.", context())
     out = controls.resolve_choices(e, context(), "openai/test")
-    assert out.text == "The cloud moved." and out.guarded_choices == 1
+    assert out.text == "Edit the clause in the agreement." and out.guarded_choices == 1
+    assert out.vetoed_terms == ["Clause"]
+
+
+def test_literal_veto_is_configurable(monkeypatch):
+    monkeypatch.setattr(controls.llm, "chat", lambda *a, **kw: SimpleNamespace(
+        text='{"choices":[1]}', cost_usd=.001, latency_ms=10, usage={}))
+    e = controls.lexical_rich("Edit the clause in the agreement.", context(),
+                              config=controls.LexicalConfig(literal_veto_patterns={}))
+    assert controls.resolve_choices(e, context(), "openai/test").text == "Edit the Clause in the agreement."

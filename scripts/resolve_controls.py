@@ -62,6 +62,7 @@ def summary(rows):
             "returned_unexpected_terms": dict(Counter(t for r in group for t in r.get("unexpected_terms", []))),
             "statuses": dict(Counter(r.get("status", "saved_asr") for r in group)),
             "guarded_choices": sum(r.get("guarded_choices", 0) for r in group),
+            "vetoed_terms": dict(Counter(t for r in group for t in r.get("vetoed_terms", []))),
             "paid_calls": len(latency), "cost_usd": sum(r.get("cost_usd", 0) for r in group),
             "recorded_original_client_latency_median_ms": statistics.median(latency) if latency else None,
             "recorded_original_client_latency_range_ms": [min(latency), max(latency)] if latency else None,
@@ -151,7 +152,7 @@ def main():
                 if prior:
                     if prior["request_sha256"] != request_hash:
                         raise ValueError("resume request changed; use new output directory for DEV revision")
-                    row.update({k: prior[k] for k in ("text", "status", "choices", "raw", "cost_usd", "latency_ms", "usage", "unexpected_terms", "readings", "guarded_choices")})
+                    row.update({k: prior[k] for k in ("text", "status", "choices", "raw", "cost_usd", "latency_ms", "usage", "unexpected_terms", "readings", "guarded_choices", "vetoed_terms", "returned_model")})
                     row["reused_saved_call"] = True
                 else:
                     result = resolve_choices(evidence, ctx, config["model"], limits=limits)
