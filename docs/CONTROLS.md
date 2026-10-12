@@ -125,6 +125,47 @@ are represented, with 30 or 32 clips per voice. The first usable handoff was
 20 negative clips (10 pairs), totaling 46.59225 seconds, before full generation.
 These are asset-validation measurements, not ASR accuracy results.
 
+## Measured clean CPU baseline (2026-10-12)
+
+Whisper **tiny.en**, faster-whisper **1.2.1**, CTranslate2 **4.8.2**, CPU int8,
+two threads, and the fixed settings above decoded **500 actual outputs**: all
+125 clean clips under all four context conditions. Scoring uses the fixed
+16-term project+garden inventory in every condition. No parameters were tuned
+after inspecting held-out test results. Model SHA256:
+`1a5afae06a4db91c975c9a9d78be5cc110ee4ea022ad57d55492e4550e936b2a`.
+
+Across all 100 distinct clean negatives and 25 positives:
+
+- Empty context: **0/100** negatives had an insertion, **0.00** false terms per
+  negative clip; positive TermAcc **3/25 (12%)**; overall WER **6.667%**.
+- Unrelated context: **0/100**, **0.00** false terms per negative clip;
+  TermAcc **1/25 (4%)**; WER **8.070%**. Five garden-term false alarms occurred
+  on positive clips, outside the negative false-insertion denominator.
+- Project context: **38/100 (38%)**, **0.38** false terms per negative clip;
+  TermAcc **21/25 (84%)**; WER **8.772%**.
+- Homophone-heavy context: **36/100 (36%)**, **0.36** false terms per negative
+  clip; TermAcc **21/25 (84%)**; WER **8.889%**.
+
+The held-out **test** subset is 69 clean clips: 54 negatives and 15 positives.
+Empty and unrelated context each inserted a term in **0/54** negatives and
+recognized **0/15** canonical positive terms. Project context inserted terms
+in **17/54 (31.481%)** negatives and recognized **15/15 (100%)** positive terms.
+Homophone-heavy context inserted terms in **19/54 (35.185%)** negatives and
+recognized **15/15 (100%)** positives. Project-context negative false alarms
+across both splits were `useState` (17), `Rich` (11), `ClickHouse` (7), `Clause`
+(2), and `Provider` (1). Here each affected negative had one inserted term;
+the scorer also supports multiple distinct inserted terms per clip.
+
+Decoding took **400.569 seconds** for **1,211.5745 seconds** of repeatedly decoded
+audio (duration-weighted decode RTF **0.331**); whole-loop wall time was
+**411.777 seconds**. These timings include concurrent CPU work and exclude
+model initialization. Spend **$0**, no GPU. Full hypotheses, pairing, strata,
+latencies and model provenance are in
+`D:\contextvoice-data\runs\data-controls\whisper-tiny-cpu\paired-report.json`;
+held-out results are in the adjacent `test-paired-report.json`. Generated noisy
+clips remain **unmeasured**. These rates describe this synthetic corpus and
+tiny CPU baseline, not Whisper turbo, Parakeet, fusion, resolver or human speech.
+
 ## Provenance and limits
 
 Source is `synthetic-Kokoro`, generated locally from original template text.
