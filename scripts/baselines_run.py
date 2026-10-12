@@ -38,13 +38,29 @@ from baselines_harness import (
 PERFORMANCE_ROOT = Path("D:/contextvoice-data/runs/performance-gpu")
 
 
-def wait_for_gpu_lane(root: Path = PERFORMANCE_ROOT, *, sleep=time.sleep) -> float:
+def wait_for_gpu_lane(
+    root: Path = PERFORMANCE_ROOT, *, sleep=time.sleep, pause_request: Path | None = None
+) -> float:
     """Yield outside the GPU lock for the entire authorized performance episode."""
     started = time.perf_counter()
     announced = False
-    while (root / "gpu-authorized.json").is_file() and not (
-        root / "gpu-complete.json"
-    ).is_file():
+    pause_request = pause_request or root.parent / "baselines-real/gpu-pause-requested.json"
+
+    def released():
+        marker = root / "gpu-complete.json"
+        if not marker.is_file():
+            return False
+        if not (root / "resident-extension-authorized.json").is_file():
+            return True
+        try:
+            return (
+                json.loads(marker.read_text(encoding="utf-8")).get("resident_extension_complete")
+                is True
+            )
+        except (OSError, json.JSONDecodeError):
+            return False
+
+    while pause_request.is_file() or ((root / "gpu-authorized.json").is_file() and not released()):
         if not announced:
             print(json.dumps({"gpu_paused_until": str(root / "gpu-complete.json")}), flush=True)
             announced = True
@@ -238,9 +254,7 @@ def execute(args) -> int:
     inference_enabled = args.cache_mode != "readonly"
     if config.device == "cuda" and inference_enabled:
         wait_for_gpu_lane()
-    torch_seeded = seed_runtime(
-        config.seed, device=config.device if inference_enabled else "cpu"
-    )
+    torch_seeded = seed_runtime(config.seed, device=config.device if inference_enabled else "cpu")
     details = metadata(config)
     details["seeds"]["torch"] = config.seed if torch_seeded else "not used: CPU or readonly replay"
     details.update(cache_root=str(cache_root), cache_mode=args.cache_mode)
@@ -281,7 +295,11 @@ def execute(args) -> int:
                         handle.flush()
 
                     rows = []
-                    size = args.warm_batch_size or len(dataset["records"])
+                    size = args.warm_batch_size or (
+                        16
+                        if config.device == "cuda" and inference_enabled
+                        else len(dataset["records"])
+                    )
                     for offset in range(0, len(dataset["records"]), size):
                         batch = dataset["records"][offset : offset + size]
                         pause_ms = (

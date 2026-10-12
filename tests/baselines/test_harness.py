@@ -699,3 +699,21 @@ def test_hear_pairs_keep_both_interpretations_and_parent_groups(dataset, tmp_pat
     assert delta["parent_groups"] == 1 and delta["matched_branch_voice_pairs"] == 2
     assert delta["mean_parent_branch_recall_delta"] == 0.5
     assert delta["improved"] == 1 and delta["regressed"] == 0
+
+
+def test_acoustic_producer_is_unhinted_and_never_calls_fusion(dataset, tmp_path):
+    records, _ = h.load_records(dataset)
+    stages = FakeStages()
+    rows = h.run_variant(
+        records[:1],
+        "acoustics",
+        h.RunConfig(downstream_hints=True),
+        stages,
+        h.StageCache(tmp_path / "cache"),
+        loader=fake_loader,
+    )
+    assert rows[0]["status"] == "ok"
+    assert rows[0]["hypothesis"] == rows[0]["base_transcript"]["text"]
+    assert rows[0]["asr_context_applied"] is False
+    assert set(rows[0]["stages"]) == {"asr", "phones"}
+    assert stages.calls == [("asr", False), ("phones", False)]

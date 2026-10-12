@@ -32,6 +32,7 @@ VARIANTS = (
     "hints",
     "aliases",
     "fusion",
+    "acoustics",
     "decoder_nbest",
     "decoder_spans",
     "decoder_trie_plain",
@@ -925,20 +926,21 @@ def run_variant(
                 start = clock()
                 result = stages.aliases(copy.deepcopy(transcript), copy.deepcopy(ctx))
                 row["stage_latencies_ms"][active] = (clock() - start) * 1000
-            elif variant in {"fusion", "decoder_spans", "resolver"}:
+            elif variant in {"acoustics", "fusion", "decoder_spans", "resolver"}:
                 active = "phones"
                 phones, timing = cache.get(
                     active, stages.identity(active), audio_sha, None, partial(stages.phones, audio)
                 )
                 row["stages"][active] = timing
                 row["cache_replay"] |= timing["cache_hit"]
-                active = "fusion"
-                start = clock()
-                result = stages.fusion(
-                    copy.deepcopy(transcript), copy.deepcopy(phones), copy.deepcopy(ctx)
-                )
-                row["stage_latencies_ms"][active] = (clock() - start) * 1000
-                if variant != "fusion":
+                if variant != "acoustics":
+                    active = "fusion"
+                    start = clock()
+                    result = stages.fusion(
+                        copy.deepcopy(transcript), copy.deepcopy(phones), copy.deepcopy(ctx)
+                    )
+                    row["stage_latencies_ms"][active] = (clock() - start) * 1000
+                if variant in {"decoder_spans", "resolver"}:
                     active = variant
                     start = clock()
                     if variant == "decoder_spans":
