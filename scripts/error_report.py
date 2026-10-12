@@ -94,6 +94,19 @@ def render(data: dict, dev: list[dict]) -> str:
 
     gpu = group("baselines-real/paired-dev-whisper-gpu-asr/synth-coding", "dev", "plain")
     hints = group("baselines-real/paired-dev-whisper-gpu-asr/synth-coding", "dev", "hints")
+    prod_label = "baselines-real/paired-dev-whisper-gpu-asr/synth-coding-production"
+    production_hints = groups.get((prod_label, "dev", "hints"))
+    prod_progress = (
+        (
+            f"{production_hints['rows']}/420 completed DEV clips, "
+            f"{production_hints['hits']}/{production_hints['targets']} targets, "
+            f"{production_hints['false_terms']} false terms "
+            f"({production_hints['new_false_terms']} new relative to matched unhinted ASR)"
+        )
+        if production_hints
+        else "no completed DEV hints output"
+    )
+    prod_status = data["metadata"].get(prod_label, {}).get("status", "unknown")
     kinds = gpu["target_error_kinds"]
     candidate = group(a, "dev", "phone_llm")
     cov = data["metadata"]["production_context_coverage"]["coverage"]
@@ -126,6 +139,13 @@ def render(data: dict, dev: list[dict]) -> str:
             "joint quality/latency evidence pending; available smoke/session files use CPU tiny.en."
         )
     )
+    source_limits = (
+        "Decoder reports do not expose original per-record full-context byte hashes; their "
+        "derived inventory hashes and fixed within-report methods are matched, and current source "
+        "contexts are snapshotted and inventory-checked. Historical summary/snippet bytes cannot "
+        "be independently reconstructed. Fusion's recorded full-context/source/phone snapshot "
+        "hashes and resolver's input/output hashes are verified."
+    )
     return f"""# Error analysis of recorded outputs
 
 Evidence snapshot: {data["created_at"]}. Offline analysis, $0 spend, no inference, GPU, network,
@@ -149,6 +169,7 @@ against recorded base ASR using the **same context inventory**. Case-sensitive F
 capitalization change in an ordinary word; it is not automatically a novel semantic insertion.
 Hints compare against matched unhinted outputs where available; unpaired hints have no attributed
 new-FA denominator. No ASR backends, subsets, fusion revisions or timing regimes are pooled.
+{source_limits}
 
 ## Completed full DEV GPU ASR
 
@@ -177,6 +198,8 @@ for constrained selection; absence is not proof that speech lacked the term. The
 coverage gate leaves every pilot output unchanged. Reversed-phone control does too. Research
 phone-only vs lexical mapping differs on 16/21 DEV and 6/9 original TEST outputs; these methods
 also differ in policy/candidate generation, so this is a conditional contrast, not isolated acoustic gain.
+Same-backend PyTorch tiny.en trie: DEV zero/frozen strength2 = 12/39 → 13/39, zero FA;
+original TEST = 0/10 → 0/10, FA 1 → 2 across nine clips. CT2 is a different backend.
 
 ## Guarded fusion and resolver controls
 
@@ -234,8 +257,8 @@ candidate inventory. **329/741 DEV targets** are absent from production context;
 ASR misses are absent. Identical 420 plain hypotheses score 25 FA under standin and 217 under
 production: changing the context inventory changes FA even without any output change. These
 217 are preexisting ASR matches under production scoring, not 217 new fusion insertions.
-Production hints were still progressing in the source report; see current per-method TSV for their
-completed-row denominator. Do not compare a partial hints subset to all 420 plain rows.
+Production hints: **{prod_progress}**; source report status `{prod_status}`. Remaining outputs
+are pending until all planned rows complete. Do not compare a partial hints subset to all 420 plain rows.
 
 ## Five representative DEV examples
 

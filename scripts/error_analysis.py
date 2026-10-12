@@ -324,10 +324,24 @@ def decoder(e: Evidence):
         label = "decoder-real/" + name
         e.metadata[label] = {k: v for k, v in d.items() if k not in {"rows", "summary"}}
         if d.get("manifest_sha256"):
-            e.verified(Path(d["manifest"]), d["manifest_sha256"])
+            manifest = {r["id"]: r for r in e.verified(Path(d["manifest"]), d["manifest_sha256"])}
+            e.metadata[label]["context_hash_scope"] = (
+                "derived recorded term inventory; original full-context byte hash unavailable"
+            )
         if d.get("frozen_sha256"):
             e.verified(Path(d["frozen"]), d["frozen_sha256"])
         for r in d["rows"]:
+            if d.get("manifest_sha256"):
+                ref = manifest[r["id"]]
+                if (ref["text"], ref["target_terms"]) != (r["reference"], r["target_terms"]):
+                    raise ValueError("decoder manifest/reference mismatch")
+                cp = Path(d["manifest"]).parent / "contexts" / (ref["context_id"] + ".json")
+                ctx = e.read(cp)
+                if [t["text"] for t in ctx["terms"]] != r["context_terms"]:
+                    raise ValueError("decoder context inventory mismatch")
+            phone = r.get("phone_provenance", {})
+            if phone.get("status") == "recognized":
+                e.verified(Path(phone["path"]), phone["sha256"])
             base_key = "strength_0.0" if name.startswith("trie") else "baseline"
             base = r[base_key]["text"]
             candidates = tuple(
@@ -414,6 +428,7 @@ def fusion(e: Evidence):
             ]
         }
         manifest, data_root = manifest_records(e, name.startswith("pilot"))
+        e.verified(data_root / "manifest.jsonl", d["manifest_sha256"])
         for source in d["provenance"]["sources"]:
             e.verified(Path(source["snapshot"]), source["sha256"])
         contexts = {}
@@ -426,12 +441,16 @@ def fusion(e: Evidence):
                 cid = ref["context_id"]
                 if cid not in contexts:
                     cp = data_root / "contexts" / (cid + ".json")
-                    ctx = e.read(cp)
+                    ctx = e.verified(cp, d["context_sha256"][cid])
                     contexts[cid] = (
                         tuple(t["text"] for t in ctx["terms"]),
                         e.sources[str(cp)]["sha256"],
                     )
                 terms, ctx_hash = contexts[cid]
+                if row.get("phone_cache_sha256"):
+                    e.verified(
+                        root / (name + ".phones") / (row["id"] + ".json"), row["phone_cache_sha256"]
+                    )
                 r = Record(
                     row["id"],
                     row["split"],
