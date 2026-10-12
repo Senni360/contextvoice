@@ -84,9 +84,15 @@ lexical: no acoustic phones, G2P, new ASR, GPU, Ollama, model downloads, heavy C
 jobs, or dependency installation. The TEST set has been exposed and reviewed.
 
 Candidate-only reconstruction prevents edits outside offered ranges but cannot
-guarantee correct semantic selection. In particular, the frozen inventories
-already miss `AuthProvider` on three TEST clips and offer the wrong shorter
-`Provider` span. A stronger model cannot select a missing candidate. Zero
+guarantee correct semantic selection. **Correction to the original report's
+candidate-coverage interpretation:** the saved frozen prompts actually offer
+`AuthProvider` at index 2 on all three failed TEST auth-component clips.
+`Provider` is index 1; the model chose it. The slot covers only `provider`, so
+the preceding `off` / `off the` remains outside the editable range. A stronger
+model can select `AuthProvider` and improve TermAcc, but cannot completely
+repair that phrase. All 15 TEST target spellings are present in the frozen
+options. This is selection ambiguity plus span-boundary coverage, not absence
+of the target option. The original report remains unchanged. Zero
 out-of-inventory terms is not evidence of zero hallucination or zero TermFA.
 The three DEV-derived vetoes remain heuristic guards, with no generalization
 guarantee. Schema fallbacks can improve negative insertion counts by preserving

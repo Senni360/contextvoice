@@ -1,6 +1,7 @@
 """The audit must replay schema failures as failures, without paid transport."""
 
 import importlib
+import json
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -69,3 +70,19 @@ def test_replay_detects_frozen_veto_bypass(monkeypatch):
     row["choices"] = [1]
     with pytest.raises(ValueError, match="choices"):
         audit.replay_row(row, evidence, ctx, limits)
+
+
+def test_auth_target_available_despite_short_provider_span():
+    ctx = ContextBundle(
+        terms=[
+            Term("Provider", spoken_forms=["provider"]),
+            Term("AuthProvider", spoken_forms=["auth provider"]),
+        ]
+    )
+    base = "Move off provider into the account module."
+    evidence = lexical_rich(base, ctx)
+    prompt = json.loads(choice_messages(evidence, ctx, Limits())[1]["content"])
+    coverage = audit.target_options(base, prompt, ["AuthProvider"])
+    assert coverage[0]["offered_at"][0]["option"] == 2
+    assert coverage[0]["offered_at"][0]["heard"] == "provider"
+    assert evidence.reconstruct([2]) == "Move off AuthProvider into the account module."
