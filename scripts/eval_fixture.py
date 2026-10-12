@@ -24,14 +24,14 @@ def build_fixture(root: str | Path) -> Path:
     return root / "manifest.jsonl"
 
 
-def fixture_pipeline(utterance, context):
+def fixture_pipeline(request, context):
     """Scripted text adapter for runner validation; makes no model calls."""
     outputs = {
         "fixture-1": "rename useState in AuthProvider.tsx",
         "fixture-2": "keep useStateful Redux",
         "fixture-3": "call parseUrl",
     }
-    return outputs[utterance.id]
+    return outputs[request.id]
 
 
 if __name__ == "__main__":

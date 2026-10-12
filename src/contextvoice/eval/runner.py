@@ -13,6 +13,19 @@ from typing import Any
 
 from .manifest import Dataset, load_context, load_manifest
 from .metrics import score_text
+from .validation import validate_row
+
+
+@dataclass(frozen=True, slots=True)
+class PipelineInput:
+    """File-adapter request; scoring references remain private to the evaluator."""
+
+    id: str
+    audio_path: Path
+    context_id: str | None
+    source: str | None = None
+    speaker: str | None = None
+    split: str | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +102,7 @@ def _stats(values: list[float]) -> dict:
 
 def aggregate_results(rows: list[dict]) -> dict:
     """Micro-average successful rows; expose failures and conservative target coverage."""
+    rows = [validate_row(row) for row in rows]
     successful = [row for row in rows if row["status"] == "ok"]
     hits = sum(row["metrics"]["target_hits"] for row in successful)
     targets = sum(row["metrics"]["target_count"] for row in successful)
@@ -175,7 +189,7 @@ def evaluate(
 ) -> dict:
     """Call ``pipeline(audio, context)`` once per row (no retries or model calls here).
 
-    ``input_mode='utterance'`` instead passes ``pipeline(utterance, context)``;
+    ``input_mode='utterance'`` instead passes ``pipeline(PipelineInput, context)``;
     audio is still loaded for validated duration and timing. For alternate engine
     signatures, pass a lambda/adapter. A raised Exception becomes an error row;
     Ctrl-C/SystemExit propagate so cancelled runs are never presented as complete.
@@ -224,7 +238,8 @@ def evaluate(
                 row["duration_source"] = "audio_loader"
                 ctx = load_context(utterance.context_path) if utterance.context_path else None
                 # Preserve original context terms if a pipeline mutates its input bundle.
-                context_terms = [term.text for term in ctx.terms] if ctx else []
+                context_terms = list(dict.fromkeys(term.text for term in ctx.terms)) if ctx else []
+                row["context_terms"] = context_terms
             finally:
                 row["timings_ms"]["prepare"] = (clock() - prepare_start) * 1000
             stage = "pipeline"
@@ -245,7 +260,19 @@ def evaluate(
                 stage = "pipeline"
                 pipeline_start = clock()
                 try:
-                    result = pipeline(audio if input_mode == "audio" else utterance, ctx)
+                    request = (
+                        PipelineInput(
+                            utterance.id,
+                            utterance.audio_path,
+                            utterance.context_id,
+                            utterance.source,
+                            utterance.speaker,
+                            utterance.split,
+                        )
+                        if input_mode == "utterance"
+                        else audio
+                    )
+                    result = pipeline(request, ctx)
                 finally:
                     row["timings_ms"]["pipeline"] = (clock() - pipeline_start) * 1000
             stage = "output"

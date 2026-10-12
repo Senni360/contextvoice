@@ -79,7 +79,7 @@ class RunnerTests(EvalCase):
         def pipeline(utterance, ctx):
             if utterance.id == "u1":
                 raise RuntimeError("engine unavailable")
-            return utterance.text
+            return "call useState"
 
         report = evaluate(
             self.dataset(("call useState", "edit useState")),

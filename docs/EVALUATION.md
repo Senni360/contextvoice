@@ -28,9 +28,13 @@ The wrapper's stage durations must be finite, nonnegative numbers. Do not invent
 timings for stages that were not measured. `Transcript.latency_ms` is not inferred:
 its shared default zero cannot establish that a stage was measured.
 
-`input_mode="utterance"` calls `(utterance, context)` instead; `Utterance` exposes
-`audio_path`, `context_path`, and manifest metadata. Audio still loads to establish
-duration. This mode supports file-based adapters and the scripted fixture.
+`input_mode="utterance"` calls `(PipelineInput, context)` instead. The frozen,
+slotted request contains only `id`, `audio_path`, `context_id`, `source`, `speaker`,
+and `split`. It contains no reference, spoken reference, targets, root, or context
+path. Adapters previously reading `utterance.text` must use their inference output;
+the scripted fixture uses only request ID. Default audio mode is unchanged.
+Audio still loads to establish duration. Python callbacks are not sandboxed; a
+deliberately malicious callable can still read external files.
 `audio_loader=callable` permits an already tested alternate loader returning
 `(audio, duration_seconds)`; the duration must be positive and finite. This enables
 dependency-free runner tests while the shared environment is installing.
@@ -129,10 +133,20 @@ $evalPython = 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe'
 and `--allow-errors`. Exit codes: 0 success, 1 completed report containing failed
 utterances, 2 invalid arguments/manifest/import/report I/O. `--allow-errors`
 explicitly permits exit 0 despite failure rows. Every report gets a unique directory.
-Aggregation recomputes from row counts, preserves per-row source report/name,
+Aggregation validates every row and recomputes scores from reference/hypothesis,
+preserves per-row source report/name,
 rejects duplicate paths, and accepts evaluation reports of schema version 1.
 Use it for disjoint shards; pooling repeated runs intentionally repeats utterances.
 Use separate reports for baseline/ablation comparisons.
+
+Unknown statuses, unstructured failures, scored failures, malformed target lists,
+nonfinite/negative times, booleans as numbers, and inconsistent metric counts or
+ratios are rejected. Imported errors identify source path and row ID; CLI returns
+2 before writing a pooled report. New rows store the immutable scoring vocabulary
+as `context_terms`, permitting complete TermFA recomputation. Legacy baseline rows
+without that field remain supported: false alarm lists are validated as distinct
+literal insertions, but their completeness against context is unverified. Public
+`aggregate_results` applies the same contract and preserves baseline timing fields.
 
 The checked-in fixtures contain three tiny text rows and context JSON. The script
 writes three 250 ms silent PCM WAVs on D:. The scripted adapter tests scoring and

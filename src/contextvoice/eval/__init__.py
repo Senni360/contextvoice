@@ -18,11 +18,19 @@ from .metrics import (
     word_error_rate,
 )
 from .report import aggregate_reports, markdown_report, write_report
-from .runner import PipelineOutput, aggregate_results, evaluate, load_audio, run_evaluation
+from .runner import (
+    PipelineInput,
+    PipelineOutput,
+    aggregate_results,
+    evaluate,
+    load_audio,
+    run_evaluation,
+)
 
 __all__ = [
     "Dataset",
     "ManifestError",
+    "PipelineInput",
     "PipelineOutput",
     "TextMetrics",
     "Utterance",

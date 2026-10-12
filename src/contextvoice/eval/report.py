@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from .manifest import strict_json
 from .runner import aggregate_results
+from .validation import validate_row
 
 
 def default_report_dir() -> Path:
@@ -138,10 +139,9 @@ def aggregate_reports(paths: list[str | Path], *, name: str = "aggregate") -> di
             or not isinstance(report.get("utterances"), list)
         ):
             raise ValueError(f"not a schema-version-1 evaluation report: {path}")
-        rows.extend(
-            {**row, "report_source": str(path), "run_name": report["name"]}
-            for row in report["utterances"]
-        )
+        for row in report["utterances"]:
+            validated = validate_row(row, source=str(path))
+            rows.append({**validated, "report_source": str(path), "run_name": report["name"]})
         sources.append(
             {
                 "path": str(path),
