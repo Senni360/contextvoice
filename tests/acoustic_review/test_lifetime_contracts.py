@@ -75,9 +75,6 @@ def test_warm_session_serializes_competing_threads_and_destroys_under_guard(
     assert state["depth"] == 0 and len(set(state["calls"])) == 2
 
 
-@pytest.mark.xfail(
-    strict=True, reason="A1: phonetics exception traceback retains CUDA input/output"
-)
 @pytest.mark.parametrize("failure", ["inference", "decode"])
 def test_phonetics_failure_frees_tensor_references_before_unlock(monkeypatch, failure):
     state = {"locked": False, "live": 0, "live_at_unlock": None, "devices": []}
@@ -156,7 +153,6 @@ def test_phonetics_failure_frees_tensor_references_before_unlock(monkeypatch, fa
     assert state["live"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="A2: Whisper forwards out-of-contract word probabilities")
 @pytest.mark.parametrize("probability", [-0.1, 1.1, float("nan"), float("inf")])
 def test_whisper_rejects_invalid_word_probability(probability):
     def transcribe(*args, **kwargs):

@@ -1,5 +1,10 @@
 # Independent acoustic review, round 2
 
+Lead integration, 18:53 CEST: A1 and A2 are closed by `056257a`, merged in
+`469a6cf`. All six independent counterexamples now run as ordinary regressions;
+the original observations below remain historical evidence. The ORT installation
+order issue remains separately tracked by the isolated runtime-install experiment.
+
 Worker `review-asr-phones2`, branch `w/review-asr-phones2`. Read TEAM and
 ARCHITECTURE fully. Changes are limited to the two assigned review test
 directories and review reports. Spend **$0**, new dependencies **none**.
