@@ -20,6 +20,10 @@ captured evidence SHA256:
 Both draft documents remain mutable through the owner's **20:50** refresh, after
 this worker's authorized **20:48** handoff. That later publication is not certified
 by this capture. Neither sprint completion nor production acceptance is established.
+The **20:47 postcapture check detected a new REPORT.md revision** (SHA256
+`d9688afbc54f51623f96db8c5b0ed790807b856880324d10fa24bab0d564773a`);
+the evidence Markdown still matched the captured hash. That new report revision
+is explicitly moving/outside this numerical capture; see `postcapture-check.json`.
 
 The one-second bounded locked ledger snapshot at **20:45:43** independently nets
 **$2.2564974144400014**, including zero unresolved reservations; resolver-models
