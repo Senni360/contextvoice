@@ -12,6 +12,7 @@ from contextvoice.app.pipeline import Pipeline
 @pytest.mark.parametrize("hints", [False, True])
 def test_real_collector_and_whisper_contract_without_model_or_network(tmp_path, audio, hints):
     from contextvoice.app import PipelineOptions
+
     asr = pytest.importorskip("contextvoice.asr")
     pytest.importorskip("contextvoice.context")
     (tmp_path / "AuthProvider.tsx").write_text(
