@@ -74,6 +74,21 @@ propagate and never produce a falsely completed report.
 `validate` checks manifest metadata/path safety; it does not assert that audio and
 contexts exist or can be decoded. A full run performs those checks per utterance.
 
+The default `evaluate(context_policy="ordinary")` requires targets to belong to
+the exact loaded term set whenever a context ID is declared. Mismatches become
+prepare failures before calling inference. Null context remains a supported
+no-context control, explicitly labelled `no_context_control` when it has targets.
+For a corpus where every target must be context-derived, use `context_policy="strict"`
+(CLI `--context-policy strict`), which also rejects targeted null-context rows.
+Intentional wrong-context/withheld-target controls use `context_policy="diagnostic"`
+and a required nonempty `experiment_label` (CLI `--experiment-label`). These rows
+score normally and retain `targets_absent_from_context`, `context_condition`,
+and the exact inference context snapshot. Summaries count absent targets and
+diagnosed rows, including prepare failures. Record target-origin context identity
+separately in caller provenance, e.g. `target_origin_context_id`; it cannot be
+inferred from a withheld inference context. An existing manifest can therefore
+support deliberate ablations without changing its scoring targets.
+
 ## Metric definitions and measurement labels
 
 - **TermAcc**: exact, case-sensitive target hits / distinct target terms, pooled
@@ -110,6 +125,28 @@ contexts exist or can be decoded. A full run performs those checks per utterance
   each summary exposes `rtf_count`. Manifest duration is preserved as metadata,
   never substituted for a measured loaded duration. No usable duration means null.
 
+`evaluate(provenance={...})` accepts JSON-serializable caller declarations:
+`pipeline_id`, `model`, `checkpoint`, `configuration`, `seed`, and additional
+experiment metadata. Cache/startup/execution defaults are explicitly `unknown`.
+Use `cache_mode` = `fresh`/`cached`/`mixed`/`unknown`, `startup_mode` =
+`cold`/`warm`/`unknown`, and `execution_mode` = `model`/`scripted`/`replay`/`unknown`.
+`benchmark_eligibility` is `unknown` by default, or caller-declared `eligible`,
+`fixture`, or `ineligible`. A fixture should always declare `fixture` and
+`scripted`. `PipelineOutput(..., execution={...})` overrides classifications per
+row, allowing mixed cache state within a run; the existing two-argument wrapper
+and app `as_evaluator()` remain compatible. Classification is not proof of model
+execution and never derives from historical `Transcript.latency_ms`.
+
+Reports retain a unique run ID, selected IDs, callable identity, git revision and
+dirty status, Python/package versions, and audio/context file SHA256 per prepared
+row. Hashes are null when an injected loader supplies non-file audio. File hashing
+is included in preparation wall time. Inputs must remain unchanged during a run.
+Startup/model construction before `evaluate` remains unmeasured; `cold` is only
+a caller classification. Summary `timing_groups` and Markdown separate both wall
+and reported stage timings by pipeline/model/checkpoint/configuration and cache,
+startup, execution state. Overall timing fields remain descriptive pooled wall
+statistics for compatibility; they do not establish fresh model latency.
+
 ## CLI and offline fixture
 
 From the eval worktree (or the merged repository), in PowerShell:
@@ -123,7 +160,7 @@ $evalPython = 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe'
 & $evalPython -m pytest tests/eval -q -o cache_dir=D:/contextvoice-data/cache/eval-pytest
 & $evalPython scripts/eval_fixture.py
 & $evalPython -m contextvoice.eval validate D:/contextvoice-data/datasets/eval-fixture/manifest.jsonl
-& $evalPython -m contextvoice.eval run D:/contextvoice-data/datasets/eval-fixture/manifest.jsonl --pipeline scripts.eval_fixture:fixture_pipeline --input-mode utterance --name scripted-fixture
+& $evalPython -m contextvoice.eval run D:/contextvoice-data/datasets/eval-fixture/manifest.jsonl --pipeline scripts.eval_fixture:fixture_pipeline --input-mode utterance --name scripted-fixture --execution-mode scripted --benchmark-eligibility fixture --cache-mode fresh --startup-mode cold
 # Real pipeline example after engines land:
 & $evalPython -m contextvoice.eval run D:/contextvoice-data/datasets/example/manifest.jsonl --pipeline my_adapter:transcribe --split test --name baseline --gpu-lock
 & $evalPython -m contextvoice.eval aggregate D:/path/shard1/report.json D:/path/shard2/report.json --name pooled-shards
@@ -139,6 +176,20 @@ rejects duplicate paths, and accepts evaluation reports of schema version 1.
 Use it for disjoint shards; pooling repeated runs intentionally repeats utterances.
 Use separate reports for baseline/ablation comparisons.
 
+Pooling rejects incompatible WER normalization, term boundaries, failure policy,
+quality policy, benchmark eligibility, reference exposure, context validation
+policy, or experiment labels. The implementation only supports its documented
+WER/term/failure definitions, even for a single imported report. Source records
+retain original measurement/provenance and additional metadata. Legacy file-mode
+reports are labelled `legacy_reference_exposed`, and cannot mix with safe runs.
+`pooling_policy="repeated_runs"` preserves the existing repeated-run behavior and
+reports overlap by (manifest SHA256, utterance ID). Choose `disjoint_shards` (CLI
+`--pooling-policy disjoint_shards`) to reject detected overlaps. Duplicate paths,
+row IDs within one report, and copied new reports sharing a run ID are rejected.
+Different manifest hashes can hide shared physical audio; these overlap counts
+are diagnostics, not proof of independent samples. Legacy reports without run
+IDs cannot establish copied-run identity.
+
 Unknown statuses, unstructured failures, scored failures, malformed target lists,
 nonfinite/negative times, booleans as numbers, and inconsistent metric counts or
 ratios are rejected. Imported errors identify source path and row ID; CLI returns
@@ -147,6 +198,9 @@ as `context_terms`, permitting complete TermFA recomputation. Legacy baseline ro
 without that field remain supported: false alarm lists are validated as distinct
 literal insertions, but their completeness against context is unverified. Public
 `aggregate_results` applies the same contract and preserves baseline timing fields.
+Summary `metric_validation_counts` exposes rows with complete context validation
+versus legacy FA completeness limitations. Baseline-specific fields such as
+cache stages, historical timing, and spoken WER remain intact in their harness.
 
 The checked-in fixtures contain three tiny text rows and context JSON. The script
 writes three 250 ms silent PCM WAVs on D:. The scripted adapter tests scoring and

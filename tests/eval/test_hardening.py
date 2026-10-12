@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from contextvoice.eval import aggregate_reports, aggregate_results, evaluate, load_manifest
+from contextvoice.eval import (
+    PipelineOutput,
+    aggregate_reports,
+    aggregate_results,
+    evaluate,
+    load_manifest,
+)
 from contextvoice.eval.__main__ import main
 
 
@@ -114,7 +120,127 @@ def test_snapshot_detects_omitted_false_alarm_and_legacy_shape_survives(corpus):
     row = run(dataset)["utterances"][0]
     legacy = copy.deepcopy(row)
     del legacy["context_terms"]
+    del legacy["targets_absent_from_context"]
     assert aggregate_results([legacy])["term_fa"] == 1
     row["metrics"].update(false_terms=[], term_fa=0)
     with pytest.raises(ValueError, match="recomputed"):
         aggregate_results([row])
+
+
+def persist(root, report, name):
+    path = root / name
+    path.write_text(json.dumps(report), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("wer_normalization", "case_sensitive"),
+        ("term_boundaries", "substring"),
+        ("failure_policy", "ignore_errors"),
+        ("benchmark_eligibility", "fixture"),
+        ("reference_exposure", "exposed"),
+        ("context_policy", "diagnostic"),
+    ],
+)
+def test_incompatible_policies_are_rejected(corpus, key, value):
+    root, dataset = corpus
+    first, second = run(dataset), run(dataset)
+    second["measurement"][key] = value
+    with pytest.raises(ValueError, match="policy|policies"):
+        aggregate_reports([persist(root, first, "a.json"), persist(root, second, "b.json")])
+
+
+def test_provenance_retained_and_latency_split_by_cache_startup_and_config(corpus):
+    root, dataset = corpus
+    (root / "audio.wav").write_bytes(b"fixture-content-not-real-audio")
+    declarations = {"pipeline_id": "scripted", "model": "none", "configuration": {"beam": 1}}
+    first = run(dataset, provenance={**declarations, "cache_mode": "fresh", "startup_mode": "cold"})
+    second = run(
+        dataset, provenance={**declarations, "cache_mode": "cached", "startup_mode": "warm"}
+    )
+    third = run(dataset, provenance={**declarations, "configuration": {"beam": 2}})
+    paths = [persist(root, r, f"{i}.json") for i, r in enumerate((first, second, third))]
+    pooled = aggregate_reports(paths)
+    assert len(pooled["summary"]["timing_groups"]) == 3
+    assert pooled["sources"][0]["measurement"] == first["measurement"]
+    assert pooled["sources"][0]["provenance"] == first["provenance"]
+    assert pooled["measurement"]["wer_normalization"] == first["measurement"]["wer_normalization"]
+    assert pooled["measurement"]["overlapping_rows"] == 2
+    assert first["provenance"]["selected_ids"] == ["u1"]
+    row = first["utterances"][0]
+    assert len(row["audio_sha256"]) == len(row["context_sha256"]) == 64
+    assert row["execution"]["execution_mode"] == "unknown"
+    with pytest.raises(ValueError, match="overlapping"):
+        aggregate_reports(paths, pooling_policy="disjoint_shards")
+    copied = persist(root, first, "copy.json")
+    with pytest.raises(ValueError, match="duplicate run_id"):
+        aggregate_reports([paths[0], copied])
+
+
+def test_per_row_execution_override_and_context_content_identity(corpus):
+    root, dataset = corpus
+    first = run(
+        dataset,
+        lambda a, c: PipelineOutput(
+            "call useState", execution={"cache_mode": "cached", "startup_mode": "warm"}
+        ),
+    )
+    assert first["utterances"][0]["execution"]["cache_mode"] == "cached"
+    assert first["summary"]["timing_groups"][0]["classification"]["startup_mode"] == "warm"
+    (root / "contexts/ctx.json").write_text('{"terms":[{"text":"useState"}]}', encoding="utf-8")
+    second = run(dataset)
+    assert first["manifest_sha256"] == second["manifest_sha256"]
+    assert first["utterances"][0]["context_sha256"] != second["utterances"][0]["context_sha256"]
+    bad = run(dataset, lambda a, c: PipelineOutput("", execution={"cache_mode": "pretend"}))
+    assert bad["summary"]["failures_by_stage"] == {"output": 1}
+
+
+def test_context_validation_has_explicit_control_escape_hatch(corpus):
+    root, dataset = corpus
+    (root / "contexts/ctx.json").write_text('{"terms":[]}', encoding="utf-8")
+    calls = []
+    normal = run(dataset, lambda a, c: calls.append(a) or "call useState")
+    assert normal["summary"]["failed"] == 1
+    assert calls == []
+    assert normal["utterances"][0]["error"]["stage"] == "prepare"
+    with pytest.raises(ValueError, match="experiment_label"):
+        run(dataset, context_policy="diagnostic")
+    control = run(dataset, context_policy="diagnostic", experiment_label="withheld-target-control")
+    assert control["summary"]["succeeded"] == 1
+    assert control["summary"]["targets_absent_from_context"] == 1
+    assert control["utterances"][0]["context_condition"] == "withheld-target-control"
+    manifest = dataset.manifest_path
+    source = json.loads(manifest.read_text(encoding="utf-8"))
+    source["context_id"] = None
+    manifest.write_text(json.dumps(source), encoding="utf-8")
+    no_context = run(load_manifest(manifest))
+    assert no_context["utterances"][0]["context_condition"] == "no_context_control"
+    assert run(load_manifest(manifest), context_policy="strict")["summary"]["failed"] == 1
+
+
+def test_real_baseline_row_contract_and_cache_metadata_remain_compatible(corpus):
+    from scripts import baselines_harness as harness
+
+    root, dataset = corpus
+    (root / "audio.wav").write_bytes(b"fake-audio")
+    records, _ = harness.load_records(dataset.manifest_path)
+
+    class Stages:
+        def identity(self, stage):
+            return {"fake": stage}
+
+        def asr(self, audio, context):
+            return harness.Transcript("call useState Redux")
+
+    options = {"loader": lambda path: ([0], 0.25)}
+    cache = harness.StageCache(root / "cache")
+    first = harness.run_variant(records, "plain", harness.RunConfig(), Stages(), cache, **options)
+    cached = harness.run_variant(records, "plain", harness.RunConfig(), Stages(), cache, **options)
+    summary = harness.summarize(cached)
+    assert aggregate_results(first)["term_fa"] == 1
+    assert summary["succeeded"] == 1
+    assert summary["fresh_end_to_end_ms"]["count"] == 0
+    assert summary["cache_stages"]["asr"]["hits"] == 1
+    assert summary["timings_ms"]["pipeline"]["count"] == 0

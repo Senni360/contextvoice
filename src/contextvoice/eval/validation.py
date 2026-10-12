@@ -44,6 +44,20 @@ def validate_row(row: dict, *, source: str = "aggregate_results") -> dict:
 def _validate_row(row):
     if not isinstance(row, dict):
         raise TypeError("row must be an object")
+    required = {
+        "id",
+        "status",
+        "reference",
+        "target_terms",
+        "hypothesis",
+        "metrics",
+        "error",
+        "audio_duration_s",
+        "timings_ms",
+        "stage_latencies_ms",
+    }
+    if missing := required - row.keys():
+        raise ValueError(f"missing row fields: {sorted(missing)}")
     if not isinstance(row.get("id"), str) or not row["id"].strip():
         raise ValueError("id must be a nonempty string")
     if row.get("status") not in ("ok", "error"):
@@ -70,6 +84,23 @@ def _validate_row(row):
                 raise ValueError("reported stages cannot have null timings")
     if "context_terms" in row:
         _terms(row["context_terms"], "context_terms")
+    if "targets_absent_from_context" in row:
+        absent = _terms(row["targets_absent_from_context"], "targets_absent_from_context")
+        if "context_terms" not in row or absent != [
+            t for t in targets if t not in row["context_terms"]
+        ]:
+            raise ValueError("context diagnostic disagrees with context snapshot")
+    for field in ("run_provenance", "execution"):
+        if field in row and not isinstance(row[field], dict):
+            raise TypeError(f"{field} must be an object")
+    choices = {
+        "cache_mode": {"unknown", "fresh", "cached", "mixed"},
+        "startup_mode": {"unknown", "cold", "warm"},
+        "execution_mode": {"unknown", "model", "scripted", "replay"},
+    }
+    for key, value in row.get("execution", {}).items():
+        if key not in choices or not isinstance(value, str) or value not in choices[key]:
+            raise ValueError(f"invalid execution classification {key!r}")
     result = dict(row)
     if row["status"] == "error":
         error = row.get("error")

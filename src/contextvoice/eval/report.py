@@ -38,6 +38,10 @@ def markdown_report(report: dict) -> str:
         "",
         "Quality metrics score successful utterances only; failures are listed below.",
         "No model benchmark is implied by fixture/adaptor runs.",
+        (
+            f"Targets absent from supplied context: **{s.get('targets_absent_from_context', 0)}** "
+            f"across {s.get('context_diagnostic_rows', 0)} diagnosed rows."
+        ),
         "",
         "| Metric | Value | Denominator |",
         "| --- | ---: | --- |",
@@ -50,6 +54,7 @@ def markdown_report(report: dict) -> str:
         "",
         "Wall timings include failed attempts and use perf_counter. Stages supplied by the pipeline are labelled reported.",
         "Missing stage timings remain unmeasured. RTF is duration-weighted; stage RTF uses only timed rows.",
+        "Combined timings describe callback wall time. Fresh/cached and cold/warm classifications below are caller declarations; unknown remains unknown.",
         "",
         "| Timing | Source | Timed rows | Mean ms | p50 ms | p95 ms | RTF rows | RTF |",
         "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -62,6 +67,23 @@ def markdown_report(report: dict) -> str:
             f"{_number(stat['mean'], 2)} | {_number(stat['p50'], 2)} | "
             f"{_number(stat['p95'], 2)} | {stat['rtf_count']} | {_number(stat['rtf'])} |"
         )
+    for group in s.get("timing_groups", []):
+        lines += [
+            "",
+            "Timing classification: `"
+            + _cell(json.dumps(group["classification"], ensure_ascii=False, sort_keys=True))
+            + "`",
+            "",
+            "| Timing | Rows | Mean ms | RTF |",
+            "| --- | ---: | ---: | ---: |",
+        ]
+        for key, stat in list(group["timings_ms"].items()) + [
+            ("stage: " + k, v) for k, v in group.get("stage_latencies_ms", {}).items()
+        ]:
+            lines.append(
+                f"| {_cell(key)} | {stat['count']} | {_number(stat['mean'], 2)} | "
+                f"{_number(stat['rtf'])} |"
+            )
     lines += [
         "",
         "## Utterances",
@@ -86,7 +108,15 @@ def markdown_report(report: dict) -> str:
         f"Started: {report['started_at']}",
         "",
         "```json",
-        json.dumps(report.get("measurement", {}), indent=2, ensure_ascii=False),
+        json.dumps(
+            {
+                "measurement": report.get("measurement", {}),
+                "provenance": report.get("provenance", {}),
+                "sources": report.get("sources", []),
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
         "```",
         "",
     ]
@@ -118,7 +148,9 @@ def write_report(report: dict, output_dir: str | Path | None = None) -> tuple[Pa
     return json_path, md_path
 
 
-def aggregate_reports(paths: list[str | Path], *, name: str = "aggregate") -> dict:
+def aggregate_reports(
+    paths: list[str | Path], *, name: str = "aggregate", pooling_policy: str = "repeated_runs"
+) -> dict:
     """Pool row counts, never average already-averaged WER/TermAcc values.
 
     Pooling multiple runs intentionally counts repeated utterances. Compare runs
@@ -126,29 +158,100 @@ def aggregate_reports(paths: list[str | Path], *, name: str = "aggregate") -> di
     """
     if not paths:
         raise ValueError("at least one report is required")
+    if pooling_policy not in {"repeated_runs", "disjoint_shards"}:
+        raise ValueError("pooling_policy must be repeated_runs or disjoint_shards")
     resolved = [Path(path).resolve() for path in paths]
     if len(set(resolved)) != len(resolved):
         raise ValueError("duplicate report paths would double-count a run")
     rows, sources = [], []
+    policy = None
+    run_ids, identities = set(), set()
+    overlap_count = 0
     for path in resolved:
         report = strict_json(path.read_text(encoding="utf-8"))
         if (
             not isinstance(report, dict)
+            or type(report.get("schema_version")) is not int
             or report.get("schema_version") != 1
             or report.get("kind") != "evaluation"
             or not isinstance(report.get("utterances"), list)
         ):
             raise ValueError(f"not a schema-version-1 evaluation report: {path}")
+        if not isinstance(report.get("name"), str) or not isinstance(
+            report.get("manifest_sha256"), str
+        ):
+            raise TypeError(f"missing report name/manifest_sha256: {path}")
+        measurement = report.get("measurement")
+        if not isinstance(measurement, dict):
+            raise TypeError(f"missing measurement policy: {path}")
+        if not isinstance(report.get("provenance", {}), dict):
+            raise TypeError(f"provenance must be an object: {path}")
+        current_policy = {
+            "quality": measurement.get("quality"),
+            "wer_normalization": measurement.get("wer_normalization"),
+            "term_boundaries": measurement.get("term_boundaries"),
+            "failure_policy": measurement.get(
+                "failure_policy", "exclude_failed_quality_keep_attempts"
+            ),
+            "benchmark_eligibility": measurement.get("benchmark_eligibility", "legacy_unknown"),
+            "reference_exposure": measurement.get(
+                "reference_exposure",
+                (
+                    "withheld"
+                    if measurement.get("input_mode") == "audio"
+                    else "legacy_reference_exposed"
+                ),
+            ),
+            "context_policy": measurement.get("context_policy", "legacy_diagnostic"),
+            "experiment_label": measurement.get("experiment_label"),
+        }
+        supported = {
+            "quality": "scored_successful_utterances_only",
+            "wer_normalization": "NFKC_lowercase_remove_Unicode_punctuation",
+            "term_boundaries": "Unicode_word_characters",
+            "failure_policy": "exclude_failed_quality_keep_attempts",
+        }
+        for key, expected in supported.items():
+            if current_policy[key] != expected:
+                raise ValueError(f"unsupported/incompatible {key} policy: {path}")
+        if policy is not None and current_policy != policy:
+            raise ValueError(f"incompatible measurement policies: {path}")
+        policy = current_policy
+        run_id = report.get("run_id")
+        if run_id is not None:
+            if not isinstance(run_id, str) or not run_id:
+                raise ValueError(f"invalid run_id: {path}")
+            if run_id in run_ids:
+                raise ValueError(f"duplicate run_id (copied run): {path}")
+            run_ids.add(run_id)
+        local_ids = set()
         for row in report["utterances"]:
             validated = validate_row(row, source=str(path))
-            rows.append({**validated, "report_source": str(path), "run_name": report["name"]})
+            if validated["id"] in local_ids:
+                raise ValueError(f"{path}: duplicate row ID {validated['id']!r}")
+            local_ids.add(validated["id"])
+            identity = (report["manifest_sha256"], validated["id"])
+            if identity in identities:
+                overlap_count += 1
+            identities.add(identity)
+            rows.append(
+                {
+                    **validated,
+                    "report_source": str(path),
+                    "run_name": report["name"],
+                    "run_provenance": report.get("provenance", {}),
+                }
+            )
         sources.append(
             {
+                **{k: v for k, v in report.items() if k not in {"utterances", "summary"}},
                 "path": str(path),
                 "name": report["name"],
                 "manifest_sha256": report["manifest_sha256"],
             }
         )
+    if overlap_count and pooling_policy == "disjoint_shards":
+        raise ValueError(f"disjoint_shards contains {overlap_count} overlapping utterance rows")
     timestamp = datetime.now(UTC).isoformat()
     return {
         "schema_version": 1,
@@ -158,8 +261,12 @@ def aggregate_reports(paths: list[str | Path], *, name: str = "aggregate") -> di
         "finished_at": timestamp,
         "sources": sources,
         "measurement": {
+            **policy,
             "quality": "pooled_successful_row_counts",
             "stages": "pipeline_reported_or_unmeasured",
+            "pooling_policy": pooling_policy,
+            "overlapping_rows": overlap_count,
+            "latency": "wall_time_by_pipeline_configuration_cache_startup",
         },
         "summary": aggregate_results(rows),
         "utterances": rows,
