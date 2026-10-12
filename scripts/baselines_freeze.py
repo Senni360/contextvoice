@@ -39,8 +39,10 @@ def freeze(source: Path, destination: Path) -> dict:
             assets[name] = file_digest(destination / name)
     records, checksum = load_records(destination / "manifest.jsonl")
     result = {
-        "frozen_at": utc_now(), "source": str(source.resolve()),
-        "manifest_sha256": checksum, "records": len(records),
+        "frozen_at": utc_now(),
+        "source": str(source.resolve()),
+        "manifest_sha256": checksum,
+        "records": len(records),
         "splits": dict(Counter(row.split for row in records)),
         "asset_sha256": assets,
         "audio_storage": "same-volume hardlinks; verify hashes before reuse",

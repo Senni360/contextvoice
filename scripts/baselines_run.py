@@ -64,8 +64,12 @@ def parser():
     p.add_argument("--compute-type")
     p.add_argument("--beam-size", type=int, default=5)
     p.add_argument("--cpu-threads", type=int, help="bounded faster-whisper CPU threads")
-    p.add_argument("--warm-batch-size", type=int, default=0,
-                   help="1..16 rows per engine.session; record startup separately")
+    p.add_argument(
+        "--warm-batch-size",
+        type=int,
+        default=0,
+        help="1..16 rows per engine.session; record startup separately",
+    )
     p.add_argument("--variant", choices=VARIANTS, action="append")
     p.add_argument(
         "--downstream-hints",
@@ -226,23 +230,31 @@ def execute(args) -> int:
                     rows = []
                     size = args.warm_batch_size or len(dataset["records"])
                     for offset in range(0, len(dataset["records"]), size):
-                        batch = dataset["records"][offset:offset + size]
-                        def run_batch():
-                            return run_variant(batch, variant, config, stages, cache,
-                                               scorer=scorer, on_row=append)
+                        batch = dataset["records"][offset : offset + size]
+
+                        def run_batch(batch=batch, variant=variant):
+                            return run_variant(
+                                batch, variant, config, stages, cache, scorer=scorer, on_row=append
+                            )
+
                         if args.warm_batch_size:
                             start = time.perf_counter()
                             with stages.warm_session(variant):
                                 ready = time.perf_counter()
                                 batch_rows = run_batch()
-                            report["session_batches"].append({
-                                "dataset": dataset["dataset"], "variant": variant,
-                                "ids": [r.id for r in batch],
-                                "startup_and_lock_wait_ms": (ready - start) * 1000,
-                                "wall_including_startup_cleanup_ms":
-                                    (time.perf_counter() - start) * 1000,
-                                "note": "row fresh E2E excludes session startup/cleanup",
-                            })
+                            report["session_batches"].append(
+                                {
+                                    "dataset": dataset["dataset"],
+                                    "variant": variant,
+                                    "ids": [r.id for r in batch],
+                                    "startup_and_lock_wait_ms": (ready - start) * 1000,
+                                    "wall_including_startup_cleanup_ms": (
+                                        time.perf_counter() - start
+                                    )
+                                    * 1000,
+                                    "note": "row fresh E2E excludes session startup/cleanup",
+                                }
+                            )
                             write_json(output / "report.json", report)
                         else:
                             batch_rows = run_batch()

@@ -551,8 +551,13 @@ class RealStages:
     @contextmanager
     def warm_session(self, variant):
         """ASR sessions own the shared GPU lock; phones retain their own guard."""
-        key = ("trie" if variant == "decoder_trie" else
-               "trie_plain" if variant == "decoder_trie_plain" else "asr")
+        key = (
+            "trie"
+            if variant == "decoder_trie"
+            else "trie_plain"
+            if variant == "decoder_trie_plain"
+            else "asr"
+        )
         engine = self._engine(key)
         if not hasattr(engine, "session"):
             raise ValueError(f"{key} has no bounded session API")
