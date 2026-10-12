@@ -627,6 +627,44 @@ def test_external_phone_cache_is_hash_matched_and_never_fresh(dataset, tmp_path)
         h.ExternalPhoneCache(tmp_path / "cache", "readwrite", source, "pinned-onnx")
 
 
+def test_diagnostic_context_retains_unavailable_targets_and_denominator(dataset, tmp_path):
+    context = dataset.parent / "contexts" / "repo-react.json"
+    context.write_text(
+        json.dumps({"terms": [], "summary": "independent project"}), encoding="utf-8"
+    )
+    records, _ = h.load_records(dataset)
+    strict = h.run_variant(
+        records[:1],
+        "plain",
+        h.RunConfig(),
+        FakeStages(),
+        h.StageCache(tmp_path / "strict"),
+        loader=fake_loader,
+        scorer=Metric,
+    )
+    assert strict[0]["status"] == "error"
+    config = h.RunConfig(
+        context_policy="diagnostic", experiment_label="production_context_ablation"
+    )
+    diagnostic = h.run_variant(
+        records[:1],
+        "plain",
+        config,
+        FakeStages(),
+        h.StageCache(tmp_path / "diagnostic"),
+        loader=fake_loader,
+    )
+    assert diagnostic[0]["status"] == "ok"
+    assert diagnostic[0]["target_terms"] == ["useState"]
+    assert diagnostic[0]["targets_absent_from_context"] == ["useState"]
+    summary = h.summarize(diagnostic)
+    assert summary["attempted_target_count"] == 1
+    assert summary["targets_absent_from_context"] == 1
+    assert summary["rows_with_absent_context_targets"] == 1
+    with pytest.raises(ValueError, match="experiment_label"):
+        h.RunConfig(context_policy="diagnostic")
+
+
 def test_hear_pairs_keep_both_interpretations_and_parent_groups(dataset, tmp_path):
     # One waveform can fit two references: C0 gets one right, explicit C3 gets both.
     records, _ = h.load_records(dataset)
