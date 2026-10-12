@@ -93,11 +93,18 @@ def report(root: Path, destination: Path):
             if not rows:
                 continue
             dataset, variant = log.stem.split("--", 1)
+            display_variant = variant
+            if original["metadata"]["config"].get("downstream_hints") and variant in {
+                "aliases",
+                "fusion",
+            }:
+                display_variant += "+ASR hints"
             splits = sorted({row["split"] or "unspecified" for row in rows})
             item = {
                 "run": path.parent.name,
                 "dataset": dataset,
                 "variant": variant,
+                "downstream_hints": original["metadata"]["config"].get("downstream_hints", False),
                 "status": original["status"],
                 "records": str(log),
             }
@@ -125,7 +132,7 @@ def report(root: Path, destination: Path):
             for condition, s in groups:
                 fresh = s["fresh_end_to_end_ms"]
                 lines.append(
-                    f"| {path.parent.name}/{original['status']} | {dataset}/{condition} | {variant} | "
+                    f"| {path.parent.name}/{original['status']} | {dataset}/{condition} | {display_variant} | "
                     f"{s['attempted']} | {s['failed']} | {fmt(s['wer'], True)} | "
                     f"{fmt(s['term_acc'], True)} | "
                     f"{fmt(s['attempted_target_recall_lower_bound'], True)} | {fmt(s['term_fa'])} | "
@@ -149,6 +156,7 @@ def report(root: Path, destination: Path):
             (
                 "Pilot split labels are preserved, but ALL pilot rows are development/smoke because requests overlap full synth. "
                 "Full held-out results require frozen overlap-excluded selection and dev-fixed settings. Public test remains evaluation-only. "
+                "Held-out requests exclude pilot overlaps; test repository contexts were seen in pilot smoke. "
                 "Synthetic speech does not establish human coding-dictation performance."
             ),
             (
