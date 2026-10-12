@@ -1,0 +1,196 @@
+"""Offline acoustic pilot: save predictions first, then separate reference diagnostics."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import platform
+import time
+from dataclasses import asdict
+from importlib.metadata import version
+from pathlib import Path
+
+import numpy as np
+
+from contextvoice.config import DATASETS_DIR, MODELS_DIR, RUNS_DIR
+from contextvoice.context import load_context
+from contextvoice.phonetics import PhoneLexicon, PhonemeEngine, g2p, phone_distance
+from contextvoice.phonetics.diagnostics import phone_error_counts, timing_sanity
+from contextvoice.types import as_mono16k
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(path)
+
+
+def distribution(values):
+    return {
+        "median": float(np.median(values)),
+        "p95": float(np.percentile(values, 95)),
+        "max": max(values),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", type=Path, default=DATASETS_DIR / "synth-coding-pilot")
+    parser.add_argument("--output", type=Path, default=RUNS_DIR / "phonetics-real")
+    parser.add_argument("--model", type=Path)
+    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--limit", type=int, default=30)
+    parser.add_argument("--chunk-seconds", type=float, default=20)
+    args = parser.parse_args()
+    if args.limit < 1 or args.threads < 1:
+        parser.error("limit and threads must be positive")
+    if args.device == "cuda" and not (RUNS_DIR / "asr-gpu" / "gpu-complete.json").exists():
+        parser.error("CUDA gate closed: asr-gpu/gpu-complete.json is absent")
+    if args.model is None:
+        download = json.loads((args.output / "download.json").read_text(encoding="utf-8"))
+        if download["status"] != "complete":
+            parser.error("phoneme checkpoint download is incomplete")
+        args.model = Path(download["snapshot_path"])
+    manifest = args.dataset / "manifest.jsonl"
+    records = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines()]
+    records = records[: args.limit]
+    if not records:
+        parser.error("manifest is empty")
+    # All outputs and third-party cache setup precede imports that could download.
+    import soundfile as sf
+    import torch
+
+    torch.set_num_threads(args.threads)
+    torch.set_num_interop_threads(1)
+    run = args.output / args.device
+    run.mkdir(parents=True, exist_ok=True)
+    engine = PhonemeEngine(
+        model_id=str(args.model),
+        device=args.device,
+        local_files_only=True,
+        cache_dir=MODELS_DIR / "phonetics",
+        chunk_seconds=args.chunk_seconds,
+    )
+    meta = {
+        "model_path": str(args.model),
+        "model_revision": args.model.name,
+        "device": args.device,
+        "threads": args.threads,
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "versions": {p: version(p) for p in ("torch", "transformers", "phonemizer")},
+        "dataset": str(args.dataset),
+        "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+        "clips": len(records),
+        "chunk_seconds": args.chunk_seconds,
+        "reference_policy": "References used only after acoustic predictions and context matches are saved.",
+    }
+    write_json(run / "run.json", meta)
+    diagnostics, lexicons = [], {}
+    try:
+        for index, record in enumerate(records):
+            clip_id = record["id"]
+            if Path(clip_id).name != clip_id or any(c in clip_id for c in "/\\:"):
+                raise ValueError("manifest id must be a filename")
+            audio_path = args.dataset / record["audio"]
+            audio, sr = sf.read(audio_path, dtype="float32")
+            audio = as_mono16k(audio, sr)
+            duration = len(audio) / 16000
+            seq = engine.recognize(audio)
+            # Prediction files deliberately contain no spoken/text/target reference.
+            output = {
+                "id": clip_id,
+                "audio": str(audio_path),
+                "duration_s": duration,
+                "device": args.device,
+                "model_revision": args.model.name,
+                "phones": asdict(seq),
+            }
+            write_json(run / "phones" / f"{clip_id}.json", output)
+            if index == 0:
+                meta["cold_first_ms"] = seq.latency_ms
+                seq = engine.recognize(audio)
+                output.update(phones=asdict(seq), cold_first_ms=meta["cold_first_ms"])
+                write_json(run / "phones" / f"{clip_id}.json", output)
+            context_id = record["context_id"]
+            if context_id not in lexicons:
+                context = load_context(args.dataset / "contexts" / f"{context_id}.json")
+                lexicons[context_id] = PhoneLexicon(context)
+            begun = time.perf_counter()
+            matches = lexicons[context_id].search(seq, substring=True, top_k=20)
+            search_ms = (time.perf_counter() - begun) * 1000
+            write_json(
+                run / "matches" / f"{clip_id}.json",
+                {
+                    "id": clip_id,
+                    "context_id": context_id,
+                    "search_ms": search_ms,
+                    "matches": [asdict(m) for m in matches],
+                },
+            )
+            # Only here consult reference text; it never enters recognition/search.
+            reference_ipa = g2p(record["spoken"])
+            target_terms = record.get("target_terms", [])
+            entry = {
+                "id": clip_id,
+                "duration_s": duration,
+                "latency_ms": seq.latency_ms,
+                "rtf": seq.latency_ms / 1000 / duration,
+                "search_ms": search_ms,
+                "reference_spoken": record["spoken"],
+                "reference_ipa": reference_ipa,
+                "per": phone_error_counts(reference_ipa, seq),
+                "per_ignore_length": phone_error_counts(reference_ipa, seq, ignore_length=True),
+                "weighted_distance": phone_distance(reference_ipa, seq),
+                "timing": timing_sanity(seq, duration),
+                "target_terms": target_terms,
+                "target_hits_top20": [t for t in target_terms if t in {m.text for m in matches}],
+            }
+            diagnostics.append(entry)
+            write_json(run / "diagnostics" / f"{clip_id}.json", entry)
+            write_json(
+                run / "progress.json", {"completed": len(diagnostics), "total": len(records)}
+            )
+            print(json.dumps({k: entry[k] for k in ("id", "latency_ms", "rtf")}), flush=True)
+    finally:
+        engine.close()
+    result = {
+        **meta,
+        "completed": len(diagnostics),
+        "audio_seconds": sum(d["duration_s"] for d in diagnostics),
+        "acoustic_seconds": sum(d["latency_ms"] for d in diagnostics) / 1000,
+        "warm_latency_ms": distribution([d["latency_ms"] for d in diagnostics]),
+        "warm_rtf": distribution([d["rtf"] for d in diagnostics]),
+        "search_ms": distribution([d["search_ms"] for d in diagnostics]),
+        "timing_valid_clips": sum(d["timing"]["valid"] for d in diagnostics),
+        "target_terms": sum(len(d["target_terms"]) for d in diagnostics),
+        "target_hits_top20": sum(len(d["target_hits_top20"]) for d in diagnostics),
+        "note": "PER against bundled eSpeak spoken reference is diagnostic, not human-labelled accuracy. "
+        "Matches are phonetic candidates, not final TermAcc or false alarms. Cold time excludes download.",
+    }
+    for key in ("per", "per_ignore_length"):
+        counts = {
+            k: sum(d[key][k] for d in diagnostics)
+            for k in (
+                "reference_phones",
+                "hypothesis_phones",
+                "edits",
+                "substitutions",
+                "deletions",
+                "insertions",
+            )
+        }
+        counts["per"] = (
+            counts["edits"] / counts["reference_phones"] if counts["reference_phones"] else None
+        )
+        result[key] = counts
+    result["aggregate_rtf"] = result["acoustic_seconds"] / result["audio_seconds"]
+    write_json(run / "summary.json", result)
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

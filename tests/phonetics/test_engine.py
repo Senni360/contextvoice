@@ -38,6 +38,24 @@ def test_ctc_clips_last_frame_and_accepts_empty_logits():
     )
 
 
+def test_ctc_ignores_word_delimiters_and_whitespace():
+    seq = decode_ctc(
+        _logits([1, 2, 3, 4]),
+        {1: "p", 2: "|", 3: " ", 4: "æ"},
+        blank_id=0,
+        frame_stride=0.02,
+        duration=0.08,
+    )
+    assert seq.ipa == "p æ"
+    assert [(p.start, p.end) for p in seq.phones] == [(0, 0.02), (0.06, 0.08)]
+
+
+@pytest.mark.parametrize("stride,duration", [(float("nan"), 1), (0.02, float("inf"))])
+def test_ctc_rejects_nonfinite_timing_parameters(stride, duration):
+    with pytest.raises(ValueError, match="finite"):
+        decode_ctc(_logits([1]), {1: "p"}, blank_id=0, frame_stride=stride, duration=duration)
+
+
 @pytest.mark.parametrize(
     "audio",
     [

@@ -36,8 +36,15 @@ def decode_ctc(
         raise ValueError("logits must have shape [frames, vocabulary]")
     if not np.isfinite(scores).all():
         raise ValueError("logits must be finite")
-    if frame_stride <= 0 or duration < 0:
-        raise ValueError("frame_stride must be positive and duration nonnegative")
+    if (
+        not np.isfinite(frame_stride)
+        or not np.isfinite(duration)
+        or frame_stride <= 0
+        or duration < 0
+    ):
+        raise ValueError(
+            "frame_stride must be finite and positive; duration finite and nonnegative"
+        )
     if not 0 <= blank_id < scores.shape[1]:
         raise ValueError("blank_id must index the vocabulary")
     if not len(scores):
@@ -55,7 +62,7 @@ def decode_ctc(
         while j < len(ids) and ids[j] == token:
             j += 1
         symbol = id_to_phone.get(token, "")
-        if token not in skip and symbol and not symbol.startswith("<"):
+        if token not in skip and symbol.strip() and symbol != "|" and not symbol.startswith("<"):
             start = min(i * frame_stride, duration)
             end = min(j * frame_stride, duration)
             if end > start:
