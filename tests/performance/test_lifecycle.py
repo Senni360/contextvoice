@@ -2,6 +2,8 @@
 
 import asyncio
 import threading
+from contextlib import contextmanager
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -82,3 +84,49 @@ def test_actual_pipeline_fresh_cached_provided_context_status():
         assert len(calls) == 1
     finally:
         worker.close()
+
+
+def test_benchmark_session_enters_infers_releases_on_model_thread(monkeypatch):
+    import importlib
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+    runner = importlib.import_module("performance_run")
+    events = []
+
+    class Engine:
+        loaded = False
+
+        @contextmanager
+        def session(self):
+            self.loaded = True
+            events.append(("enter", threading.get_ident()))
+            try:
+                yield self
+            finally:
+                self.loaded = False
+                events.append(("exit", threading.get_ident()))
+
+        def transcribe(self, audio, ctx):
+            assert self.loaded
+            events.append(("infer", threading.get_ident()))
+            return Transcript("offline")
+
+        def close(self):
+            self.loaded = False
+            events.append(("close", threading.get_ident()))
+
+    monkeypatch.setattr(runner, "TinyWhisper", lambda device: Engine())
+    pipeline = runner.build_pipeline(SimpleNamespace(engine="tiny", device="cpu", fusion="none"))
+    worker = PipelineWorker(pipeline)
+    try:
+        worker.call("begin_batch")
+        worker.call("prepare_model")
+        worker.call("transcribe", np.zeros(160, dtype=np.float32))
+        released = worker.call("end_batch")
+        assert released["loaded"] is False
+    finally:
+        worker.close()
+    assert {name for name, _ in events} == {"enter", "infer", "exit", "close"}
+    assert len({owner for _, owner in events}) == 1
+    assert events[0][1] != threading.get_ident()
