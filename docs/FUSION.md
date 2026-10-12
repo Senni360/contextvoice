@@ -161,6 +161,16 @@ quality result. Unit cases also cover correct identifiers, homophones, unrelated
 context, missing phones/G2P, malformed timings, overlapping replacements,
 ambiguous spans, punctuation, capped searches, and configurable thresholds.
 
+Verified 2026-10-12 in the lead-check CPU environment after rebasing onto main
+with the phonetics worker merged: **84 tests passed** (including three real
+bundled-eSpeak G2P/distance integration cases with fake timed phones); Ruff check
+and formatting check passed. The smoke report with `--context-size 256 --repeat
+20` recovered 1/6 target occurrences for ASR, 4/6 for no-phone mapping, and 6/6
+for phonetic fusion, with zero false context insertions in all three methods.
+Exact transcript matches were 5/10, 8/10 and 10/10 respectively. Median local
+latency was about 2.1 ms for the no-phone method and 2.8 ms for phonetic fusion.
+These small synthetic results do not establish real-speech accuracy or latency.
+
 No shared-file changes or new dependencies are required. Next validation should
 use actual recognizer timings/confidences and held-out positive/negative coding
 utterances. Forced alignment, punctuation-sensitive spoken forms, long spans,
