@@ -1,0 +1,166 @@
+# Reproducible baseline harness
+
+Owned entry point: `scripts/baselines_run.py`; implementation: `scripts/baselines_harness.py`.
+No model/GPU/LLM experiments have been run by this worker. Spend cap is **$0**.
+Plan/validation and injected fake tests work before component merges; real `run` needs
+the merged `contextvoice.eval`, ASR, and any selected downstream components in this checkout.
+Never add a component worktree to `PYTHONPATH`. Rebase the committed branch onto main first.
+
+## Commands (PowerShell, from the baselines worktree)
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+$env:PYTHONPYCACHEPREFIX = 'D:\contextvoice-data\cache\baselines-pycache'
+$python = 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe'
+New-Item -ItemType Directory -Force D:\contextvoice-data\runs\baselines | Out-Null
+& $python -m pytest tests/baselines -q --basetemp D:\contextvoice-data\runs\baselines\pytest-local -o cache_dir=D:\contextvoice-data\runs\baselines\pytest-cache
+& $python scripts/baselines_run.py validate --manifest D:\contextvoice-data\datasets\synth-coding-pilot\manifest.jsonl --limit 10 --seed 42
+& $python scripts/baselines_run.py plan --manifest D:\contextvoice-data\datasets\synth-coding-pilot\manifest.jsonl --split test --limit 10 --seed 42 --engine whisper --variant plain --variant hints --variant aliases --variant fusion --output D:\contextvoice-data\runs\baselines\pilot-plan
+```
+
+After the lead schedules actual runs following ASR smoke, use the shared environment:
+
+```powershell
+$python = 'D:\contextvoice-data\venv\Scripts\python.exe'
+& $python scripts/baselines_run.py run --manifest D:\contextvoice-data\datasets\synth-coding-pilot\manifest.jsonl --split test --limit 10 --seed 42 --engine whisper --device cuda --variant plain --variant hints --variant aliases --variant fusion --output D:\contextvoice-data\runs\baselines\pilot-whisper
+```
+
+Output directories must be new; the CLI refuses overwrite. Cache defaults to
+`D:/contextvoice-data/cache/baselines`. All CLI cache/output locations must be on D:.
+Exit status: 0 complete/validated; 1 completed with utterance errors; 2 invalid config,
+manifest, missing required eval import, or preflight failure. Interrupts propagate.
+Each completed utterance is flushed to JSONL, and `report.json` is checkpointed after
+each dataset/variant. An interrupted run is marked interrupted and retains its partial logs.
+
+## Ablations and interpretation
+
+| Variant | Input stages | ASR context |
+| --- | --- | --- |
+| `plain` | Whisper or Parakeet | Always `None` |
+| `hints` | Whisper with project hints | ContextBundle; Parakeet rejected |
+| `aliases` | base ASR → fusion's deterministic unique spoken aliases (`fuse_no_phones`) | Off by default |
+| `fusion` | base ASR + phone recognizer → phonetic fusion | Off by default |
+| `decoder_trie_plain` | separate OpenAI Whisper backend, zero trie strength | Always `None` |
+| `decoder_trie` | same OpenAI Whisper backend + contextual prefix trie | ContextBundle |
+| `decoder_nbest` | base ASR → NBestRescorer | Disabled under current authorization |
+| `decoder_spans` | base ASR + phones → fusion → ConstrainedSpanDecoder | Disabled under current authorization |
+| `resolver` | base ASR + phones → fusion → resolver | Disabled under current authorization |
+
+`--downstream-hints` turns on Whisper ASR context before aliases/fusion; it is explicit
+and recorded, enabling both isolated and cumulative ablations. Any requested hints on
+Parakeet are rejected before inference; Parakeet cannot be credited with context biasing.
+Plans record unsupported variants with reasons; runs skip unsupported Parakeet/trie
+combinations. Requested LLM variants abort the entire run before loading models.
+The LLM stage adapters are prepared, but there is **no CLI switch to bypass this block**.
+The lead must authorize a new task to enable/configure them, including local Ollama.
+Default future LLM adapter model is `ollama/qwen2.5:3b`; cloud spend remains unavailable.
+
+The trie decoder uses OpenAI Whisper, unlike the faster-whisper baseline. Compare
+`decoder_trie` against `decoder_trie_plain` with the same `--trie-model` and settings,
+not against a different model/backend. Its optional dependency is `openai-whisper`
+(not installed by this worker). Faster-whisper and Parakeet advertise no genuine n-best;
+NBestRescorer may return `no_alternatives`, which must not be claimed as an LLM experiment.
+Future decoder statuses/decisions are retained in the per-utterance records.
+
+Constructor options can be passed as JSON through `--asr-options`, `--phone-options`,
+and `--fusion-options`. Only named configuration fields are accepted; callbacks,
+labels, output directories and backend factories cannot be injected through the CLI.
+`--model`, `--phone-model`, `--trie-model`, `--compute-type`, `--beam-size`, and
+`--trie-strength` are explicit. Defaults are large-v3-turbo / Parakeet TDT 0.6B v3,
+wav2vec2 espeak, and tiny.en respectively; device defaults to CPU.
+
+## Dataset bounds and truth separation
+
+Repeat `--manifest` for multiple datasets; `--dataset` filters exact parent directory
+names. `--limit` bounds utterances **per dataset**, `--split` filters exact split values,
+`--repo` filters exact `context_id` values, and `--per-repo` adds a cap per context.
+The manifest schema has no separate repository field; public context IDs may identify
+conversations or bias conditions rather than source repositories.
+
+The full manifest, audio existence, safe paths and all contexts are validated before
+selection. Once available, the canonical eval loader additionally validates the manifest.
+Selection sorts `sha256([seed, id])` and is independent of manifest order. Plans and runs
+record selected IDs, manifest/selection checksums, full and selected counts and filters.
+Repeated manifests with duplicate parent names are rejected to prevent log collisions.
+For paired HearInContext conditions, the simple context cap does not guarantee group
+balanced sampling; schedule explicit condition subsets when making condition comparisons.
+
+`Record` contains scoring truth and never crosses a stage boundary. Stages receive only
+audio arrays, fresh ContextBundle copies, Transcript, PhoneSeq or RichTranscript. Cache
+keys/payloads never include reference text, spoken references or target_terms. Context
+JSON allows only summary/snippets/terms and rejects extra scoring fields. Sources must
+still construct context independently of labels; schema validation cannot establish how
+valid context strings were generated. Ground truth appears only in output scoring logs.
+
+Primary WER uses **written** references. Spoken WER is separately micro-aggregated on
+rows with a `spoken` reference, with explicit coverage and denominator. Identifier
+restoration can move these two scores in opposite directions. TermAcc and TermFA use
+canonical `contextvoice.eval.metrics.score_text`; all successes/failures are passed to
+`contextvoice.eval.runner.aggregate_results`, preserving coverage and failed-target
+denominators. There is no competing fallback implementation of production metrics.
+
+## Cache and latency
+
+Content-addressed JSON stores complete base Transcript (word timings/confidences and
+actual n-best, if provided) and PhoneSeq (phone timings/confidences). Keys include audio
+bytes checksum, 16k mono conversion contract, model/device/options/seed, relevant local
+component source checksums and ASR hint context when used. Phones never consume context.
+Unhinted ASR intermediates are shared between plain/aliases/fusion and independently of
+reference labels. Envelopes verify their key inputs and payload checksum; corruption is
+an utterance error, not a silent miss. Writes replace files atomically.
+
+Modes: `readwrite` (default), `readonly` (miss is an error), `off` (fresh/no persistence),
+`refresh` (fresh/replace intermediates). **Use `--cache-mode off` for real latency runs**,
+then use cached intermediates for cheaper quality ablations. Cached engine `latency_ms`
+is preserved as historical model output, never interpreted as fresh inference time.
+
+Dependency versions are also part of the stage identities, so library updates invalidate
+old intermediates. Run metadata fingerprints every participating component source tree.
+
+Each stage reports current wall time, cache hit/miss, fresh observed stage wall time or
+historical stage wall time, and historical creation timestamp. Fresh stage wall includes
+engine-owned lock waits, cold loading and cleanup. Fresh end-to-end latency/RTF is
+reported only for successful rows with **zero cached stages**, from audio preparation
+through final hypothesis (excluding scoring). It includes harness/checksum and optional
+cache-write overhead. Pipeline wall for cached/mixed rows is reported separately.
+Historical cache timings are never added to current pipeline time or advertised as E2E.
+Do not treat cold-load-inclusive timing as warm streaming inference latency.
+
+The eval aggregator's generic `total`/`pipeline` E2E fields are intentionally unmeasured;
+use `fresh_end_to_end_ms` and its coverage instead. Per-stage fresh, cached historical,
+current wall, and downstream-only timings each have separate summaries. Fresh RTF uses
+sum(latency seconds)/sum(audio duration seconds), not an unweighted per-row mean.
+
+Run metadata includes seeds, constructor config, Python/environment/dependency versions,
+GPU name/UUID/driver/VRAM inventory when available, requested model/device, git revision
+and dirty state, selection/cache settings and counts. Engine-owned GPU locks apply;
+the harness does not nest a separate lock around model calls. Seeded selection does not
+guarantee bitwise GPU determinism or identical lock waits.
+
+## Dataset readiness and integration dependencies
+
+Progress sources (read by this worker): `D:/contextvoice-data/runs/data-public/progress.md`
+and `D:/contextvoice-data/runs/data-synth/progress.md`.
+
+Public delivered paths: `librispeech-test-clean`, `contextasr-english`,
+`hearincontext-english`, `ami-technical-test` under `D:/contextvoice-data/datasets/`.
+Synthetic paths: `synth-coding-pilot` (30 requested) and `synth-coding` (600 requested).
+Use their actual manifest counts when ready; progress may describe an unfinished build.
+
+No new dependencies or shared-file changes requested. The fallback environment is
+sufficient for fake tests and validation. Production audio loading/scoring needs merged
+eval and its soundfile dependency; model stages need the shared environment to finish
+installation. Real measurements must wait for the lead's ASR smoke and schedule.
+
+Readiness validation at 2026-10-12 17:03 Europe/Amsterdam passed for all six manifest
+snapshots: LibriSpeech 240, ContextASR 120, HearInContext 320, AMI 21, synthetic pilot 30,
+and the in-progress full synthetic manifest 101. This checked entire manifests, asset
+existence and context schemas with the merged eval validator; it did not decode every
+audio file or perform ASR. Evidence with manifest hashes and seeded selected IDs:
+`D:/contextvoice-data/runs/baselines/validation-wave1/validate.json`.
+
+The merged canonical evaluator is covered by a fake-stage integration test, including
+failure coverage, failed-target denominator, written/spoken WER and cache latency exclusion.
+Future NBest/span/resolver composition is exercised only with fake injected stages; the
+production LLM policy block remains in place. No transcription quality or GPU performance
+numbers have been measured.
