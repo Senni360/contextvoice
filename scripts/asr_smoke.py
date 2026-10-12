@@ -8,10 +8,57 @@ import math
 import statistics
 import time
 from dataclasses import asdict
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from contextvoice.config import MODELS_DIR, RUNS_DIR
+
+
+def package_versions():
+    result = {}
+    for package in ["faster-whisper", "ctranslate2", "onnx-asr", "onnxruntime", "onnxruntime-gpu", "torch"]:
+        try:
+            result[package] = version(package)
+        except PackageNotFoundError:
+            result[package] = None
+    return result
+
+
+def read_audio(path: Path, clip_seconds: float | None = None):
+    import numpy as np
+    import soundfile as sf
+    from scipy.signal import resample_poly
+
+    waveform, sample_rate = sf.read(path, dtype="float32", always_2d=True)
+    waveform = waveform.mean(axis=1)
+    if sample_rate != 16000:
+        divisor = math.gcd(sample_rate, 16000)
+        waveform = resample_poly(waveform, 16000 // divisor, sample_rate // divisor)
+    if clip_seconds is not None:
+        waveform = waveform[: int(clip_seconds * 16000)]
+    if not waveform.size:
+        raise ValueError("Smoke audio must be nonempty")
+    return np.ascontiguousarray(waveform, dtype=np.float32)
+
+
+def backend_diagnostics(engine):
+    if engine.name == "whisper":
+        model = engine._backend.model
+        return {"device": model.device, "compute_type": model.compute_type, "device_index": model.device_index}
+    asr = getattr(engine._backend, "asr", None)
+    return {
+        key: value.get_providers()
+        for key, value in vars(asr).items()
+        if callable(getattr(value, "get_providers", None))
+    } if asr is not None else {}
+
+
+def make_engine(name: str, device: str, whisper_model: str = "large-v3-turbo"):
+    from contextvoice.asr import ParakeetEngine, WhisperEngine
+
+    if name == "whisper":
+        return WhisperEngine(model=whisper_model, device=device, lock_timeout=120)
+    return ParakeetEngine(device=device, lock_timeout=120)
 
 
 def download(engines: list[str]):
@@ -55,6 +102,9 @@ def main():
     )
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--clip-seconds", type=float)
+    parser.add_argument("--whisper-model", default="large-v3-turbo")
+    parser.add_argument("--context", type=Path, help="ContextBundle JSON; default React terms")
     parser.add_argument("--download-only", action="store_true")
     parser.add_argument("--output", type=Path, default=RUNS_DIR / "asr" / "smoke.json")
     args = parser.parse_args()
@@ -63,64 +113,49 @@ def main():
         return
     if args.runs < 1:
         parser.error("--runs must be positive")
-
-    import numpy as np
-    import soundfile as sf
-    from scipy.signal import resample_poly
-
-    from contextvoice.asr import ParakeetEngine, WhisperEngine
+    if args.clip_seconds is not None and args.clip_seconds <= 0:
+        parser.error("--clip-seconds must be positive")
     from contextvoice.types import ContextBundle, Term
 
-    waveform, sample_rate = sf.read(args.audio, dtype="float32", always_2d=True)
-    waveform = waveform.mean(axis=1)
-    if sample_rate != 16000:
-        divisor = math.gcd(sample_rate, 16000)
-        waveform = resample_poly(waveform, 16000 // divisor, sample_rate // divisor)
-    waveform = np.ascontiguousarray(waveform, dtype=np.float32)
+    waveform = read_audio(args.audio, args.clip_seconds)
     clip_duration = len(waveform) / 16000
     ctx = ContextBundle(terms=[Term("useState"), Term("AuthProvider")], summary="React unit tests")
+    if args.context:
+        data = json.loads(args.context.read_text(encoding="utf-8"))
+        ctx = ContextBundle(terms=[Term(**t) for t in data.get("terms", [])],
+                            summary=data.get("summary", ""), snippets=data.get("snippets", []))
     report = {
         "audio": str(args.audio),
         "duration_s": clip_duration,
         "device": args.device,
-        "versions": {
-            pkg: version(pkg) for pkg in ["faster-whisper", "onnx-asr", "onnxruntime-gpu"]
-        },
+        "versions": package_versions(),
+        "whisper_model": args.whisper_model,
+        "context": asdict(ctx),
         "engines": {},
     }
     failed = False
     for name in args.engines:
+        engine = None
         try:
-            if name == "whisper":
-                local_model = MODELS_DIR / "whisper" / "large-v3-turbo"
-                engine = WhisperEngine(
-                    model=str(local_model) if local_model.exists() else "large-v3-turbo",
-                    device=args.device,
-                    lock_timeout=120,
-                )
-            else:
-                engine = ParakeetEngine(device=args.device, lock_timeout=120)
+            engine = make_engine(name, args.device, args.whisper_model)
             started = time.perf_counter()
             cold = engine.transcribe(waveform)
             cold_wall_ms = (time.perf_counter() - started) * 1000
             warmed = []
+            warm_wall_ms = []
             load_started = time.perf_counter()
             with engine.session():
                 session_load_ms = (time.perf_counter() - load_started) * 1000
-                providers = {}
-                if name == "parakeet":
-                    # Diagnostic introspection only: confirm actual ORT providers
-                    # rather than calling CPU fallback a GPU measurement.
-                    asr = getattr(engine._backend, "asr", None)
-                    if asr is not None:
-                        providers = {
-                            key: value.get_providers()
-                            for key, value in vars(asr).items()
-                            if callable(getattr(value, "get_providers", None))
-                        }
+                providers = backend_diagnostics(engine)
+                if args.device == "cuda" and name == "parakeet" and (
+                    not providers or any("CUDAExecutionProvider" not in p for p in providers.values())
+                ):
+                    raise RuntimeError(f"Parakeet silently fell back from CUDA: {providers}")
                 engine.transcribe(waveform)  # warm-up before measured runs
                 for _ in range(args.runs):
+                    started = time.perf_counter()
                     warmed.append(engine.transcribe(waveform))
+                    warm_wall_ms.append((time.perf_counter() - started) * 1000)
                 hinted = engine.transcribe(waveform, ctx)
             median_ms = statistics.median(t.latency_ms for t in warmed)
             report["engines"][name] = {
@@ -128,11 +163,13 @@ def main():
                 "cold_wall_ms": cold_wall_ms,
                 "session_load_ms": session_load_ms,
                 "warm_latency_ms": [t.latency_ms for t in warmed],
+                "warm_wall_ms": warm_wall_ms,
+                "warm_no_context": asdict(warmed[-1]),
                 "warm_median_ms": median_ms,
                 "warm_rtf": median_ms / (clip_duration * 1000),
                 "hinted": asdict(hinted),
                 "loaded_after_session": engine.loaded,
-                "actual_onnx_providers": providers,
+                "backend_diagnostics": providers,
             }
             print(
                 f"{name}: {cold.text!r}; warm median {median_ms:.1f} ms; "
@@ -143,6 +180,9 @@ def main():
             failed = True
             report["engines"][name] = {"error_type": type(error).__name__, "error": str(error)}
             print(f"{name}: {type(error).__name__}: {error}", flush=True)
+        finally:
+            if engine is not None:
+                engine.close()
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"Report: {args.output}", flush=True)
