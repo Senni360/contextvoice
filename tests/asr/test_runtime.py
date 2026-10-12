@@ -119,9 +119,8 @@ def test_whisper_stream_failure_destroys_native_backend_while_locked(monkeypatch
 
     monkeypatch.setattr("contextvoice.util.gpu_lock", guard)
     engine = WhisperEngine(device="cuda", backend_factory=lambda *a, **kw: Backend())
-    with pytest.raises(ValueError) as caught:
-        with engine.session() if session else nullcontext():
-            engine.transcribe(np.zeros(1600, np.float32))
+    with pytest.raises(ValueError) as caught, engine.session() if session else nullcontext():
+        engine.transcribe(np.zeros(1600, np.float32))
     assert any("ASR stack" in note for note in caught.value.__notes__)
     assert not engine.loaded and state["destroyed"] is True and state["depth"] == 0
 
@@ -155,9 +154,8 @@ def test_parakeet_failure_destroys_backend_inside_lock(monkeypatch, failure, ses
 
     monkeypatch.setattr("contextvoice.util.gpu_lock", guard)
     engine = ParakeetEngine(device="cuda", backend_factory=lambda *a, **kw: Backend())
-    with pytest.raises(ValueError) as caught:
-        with engine.session() if session else nullcontext():
-            engine.transcribe(np.zeros(1600, np.float32))
+    with pytest.raises(ValueError) as caught, engine.session() if session else nullcontext():
+        engine.transcribe(np.zeros(1600, np.float32))
     assert caught.value.__traceback__ is not None
     assert not engine.loaded and state == {"depth": 0, "destroyed": True}
 

@@ -102,6 +102,27 @@ Load: 6,610.57 ms. Clean plain/hinted: 23,331.55 / 23,525.03 ms; noisy:
 21,794.07 / 22,458.63 ms. Aggregate RTF plain **10.7921**, hinted **10.9973**.
 This single matched pair does not establish a general false-alarm rate.
 
+Full Parakeet coding-control run:
+`D:\contextvoice-data\runs\asr-gpu\cpu-parakeet-controls-retry.json`.
+All **250 clips**, **125 distinct clean/noisy pairs**, 605.7873 s audio.
+200 clips have no target identifiers; 50 clips have one coding target each.
+The selected cohort is embedded in the report. Load: 9,744.69 ms; explicit CPU
+encoder/decoder providers, two inference threads, one warm-up.
+
+- Plain and context calls give identical text on **250/250** clips.
+- Both: WER **0.05029**, exact target hits **0/50**, TermFA/utterance **0**.
+- Plain inference: 102.8893 s, aggregate RTF **0.16984**.
+- Context-call inference: 102.1833 s, aggregate RTF **0.16868**.
+
+This reports strict written-form identifier scoring: ordinary `use state`
+does not count as `useState`. Unsupported context cannot fix that spelling.
+Zero measured TermFA is limited to the supplied context's exact written terms;
+it does not prove absence of all semantic hallucinations. Synthetic voices,
+selected categories and a single hardware run limit generalization.
+
+Final applicable offline review run: **69 passed, 14 deselected in 1.84 s**
+(61 owned tests plus eight independent checks). Ruff lint and formatting pass.
+
 ## GPU lane status at 17:31 CEST
 
 Both downloads are complete and their recorded file sizes are available under
@@ -116,6 +137,12 @@ The shared CUDA environment is still installing: existing `uv sync` process
 Torch is not yet present in the shared environment. Neither the sync nor the
 environment was changed. **GPU latency is not measured yet.** The completion
 marker is deliberately absent until both engines genuinely pass CUDA smoke.
+
+At **17:45 CEST**, the replacement log reports `Downloaded torch` and
+`Prepared 2 packages in 29m 05s`. Sync PID 35332 is still finishing installation;
+the temporary extraction directory has disappeared, but the shared Torch module
+is not yet present. The read-only readiness runner will begin the GPU smokes
+after sync exits and all required shared package modules exist.
 
 ## Reproduction
 
