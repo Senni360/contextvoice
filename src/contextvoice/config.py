@@ -1,0 +1,32 @@
+"""Paths and secrets. Big artefacts live on D:, code lives in the repo."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+REPO_MAIN = Path(r"C:\Users\senni\contextvoice")  # main checkout; holds the only .env
+load_dotenv(os.environ.get("CONTEXTVOICE_ENV", REPO_MAIN / ".env"))
+
+DATA_ROOT = Path(os.environ.get("CONTEXTVOICE_DATA", r"D:\contextvoice-data"))
+MODELS_DIR = DATA_ROOT / "models"
+DATASETS_DIR = DATA_ROOT / "datasets"
+RUNS_DIR = DATA_ROOT / "runs"
+LOCKS_DIR = DATA_ROOT / "locks"
+
+# Keep every model download on D:
+os.environ.setdefault("HF_HOME", str(DATA_ROOT / "hf_cache"))
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
+for _d in (MODELS_DIR, DATASETS_DIR, RUNS_DIR, LOCKS_DIR):
+    _d.mkdir(parents=True, exist_ok=True)
+
+
+def secret(name: str) -> str | None:
+    v = os.environ.get(name, "").strip()
+    return v or None
+
+
+OPENROUTER_BUDGET_USD = float(os.environ.get("OPENROUTER_BUDGET_USD", "20"))

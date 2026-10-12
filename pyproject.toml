@@ -1,0 +1,59 @@
+[project]
+name = "contextvoice"
+version = "0.1.0"
+description = "Context-aware, local-first voice transcription layer for AI coding agents (BYOK)."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "numpy<2.3",
+  "soundfile",
+  "librosa",
+  "torch",
+  "torchaudio",
+  "transformers>=4.45",
+  "faster-whisper",
+  "onnx-asr[gpu,hub]",
+  "onnxruntime-gpu",
+  "phonemizer",
+  "espeakng-loader",
+  "kokoro-onnx",
+  "jiwer",
+  "rapidfuzz",
+  "datasets",
+  "huggingface_hub",
+  "httpx",
+  "fastapi",
+  "uvicorn",
+  "python-dotenv",
+  "pydantic>=2",
+  "filelock",
+  "sounddevice",
+  "pyperclip",
+  "pynput",
+  "rich",
+  "typer",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+contextvoice = "contextvoice.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/contextvoice"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128" }]
+torchaudio = [{ index = "pytorch-cu128" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.ruff]
+line-length = 100
