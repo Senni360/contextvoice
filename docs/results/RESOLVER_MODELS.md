@@ -17,6 +17,12 @@ Git commit, and preparation timestamp. Each inference row additionally stores
 the complete actual `messages`, raw response, candidate decisions, vetoes,
 returned model ID, usage, original client latency, cost, and ledger request ID.
 
+Plan prepared: `2026-10-12T17:02:31.781291Z`; first paid reservation:
+`2026-10-12T17:02:43.760465Z`. Plan SHA256:
+`750519dc8641ba805f62b3f9226cf6a64c48bcec52119b5f88c35713e15c169f`.
+Frozen v3 artifact SHA256:
+`f906a31af1798f55981c99c3db00695b4e0754528d00e9d5b023327a9c802317`.
+
 Two intended stronger general-purpose alternatives from different families:
 
 | Exact OpenRouter model ID | Input / million tokens | Output / million tokens |
