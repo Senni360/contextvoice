@@ -1,6 +1,7 @@
 import copy
 import json
 from dataclasses import asdict
+from pathlib import Path
 
 import baselines_freeze as freezing
 import baselines_harness as h
@@ -9,6 +10,8 @@ import baselines_report as reporting
 import baselines_run as cli
 import numpy as np
 import pytest
+from baselines_acoustic_ready import publish
+from baselines_devcohort import select_dev
 
 from contextvoice.types import Phone, PhoneSeq, Transcript, WordHyp
 
@@ -717,3 +720,72 @@ def test_acoustic_producer_is_unhinted_and_never_calls_fusion(dataset, tmp_path)
     assert rows[0]["asr_context_applied"] is False
     assert set(rows[0]["stages"]) == {"asr", "phones"}
     assert stages.calls == [("asr", False), ("phones", False)]
+
+
+def test_acoustic_handoff_checks_completeness_and_payload_hash(dataset, tmp_path):
+    records, _ = h.load_records(dataset)
+    cache_root = tmp_path / "cache"
+    rows = h.run_variant(
+        records,
+        "acoustics",
+        h.RunConfig(),
+        FakeStages(),
+        h.StageCache(cache_root),
+        loader=fake_loader,
+    )
+    source = tmp_path / "acoustics.jsonl"
+    source.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+    report = tmp_path / "report.json"
+    report.write_text(
+        json.dumps(
+            {
+                "status": "complete",
+                "plan": {"datasets": [{"manifest": str(dataset)}]},
+                "results": [{"records": str(source)}],
+                "metadata": {"cache_root": str(cache_root)},
+            }
+        ),
+        encoding="utf-8",
+    )
+    marker = publish(report, tmp_path / "ready.json")
+    assert marker["clips"] == 6
+    assert len(marker["cache_paths"]["phones"]) == 6
+    path = Path(marker["cache_paths"]["phones"][0])
+    envelope = json.loads(path.read_text())
+    envelope["result"]["engine"] = "tampered"
+    path.write_text(json.dumps(envelope))
+    with pytest.raises(ValueError, match="invalid acoustic envelope"):
+        publish(report, tmp_path / "tampered.json")
+    source.write_text("\n".join(json.dumps(row) for row in rows[:-1]), encoding="utf-8")
+    with pytest.raises(ValueError, match="incomplete acoustic cohort"):
+        publish(report, tmp_path / "incomplete.json")
+
+
+def test_nonpilot_dev_selection_excludes_cross_field_overlap_and_test():
+    pilot = [{"text": "Pilot written", "spoken": "Pilot spoken", "split": "test"}]
+    full = [
+        {
+            "id": "overlap",
+            "text": "Pilot spoken!",
+            "spoken": "other",
+            "split": "dev",
+            "context_id": "a",
+            "speaker": "voice",
+        },
+        {"id": "test", "text": "unseen", "split": "test"},
+        *[
+            {
+                "id": f"d{i}",
+                "text": f"request {i}",
+                "split": "dev",
+                "context_id": f"repo{i % 2}",
+                "speaker": f"voice{i % 2}",
+            }
+            for i in range(8)
+        ],
+    ]
+    selected, excluded = select_dev(full, pilot, 4, 42)
+    assert excluded == ["overlap"]
+    assert {row["context_id"] for row in selected} == {"repo0", "repo1"}
+    assert all(row["split"] == "dev" for row in selected)
+    assert select_dev(list(reversed(full)), pilot, 4, 42)[0] == selected
