@@ -61,8 +61,11 @@ class PipelineOptions:
     context_max_age: float = 30.0
     asr_hints: bool = False
     fusion_mode: str = "conservative"
+    keep_model_loaded: bool = False
 
     def validate(self) -> None:
+        if not isinstance(self.keep_model_loaded, bool):
+            raise PipelineError("keep_model_loaded must be a boolean")
         if not isinstance(self.asr_hints, bool):
             raise PipelineError("asr_hints must be a boolean")
         if self.fusion_mode not in {"conservative", "identifier_dictation"}:
@@ -228,6 +231,15 @@ class _LazyEngine:
     def recognize(self, audio: np.ndarray) -> PhoneSeq:
         return self._get().recognize(audio)
 
+    def session(self):
+        engine = self._get()
+        session = getattr(engine, "session", None)
+        if not callable(session):
+            raise ComponentUnavailable(
+                "Selected ASR does not support session(); remove --warm-model or choose Whisper/Parakeet."
+            )
+        return session()
+
     def close(self) -> None:
         if self.instance is not None:
             close = getattr(self.instance, "close", None) or getattr(self.instance, "unload", None)
@@ -299,6 +311,17 @@ class Pipeline:
         self.auto_context = auto_context
         self.auto_fusion = auto_fusion
         self.context_cache = ContextCache(self.options.context_max_age)
+        self._before_asr: Callable | None = None
+
+    @contextlib.contextmanager
+    def _interactive_asr(self, before_asr: Callable):
+        """Scope a worker-owned lazy lifetime hook, including nested pipeline calls."""
+        previous = self._before_asr
+        self._before_asr = before_asr
+        try:
+            yield
+        finally:
+            self._before_asr = previous
 
     def clear_context(self) -> None:
         self.context_cache.clear()
@@ -406,7 +429,13 @@ class Pipeline:
                     warnings.append(
                         "Selected ASR engine does not support context hints; hints skipped."
                     )
-            transcript = stage("asr", lambda: self.asr.transcribe(samples, asr_context))
+
+            def run_asr():
+                if self._before_asr is not None:
+                    self._before_asr()
+                return self.asr.transcribe(samples, asr_context)
+
+            transcript = stage("asr", run_asr)
             if not isinstance(transcript, Transcript):
                 raise PipelineError("ASR engine must return Transcript")
 

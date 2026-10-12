@@ -54,6 +54,15 @@ def _context(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--chat", help="Context chat export path")
 
 
+def _interactive(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--warm-model",
+        dest="keep_model_loaded",
+        action="store_true",
+        help="Keep ASR loaded after first use until exit; CUDA exclusively holds the shared GPU lock",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="contextvoice", description="Local-first context-aware voice alpha"
@@ -76,6 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     serve = commands.add_parser("serve", help="Run the local FastAPI server")
     _engines(serve)
+    _interactive(serve)
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument(
@@ -92,6 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     desktop = commands.add_parser("desktop", help="Hold a hotkey to record; release to transcribe")
     _engines(desktop)
+    _interactive(desktop)
     _context(desktop)
     desktop.add_argument("--hotkey", default="<ctrl>+<alt>+<space>")
     desktop.add_argument("--output", "--format", choices=["plain", "annotated"], default="plain")
@@ -151,9 +162,24 @@ def app(argv: list[str] | None = None) -> int:
         from contextvoice.app.pipeline import PipelineError, PipelineOptions, create_pipeline
 
         options = PipelineOptions(
-            **{name: getattr(args, name) for name in PipelineOptions.__dataclass_fields__}
+            **{
+                name: getattr(args, name)
+                for name in PipelineOptions.__dataclass_fields__
+                if hasattr(args, name)
+            }
         )
         options.validate()
+        if args.command == "desktop" and args.server_url and options.keep_model_loaded:
+            raise PipelineError(
+                "With --server-url, enable --warm-model on contextvoice serve instead."
+            )
+        if options.keep_model_loaded:
+            print(
+                "ContextVoice: warm ASR enabled; first transcription loads the model. "
+                "CUDA holds the shared GPU lock until exit, failure, or request cancellation. "
+                "Quit with Ctrl+C to release it.",
+                file=sys.stderr,
+            )
         if args.command == "transcribe":
             from pathlib import Path
 

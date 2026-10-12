@@ -438,6 +438,8 @@ def run_desktop(
     include_system_note: bool = False,
 ) -> None:
     _validate_output(output, include_system_note)
+    if server_url and options and options.keep_model_loaded:
+        raise PipelineError("With --server-url, enable --warm-model on contextvoice serve instead.")
     if sys.platform != "win32":
         raise PipelineError("The desktop hotkey/paste client currently supports Windows only")
     try:
