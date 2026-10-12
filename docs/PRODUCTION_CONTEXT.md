@@ -10,13 +10,19 @@ GPU, LLM, paid service, or new dependency is needed.
 Use this worktree's source with the completed shared environment:
 
 ```powershell
-$env:PYTHONPATH='C:/Users/senni/contextvoice-wt/context-ablation/src'
+$env:PYTHONPATH='C:/Users/senni/contextvoice-wt/context-transport/src'
 $env:PYTHONDONTWRITEBYTECODE='1'
+$env:HF_HUB_OFFLINE='1'
+$env:TRANSFORMERS_OFFLINE='1'
+$env:TEMP='D:/contextvoice-data/runs/context-transport/tmp'
+$env:TMP=$env:TEMP
+$env:RUFF_CACHE_DIR='D:/contextvoice-data/runs/context-transport/ruff-cache'
+New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
 $python='D:/contextvoice-data/venv/Scripts/python.exe'
 & $python scripts/context_ablation.py snapshot --repeats 3 --output D:/contextvoice-data/runs/context-ablation/production-snapshot-new
 & $python scripts/context_ablation.py view --snapshot D:/contextvoice-data/runs/context-ablation/production-snapshot-new --output D:/contextvoice-data/datasets/synth-coding-production-new
 & $python scripts/context_ablation.py verify --source D:/contextvoice-data/datasets/synth-coding-production-new
-& $python -m pytest tests/context_ablation -q -p no:cacheprovider --basetemp=D:/contextvoice-data/runs/context-ablation/pytest-tmp
+& $python -m pytest tests/context_ablation -q -p no:cacheprovider --basetemp=D:/contextvoice-data/runs/context-transport/pytest-tmp
 ```
 
 Default inputs are `D:/contextvoice-data/datasets/synth-coding`, the frozen
@@ -30,8 +36,8 @@ exact repository commit pins. Every collection runs in a fresh Python interprete
 three times per collector/repo, alternating production/standin order. Repeated bundles
 must match, and recollected standin contexts must equal frozen contexts. Production
 uses default `CollectOptions`, 500 returned terms; standin uses its frozen default
-100. Scoring references/targets never enter collection, selection weights, chat,
-Markdown, or model input. Full/top16/top64 coverage means case-sensitive exact term
+cap of 100 (express returns 26). Scoring references/targets never enter collection,
+selection weights, chat, Markdown, or model input. Full/top16/top64 coverage means case-sensitive exact term
 membership, counted by manifest target occurrences; distinct and complete-row counts
 are also saved. It assesses the returned bundle, not unbounded candidate recall.
 
@@ -56,8 +62,56 @@ original. The original manifest, context files, recipes, and freezes are never e
 The builder requires both original manifest and frozen fingerprint hashes to match
 the snapshot before materializing any view. `bindings.jsonl` associates each ID with unchanged audio/reference/spoken hashes and
 both original/production context hashes. `fingerprints.json` covers every view file
-except itself. `hint-transport.json` inspects actual Whisper `context_hints()` without
-loading a model, including character limits and fully transported terms.
+except itself. The original `hint-transport.json` inspects the character prefilter
+in `context_hints()` without loading a model. Its historical "fully transported"
+fields mean character-prefilter membership only; they do not verify the engine's
+joint BPE token budget or faster-whisper decoder prompt.
+
+## Actual offline token transport audit
+
+Audit the existing frozen inputs into a **separate** JSON result:
+
+```powershell
+& $python scripts/context_ablation.py transport --snapshot D:/contextvoice-data/runs/context-ablation/production-snapshot --production-view D:/contextvoice-data/datasets/synth-coding-production --output D:/contextvoice-data/runs/context-transport/transport-audit-new.json
+```
+
+This reads the cached multilingual large-v3-turbo tokenizer at
+`D:/contextvoice-data/models/whisper/large-v3-turbo/tokenizer.json`. `--tokenizer`
+can name another local D: asset; there is no download fallback. Missing assets or
+dependencies fail the audit. The real-tokenizer tests skip only if the asset is absent.
+The command refuses existing outputs and outputs within any frozen input tree. It
+verifies the source/snapshot freezes and their manifest/fingerprint binding, checks
+that the optional production view has identical manifest and context bytes, and
+rechecks every input freeze before publishing. It never recollects or rewrites context,
+rankings, targets, the original snapshot/view, or their historical reports.
+
+`character_prefilter()` labels `context_hints()` membership explicitly. New snapshots
+use a `character_prefilter` field; new views label their `hint-transport.json` as
+character-only. The `transport` command records requested deduplicated/stripped terms,
+character-prefilter retention, and actual `budgeted_context_hints()` effective terms
+separately for top16/top64. Selection runs only on frozen context; target scoring runs
+afterward and uses exact case-sensitive membership, never substring matches or
+incidental mentions in the summary.
+
+The engine keeps existing prompt/hotword strings when their combined encoded size is
+at most 192 tokens; this can include hotwords duplicated in the initial prompt. On
+overflow it uses at most 48 whole-word summary tokens and reselects complete ranked
+terms within the remaining joint budget. A term that does not fit is skipped, so
+later short terms may survive. Character limits still apply. The audit uses the real
+installed `WhisperModel.get_prompt` unbound with only `max_length=448`, and checks exact
+token equality for the complete hotwords **and** initial prompt, including the native
+prefix. No acoustic model is constructed. Settings are multilingual/en/transcribe,
+timestamps enabled, no prefix, and no previous generated speech. It checks the
+192-token hint cap and space for 248 speech positions within 448 decoder positions.
+All 40 frozen-input cases preserve their selected payload; actual top64 selection
+omits terms before native prompt construction.
+
+The JSON records source/context/freeze/tokenizer hashes, collector source hashes from
+the historical snapshot, current helper/ASR/native tokenizer/prompt source hashes,
+package versions, settings, term counts, and all/dev/test/eligible-test/per-repo target
+coverage. Engine integration tests capture hint arguments with a fake backend using
+the real tokenizer; network and real acoustic-model construction are forbidden.
+This measures transport capacity, not acoustic recognition or accuracy.
 
 Targets absent from production context are expected coverage outcomes. Retain these
 rows and their original scoring targets. With the canonical evaluator use:
