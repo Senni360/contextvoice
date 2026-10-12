@@ -141,3 +141,19 @@
   spent_usd at20:31 $2.25649741444. Active work: report reconciliation/review,
   app fix review, auditor portability fixes, branch/privacy closure. Final runtime
   repair waits for all target users to stop. Build cutoff21:20/report21:40 unchanged.
+
+- 21:05 CEST: Final task audit: 85 terminal tasks across79 worker threads,
+  84 completed/one failed-and-recovered; zero queued/executing follow-ups. All
+  model children and owned browser/mock servers are closed. Main pushed through
+  d9bfb1a; full suite1980 passed/three privilege skips/one known P3 xfail before
+  the already-tested cancellation follow-up is applied. Final report/release/
+  branch audit handoffs are merged locally and undergoing full checks.
+  Portable config defaults are wired and tested; ENV override and D: storage
+  preserved. Unfrozen audit profiler now classifies package frames independently
+  of the checkout folder name; recorded source hashes stay strict. Human400 is
+  historical producer evidence: current config changed after that frozen plan,
+  so the earlier replay is not described as post-config verification.
+  Final cancellation and extension-error privacy fixes are ready with429 prior
+  review cases plus new guards passing. Remaining root steps: integrate them,
+  installed-wheel audit, stop target users and repair CPU/GPU ORT ownership,
+  final spend/report/branch closure. Build stop21:20/report21:40 retained.
