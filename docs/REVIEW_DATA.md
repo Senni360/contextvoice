@@ -8,6 +8,12 @@ in [REVIEW_EVAL_DATA2.md](REVIEW_EVAL_DATA2.md). The round-two read-only audit f
 corpus of 600 clips / 985 targets. All 30 pilot reference texts occur in the full
 corpus; do not pool them. The audit writes only
 `D:/contextvoice-data/runs/review-eval-data2/inventory.json`.
+Merged public hardening `a6f720b` closes the collision/duplicate-key/provenance
+implementation gaps; the original three data xfails passed before removal and
+stronger preflight checks now pass. ContextASR historical source-audio verification
+remains incomplete. The new paired/lexical companions address the missing scoring
+methods, while two companion validation/provenance regressions remain open and
+actual ASR remains unmeasured here.
 
 Reviewer: `w/review-data`, 2026-10-12. Scope: four delivered public subsets,
 read-only pilot/full synthetic artifacts, and adversarial public-adapter fixtures.

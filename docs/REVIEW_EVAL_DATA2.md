@@ -7,6 +7,7 @@ reviewers' owned tests and documents, preserving the original directory/file
 names. Production, shared contracts and dependency files were not edited.
 Shared venv: `D:/contextvoice-data/venv/Scripts/python.exe`; own src imports.
 Spend $0; no network, GPU, ASR, LLM or sub-agents; new dependencies none.
+Rebased cleanly onto main `8c033e6`, including public hardening merge `a6f720b`.
 
 ## Eval closures with independent evidence
 
@@ -38,6 +39,22 @@ The real baseline harness is exercised with fake stages: fresh and cached rows
 remain accepted by validated aggregation; cache replay contributes no fresh E2E
 or ASR stage sample, no model call repeats, historical Transcript latency is not
 reused, failures retain stage/coverage, and legacy FA validation is labelled.
+
+## Public-data closures with independent evidence
+
+Public collision/strict-JSON hardening is closed in merged `a6f720b`. The three
+original remaining strict xfails became **XPASS(strict)** before marker removal:
+ContextASR ambiguous basenames, Hear source-path flattening, and duplicate JSON
+keys. The context-membership xfail was already removed after eval-fix proof.
+The final tests require a specific basename collision rejection with no published
+or staging artifact, and require distinct Hear paths to build successfully with
+two distinct exact PCM signals. No broad exception is accepted as success.
+Additional preflight probes cover case-only basenames and a collision hidden
+behind domain/limit selection, Hear slug collisions, case-only paths and
+conflicting hashes. All reject before download/conversion/audio write, clean
+staging, and publish no dataset. Existing public-owner tests cover Windows device/
+ADS/traversal paths, archive duplicates/links, refusal to overwrite existing
+artifacts, failed-build rollback and new source/output hashes.
 
 ## New unresolved companion findings
 
@@ -133,3 +150,23 @@ An initial parallel check encountered transient `MemoryError` while reading
 1MiB hash buffers; those affected tests passed in a sequential rerun. The cache
 fixture now uses distinct content hashes to ensure each first-run row is fresh;
 identical silent files correctly share baseline caches across IDs.
+
+Final combined check on main `8c033e6`: **274 passed, 2 strict xfailed, 54 subtests
+passed in 32.75 seconds**, no ordinary skips, unexpected failures or errors.
+Only the two new companion findings remain xfailed; all nine original strict
+xfails are now passing regressions (five eval, four data). Review directories
+alone contain **85 passing cases and two strict xfails**. Ruff and
+`git diff --check` pass. JUnit evidence is at the D: path shown above. No extra
+dependency was installed and no production/shared-file edit is requested on this
+branch; companion fixes belong to the lead/eval owner.
+
+Final real-WAV silent/scripted check: ten runs each have 3/3 successes, zero
+errors, TermAcc **2/3**, TermFA **1/3**, WER **1/8**, 0.75 seconds of loaded silence.
+First-evaluate mean total wall time: **53.8263 ms/utterance**. Nine subsequent
+runs / 27 utterances average **5.6993 ms/utterance**, total RTF **0.0227972**.
+These include preparation/hash/scoring and concurrent machine load; the first
+mean mixes a first utterance with later utterances, not independent cold starts.
+No model construction/execution or speech accuracy is measured. The blocked
+oracle has three pipeline failures and null quality; forged counts/statuses
+are rejected. Full paths, summaries and rejection messages are in
+`D:/contextvoice-data/runs/review-eval-data2/fixture-evidence.json`.

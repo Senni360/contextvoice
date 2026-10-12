@@ -137,6 +137,23 @@ def test_companion_explicit_scripted_run_has_correct_lexical_score(
     assert result["reports"][0]["summary"]["lexical_term_acc_case_insensitive"] == 1
 
 
+def test_companion_actual_source_inventory_retains_groups_and_case_policy():
+    scorer = module("benchmark_pairs_run")
+    root = Path("D:/contextvoice-data/datasets")
+    if not (root / "hearincontext-english/manifest.jsonl").exists():
+        pytest.skip("Public data absent; source-inventory check needs local artifacts")
+    hear, info = scorer.load_dataset(root / "hearincontext-english", "hearincontext")
+    assert (info["records"], info["unique_audio"], info["parent_groups"]) == (320, 40, 20)
+    assert sum(bool(row["targets"]) for row in hear.values()) == 66
+    assert sum(row["condition"] == "C3" for row in hear.values()) == 80
+    assert all(scorer.lexical_contains(row["reference"], row["branch"]) for row in hear.values())
+    ami, info = scorer.load_dataset(root / "ami-technical-test", "ami")
+    assert (info["records"], info["unique_audio"]) == (160, 160)
+    assert sum(len(row["targets"]) for row in ami.values()) == 201
+    assert len(info["fixed_vocabulary"]) == 22
+    assert all(term == term.upper() for term in info["fixed_vocabulary"])
+
+
 @pytest.mark.xfail(strict=True, reason="R2-N1: companion ignores eval fixture/execution declarations")
 def test_companion_requires_scripted_opt_in_for_hardened_fixture_report(
     review_root, dataset_factory, manifest_rows, silent_loader

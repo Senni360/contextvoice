@@ -1,4 +1,4 @@
-"""Offline review regressions. Xfails document unfixed cross-owner defects."""
+"""Offline review regressions for closed data defects and artifact integrity."""
 
 import importlib.util
 import io
@@ -109,9 +109,6 @@ def test_strict_eval_rejects_targets_absent_at_exact_boundaries(tmp_path, refere
         load_manifest(path)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="ContextASR joins by basename and silently overwrites colliding metadata"
-)
 def test_contextasr_rejects_ambiguous_source_audio_basename(tmp_path):
     metadata = tmp_path / "metadata.jsonl"
     public.write_jsonl(
@@ -136,19 +133,12 @@ def test_contextasr_rejects_ambiguous_source_audio_basename(tmp_path):
         member = tarfile.TarInfo("one/same.wav")
         member.size = len(payload)
         tar.addfile(member, io.BytesIO(payload))
-    # Rejecting collisions or resolving complete source paths are both safe.
-    try:
+    with pytest.raises(ValueError, match="Duplicate source audio basename"):
         public.build_contextasr(tmp_path / "out", metadata, archive, limit=1)
-    except ValueError:
-        return
-    result = load_manifest(tmp_path / "out/manifest.jsonl")
-    assert result.utterances[0].text == "FIRST AUDIO"
-    assert result.utterances[0].id == "contextasr-first"
+    assert not (tmp_path / "out").exists()
+    assert not list(tmp_path.glob("*.building-*"))
 
 
-@pytest.mark.xfail(
-    strict=True, reason="HearInContext flattens distinct source paths to the same output WAV"
-)
 def test_hear_different_source_paths_cannot_overwrite_audio(tmp_path, monkeypatch):
     sources = {}
     for idx, amplitude in enumerate([0.1, 0.8]):
@@ -176,13 +166,11 @@ def test_hear_different_source_paths_cannot_overwrite_audio(tmp_path, monkeypatc
             for idx, (path, source) in enumerate(sources.items())
         ],
     )
-    try:
-        public.build_hearincontext(
-            tmp_path / "out", metadata, tmp_path / "cache", groups=1, workers=1
-        )
-    except ValueError:
-        return  # Rejecting the collision is also valid.
+    public.build_hearincontext(
+        tmp_path / "out", metadata, tmp_path / "cache", groups=1, workers=1
+    )
     manifest = load_manifest(tmp_path / "out/manifest.jsonl")
+    assert len({row.audio for row in manifest}) == 2
     for row, source in zip(manifest, sources.values(), strict=True):
         expected, _ = sf.read(source)
         actual, _ = sf.read(row.audio_path)
@@ -204,10 +192,6 @@ def test_eval_rejects_contextual_target_missing_from_context(tmp_path):
     assert not called
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Public validator ignores duplicate JSON keys; strict eval loader rejects them",
-)
 def test_public_validator_rejects_duplicate_json_keys(tmp_path):
     (tmp_path / "audio").mkdir()
     (tmp_path / "audio/x.wav").write_bytes(wav())
