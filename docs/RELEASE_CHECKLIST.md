@@ -6,21 +6,22 @@ acoustic or manual desktop acceptance result. The sprint build cutoff is
 **2026-10-12 21:20 CEST**, with the lead's final report due **21:40 CEST**.
 
 Checked gates below record existing automated or artifact-backed evidence,
-not full product acceptance. The lead's completed main offline suite is **1,730 passed,
-three Windows privilege skips**; the final console record is **35 Node
+not full product acceptance. The lead's completed main offline suite is **2,022 passed,
+three Windows privilege skips and 54 subtests**; the final console record is **35 Node
 assertions / 74 Helium checks**, using synthetic audio and mocked delivery.
 Sources: [integration record](STATUS.md), [lint closure](LINT.md),
 [console closure](REVIEW_WEB_CONSOLE.md), [hardening](WEB_HARDENING.md),
 [security review](REVIEW_WEB_SECURITY.md) and [release audit](RELEASE_AUDIT.md).
 Historical counts retain their measured revision; the root owns the final
 current-environment update after workers stop.
-The broader 1,800-test run is underway; it is not counted as completed here.
-The lint queue retains **12 documented full-tree Ruff findings**; see
+The final post-repair full run passed; native readiness and package checks are
+recorded in REPORT.md. Actual microphone/paste and full HTTP acceptance remain open.
+The final full-tree Ruff check retains **13 documented findings**; see
 [LINT.md](LINT.md). Passing scoped checks below do not close those findings.
 
 ## Integration and scope
 
-- [ ] Record the candidate commit and `git status --short --branch`; release from
+- [x] Record the candidate commit and `git status --short --branch`; release from
   a clean branch rebased onto current main, with only assigned changes committed.
 - [x] Runtime doctor, conservative fusion, model residency, browser bridge,
   console assets and offline API-docs fix are merged. Confirm `--no-asr-hints`,
@@ -33,11 +34,13 @@ The lint queue retains **12 documented full-tree Ruff findings**; see
   `/docs` and `/redoc` are disabled, with no external CDN dependency.
   The [audited wheel](RELEASE_AUDIT.md) is 202,489 bytes with seven web assets;
   its build predates the latest web fixes.
-- [ ] Rebuild/recheck current wheel bytes after the latest web/config changes;
+- [x] Rebuild/recheck current wheel bytes after the latest web/config changes;
   earlier packaging proof does not certify the new artifact.
+  Final `96352cb` wheel: 210,656 bytes, 82 members, 81 hashed RECORD entries,
+  seven current assets match; installed-wheel/editable probes pass.
 - [ ] Read [TEAM.md](TEAM.md), [ARCHITECTURE.md](ARCHITECTURE.md),
   [PLAN.md](PLAN.md), [RUNTIME.md](RUNTIME.md), and [APP.md](APP.md).
-- [ ] All dependencies, model assets, datasets, caches and run artifacts live
+- [x] All dependencies, model assets, datasets, caches and run artifacts live
   under `D:\contextvoice-data`; no secrets, private clips, generated large files,
   `.env`, or reports with sensitive context are staged in Git.
 - [ ] New dependencies/shared-file requests have explicit owners. Stop **all
@@ -48,9 +51,11 @@ The lint queue retains **12 documented full-tree Ruff findings**; see
 - [x] Lead-reported shared-runtime ownership snapshot: CPU metadata 1.31.0 / GPU 1.24.4;
   all 325 GPU RECORD hashes match. This is ownership evidence, not lock-pin
   reconciliation or GPU readiness; see [runtime ownership procedure](RUNTIME_INSTALL.md).
-- [ ] Complete the lead's final CPU-first/GPU-last repair after all target users
+- [x] Complete the lead's final CPU-first/GPU-last repair after all target users
   stop, then audit current pins/ownership and record the result. Repair is planned,
-  not performed by this documentation worker.
+  not performed by this documentation worker; root subsequently completed it.
+  CPU/GPU/import 1.24.4; all 325 GPU hashes match; fresh CPU and profiled CUDA
+  Identity checks pass, Torch CUDA available. No new ASR accuracy run is implied.
 - [ ] Audit CPU-first/GPU-last ONNX Runtime ownership after any later operation touching
   either wheel. Matching version metadata/provider listing is insufficient.
   Disclose missing wheels, partial repair or untested full sync honestly.

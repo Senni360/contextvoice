@@ -157,3 +157,18 @@
   review cases plus new guards passing. Remaining root steps: integrate them,
   installed-wheel audit, stop target users and repair CPU/GPU ORT ownership,
   final spend/report/branch closure. Build stop21:20/report21:40 retained.
+
+- 21:31 CEST: Build closed on96352cb before21:20; reporting only afterward.
+  Post-repair full suite2022 passed/three privilege skips/54 subtests, zero xfails.
+  All branch heads are ancestors of main; audited historical closure retained an
+  identical tree. All85 task records terminal, no queued child runs. Offline
+  shared ORT repair passed: CPU/GPU/import1.24.4, all325 GPU hashes match, CPU
+  Identity passes. Fresh CUDA Identity profiling proves CUDA kernel execution
+  with fallback disabled; Torch2.11.0+cu128 CUDA available. Current wheel210656
+  bytes/82members/81hashedRECORD entries; seven latest assets and source/wheel
+  security/CLI probes pass. Final HEAD/index432-file and wheel privacy scans
+  find zero unexpected findings. Authoritative spent_usd21:24 $2.25649741444.
+  Final REPORT/checklist updated; full-tree Ruff13 documented findings remain.
+  Manual mic/paste, unseen human coding and complete warmHTTP acceptance remain
+  unmeasured. Historical400-human producer results retain frozen identities;
+  no post-config/runtime full-human replay is claimed.

@@ -6,6 +6,12 @@ reported **30 findings before cleanup and 12 afterward**. The remaining findings
 are listed below; full-tree lint is **not clean**. No rules, configuration,
 algorithms, numerical policies, or frozen fingerprinted sources were changed.
 
+Final root check, 21:31 CEST: full-tree Ruff reports 13 findings. The 12 retained
+findings below remain, plus an unused pytest import in the privacy regression
+after its verified xfail decorator was removed. No production behavior is
+affected; no source cleanup was made after the 21:20 build cutoff. Scoped checks
+and the final 2,022-test run passed. Evidence: final-runtime/ruff-final.json.
+
 ## Changes
 
 - Sorted imports in `src/contextvoice/data/synth.py`,

@@ -1,10 +1,16 @@
-# ContextVoice — evidence-backed sprint DRAFT
+# ContextVoice — final sprint report
 
-**Status: 2026-10-12, 20:48 CEST. Research and integration are active. Build stop is
-21:20; the lead owns final reconciliation, worker closure and push by 21:40. This
-document does not certify sprint completion.** The [evidence inventory](results/REPORT_EVIDENCE.md)
-records local artifact fingerprints, configs, denominators and timing coverage.
-Later revisions must update this timestamp and retain missing measurements explicitly.
+**Build closed 2026-10-12 at 21:20 CEST on `96352cb`.** All implementation and
+research changes are merged; subsequent changes are reporting only. Final
+current-environment verification passed **2,022 tests, three Windows privilege
+skips and 54 subtests**, with no remaining xfails. All 85 delegated tasks are
+terminal and no queued child runs remain. The [evidence inventory](results/REPORT_EVIDENCE.md)
+records frozen measurement provenance; the final release checks below separately
+identify the current package and runtime. This is a Windows alpha with explicitly
+unmeasured hardware and product-acceptance gates.
+
+Full-tree Ruff retains 13 documented findings ([lint record](LINT.md)); scoped
+checks pass. Source was not edited after the build cutoff to remove them.
 
 ## Decision
 
@@ -66,8 +72,8 @@ original authored quality fixtures establish contracts and wiring. Their perfect
 or improved fixture scores are **not acoustic measurements**. New `--warm-model`,
 HTTP lifetime and web-console integration are pending complete product validation;
 do not transfer the retained-session diagnostic's scores to those interfaces.
-The latest lead-reported suite has **1,730 passing offline tests and three Windows
-privilege skips**; these test contracts, not acoustic accuracy.
+The final suite has **2,022 passing offline tests, three Windows privilege skips
+and 54 subtests**; these test contracts, not acoustic accuracy.
 
 ## Data and independence
 
@@ -98,7 +104,10 @@ The [unfrozen auditor repairs](PROVENANCE_PORTABILITY.md), `cdfd487`, separately
 reproduce 400 human rows, 500 original model responses and 250 compatibility rows,
 with 61 original artifacts unchanged and zero new calls/spend. That acceptance
 predates portable-config wiring `1136d8f`; the preserved human source manifest includes
-`config.py`. Final current-config provenance reconciliation remains lead-owned.
+`config.py`. The final source and repaired environment differ from that historical
+plan: exact current-release reproduction of the full human run is unmeasured.
+Use the pinned historical producer checkout/environment for exact reproduction;
+the strict verifier correctly rejects changed recorded source or dependencies.
 Historical completed scores remain valid; frozen producer identities are not regenerated.
 
 Primary sources and licenses: [OpenSLR LibriSpeech](https://www.openslr.org/12/),
@@ -428,9 +437,15 @@ Source `coding-dev3-whisper-gpu-uncached/report.json` is in the inventory.
 Runtime-install independently tested both CPU/GPU ORT installation orders in a
 disposable D: environment. GPU-last matches GPU wheel files and advertises CUDA;
 CPU-last overwrites shared native files despite GPU metadata remaining present.
-That audit's GPU session readiness is **not tested**. Successful measured ASR
-sessions and read-only doctor/health responses prove different things. Final
-current-environment reconciliation remains lead-owned.
+That isolated audit's GPU session readiness was **not tested**. Root subsequently
+stopped all target jobs, verified quiescence and repaired the shared environment
+offline, CPU first and GPU last. Both distributions/import now match **1.24.4**;
+all **325 GPU RECORD hashes** match and fresh CPU Identity passes. A separate
+profiled CUDA Identity kernel passes with CPU fallback disabled, and Torch
+**2.11.0+cu128** reports CUDA available. These are native readiness checks, not
+new ASR or latency benchmarks. Evidence is under
+`D:/contextvoice-data/runs/final-runtime/` (`repair.log`, `cuda-health.json`,
+`final-pytest.log`, `privacy-final.json`).
 
 The [packaged console audit](RELEASE_AUDIT.md), evidence commit `9e23629`, verifies
 the 202,489-byte wheel (SHA256 `50b813d63cc155af4fbbf5cc395556b91cca7a9c44a336da294a248351a6af8d`),
@@ -442,9 +457,15 @@ The audited wheel's default personal repository path required an explicit enviro
 override: this is a **historical wheel limitation**. Current source `1136d8f` uses
 the [portable path helper](CONFIG_PORTABILITY.md) for checkout, common Git main root
 and installed-wheel cwd defaults; explicit environment and D: storage choices remain.
-The lead reports 101 scoped checks and Ruff passing. Final integrated-wheel recheck
-is scheduled after app fixes around 21:05, so the old wheel audit does not certify
-the final package.
+The lead reports 101 scoped checks and Ruff passing. The final integrated-wheel
+audit at `96352cb` passes: **210,656 bytes, 82 members, 81 hashed RECORD entries**,
+all seven current web assets byte-identical and eight local references valid.
+Both installed-wheel and editable probes establish 19 package module paths,
+CLI/doctor, fake-ASR HTTP, token/origin/CSP parity, disabled interactive docs and
+working OpenAPI. Dependencies are borrowed from the repaired shared environment;
+this is not a fresh full dependency resolution. Evidence:
+`D:/contextvoice-data/runs/release-audit/final-root/report.json`; wheel SHA256
+`4f25cdb29399c5229c8e104f8d5f0a96a28a4a4c8a018e91ad1f403dc71132fb`.
 Independent browser review identified startup-track, placeholder contrast and stale
 clipboard-notice issues. Owner commit `36a868b` fixes all three: 35 Node assertions,
 83 synthetic browser checks, 13/13 independent streams and contexts closed, placeholder
@@ -466,8 +487,12 @@ closure does not prove real native resource recovery.
 A later P3 review identifies reporting of native `BaseException` cancellation, with
 no observed leak or admission bypass. Owner `ded240a` preserves the original pending
 request cancellation after cleanup; the unchanged independent assertion and normal
-uncancelled exception test pass. Root integration/marker closure of this follow-up
-is still pending.
+uncancelled exception test pass. Root integrates the follow-up and removes its
+marker after the unchanged assertion passes. The final extension privacy fix also
+prevents signature defaults and wrapper exception text entering public errors;
+its independent HTTP regression passes. No actual credential was loaded or exposed
+by the synthetic reproduction. Final HEAD/index scan covers **432 files**, with
+zero unexpected findings; final wheel scan verifies all seven current asset bytes.
 
 ## Runnable Windows commands
 
@@ -506,7 +531,7 @@ curl.exe -H 'Content-Type: audio/wav' --data-binary '@D:\contextvoice-data\datas
 
 Hold Ctrl+Alt+Space, speak, release; `--paste` is a separate opt-in after verifying
 focus retention. Microphone capture, real target-app paste, cancellation/focus changes
-and unseen human dictation have no manual acceptance record in this draft. A UI,
+and unseen human dictation have no manual acceptance record in this sprint. A UI,
 healthy server or successful synthetic WAV does not establish those behaviors.
 `--warm-model` keeps ASR loaded after first use until exit; CUDA residency holds the
 shared GPU lock exclusively. HTTP validation is partial and web-console manual
@@ -524,12 +549,18 @@ $env:PYTHONPATH = "$PWD\src"
 
 ## Spend, remaining gates and next steps
 
-At **20:48 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
+At **21:24 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
 **$2.2564974144400014**, including any unresolved reservations. This is a moving, global ledger
 snapshot, not the sum of workers' individually quoted subtotals. The report worker
 spent **$0**, made no model/network/install calls and added no dependencies.
-The lead must rerun authoritative accounting and close pending workers before final
-sign-off. Preserve failed/unbilled and cached-call distinctions; never reset the ledger.
+All **85 tasks across 79 worker threads** are terminal: 84 completed, one initial
+ASR attempt failed and was recovered by its completed retry. No pending later
+runs remain. All branch heads are ancestors of main; audited superseded history
+was closed with an ancestry-only merge preserving the exact tree. See
+[worker closure](WORKER_CLOSURE.md) and [branch recovery](BRANCH_CLOSURE.md).
+The last independent ledger audit found zero unresolved reservations. No paid
+calls occurred afterward. Preserve failed/unbilled and cached-call distinctions;
+the ledger was not reset.
 
 1. Preserve the completed paired DEV/171-row holdout freezes and reconcile final
    source/hash/latency reviews. Keep production coverage and full scoring denominators
@@ -543,8 +574,8 @@ sign-off. Preserve failed/unbilled and cached-call distinctions; never reset the
 5. Prioritize relevant context and caching before larger decoder experiments. Preserve
    negative controls, literal spelling, WER and false-insertion tradeoffs together.
 
-Pending critical evidence at this draft: final root evidence reconciliation and
-integration/independent closure of the final cancellation follow-up; complete fresh warm HTTP acceptance;
-current environment reconciliation; manual
-mic/paste and unseen human speech; final spend and worker closure. An absent measurement
-is not a zero, and unfinished artifacts remain explicitly provisional.
+Remaining acceptance work: complete fresh warm HTTP measurements; manual
+microphone/paste and unseen human coding speech; and a newly pinned full benchmark
+of the final source/environment. Existing partial/failure artifacts remain
+explicitly provisional. An absent measurement is not a zero. Current source,
+package, runtime, privacy, spend and worker closure are verified as stated above.

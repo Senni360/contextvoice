@@ -1,5 +1,10 @@
 # Worker closure
 
+Root closure: code build `96352cb` froze by 21:20. All branch heads are ancestors
+of main. Final package, runtime/CUDA, privacy and post-repair 2,022-test checks
+passed; final spend is $2.25649741444. REPORT.md records remaining manual and
+benchmark acceptance limits. The earlier task audit below is retained verbatim.
+
 Final orchestration audit: 2026-10-12 20:51 CEST.
 
 All 85 delegated task records across 79 worker threads are terminal: 84 completed
