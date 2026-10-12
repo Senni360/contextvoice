@@ -54,6 +54,7 @@ def main():
     parser.add_argument("--output", type=Path, default=RUNS_DIR / "phonetics-real")
     parser.add_argument("--model", type=Path)
     parser.add_argument("--backend", choices=["torch", "onnx"], default="torch")
+    parser.add_argument("--run-name", help="Separate artifact folder, e.g. controls-cpu-onnx")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--limit", type=int, default=30)
@@ -61,6 +62,10 @@ def main():
     args = parser.parse_args()
     if args.limit < 1 or args.threads < 1:
         parser.error("limit and threads must be positive")
+    if args.run_name and (
+        Path(args.run_name).name != args.run_name or any(c in args.run_name for c in "/\\:")
+    ):
+        parser.error("run-name must be a single directory name")
     if args.backend == "onnx" and args.device != "cpu":
         parser.error("the diagnostic ONNX adapter supports CPU only")
     if args.device == "cuda" and args.limit < 5:
@@ -108,7 +113,7 @@ def main():
             args.model, threads=args.threads, chunk_seconds=args.chunk_seconds
         )
         model_config_path = args.model / "export_meta.json"
-    run = args.output / ("cpu-onnx" if args.backend == "onnx" else args.device)
+    run = args.output / (args.run_name or ("cpu-onnx" if args.backend == "onnx" else args.device))
     run.mkdir(parents=True, exist_ok=True)
     model_config = json.loads(model_config_path.read_text(encoding="utf-8"))
     inference_config = {

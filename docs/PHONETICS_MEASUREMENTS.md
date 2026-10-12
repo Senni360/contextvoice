@@ -144,6 +144,34 @@ contains aggregate measurements. CPU completion does **not** publish the GPU
 handoff marker. GPU latency, Torch/ONNX parity, human-speech accuracy and
 negative-control false alarms remain unmeasured at this point.
 
+## Published caches and real controls subset
+
+`scripts/phonetics_publish.py` verifies each WAV SHA-256, adds the actual model
+file SHA-256, and checks the community vocabulary against the original pinned
+Facebook checkpoint: all **392 token IDs and symbols match exactly**, blank ID
+0, sample rate 16 kHz. It publishes root-level caches and indexes for discovery:
+
+- `pilot-phones.jsonl`: **30 actual recognized pilot clips**, with
+  `pilot-phones.index.json` pointing to individual prediction JSONs.
+- `controls-phones.jsonl`: **12 actual recognized controls**, the first six
+  clean/noisy pairs from `coding-controls/manifest.jsonl`, with a separate index.
+- `acoustic-cpu-ready.json`: CPU readiness and cache pointers, separate from
+  `gpu-complete.json`; `progress.md` distinguishes real audio from fixture checks.
+
+These are under `D:\contextvoice-data\runs\phonetics-real`; the explicitly
+requested `D:\runs\phonetics-real` location also receives progress/status and
+copies of the consolidated JSONL/index files. Decoder/fusion can consume the
+same acoustic cache against each of the four controls context manifests:
+recognition itself uses audio only, and the stored `phones` do not depend on
+context or references. Existing context candidates are separate artifacts.
+
+Controls FP32 ONNX CPU measurement: **12 clips**, **26.240 s** audio, **4.388 s**
+warm acoustic inference, median **358.30 ms**, p95 **488.43 ms**, aggregate RTF
+**0.167**. Diagnostic PER: **31/298 = 10.40%** (20 S / 5 D / 6 I). All **12/12**
+timing checks pass. These controls have no target terms; phonetic candidates
+are not final transcript insertions and **TermFA has not been measured**.
+Individual outputs and separate reference diagnostics are in `controls-cpu-onnx`.
+
 `scripts/phonetics_compare.py` pairs saved backend predictions by utterance ID
 and verifies equal encoded-audio SHA-256 before comparing token streams and
 boundaries. It uses no text/reference IPA. A self-check over the 30 completed
@@ -162,6 +190,9 @@ $phoneticsPython = 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe'
 & $phoneticsPython -m pytest tests/phonetics -q
 & $phoneticsPython scripts/phonetics_download.py --backend onnx
 & $phoneticsPython scripts/phonetics_pilot.py --backend onnx --device cpu --limit 30
+& $phoneticsPython scripts/phonetics_publish.py
+& $phoneticsPython scripts/phonetics_pilot.py --backend onnx --dataset D:\contextvoice-data\datasets\coding-controls --run-name controls-cpu-onnx --limit 12
+& $phoneticsPython scripts/phonetics_publish.py --kind controls --run D:\contextvoice-data\runs\phonetics-real\controls-cpu-onnx
 # Once shared torch is ready; CPU does not require opening the CUDA gate:
 $phoneticsPython = 'D:\contextvoice-data\venv\Scripts\python.exe'
 & $phoneticsPython scripts/phonetics_pilot.py --device cpu --limit 30
