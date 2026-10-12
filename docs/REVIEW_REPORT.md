@@ -1,10 +1,38 @@
-# Independent report audit — in progress
+# Independent report audit — final 20:45 capture
 
 Worker: `review-report`, branch `w/review-report`. This review reads the report owner's
 worktree and saved D: artifacts; it does not modify `REPORT.md` or its inventory.
-The first audit rounds were captured on **2026-10-12, 19:41–19:52 CEST**.
-**Final draft reconciliation near 20:45, with delivery by 20:48, remains pending.** These findings do not
-certify a completed sprint or a production acceptance test.
+The final independent capture ran **2026-10-12, 20:45:15–20:45:44 CEST** against
+the available report-owner draft and D: artifacts. It independently rescored
+**109 baseline groups/16,181 successful saved rows**, 103 decoder groups, 18 fusion
+groups, 16 resolver groups and four framing-compatibility groups. All saved metric
+and summary comparisons agree. All captured baseline table counts/FA/timing cells
+agree; the inventory has **zero fingerprint mismatches and zero missing table rows**.
+No read instability was detected. Repeated variants are outcomes, not distinct
+acoustic trials, and quality/latency are never pooled across backends or scopes.
+
+Final artifact: `D:/contextvoice-data/runs/review-report/audit-final-2045.json`, SHA256
+`ad44558bfd42f925b6206e6a7b7101a786bef4fe0abd820cae8d3c238ef87317`.
+Captured `REPORT.md` SHA256:
+`e540643ce9af449d9c2c45d782e65f51aea4a7e268300c7079330af8e9c43497`;
+captured evidence SHA256:
+`8d08a67f88000acdf21c8d42df7692feba182c4ca6926614628c2bfb4b418e4c`.
+Both draft documents remain mutable through the owner's **20:50** refresh, after
+this worker's authorized **20:48** handoff. That later publication is not certified
+by this capture. Neither sprint completion nor production acceptance is established.
+
+The one-second bounded locked ledger snapshot at **20:45:43** independently nets
+**$2.2564974144400014**, including zero unresolved reservations; resolver-models
+is **$1.84768057944** and decoder-controls **$0.0240312**. This agrees with the root's
+authoritative snapshot and never adds cached response costs twice. Review spend is $0.
+
+All material early correction requests are addressed in the available draft,
+including deterministic-versus-LLM scope and net FA reduction (13 removed/one new).
+One minor wording request remains: describe the standin's **100-term cap** rather
+than implying all ten inventories have exactly 100 terms (actual counts 26 or100).
+Numerical coverage is correct. Mic/paste and unseen human dictation remain unverified;
+full Whisper human measurement remains absent, with its interrupted 32-row subset
+retained. Historical review rounds and supporting checks follow.
 
 The owner's **19:53 draft addresses requests 1–3 and refreshes authoritative spend**.
 Independent paired-row recomputation also verifies the complete production DEV hint
@@ -35,7 +63,7 @@ The report owner's final 20:50 refresh is later than this worker's authorized 20
 delivery; the final handoff will identify any moving sources instead of certifying
 that later publication.
 
-## Ranked refresh requests sent to the lead
+## Ranked refresh requests sent to the lead (review history)
 
 1. **P1 — completed production evidence versus pending prose.** The 19:31 report
    calls production hints/holdout pending. The completed matched holdout has 171
