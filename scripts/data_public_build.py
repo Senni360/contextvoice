@@ -17,6 +17,7 @@ from contextvoice.data.public import (
     build_librispeech,
     download,
     hf_url,
+    require_fresh_root,
     validate,
 )
 
@@ -68,6 +69,7 @@ def main() -> None:
         result = validate(args.output)
     else:
         root = args.output or args.data_root / names[args.dataset]
+        require_fresh_root(root)  # Refuse before any source download.
         if args.dataset == "librispeech":
             source = args.input or download(LIBRI_URL, cache / "librispeech-test-clean.tar.gz")
             result = build_librispeech(root, source, limit=args.limit or 240)

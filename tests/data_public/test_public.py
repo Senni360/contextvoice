@@ -125,7 +125,7 @@ def test_contextasr_preserves_supplied_bias_list_filters_absent_targets(tmp_path
     write_jsonl(metadata, [upstream])
     archive = tmp_path / "audio.tar"
     with tarfile.open(archive, "w") as tar:
-        tar_member(tar, "../../original.wav", audio_bytes())
+        tar_member(tar, "./original.wav", audio_bytes())
     root = tmp_path / "out"
     build_contextasr(root, metadata, archive, limit=1)
     row = json.loads((root / "manifest.jsonl").read_text())
