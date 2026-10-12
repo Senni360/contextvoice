@@ -85,3 +85,24 @@
   analysis, model residency and actual BPE transport audit. Main safety/clipboard
   fixes and independent reviews queued. Authoritative spent_usd(): $0.384785635.
   No founder voice recordings found. Build continues to 21:20; report due 21:40.
+
+- 19:16 CEST: Safety and independent acoustic/eval/app reviews integrated;
+  latest pushed suite: 1232 passed, one Windows privilege skip, 54 subtests.
+  Explicit serve/desktop --warm-model merged with owner-thread cleanup; default
+  remains OFF. GPU diagnostic cached p95: Whisper 1035 ms, Parakeet 898 ms,
+  versus per-clip release 4466/8529 ms; fresh context still exceeds 1.5 seconds.
+  Production warm HTTP partial: seven steady Whisper requests p95 1285 ms,
+  cold first use 22088 ms; Parakeet timeout and missing cohorts retained. Both
+  children exited gracefully and lock release verified; baseline pause removed.
+  Nonpilot coding DEV64: ASR 23/115 terms -> aliases/phones 74/115; all 51 gains
+  are formatting, zero acoustic changes; false terms 5 -> 7. Frozen 46 negatives
+  remain insertion-free. New turbo controls TEST69: all methods 9/15 hits,
+  zero false terms, WER 14/468. Full 171 repo holdout cleared after numeric and
+  fixed ordinary-context catalog freezes; results pending. Actual BPE transport
+  corrected top64 target coverage to production 109/985 vs stand-in 522/985;
+  top16 remains 46/985 vs 213/985. Report draft committed on worker branch.
+  Active: baseline GPU, decoder controls/boundary fixes, fusion cohort reporting,
+  resolver model comparison, browser console, report evidence, full human CPU
+  benchmark, browser security review, offline GPU-lock test isolation. Browser
+  API bridge integrated; tests ongoing. Authoritative spent_usd(): $1.165871411
+  (includes reservations); no new manual microphone/paste acceptance evidence.
