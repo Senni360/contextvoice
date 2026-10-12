@@ -389,3 +389,66 @@ orthographic allowlist to both routes. The acoustic route additionally requires
 recognized-phone gates. Reports distinguish current replay times from historical
 ASR/phone timings, expose source hashes and positive/negative denominators, and
 record all failed LLM selections rather than silently calling them successful.
+
+### Matched candidates: full-coding DEV110 and held-out TEST
+
+`decoder_matched_cohort.py` snapshots the lead's 64 full-coding DEV rows plus
+all 46 original control DEV negatives. Its independent context catalog includes
+whole-corpus contexts before TEST prediction access. `matched.common_candidates`
+generates one shared shortlist using ASR text, native times and context only;
+it never uses recognized or ASR-derived phones. Both routes enforce the same
+orthographic/semantic/negation/punctuation restrictions and candidate limits.
+The phone route adds genuine per-word local evidence and distance gates.
+
+DEV calibration uses six coverage/distance combinations, fixed conservative
+maximum ASR confidence 0.65, and the same $2 tag/cap. Both LLM routes must avoid
+increasing false terms or WER on the 46 negative clips versus ASR and guarded
+aliases. Among valid trials, selection maximizes phone-LLM recovered terms minus
+twice false terms, then fewer word errors; stricter settings win ties. The
+completed freeze selects research coverage **0.05**, distance **0.20**; production
+coverage remains **0.50**. This is a small DEV diagnostic, not a recommended default.
+
+The initial permissive confidence-1 trial was interrupted after measured shared
+client p50 ~30 seconds/max ~161 seconds made its 86 request rows impractical for
+the sprint stop. All completed caches and the complete first trial are retained.
+The bounded six-trial grid completed before full-171 prediction access. No TEST
+result chose thresholds or model settings. Original round-two evidence is untouched.
+
+```powershell
+# All paths, source envelopes and context catalog are independently validated.
+& $python scripts/decoder_matched_cohort.py --coding-manifest "$base/coding-dev64/synth-coding/manifest.jsonl" --coding-pairs "$run/coding-dev64-pairs.jsonl" --controls-manifest $dev --controls-pairs "$run/controls-dev-pairs.jsonl" --context-catalog D:/contextvoice-data/datasets/synth-coding/contexts --output-dir "$run/matched-dev110"
+& $python scripts/decoder_matched_protocol.py --stage tune --split dev --manifest "$run/matched-dev110/manifest.jsonl" --pairs "$run/matched-dev110/pairs.jsonl" --frozen "$run/matched-frozen-dev110.json" --output "$run/matched-dev110-bounded-llm.json" --live --app
+
+& $python scripts/decoder_controls_cache.py --manifest "$base/holdout-wave2/synth-coding/manifest.jsonl" --records "$base/coding-heldout171-gpu-acoustics/synth-coding--acoustics.jsonl" --split test --output "$run/coding-heldout171-pairs.jsonl"
+& $python scripts/decoder_matched_protocol.py --stage score --split test --manifest "$base/holdout-wave2/synth-coding/manifest.jsonl" --pairs "$run/coding-heldout171-pairs.jsonl" --frozen "$run/matched-frozen-dev110.json" --output "$run/matched-heldout171-llm-app.json" --live --app
+& $python scripts/decoder_matched_protocol.py --stage score --split test --manifest "$base/controls-test-clean/coding-controls-project/manifest.jsonl" --pairs "$run/controls-test-pairs.jsonl" --frozen "$run/matched-frozen-dev110.json" --output "$run/matched-controls69-llm-app.json" --live --app
+```
+
+The sprint deadline defaults to **2026-10-12T19:20:00Z (21:20 CEST)**. Later
+reproduction needs an explicit `--deadline-utc` and new artifact names; existing
+frozen files/reports are immutable. Drop `--live` for exact offline replay.
+App routes reuse validated recorded acoustic stages and exact cached LLM replies;
+their wall times are replay, not fresh end-to-end inference. Current code/source
+checks reject policy drift; historical early reports belong to their recorded
+commits and remain evidence rather than silently adapting to new source.
+
+The commands above record the original experiment. The final research guard
+also rejects declared ambiguous identifier aliases when their stored spoken
+forms are missing or alternate. `decoder_matched_bind.py` verified unchanged
+common inventories on all 350 rows without labels entering generation or any
+model calls. Its source binding retains every original DEV scalar and trial;
+the original freeze and measured reports remain immutable. Current-source
+offline replay uses the final rebased binding and new output names. That binding
+also records the independently owned, unused `fusion/calibration.py` added on
+main; all 350 inventories and all 240 held-out outputs remain identical:
+
+```powershell
+& $python scripts/decoder_matched_protocol.py --stage score --split test --manifest "$base/holdout-wave2/synth-coding/manifest.jsonl" --pairs "$run/coding-heldout171-pairs.jsonl" --frozen "$run/matched-frozen-dev110-rebased-source.json" --output "$run/matched-heldout171-offline-reproduction-new.json" --app
+& $python scripts/decoder_matched_protocol.py --stage score --split test --manifest "$base/controls-test-clean/coding-controls-project/manifest.jsonl" --pairs "$run/controls-test-pairs.jsonl" --frozen "$run/matched-frozen-dev110-rebased-source.json" --output "$run/matched-controls69-offline-reproduction-new.json" --app
+```
+
+`decoder_matched_audit.py --report <report> --output <new-D-path>` audits metrics,
+paired StageCache provenance, candidate allowlists, exact reply receipts, and
+direct/app equality without model execution. The source binding was created
+after scoring for the unit-driven guard fix; it is not a new pre-TEST freeze or
+an additional policy selection.
