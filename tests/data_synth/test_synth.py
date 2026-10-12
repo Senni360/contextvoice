@@ -38,6 +38,15 @@ def test_normalization_requires_targets_and_verbalizes(context):
     assert row["spoken"] == "Please update use state inside auth provider dot t s x for login."
 
 
+def test_inferred_targets_remain_valid_when_more_than_requested():
+    names = ["FirstType", "SecondType", "ThirdType", "FourthType", "FifthType"]
+    context = {"terms": [{"text": name, "spoken_forms": [spoken_form(name)]} for name in names]}
+    row = normalize_request({"text": "Please compare " + " and ".join(names) + " carefully.",
+                             "target_terms": names[:1]}, context)
+    assert len(row["target_terms"]) == 5
+    assert normalize_request(row, context) == row
+
+
 @pytest.mark.parametrize("target,text", [
     ("invented", "Please update invented with new tests today."),
     ("useState", "Please update useStates with new tests today."),

@@ -95,8 +95,8 @@ def normalize_request(row: dict, context: dict) -> dict:
     known = {term["text"]: term for term in context["terms"]}
     if not isinstance(text, str) or not 5 <= len(text.split()) <= 45:
         raise ValueError("Request must have 5 to 45 words")
-    if not isinstance(targets, list) or not 1 <= len(targets) <= 4:
-        raise ValueError("Request needs 1 to 4 target terms")
+    if not isinstance(targets, list) or not 1 <= len(targets) <= 45:
+        raise ValueError("Request needs a nonempty, bounded target list")
     if any(not isinstance(t, str) or t not in known or not term_pattern(t).search(text)
            for t in targets):
         raise ValueError("Every target must occur exactly in text and context")
