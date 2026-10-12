@@ -438,11 +438,13 @@ forms are missing or alternate. `decoder_matched_bind.py` verified unchanged
 common inventories on all 350 rows without labels entering generation or any
 model calls. Its source binding retains every original DEV scalar and trial;
 the original freeze and measured reports remain immutable. Current-source
-offline replay uses that binding and new output names:
+offline replay uses the final rebased binding and new output names. That binding
+also records the independently owned, unused `fusion/calibration.py` added on
+main; all 350 inventories and all 240 held-out outputs remain identical:
 
 ```powershell
-& $python scripts/decoder_matched_protocol.py --stage score --split test --manifest "$base/holdout-wave2/synth-coding/manifest.jsonl" --pairs "$run/coding-heldout171-pairs.jsonl" --frozen "$run/matched-frozen-dev110-guarded-source.json" --output "$run/matched-heldout171-offline-reproduction.json" --app
-& $python scripts/decoder_matched_protocol.py --stage score --split test --manifest "$base/controls-test-clean/coding-controls-project/manifest.jsonl" --pairs "$run/controls-test-pairs.jsonl" --frozen "$run/matched-frozen-dev110-guarded-source.json" --output "$run/matched-controls69-offline-reproduction.json" --app
+& $python scripts/decoder_matched_protocol.py --stage score --split test --manifest "$base/holdout-wave2/synth-coding/manifest.jsonl" --pairs "$run/coding-heldout171-pairs.jsonl" --frozen "$run/matched-frozen-dev110-rebased-source.json" --output "$run/matched-heldout171-offline-reproduction-new.json" --app
+& $python scripts/decoder_matched_protocol.py --stage score --split test --manifest "$base/controls-test-clean/coding-controls-project/manifest.jsonl" --pairs "$run/controls-test-pairs.jsonl" --frozen "$run/matched-frozen-dev110-rebased-source.json" --output "$run/matched-controls69-offline-reproduction-new.json" --app
 ```
 
 `decoder_matched_audit.py --report <report> --output <new-D-path>` audits metrics,

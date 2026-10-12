@@ -120,6 +120,14 @@ A source binding preserves the original freeze and all scalar/grid evidence:
 `6fc384f3d8d6f5f22676e228c235cec807ee0122939c6fffee1dfcd0c41b2a97`.
 The original measured reports retain their original source hashes and timings.
 
+Rebasing adds the independently owned, unused `fusion/calibration.py` to the
+source fingerprint. The final source binding is
+`matched-frozen-dev110-rebased-source.json`, SHA-256
+`1d813d68faf2c5e584061aea191be77d337a7111cd54b70a450f1b64f1d0187c`.
+All 350 inventories remain identical; final-source offline direct/app replay
+reproduces every output on all 240 held-out clips with zero fresh model calls.
+This integration binding changes no frozen settings or measured predictions.
+
 ## Timing, money, artifacts, and limits
 
 The coding TEST direct routes make **73 no-phone and 9 phone fresh LLM calls**.
@@ -151,6 +159,9 @@ All artifacts are under `D:/contextvoice-data/runs/decoder-controls/`:
   `03a8cf35659f07bc5ce0f0deec546e920ec3e9ab67a55f3e80cf9d20ecec24a4`.
 - `matched-evidence-audit.json`, `matched-guard-inventory-equivalence.json`:
   read-only verification and source-hardening equivalence.
+- `matched-rebased-{inventory-equivalence,replay-equivalence,replay-audit}.json`
+  and `matched-*-offline-reproduction.json`: final-source inventory, output,
+  provenance, and exact cached-reply verification after integration.
 - `matched-frozen-dev110*.json`, `matched-dev110-frozen-ready.json`: frozen
   DEV parameters, grid, source bindings, and handoff.
 - `chat-cache/`, `matched-*-score.log`, and both tune logs: real model receipts,
@@ -159,7 +170,7 @@ All artifacts are under `D:/contextvoice-data/runs/decoder-controls/`:
   preserved snapshots. They are superseded by the matched-candidate comparison,
   not silently overwritten or treated as fresh accuracy/latency evidence.
 
-Final scoped offline verification: **307 passed**, covering `tests/decoder`,
+Final scoped offline verification after rebase: **329 passed**, covering `tests/decoder`,
 `tests/app`, and the independent review suite with `--runxfail`, excluding GPU
 and network tests. Scoped Ruff and `git diff --check` pass. The final branch
 commit is recorded at delivery. Further work needs human/noisy speech and independent semantic
