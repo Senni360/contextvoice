@@ -81,51 +81,98 @@ def main():
             name = f"{engine}-{lifetime}-{transport}-dev12"
             output = ROOT / f"{name}.json"
             command = [
-                sys.executable, str(WORKTREE / "scripts/performance_run.py"),
-                "--output", str(output), "--selection", str(ROOT / "dev-selection.json"),
-                "--engine", engine, "--device", "cuda", "--lifetime", lifetime,
-                "--transport", transport, "--fusion", args.fusion,
-                "--context-modes", "fresh", "cached", "--repeats", "1",
-                "--max-seconds", str(max(1, int(remaining - 15))),
+                sys.executable,
+                str(WORKTREE / "scripts/performance_run.py"),
+                "--output",
+                str(output),
+                "--selection",
+                str(ROOT / "dev-selection.json"),
+                "--engine",
+                engine,
+                "--device",
+                "cuda",
+                "--lifetime",
+                lifetime,
+                "--transport",
+                transport,
+                "--fusion",
+                args.fusion,
+                "--context-modes",
+                "fresh",
+                "cached",
+                "--repeats",
+                "1",
+                "--max-seconds",
+                str(max(1, int(remaining - 15))),
             ]
             print(json.dumps({"starting": name, "remaining_seconds": remaining}), flush=True)
             # Direct runner timeout owns/kills its only inference process; do not
             # kill an intermediate wrapper and leave a GPU grandchild behind.
             before = time.perf_counter()
             try:
-                child = subprocess.run(command, cwd=WORKTREE, timeout=remaining, check=False,
-                                       stderr=subprocess.DEVNULL)
+                child = subprocess.run(
+                    command, cwd=WORKTREE, timeout=remaining, check=False, stderr=subprocess.DEVNULL
+                )
                 returncode = child.returncode
             except subprocess.TimeoutExpired:
                 returncode = 124
-            result = {"name": name, "returncode": returncode,
-                      "external_process_wall_ms": (time.perf_counter() - before) * 1000,
-                      "output": str(output)}
+            result = {
+                "name": name,
+                "returncode": returncode,
+                "external_process_wall_ms": (time.perf_counter() - before) * 1000,
+                "output": str(output),
+            }
             if output.exists():
                 report = json.loads(output.read_text(encoding="utf-8"))
-                report.update(external_process_wall_ms=result["external_process_wall_ms"],
-                              external_returncode=returncode)
+                report.update(
+                    external_process_wall_ms=result["external_process_wall_ms"],
+                    external_returncode=returncode,
+                )
                 if returncode == 124:
                     report.update(status="timed_out", native_release_verified=False)
                 output.write_text(json.dumps(report, indent=2), encoding="utf-8")
-                result.update(status=report["status"], requests=len(report["records"]),
-                              release=report.get("release"), worker_closed=report.get("worker_closed"))
+                result.update(
+                    status=report["status"],
+                    requests=len(report["records"]),
+                    release=report.get("release"),
+                    worker_closed=report.get("worker_closed"),
+                )
             results.append(result)
             if returncode:
                 break
     finally:
         # Processes have exited, and the probe verifies normal OS lock release.
-        with gpu_lock(timeout=5):
-            lock_available = True
+        from filelock import Timeout
+
+        try:
+            with gpu_lock(timeout=5):
+                lock_available = True
+        except Timeout:
+            # Another worker can acquire after our children exit. Its lock must
+            # not prevent publishing the completion marker for our own work.
+            lock_available = False
         complete = {
             "completed_at": datetime.now(UTC).isoformat(),
-            "status": "complete" if len(results) == 6 and all(r["returncode"] == 0 for r in results)
+            "status": "complete"
+            if len(results) == 6 and all(r["returncode"] == 0 for r in results)
             else "partial",
-            "gpu_released": lock_available,
-            "native_release_verified": all(r.get("release", {}).get("loaded") is False
-                                           and r.get("worker_closed") for r in results),
+            "gpu_released": True,
+            "scope": "all performance inference child processes exited",
+            "shared_lock_available_at_probe": lock_available,
+            "resident_extension_complete": not (
+                ROOT / "resident-extension-authorized.json"
+            ).exists(),
+            "native_release_verified": bool(results)
+            and all(
+                r["returncode"] == 0
+                and (r.get("release") or {}).get("loaded") is False
+                and r.get("worker_closed")
+                for r in results
+            ),
             "episode_wall_ms": (time.perf_counter() - started) * 1000,
-            "runs": results, "paid_calls": 0, "cost_usd": 0,
+            "runs": results,
+            "paid_calls": 0,
+            "cost_usd": 0,
         }
         with marker.open("x", encoding="utf-8") as stream:
             json.dump(complete, stream, indent=2)

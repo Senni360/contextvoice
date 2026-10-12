@@ -1,4 +1,4 @@
-# Performance release: CPU harness results, CUDA pending
+# Performance release: CPU harness and bounded CUDA DEV evidence
 
 2026-10-12. Worker `w/performance-release`; shared CUDA-complete venv.
 Read `docs/PERFORMANCE.md` for commands and measurement definitions. All actual
@@ -103,3 +103,97 @@ implementation hashes used, rather than being relabelled as final harness runs.
 real requests: both fresh/cached context hashes match for each clip, repositories
 are clean at the documented corpus commits, cleanup succeeds, and external wall
 is persisted (**15,383 ms**). It is a functional rerun, not additional release evidence.
+
+## CUDA follow-up: per-clip release versus retained session
+
+Worker `w/performance-gpu`, 2026-10-12. The CUDA-pending statements above describe
+the earlier CPU delivery. Follow-up artifacts, raw per-request output, exact
+implementation hashes and aggregate `summary.json` are under
+`D:/contextvoice-data/runs/performance-gpu/`. The inherited twelve DEV IDs and
+audio/manifest hashes are unchanged: eight synthetic voices, 4.864–5.120s.
+Each completed configuration has twelve fresh and twelve cached requests,
+18 target occurrences and 131 reference words per context group.
+
+ASR hints OFF; plain fusion none; no phones, decoder, resolver or LLM. Whisper
+large-v3-turbo beam5/float16 and existing Parakeet CUDA ONNX. Real PipelineWorker
+and real repo collection, WAV decode and JSON serialization. Cached context is
+precollected before every clip, with a verified actual cache hit. These measure
+the default per-clip ASR lifetime; complete conservative auto-fusion serving and
+the new production opt-in for residency remain unmeasured.
+
+All numbers below aggregate **all twelve clips**, including each first request;
+phase-separated summaries also remain in JSON. p50/p95 is linear interpolation.
+
+- **Whisper per-clip release:** fresh **3,850/5,945 ms**, cached
+  **2,471/4,466 ms**, **0/12** cached requests below 1,500ms. Strict TermAcc
+  **2/18 = 11.11%**, WER **47/131 = 35.88%**, false context terms **0.750/clip**.
+  Cached preparation p50 **569 ms**; p95 including preparation **5,079 ms**.
+  First request **6,189 ms**. Model unloaded after every request.
+- **Parakeet per-clip release:** fresh **9,311/28,901 ms**, cached
+  **7,183/8,529 ms**, **0/12** cached below 1,500ms. TermAcc
+  **3/18 = 16.67%**, WER **46/131 = 35.11%**, false terms **0.667/clip**.
+  Cached preparation p50 **734 ms**; p95 including preparation **9,647 ms**.
+  First request **51,673 ms**, including **48,970 ms** backend load. Across all
+  24 loads p50/p95 **6,891/9,061 ms**; release **123/230 ms**.
+- **Whisper retained diagnostic:** fresh **1,602/3,128 ms**, cached
+  **377/1,035 ms**, **11/12** cached below 1,500ms (maximum **1,730 ms**).
+  Quality is unchanged: TermAcc **11.11%**, WER **35.88%**, false terms **0.750**.
+  Explicit model session load **9,243 ms**, separate from first inference.
+  Cached preparation p50 **574 ms**; p95 including preparation **2,859 ms**.
+  Closing the session took **113 ms** and left the engine unloaded.
+- **Parakeet retained diagnostic:** fresh **844/2,711 ms**, cached
+  **190/898 ms**, **11/12** cached below 1,500ms (maximum **1,595 ms**).
+  Quality unchanged: TermAcc **16.67%**, WER **35.11%**, false terms **0.667**.
+  Explicit session load **15,916 ms**. Cached preparation p50 **674 ms**;
+  p95 including preparation **2,729 ms**. Session close **253 ms**, unloaded.
+
+The resident sessions held one model on one app worker thread and did not load or
+release it inside their 24 requests. Entry and release costs are separate from
+request percentiles. External process walls were **57,182/51,720 ms** for the
+Whisper/Parakeet resident diagnostics. They used a newer main revision than the
+cold cohorts; raw text and all quality scores match by clip across lifetimes.
+This is diagnostic evidence, not a controlled idle-host speedup experiment.
+
+### Memory, coordination and limitations
+
+Current-process sampled peak RSS, Whisper/Parakeet: per-clip
+**2,582/1,375 MiB**; resident **2,115/1,300 MiB**. Corresponding Windows lifetime
+peak RSS: **2,610/1,400 MiB**, **2,187/1,303 MiB**. Resident final RSS remained
+**1,063/1,128 MiB** before interpreter exit; model unloading does not reset
+import/runtime allocations.
+
+Device-wide GPU baseline/peak/post-release: per-clip Whisper
+**1,913/4,358/2,214 MiB**, Parakeet **1,917/4,694/2,030 MiB**; resident Whisper
+**1,370/3,721/1,481 MiB**, Parakeet **1,370/4,221/1,483 MiB**. These include the
+desktop and baseline worker, and the last sample precedes interpreter exit.
+One Parakeet per-clip nvidia-smi sample timed out; sampled peaks can miss spikes.
+
+Baseline normal unlock took **130.5s** before the original episode. It later
+reacquired between cohorts, causing the actual Whisper HTTP GPU worker to time
+out **before any transcription**. HTTP route startup is measured separately;
+zero-request HTTP is not a latency sample. Parakeet HTTP was skipped after the
+lead prioritized resident diagnostics. No extra per-clip reload work occurred
+under the extension. The baseline owner subsequently drained its normal batch
+and stopped the active loop, making the resident slot exclusive for GPU work.
+
+The original episode used less than its 590s bound but ended with a failed shared
+lock availability probe. The authorized resident extension ran **109.0s** and
+ended **18:48:37 CEST**, before the absolute **18:49:15** deadline. Final marker:
+`gpu-complete.json`, `resident_extension_complete=true`, all inference children
+exited, both resident engines unloaded and workers closed. Matrix status remains
+**partial** because HTTP was not measured. No GPU work followed this marker.
+
+First Whisper per-clip load/release event detail is excluded due a mutable-log
+alias fixed for subsequent children; its wall times/quality/unloaded checks remain
+valid. Cold reports were at `106dbef`/`6bb9708` on main `0a43eaa`; resident reports
+at `a142171` after rebasing newer app/acoustic changes. Exact app/ASR/performance
+source hashes and package versions are preserved in each raw report. Rebased
+delivery does not relabel those measurements as the latest production revision.
+
+**Joint release success is not established.** Cached retained request p95 is
+below 1.5s in this tiny sample; default per-clip release and fresh collection
+miss it, and including real preparation also misses it. Identifier recovery is
+poor and no numerical quality threshold was assigned. No TEST was read or used
+to tune settings, no winning release config was selected, and human dictation,
+population tail latency, CUDA CLI/cancellation and real resident HTTP remain
+pending. Spend **$0**, no new dependencies, models, installs or shared-file edits.

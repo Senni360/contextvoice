@@ -11,7 +11,10 @@ import pytest
 
 
 @pytest.mark.parametrize("timeout", [False, True])
-def test_single_episode_writes_marker_after_children_exit(tmp_path, monkeypatch, timeout):
+@pytest.mark.parametrize("probe_contended", [False, True])
+def test_single_episode_writes_marker_after_children_exit(
+    tmp_path, monkeypatch, timeout, probe_contended
+):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
     batch = importlib.import_module("performance_gpu_batch")
     monkeypatch.setattr(batch, "ROOT", tmp_path)
@@ -21,6 +24,10 @@ def test_single_episode_writes_marker_after_children_exit(tmp_path, monkeypatch,
 
     @contextmanager
     def lock(**kwargs):
+        if events and probe_contended:
+            from filelock import Timeout
+
+            raise Timeout("shared-gpu")
         events.append("lock")
         yield
         events.append("unlock")
@@ -33,8 +40,16 @@ def test_single_episode_writes_marker_after_children_exit(tmp_path, monkeypatch,
         assert command[2] == "--output"
         assert "--device" in command and "cuda" in command
         output = Path(command[command.index("--output") + 1])
-        output.write_text(json.dumps({"status": "completed", "records": [],
-                                      "release": {"loaded": False}, "worker_closed": True}))
+        output.write_text(
+            json.dumps(
+                {
+                    "status": "completed",
+                    "records": [],
+                    "release": {"loaded": False},
+                    "worker_closed": True,
+                }
+            )
+        )
         events.append("child_exited")
         if timeout:
             raise subprocess.TimeoutExpired(command, kwargs["timeout"])
@@ -46,6 +61,8 @@ def test_single_episode_writes_marker_after_children_exit(tmp_path, monkeypatch,
     marker = json.loads((tmp_path / "gpu-complete.json").read_text())
     assert marker["status"] == ("partial" if timeout else "complete")
     assert marker["gpu_released"]
+    assert marker["shared_lock_available_at_probe"] is (not probe_contended)
+    assert marker["native_release_verified"] is (not timeout)
     assert len(marker["runs"]) == (1 if timeout else 6)
     if timeout:
         report = json.loads((tmp_path / "whisper-app-pipeline-dev12.json").read_text())

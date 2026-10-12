@@ -1,6 +1,10 @@
 # App performance release protocol
 
 Owner: performance-release. Outputs: `D:/runs/performance-release/`. Spend cap: $0.
+GPU follow-up owner: performance-gpu; all new artifacts use
+`D:/contextvoice-data/runs/performance-gpu/`. The earlier D:/runs paths below
+are inherited CPU evidence. The lead's explicit task authorization superseded
+the absent file gate; it was recorded before CUDA launch.
 No microphone, clipboard, paid/local LLM, or model downloads are used. GPU work
 requires `D:/runs/performance-release/gpu-authorized.json`, then holds the shared
 `util.gpu_lock` for a bounded batch and releases all models on the owning thread.
@@ -103,3 +107,48 @@ Stage p50/p95, micro quality and per-request output are in each JSON. Report
 settings and package versions distinguish Tiny's fixed beam1/int8 from CUDA
 settings. The external bound records total process wall separately when complete.
 No large models/outputs or dependency changes belong in this checkout.
+
+## Authorized GPU follow-up (2026-10-12)
+
+`performance_gpu_batch.py --seconds 590 --fusion none` uses one frozen matrix
+and a hard timeout on each actual inference child. It waits for the normal
+shared-lock release; model workers hold `gpu_lock` during bounded cohorts.
+Every request records whether the model remains loaded and its load/release
+operations. GPU models released after every clip are always labelled cold loads,
+even when the OS file cache and CUDA libraries are already warm. Fresh context
+means real collector work on each request; cached context records immediate real
+precollection separately. No transcript or acoustic replay is used.
+
+This follow-up measured safe **hints OFF** and **fusion none**. That is the plain
+Pipeline smoke and production per-clip ASR lifetime, not the complete conservative
+auto-fusion release path. The configured 16-hint cap has effective count zero.
+Whisper uses cached large-v3-turbo, beam5, float16; Parakeet uses its existing
+CUDA ONNX model with backend-default CPU threading. No new models or deps.
+
+The lead subsequently prioritized retained Pipeline and authorized an extra
+**120 seconds only for resident diagnostics**, ending no later than 18:49:15
+CEST. `performance_resident_extension.py` records that authorization, refuses
+repeating it, bounds its whole sequence including lock waits to 120 seconds,
+and keeps session entry/inference/release on the same app model worker.
+It finished at **18:48:37**, after **109.0 seconds**. The final completion marker
+contains `resident_extension_complete=true`; baseline work can then resume.
+
+The existing baseline loop reacquired the lock between cohorts. The HTTP server
+started, but its GPU worker timed out before any transcription. The original
+launcher's final availability probe also timed out. The launcher now writes
+its completion marker even if a different worker has acquired the shared lock;
+it reports child exit and shared-lock availability separately. Parakeet HTTP was
+skipped under the lead's revised priority. There is no CUDA HTTP latency claim.
+
+Run the offline report only after the final marker:
+
+```powershell
+$env:PYTHONPATH = "$PWD/src;$PWD/scripts"
+& D:/contextvoice-data/venv/Scripts/python.exe scripts/performance_report.py
+```
+
+It refuses replacing `summary.json`. The first Whisper per-clip run exposed a
+mutable lifetime-log alias; its load/release detail is excluded. Wall times,
+quality, context hashes and unloaded-state checks are unaffected. Subsequent
+runs use snapshot copies, verified offline. No TEST data was opened, no winner
+was declared, and no production residency option was benchmarked here.

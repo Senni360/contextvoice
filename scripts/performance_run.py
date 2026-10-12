@@ -156,8 +156,11 @@ def build_pipeline(args):
             return {"thread_id": threading.get_ident(), "loaded": self.asr.loaded}
 
         def model_state(self):
-            return {"loaded": self.asr.loaded, "thread_id": threading.get_ident(),
-                    "lifetime_events": list(self.lifetime_events)}
+            return {
+                "loaded": self.asr.loaded,
+                "thread_id": threading.get_ident(),
+                "lifetime_events": list(self.lifetime_events),
+            }
 
         def reset_lifetime_events(self):
             self.lifetime_events.clear()
@@ -197,10 +200,13 @@ def build_pipeline(args):
             try:
                 return _original(*positional, **kwargs)
             finally:
-                pipeline.lifetime_events.append({
-                    "operation": _name, "wall_ms": (time.perf_counter() - started) * 1000,
-                    "thread_id": threading.get_ident(),
-                })
+                pipeline.lifetime_events.append(
+                    {
+                        "operation": _name,
+                        "wall_ms": (time.perf_counter() - started) * 1000,
+                        "thread_id": threading.get_ident(),
+                    }
+                )
 
         setattr(engine, name, timed)
     return pipeline
@@ -411,8 +417,13 @@ def main():
     parser.add_argument("--max-seconds", type=int, default=600)
     parser.add_argument("--gpu-lock-timeout", type=int, default=30)
     args = parser.parse_args()
-    if (args.device == "cuda" and args.engine == "parakeet" and args.lifetime == "app"
-            and args.transport == "http" and (OUTPUT / "resident-extension-authorized.json").is_file()):
+    if (
+        args.device == "cuda"
+        and args.engine == "parakeet"
+        and args.lifetime == "app"
+        and args.transport == "http"
+        and (OUTPUT / "resident-extension-authorized.json").is_file()
+    ):
         print("Lead reprioritized retained Pipeline diagnostics; skip further HTTP reload cohort.")
         return 78
     require_gpu_authorization(args.device)
