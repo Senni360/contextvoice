@@ -119,6 +119,40 @@ def test_unicode_overflow_skips_whole_terms_and_scores_exact_membership(tokenize
     assert ablation.to_dict(ctx) == before
 
 
+@pytest.mark.parametrize("max_terms", [16, 64])
+def test_summary_and_accumulated_hotwords_fill_joint_budget_without_splitting(tokenizer, max_terms):
+    oversized = " ".join(["x"] * 145)
+    fitting = " ".join(["y"] * 144)
+    ctx = ContextBundle(
+        [Term(oversized, weight=3), Term(fitting, weight=2), Term("TailAPI", weight=1)],
+        summary="a " * 100,
+    )
+    calls = []
+
+    def capture(audio, **kwargs):
+        calls.append(kwargs)
+        return iter([]), SimpleNamespace()
+
+    backend = SimpleNamespace(hf_tokenizer=tokenizer, transcribe=capture)
+    engine = WhisperEngine(
+        device="cpu", max_context_terms=max_terms, backend_factory=lambda *a, **k: backend
+    )
+    try:
+        engine.transcribe(np.zeros(1600, np.float32), ctx)
+        top = ablation.hint_transport({"repo": ctx}, tokenizer)["repo"][f"top{max_terms}"]
+        assert not top["character_prefilter"]["character_limited"]
+        assert top["fully_transported_terms"] == [fitting]
+        assert top["omitted_terms"] == [oversized, "TailAPI"]
+        assert engine.hint_diagnostics == top["engine_diagnostics"]
+        assert calls[0]["hotwords"] == fitting
+        assert top["native"]["initial_prompt_tokens"] == 48
+        assert top["native"]["hotword_tokens"] == 144
+        assert top["native"]["combined_hint_tokens"] == 192
+        assert top["native"]["native_prompt_tokens"] == 196
+    finally:
+        engine.close()
+
+
 def test_native_prompt_truncation_is_rejected_instead_of_claiming_transport(tokenizer):
     hotwords = " ".join(["x"] * 224)
     assert count(tokenizer, hotwords) == 224
