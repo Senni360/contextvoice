@@ -29,3 +29,22 @@
   CUDA package sync still progressing; real Whisper CPU smoke now available.
   Latest component spend totals sum to ~$0.05; authoritative total: llm.spent_usd().
   Next: review fixes and held-out phoneme/decoder comparisons. Cutoffs unchanged.
+
+- 17:48 CEST: Full synthetic corpus frozen: 600 clips, 420 dev / 180 repo-held-out
+  test, 985 target entries, eight voices, 48.95 minutes. Pilot overlaps full requests
+  and is exploratory only; final held-out selection excludes pilot overlaps.
+  Negative controls: 250 clips / 125 distinct utterances, clean/noisy pairs.
+  Actual tiny.en CPU project hints: 21/25 positive hits, 38/100 negative insertions,
+  versus unhinted 3/25 hits and 0/100 insertions. This is a clear precision tradeoff.
+  Pilot CPU large-v3-turbo dev: plain TermAcc 0.2308 / WER 0.2419 / FA 0.1429;
+  legacy aliases 0.6923 / 0.1210 / 0.2857; bounded16 hints 0.5385 / 0.1492 / 0.0476.
+  Default64 hint run failed on five rows with position-448 errors; incomplete results
+  are preserved. ASR owner is fixing token bounds. Acoustic phones ready for all
+  30 pilot WAVs via verified-vocabulary ONNX CPU export: median warm 1782.92 ms,
+  diagnostic eSpeak PER 12.15%; real Torch/ONNX parity and GPU remain unmeasured.
+  Eval reference leakage and aggregation validation fixed; suite 508 passed before
+  remaining review integration. Conservative fusion guard and decoder span fixes
+  underway, plus resolver precision experiment. CUDA sync was restarted externally
+  at 17:15 (uv-sync2.log); still active. One worker failed on provider capacity and
+  was re-delegated with preserved downloads/CPU measurements. Total spend remains
+  well below $1; next update records authoritative ledger total. Build continues.
