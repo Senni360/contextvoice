@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 @dataclass
 class _Node:
-    children: dict[int, "_Node"] = field(default_factory=dict)
+    children: dict[int, _Node] = field(default_factory=dict)
     potential: float = 0.0
     reward: float = 0.0
 
@@ -48,10 +48,11 @@ class PrefixTrieBias:
 
     def _states(self, history: Sequence[int]) -> list[_Node]:
         states = []
-        tail = history[-self.max_length:] if self.max_length else []
+        tail = history[-self.max_length :] if self.max_length else []
         for token in tail:
-            states = [node.children[token] for node in [self.root, *states]
-                      if token in node.children]
+            states = [
+                node.children[token] for node in [self.root, *states] if token in node.children
+            ]
         return states
 
     def adjustments(self, history: Sequence[int]) -> tuple[float, dict[int, float]]:
@@ -63,8 +64,7 @@ class PrefixTrieBias:
             next_tokens.update(node.children)
         extras = {}
         for token in next_tokens:
-            next_nodes = [n.children[token] for n in [self.root, *states]
-                          if token in n.children]
+            next_nodes = [n.children[token] for n in [self.root, *states] if token in n.children]
             phi = max((n.potential for n in next_nodes), default=0.0)
             reward = max((n.reward for n in next_nodes), default=0.0)
             extras[token] = phi + reward
@@ -119,9 +119,9 @@ class TokenBiasFilter:
         if logits.shape[0] != tokens.shape[0] or self.text_token_limit > logits.shape[1]:
             raise ValueError("incompatible logit/token shape")
         for row, history in enumerate(tokens.tolist()):
-            generated = history[self.sample_begin:]
+            generated = history[self.sample_begin :]
             offset, extras = self.trie.adjustments(generated)
-            logits[row, :self.text_token_limit] += offset
+            logits[row, : self.text_token_limit] += offset
             for token, value in extras.items():
                 if token < self.text_token_limit:
                     logits[row, token] += value

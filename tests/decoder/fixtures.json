@@ -1,0 +1,38 @@
+[
+  {
+    "id": "fixture-use-state", "prefix": "rename", "heard": "use state", "suffix": "in the hook",
+    "candidate": "useState", "ipa": "juzsteɪt", "observed": "j u z s t e ɪ t",
+    "reference": "rename useState in the hook", "target_terms": ["useState"],
+    "summary": "Editing a React hook with a useState binding.", "choice": 1
+  },
+  {
+    "id": "fixture-auth-provider", "prefix": "update", "heard": "off provider", "suffix": "please",
+    "candidate": "AuthProvider", "ipa": "ɔθprəvaɪdər", "observed": "ɔ f p r ə v a ɪ d ə r",
+    "reference": "update AuthProvider please", "target_terms": ["AuthProvider"],
+    "summary": "Authentication is implemented in AuthProvider.", "choice": 1
+  },
+  {
+    "id": "fixture-claude", "prefix": "ask", "heard": "cloud", "suffix": "to review this patch",
+    "candidate": "Claude", "ipa": "klɔd", "observed": "k l a ʊ d",
+    "reference": "ask Claude to review this patch", "target_terms": ["Claude"],
+    "summary": "Claude is the code review assistant.", "choice": 1
+  },
+  {
+    "id": "fixture-anti-context", "prefix": "move the", "heard": "cloud", "suffix": "deployment to Europe",
+    "candidate": "Claude", "ipa": "klɔd", "observed": "k l a ʊ d",
+    "reference": "move the cloud deployment to Europe", "target_terms": [],
+    "summary": "The project uses Claude and deploys infrastructure in the cloud.", "choice": 0
+  },
+  {
+    "id": "fixture-noisy-abstain", "prefix": "rename", "heard": "use state", "suffix": "in the hook",
+    "candidate": "useState", "ipa": "juzsteɪt", "observed": "j u z s t e ɪ t", "phone_confidence": 0.1,
+    "reference": "rename useState in the hook", "target_terms": ["useState"],
+    "summary": "Editing a React hook with a useState binding.", "choice": 1
+  },
+  {
+    "id": "fixture-unrelated-abstain", "prefix": "keep", "heard": "the cache", "suffix": "warm",
+    "candidate": "deleteDatabase", "ipa": "dəlitdeɪtəbeɪs", "observed": "ð ə k æ ʃ",
+    "reference": "keep the cache warm", "target_terms": [],
+    "summary": "deleteDatabase exists but this task is about cache performance.", "choice": 0
+  }
+]
