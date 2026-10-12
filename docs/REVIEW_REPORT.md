@@ -73,6 +73,47 @@ that later publication.
 
 ## Independently reproduced measurements
 
+### Matched decoder update received at 20:24
+
+Independent source-text scoring reproduces the frozen matched 171-row **Whisper,
+standin-context, synthetic** comparison:
+
+| Method | Target hits | False terms | Micro WER errors/words |
+|---|---:|---:|---:|
+| Raw ASR | 22/234 | 8 | 815/1603 |
+| Deterministic conservative aliases | 129/234 | 18 | 636/1603 |
+| Common candidates, no-phone LLM | 140/234 | 32 | 602/1603 |
+| Same common candidates, recognized-phone LLM | 136/234 | 20 | 620/1603 |
+
+Relative to aliases, the phone LLM gains seven targets, adds two false terms and
+removes 16 word errors. Relative to the **matched no-phone LLM**, it loses four
+targets, removes 12 false terms and adds 18 word errors. This is a selection
+tradeoff with no overall matched accuracy win. Earlier statements of zero phone
+increment apply to **deterministic fusion**, not every LLM route. A concrete table
+and wording correction was sent to the lead; the report owner's document is not
+edited by this review worker.
+
+All 350 common-inventory hashes and 700 acoustic cache file/key/payload/audio/null
+context checks match. Direct/app predictions agree on all 350 rows. Final-source
+offline replay matches all 240 held-out rows across six methods. The coding routes
+differ on 16 rows: phone has zero unique extra recoveries, no-phone four. Against
+no-phone, phone retains 19 false terms, removes 13 and adds one new term (net -12).
+Against aliases, it retains 18 and adds two new terms. Original freeze hash matches
+all reports and held-out IDs have zero intersection with DEV IDs.
+
+The research coverage gate is 5%, selected on DEV64 plus 46 negatives before TEST;
+the production 50% gate is unchanged. Both routes use the same initial candidate
+inventory, but prompts and admissibility gating differ, so this does not separately
+identify a causal prompt-versus-phone effect. Controls69 give every method 9/15,
+FA0 and WER14/468, including zero insertion on 54 negatives. The phone route
+abstains on all 69 controls; no-phone makes one request. These negatives do not
+establish selection safety when acoustic alternatives admit model calls.
+
+Original client p50/p95 is 3509.19/14648.85 ms for no-phone (n73) and
+1790.76/4520.73 for phone (n9). Cached app stage medians 8.20/8.61 ms (n171) remain
+separate; historical ASR and stage medians are never added. Source costs belong
+to the existing $0.0240312 decoder-controls ledger tag, not new review spend.
+
 The first pass independently rescored 71 baseline groups/7,742 successful rows,
 with zero saved-metric or summary discrepancies. Later passes also checked 85
 decoder groups, 18 fusion groups, 16 resolver groups and the 400-record human cache

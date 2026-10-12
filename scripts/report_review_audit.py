@@ -541,9 +541,14 @@ def audit_decoders(reader: Reader, root: Path) -> list[dict]:
         *(root / "decoder-real" / n for n in names),
         root / "decoder-controls/controls-dev-r8-r9-llm-app.json",
         root / "decoder-controls/controls-test-r8-r9-llm-app.json",
+        root / "decoder-controls/matched-dev110-bounded-llm.json",
+        root / "decoder-controls/matched-heldout171-llm-app.json",
+        root / "decoder-controls/matched-controls69-llm-app.json",
     ]
     result = []
     for path in paths:
+        if not path.exists():
+            continue
         data = reader.json(path)
         summary = data["summary"].get("all", data["summary"])
         for method, saved in summary.items():
@@ -567,10 +572,11 @@ def audit_decoders(reader: Reader, root: Path) -> list[dict]:
                 if saved[other] != totals[key]
             }
             calls = {
-                event["key"]: event["historical_network_ms"]
+                event["key"]: event.get("historical_network_ms", event.get("network_ms"))
                 for _, stage in selected
                 for event in stage.get("chat_events", [])
-                if event.get("key") and event.get("historical_network_ms") is not None
+                if event.get("key")
+                and event.get("historical_network_ms", event.get("network_ms")) is not None
             }
             result.append(
                 {
@@ -588,6 +594,124 @@ def audit_decoders(reader: Reader, root: Path) -> list[dict]:
                     "limits": "Saved source outputs; legacy/exposed cohorts remain development diagnostics",
                 }
             )
+    return result
+
+
+def canonical_hash(value) -> str:
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False).encode()
+    ).hexdigest()
+
+
+def audit_matched(reader: Reader, root: Path) -> dict:
+    directory = root / "decoder-controls"
+    frozen_path = directory / "matched-frozen-dev110.json"
+    frozen = reader.json(frozen_path)
+    result = {"frozen_at": frozen["frozen_at_utc"], "config": frozen["config"], "cohorts": []}
+    for name in (
+        "matched-dev110-bounded-llm.json",
+        "matched-heldout171-llm-app.json",
+        "matched-controls69-llm-app.json",
+    ):
+        path = directory / name
+        data = reader.json(path)
+        inventory_matches = cache_matches = app_matches = 0
+        changed = phone_extra_hits = no_phone_extra_hits = 0
+        delta_sets = {"phone_vs_aliases": Counter(), "phone_vs_no_phone": Counter()}
+        for row in data["rows"]:
+            digest = canonical_hash(row["common_inventory"])
+            inventory_matches += all(
+                row[m]["common_inventory_sha256"] == digest
+                for m in ("common_no_phone_llm", "common_phone_llm")
+            )
+            app_matches += all(
+                row[m]["text"] == row["app_" + m]["text"]
+                for m in ("common_no_phone_llm", "common_phone_llm")
+            )
+            for stage, provenance in row["input_provenance"].items():
+                cache_path = Path(provenance["path"])
+                cache = reader.json(cache_path)
+                inputs = cache["key_inputs"]
+                cache_matches += (
+                    reader.fingerprints[str(cache_path)]["sha256"] == provenance["sha256"]
+                    and canonical_hash(inputs) == cache_path.stem
+                    and canonical_hash(cache["result"]) == cache["payload_sha256"]
+                    and inputs["stage"] == stage
+                    and inputs["context"] is None
+                    and inputs["audio_sha256"] == row["audio_sha256"]
+                )
+            scores = {
+                m: score(
+                    row["reference"], row[m]["text"], row["target_terms"], row["context_terms"]
+                )
+                for m in ("aliases", "common_no_phone_llm", "common_phone_llm")
+            }
+            changed += row["common_no_phone_llm"]["text"] != row["common_phone_llm"]["text"]
+            phone_extra_hits += max(
+                0,
+                scores["common_phone_llm"]["target_hits"]
+                - scores["common_no_phone_llm"]["target_hits"],
+            )
+            no_phone_extra_hits += max(
+                0,
+                scores["common_no_phone_llm"]["target_hits"]
+                - scores["common_phone_llm"]["target_hits"],
+            )
+            for label, before in (
+                ("phone_vs_aliases", "aliases"),
+                ("phone_vs_no_phone", "common_no_phone_llm"),
+            ):
+                left, right = (
+                    scores[before]["false_terms"],
+                    scores["common_phone_llm"]["false_terms"],
+                )
+                delta_sets[label].update(
+                    {
+                        "new": len(right - left),
+                        "retained": len(right & left),
+                        "removed": len(left - right),
+                    }
+                )
+        replay_rows = replay_methods = None
+        if "dev110" not in name:
+            replay_path = directory / name.replace("-llm-app", "-offline-reproduction")
+            replay = reader.json(replay_path)
+            original = {r["id"]: r for r in data["rows"]}
+            methods = (
+                "baseline",
+                "aliases",
+                "common_no_phone_llm",
+                "common_phone_llm",
+                "app_common_no_phone_llm",
+                "app_common_phone_llm",
+            )
+            replay_rows = sum(
+                all(r[m]["text"] == original[r["id"]][m]["text"] for m in methods)
+                for r in replay["rows"]
+            )
+            replay_methods = len(methods)
+        result["cohorts"].append(
+            {
+                "source": str(path),
+                "rows": len(data["rows"]),
+                "common_inventory_matches": inventory_matches,
+                "acoustic_cache_matches": cache_matches,
+                "app_matches": app_matches,
+                "route_changed_rows": changed,
+                "phone_unique_extra_hits": phone_extra_hits,
+                "no_phone_unique_extra_hits": no_phone_extra_hits,
+                "false_term_sets": {k: dict(v) for k, v in delta_sets.items()},
+                "replay_rows_exact": replay_rows,
+                "replay_methods": replay_methods,
+                "dev_id_overlap": len(set(frozen["dev_ids"]) & {r["id"] for r in data["rows"]})
+                if data["split"] == "test"
+                else None,
+                "frozen_hash_matches": reader.fingerprints[str(frozen_path)]["sha256"]
+                == data["frozen_sha256"],
+                "state": data["state"],
+                "failures": len(data["failures"]),
+            }
+        )
     return result
 
 
@@ -956,6 +1080,7 @@ def main() -> None:
     result["decoders"] = audit_decoders(reader, args.root)
     result["fusion"] = audit_fusion(reader, args.root)
     result["paired"] = audit_pairs(reader, args.root)
+    result["matched"] = audit_matched(reader, args.root)
     result["ledger"] = audit_ledger(reader, args.root)
     result["inventory"] = audit_inventory(reader, evidence, result["baseline"])
     result["fingerprints"] = reader.fingerprints
