@@ -144,11 +144,24 @@ sample count is inferred from overlapping voices/templates.
 The coding report separates acoustic target gain from no-phone format restoration,
 and provides conditional TermAcc for exactly the target vocabulary available in
 the matched context. TEST requires the new coding DEV freeze, identical producer,
-identical context mode/vocabulary and no DEV/pilot request, ID or audio overlap.
+the same context mode, exact pre-frozen context files and no DEV/pilot request,
+ID or audio overlap. Context/vocabulary matching is per method on each recording;
+the seven DEV repositories and three TEST repositories are deliberately disjoint.
 Separate coding freeze: `runs/fusion-acoustic/frozen-coding-dev-v1.json`,
 **2026-10-12 17:02:56.251616 UTC**, before the new full coding TEST phone run.
 SHA-256 `e8edf8d1f9d1c3f4fecc8d3fcb6f0856e3b8085b5e83da4b0b4a82e91a7732e8`.
 Report: `runs/fusion-acoustic/coding-dev64-constrained-v1.json`.
+Catalog release: `runs/fusion-acoustic/frozen-coding-dev-v2.json`,
+**2026-10-12 17:11:39.843180 UTC**, SHA-256
+`fdcf60a50e04f3977301afb49d6cda24bea75f2f7c945da996400378a2ef2cc8`.
+The numerical freeze remains 17:02:56 UTC; no threshold, semantic policy or
+producer setting was changed or reselected. The release corrects the reader's
+overstrict DEV-context-ID requirement by pinning all ten existing context files
+against the upstream source freeze **15:38:35.250127 UTC**, SHA-256
+`f3ed0778fe5bb67e2b2740cbdf0afb9ef0468f208d03a8d45d22ad880c94754e`.
+DEV context hashes were checked; unseen TEST repositories require matching
+catalog hashes. Receipt: `runs/fusion-acoustic/coding-vocabulary-release-v2.json`.
+No TEST requests, references, audio or predictions entered this catalog release.
 All **80 configurations tie**, with trial 0/original strict defaults retained.
 All trials pass the original negative constraints; threshold sensitivity remains
 unobserved.
@@ -195,7 +208,7 @@ For coding TEST use `--phase test`, its completed 171-row marker and the coding
 freeze. `--phase controls-test` uses the original controls freeze, preserving its
 independent diagnostic rather than the coding configuration.
 
-Offline scoped validation: **145 passed** with shared Python and worktree imports;
+Offline scoped validation: **146 passed** with shared Python and worktree imports;
 Ruff check/format passes. New tests cover immutable semantic fields, exact cache
 coverage, digest tampering, independent unhinted cache contracts, DEV-only
 selection/objective, overlap rejection, native sparse CTC timing, heard-first
