@@ -19,6 +19,8 @@ def main():
     args = parser.parse_args()
     run = args.run or args.root / "cpu-onnx"
     summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
+    if summary["device"] != "cpu":
+        parser.error("this publisher creates CPU readiness only; keep CUDA completion separate")
     records = [
         json.loads(p.read_text(encoding="utf-8")) for p in sorted((run / "phones").glob("*.json"))
     ]
@@ -60,7 +62,7 @@ def main():
         "status": "ready",
         "kind": args.kind,
         "created_at": datetime.now(UTC).isoformat(),
-        "evidence": "REAL WAV files recognized by local FP32 ONNX CPU, not a parity fixture",
+        "evidence": f"REAL WAV files recognized by local {summary['backend']} CPU, not a parity fixture",
         "clips": len(records),
         "cache": str(cache),
         "index": str(index),
@@ -94,7 +96,7 @@ def main():
     (args.root / "acoustic-cpu-ready.json").write_text(
         json.dumps(aggregate, indent=2), encoding="utf-8"
     )
-    progress = "Actual phonetic audio outputs are ready on CPU. No GPU completion is claimed.\n\n"
+    progress = "Actual phonetic audio outputs are ready on CPU. GPU status is separate below.\n\n"
     for item in sorted(published, key=lambda item: item["kind"]):
         progress += (
             f"{item['kind']}: {item['clips']} REAL recognized WAV clips, {item['backend']} / {item['device']}.\n"
@@ -108,8 +110,17 @@ def main():
         "stage_latency_ms, and phones={phones:[{symbol,start,end,prob}],engine,latency_ms}. "
         "Reference IPA/text is stored separately under diagnostics and never used in candidate generation.\n\n"
         "parity-selfcheck.json compares the CPU cache to itself and is ONLY an artifact-reader check. "
-        "Torch/ONNX real-speech parity and GPU latency remain pending. CPU readiness is separate from gpu-complete.json.\n"
+        "CPU readiness is separate from gpu-complete.json.\n"
     )
+    for name in ("onnx-torch-cpu-parity.json", "onnx-torch-parity.json"):
+        path = args.root / name
+        if path.exists():
+            parity = json.loads(path.read_text(encoding="utf-8"))
+            progress += (
+                f"Real-audio runtime parity: {path}; {parity['pairs']} matched audio hashes, "
+                f"{parity['raw_identical_clips']} identical token streams, "
+                f"{parity['token_edits']} edits / {parity['a_phone_units']} phone units.\n"
+            )
     progress += (
         f"Status observed at {datetime.now(UTC).isoformat()}: "
         f"shared torch installed={(RUNS_DIR.parent / 'venv/Lib/site-packages/torch/__init__.py').exists()}; "

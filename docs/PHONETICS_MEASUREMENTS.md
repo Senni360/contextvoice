@@ -179,6 +179,23 @@ CPU files reports 30/30 identical streams and zero edits; this verifies the
 artifact reader, not cross-runtime parity. Once CUDA outputs exist, run the
 default comparison to write `onnx-torch-parity.json`.
 
+## Native PyTorch CPU smoke after environment readiness
+
+The completed shared environment (torch **2.11.0+cu128**, transformers **5.19.0**)
+recognized the full first 8.192-second pilot clip using the original pinned
+checkpoint with `device=cpu`. Warm inference: **1,832.22 ms**, RTF **0.224**;
+cold first call: **124,622.07 ms**, including lazy imports/model initialization
+in the newly installed, busy environment. Diagnostic PER is **12/82 = 14.63%**,
+timing check passes, and all four target terms are retrieved at top 20.
+Artifacts: `cpu-torch-smoke/phones/synth-zod-0000.json` and its run summary.
+
+Real-audio CPU parity against ONNX: **1/1 identical 80-token stream**, **0 edits**,
+and **0 ms** maximum CTC boundary difference, with the same verified WAV SHA-256.
+This is actual recognized speech, not the separate cache self-check, and is
+saved as `onnx-torch-cpu-parity.json`. One clip establishes limited parity
+evidence, not a general equivalence guarantee. CUDA remains behind the ASR gate.
+Shared-environment offline validation: **128 passed, 2.48 s**.
+
 ## Reproduce
 
 ```powershell
