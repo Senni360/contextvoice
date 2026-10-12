@@ -306,3 +306,62 @@ def test_batch_shares_one_180_second_deadline_and_waits_for_exit(monkeypatch, tm
     report = json.loads((tmp_path / "gpu-complete.json").read_text())
     assert report["wall_ms"] == 120000
     assert report["status"] == "complete"
+
+
+def test_first_response_timeout_records_attempt_and_native_release(monkeypatch, tmp_path, wav):
+    from types import SimpleNamespace
+
+    import contextvoice.app.server
+
+    api, _ = api_with_mock()
+    monkeypatch.setattr(contextvoice.app.server, "create_app", lambda **kwargs: api)
+    monkeypatch.setattr(probe, "authorize", lambda *args: {})
+    monkeypatch.setattr(probe, "DATA", tmp_path)
+    audio = tmp_path / "input.wav"
+    audio.write_bytes(wav)
+    selection = tmp_path / "selection.json"
+    selection.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        probe,
+        "load_selection",
+        lambda *args: [
+            {
+                "id": "mock-dev",
+                "context_id": "repo-mock",
+                "audio_path": str(audio),
+                "audio_sha256": probe.digest(audio),
+                "text": "offline",
+                "target_terms": [],
+            }
+        ],
+    )
+    client_type = httpx.Client
+
+    class TimeoutClient(client_type):
+        def post(self, url, **kwargs):
+            response = super().post(url, **kwargs)
+            if str(url).endswith("/transcribe") and kwargs.get("content") == wav:
+                raise httpx.ReadTimeout("synthetic lost first response")
+            return response
+
+    monkeypatch.setattr(httpx, "Client", TimeoutClient)
+    output = tmp_path / "result.json"
+    args = SimpleNamespace(
+        engine="whisper",
+        warm=True,
+        max_seconds=45,
+        selection=selection,
+        stop_file=tmp_path / "stop",
+        output=output,
+    )
+    assert probe.child(args) == 1
+    report = json.loads(output.read_text())
+    assert report["failure_type"] == "ReadTimeout"
+    assert report["failed_request"] == {
+        "id": "mock-dev",
+        "context_mode": "cached",
+        "route": "/transcribe",
+    }
+    assert report["shutdown"]["native_loaded"] is False
+    assert report["shutdown"]["worker_closed"]
+    assert report["summary"]["cached"]["successful"] == 0

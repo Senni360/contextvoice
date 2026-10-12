@@ -306,6 +306,7 @@ def child(args):
         "paid_calls": 0,
         "microphone_calls": 0,
         "paste_calls": 0,
+        "probe_sha256": digest(__file__),
     }
     started = time.monotonic()
     stop_at = started + args.max_seconds - 30
@@ -325,7 +326,11 @@ def child(args):
             watcher = threading.Thread(target=watchdog)
             watcher.start()
             try:
-                with httpx.Client(timeout=35, trust_env=False) as client:
+                # Model first-load can exceed 35s. The episode watchdog still
+                # bounds the request and reserves time for native drain/exit.
+                with httpx.Client(
+                    timeout=httpx.Timeout(args.max_seconds - 30, connect=5), trust_env=False
+                ) as client:
                     report["initial_health"] = client.get(url + "/health").json()
                     invalid = []
                     for body, content_type in (
@@ -357,6 +362,12 @@ def child(args):
                                 "audio_sha256": row["audio_sha256"],
                             }
                             if mode == "cached":
+                                report["in_flight"] = {
+                                    "id": row["id"],
+                                    "context_mode": mode,
+                                    "route": "/context/refresh",
+                                }
+                                write_json(args.output, report)
                                 t0 = time.perf_counter()
                                 response = client.post(
                                     url + "/context/refresh", params={"repo": str(repo)}
@@ -368,8 +379,15 @@ def child(args):
                                         status=response.status_code, failure="precollection"
                                     )
                                     report["records"].append(entry)
+                                    report["in_flight"] = None
                                     write_json(args.output, report)
                                     continue
+                            report["in_flight"] = {
+                                "id": row["id"],
+                                "context_mode": mode,
+                                "route": "/transcribe",
+                            }
+                            write_json(args.output, report)
                             t0 = time.perf_counter()
                             response = client.post(
                                 url + "/transcribe",
@@ -405,6 +423,7 @@ def child(args):
                             else:
                                 entry["failure"] = "http_transcription"
                             report["records"].append(entry)
+                            report["in_flight"] = None
                             report["last_health"] = client.get(url + "/health").json()
                             engine_instance = api.state.pipeline.asr.instance
                             write_json(args.output, report)
@@ -416,11 +435,15 @@ def child(args):
                             else "failed_requests"
                         )
             finally:
+                # Capture even a timed-out first request's engine before owned
+                # lifespan cleanup clears the adapter. Never access its backend.
+                engine_instance = api.state.pipeline.asr.instance
                 stop.set()
                 watcher.join(2)
     except Exception as error:  # noqa: BLE001 - record safe type, never provider payloads
         # Provider payloads can contain secrets; record type only, never arbitrary str(error).
         report.update(status="failed", failure_type=type(error).__name__)
+        report["failed_request"] = report.get("in_flight")
     finally:
         report["shutdown"] = {
             "residency": api.state.worker.residency,

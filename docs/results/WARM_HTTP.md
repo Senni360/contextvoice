@@ -60,19 +60,73 @@ matches, context false insertions per utterance, and pooled word errors/referenc
 words. Base ASR quality is recorded separately. Expected cohort denominator is
 12 even when failed requests or the time bound leave an incomplete cohort.
 
-## Current evidence and limits
+## Actual product HTTP episode: partial, 2026-10-12
 
-Actual product CUDA/HTTP latency and quality: **not measured yet**. CPU mocks
-test actual TCP upload/response, lazy health/precollection/invalid requests,
-cache refresh/hit, fusion, opt-in residency, shutdown release, and cancellation
-admission. A TCP disconnect and an ASGI task cancellation have different
-semantics: an accepted server job can complete successfully and remain resident
-after a socket disconnect; an explicitly cancelled task drains and releases.
+The lead granted warm Whisper/Parakeet with a total 180-second cap after DEV64
+readiness. This worker acquired the normal shared GPU lock before launching;
+no baseline process was interrupted. Measured product revision is
+`3cb6f9283a67a265f3940b38a5a711ae81608d75`, rebased onto main `239a9b8`, including
+the residency merge `bbb5638`. The episode ran 19:07:52–19:09:53 CEST,
+**120.391 seconds**. Both children exited normally, without forced termination;
+the real GPU lock was acquirable after each exit. No second GPU episode ran.
 
-Verified 2026-10-12 after rebase onto main `0283414`: 32 combined HTTP/residency
-tests pass in 2.57 seconds, Ruff clean. DEV64 readiness now reports complete
-(created 18:56:32 CEST). Initial total three-minute GPU slot requested; no
-authorization file exists at the time of this checkpoint, so no GPU job ran.
+Whisper returned **8/12 cached-context requests**, covering 12 of the frozen
+cohort's 18 targets. First model use took **22,088 ms**. All eight returned cache
+hits, ASR hints disabled, conservative auto fusion, and no pipeline warnings.
+
+| Whisper scope | n | p50 ms | p95 ms | <1500 ms |
+|---|---:|---:|---:|---:|
+| Cached HTTP, including first load | 8 | 418 | 14932 | 6/8 |
+| Steady cached HTTP, first load excluded | 7 | 409 | 1285 | 6/7 |
+| HTTP plus each explicit precollection, including first load | 8 | 2905 | 22332 | 3/8 |
+| Steady HTTP plus explicit precollection | 7 | 2611 | 12907 | 3/7 |
+
+Explicit precollection itself has p50/p95 **2495/11694 ms** on these eight
+requests. The useful steady HTTP result excludes that cost; the accounted
+distribution includes it and does not meet the 1500-ms target.
+
+On the eight completed requests, final product **TermAcc is 3/12 = 25.00%**,
+mean **TermFA 7/8 = 0.875**, pooled **WER 30/84 = 35.71%**. The matching base ASR
+has **1/12 = 8.33%** TermAcc, the same 7 false insertions, and WER
+**33/84 = 39.29%**. Context hashes and base text match the earlier plain session
+diagnostic **8/8**; final product text matches **6/8**. Conservative fusion
+restores `ServerOptions` and `SessionMixin` on the two changed rows. These are
+the same input clips and context bundles; the measured quality covers only this
+partial cohort, with no complete DEV12 or held-out improvement claim.
+
+Whisper's watchdog stopped the server during the next cached precollection;
+the client received `ReadError`. The ninth identity/route is inferred from
+fixed iteration order because the measured harness did not persist in-flight
+metadata. Its fresh cohort is **0/12**. Parakeet's first transcription hit the
+measured harness's **35-second HTTP read timeout**; it has **0/12 cached and
+0/12 fresh** scored requests. A timeout is not a zero latency/quality result.
+Parakeet inference drained during graceful shutdown. Both owned workers report
+`closed` and adapter instance cleared. Whisper's retained native object reports
+`loaded=False`; Parakeet's direct native snapshot is **null/unobserved** because
+no request completed. Its process exit and lock release are verified. No
+device-wide VRAM attribution or Parakeet native-property observation is claimed.
+
+Cold default product HTTP, full warm DEV12 fresh/cached, and actual GPU
+cancellation: **unmeasured**. The authorization covered warm only. There is no
+joint complete quality/latency success, and default residency remains false.
+
+CPU mocks test actual TCP requests, lazy health/precollection/invalid requests,
+cache refresh/hit, fusion, opt-in residency, shutdown, and cancellation admission.
+Both real GPU servers returned invalid statuses **422/422/415** before creating
+any ASR instance; health remained idle. A TCP disconnect and an ASGI cancellation
+have different semantics: accepted inference can finish and stay resident after
+a socket disconnect; explicitly cancelled tasks drain and release. That
+cancellation claim is CPU mocked. Post-measurement tooling now persists the
+in-flight request, captures a first-timeout engine before lifespan cleanup, and
+allows cold first-load to wait within the episode watchdog rather than imposing
+35 seconds. The correction has an offline lost-first-response regression; it
+does not retroactively change the observed GPU evidence.
+
+Artifacts: `D:/contextvoice-data/runs/warm-http/{whisper-warm,parakeet-warm}.json`,
+matching `.supervisor.json` files, `gpu-started.json`, `gpu-complete.json`,
+`lock-admitted.json`, `prepared.json`, and `summary.json`. Regenerate the evidence
+summary with `python scripts/warm_http_report.py`; this runs no inference and
+records source artifact hashes. Temporary files and all raw evidence remain D:.
 
 Inherited plain pipeline diagnostic is a separate scope: retained cached
 Whisper p50/p95 377/1035 ms; Parakeet 190/898 ms. Per-clip-release cached pipeline
@@ -81,3 +135,10 @@ requests. Those numbers are not the guarded product HTTP comparison requested
 here. The fresh and cached inputs must remain identical for any quality claim.
 
 New dependencies: none. Shared-file changes: none. No JavaScript changes.
+
+Final scoped offline verification: **35 tests pass**, including the new
+lost-first-response cleanup regression; Ruff and `git diff --check` pass.
+Run with the shared Python and `PYTHONPATH` shown above, with acoustic devices
+hidden and HF/Transformers offline. The measured GPU artifacts retain the old
+35-second read-timeout behavior; post-measurement instrumentation is separately
+verified and was not rerun on CUDA.
