@@ -1,6 +1,6 @@
 # ContextVoice — evidence-backed sprint DRAFT
 
-**Status: 2026-10-12, 20:31 CEST. Research and integration are active. Build stop is
+**Status: 2026-10-12, 20:38 CEST. Research and integration are active. Build stop is
 21:20; the lead owns final reconciliation, worker closure and push by 21:40. This
 document does not certify sprint completion.** The [evidence inventory](results/REPORT_EVIDENCE.md)
 records local artifact fingerprints, configs, denominators and timing coverage.
@@ -66,8 +66,8 @@ original authored quality fixtures establish contracts and wiring. Their perfect
 or improved fixture scores are **not acoustic measurements**. New `--warm-model`,
 HTTP lifetime and web-console integration are pending complete product validation;
 do not transfer the retained-session diagnostic's scores to those interfaces.
-Lead-reported integrated offline suites progressed from 1,445 to 1,470 passing tests
-as public/model branches merged; these counts test contracts, not acoustic accuracy.
+The main status at 20:36 reports **1,717 passing offline tests and three Windows
+privilege skips**; these test contracts, not acoustic accuracy.
 
 ## Data and independence
 
@@ -81,6 +81,10 @@ as public/model branches merged; these counts test contracts, not acoustic accur
 | AMI technical | Actual human meeting speech; all 160 selected recordings, seven sessions/eight speakers measured | Fixed derived vocabulary; overlapping labels and uppercase references. Strict spelling and case-insensitive lexical accuracy differ. Not the full AMI corpus. |
 | ContextASR English | Publisher TTS, all 120 BANK-family clips from one shard measured by Parakeet | Oracle entity lists; neither human dictation nor domain-balanced/production context. |
 | HearInContext | Publisher CosyVoice2 TTS; **320 annotation rows, 40 WAVs, 20 parents** | Contradictory interpretations share audio. Four contexts have 80 rows each; only C3 has generic targets. Cluster comparisons by parent. |
+
+The 171 coding holdout excludes overlapping requests/audio and DEV rows, but
+repository contexts were seen in the exposed pilot. It is not wholly blind context
+or human-speech validation. No changes derived from TEST are evaluated as new holdout wins.
 
 Full frozen **LibriSpeech240 + AMI160** headline evidence is the ready independent
 `public-human/full-cache-audit-v3` audit: **400 clips/800 outcomes**, exact audio,
@@ -335,7 +339,8 @@ The final bounded turbo trie attempt exits natively with
 `0xc0000005` before model load; a later isolated torch/CUDA tiny tensor check passes,
 and loader preflight raises MemoryError with 5,008,592,896 bytes free commit. No full DEV,
 winner, TEST or TermAcc measurement exists, and the crash cause is unproven.
-The verified artifacts are `D:/contextvoice-data/runs/trie-turbo/completion.json`
+The [completed turbo report](results/TRIE_TURBO.md) points to verified artifacts
+`D:/contextvoice-data/runs/trie-turbo/completion.json`
 and `probe-slot.log`: both children exited, GPU lock was verified free, no further
 retries under the 480-second grant. No loaded-model batch artifact proves unloading.
 
@@ -487,7 +492,7 @@ $env:PYTHONPATH = "$PWD\src"
 
 ## Spend, remaining gates and next steps
 
-At **20:31 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
+At **20:36 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
 **$2.2564974144400014**, including any unresolved reservations. This is a moving, global ledger
 snapshot, not the sum of workers' individually quoted subtotals. The report worker
 spent **$0**, made no model/network/install calls and added no dependencies.
@@ -506,8 +511,8 @@ sign-off. Preserve failed/unbilled and cached-call distinctions; never reset the
 5. Prioritize relevant context and caching before larger decoder experiments. Preserve
    negative controls, literal spelling, WER and false-insertion tradeoffs together.
 
-Pending critical evidence at this draft: final independent source/hash/latency review
-and integration of completed owner reports; complete warm HTTP/web-console validation;
-root integration/closure of final app fixes and current environment reconciliation; manual
+Pending critical evidence at this draft: final root evidence reconciliation and
+integration/independent closure of final app fixes; complete fresh warm HTTP acceptance;
+current environment reconciliation; manual
 mic/paste and unseen human speech; final spend and worker closure. An absent measurement
 is not a zero, and unfinished artifacts remain explicitly provisional.

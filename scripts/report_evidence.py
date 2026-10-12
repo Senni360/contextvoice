@@ -487,12 +487,20 @@ def main() -> None:
             continue
         for path in sorted(base.rglob("*")):
             parts = path.relative_to(base).parts
-            if len(parts) > 3 or any(
-                any(
-                    token in part.lower()
-                    for token in ("pytest", "cache", "snapshot", ".phones", "test_", "contexts")
+            full_human_audit = (
+                base.name == "public-human"
+                and len(parts) == 2
+                and parts[0] == "full-cache-audit-v3"
+            )
+            if len(parts) > 3 or (
+                not full_human_audit
+                and any(
+                    any(
+                        token in part.lower()
+                        for token in ("pytest", "cache", "snapshot", ".phones", "test_", "contexts")
+                    )
+                    for part in parts[:-1]
                 )
-                for part in parts[:-1]
             ):
                 continue
             if path.is_file() and path.suffix in (".json", ".jsonl", ".md", ".log", ".txt"):

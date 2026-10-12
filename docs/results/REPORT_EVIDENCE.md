@@ -1,11 +1,11 @@
 # Report evidence inventory
 
-Captured **2026-10-12T20:31:11+02:00 → 2026-10-12T20:31:18+02:00**. Active sprint; snapshots can change. File reads are sequential, not an atomic multi-file snapshot.
+Captured **2026-10-12T20:36:31+02:00 → 2026-10-12T20:36:39+02:00**. Active sprint; snapshots can change. File reads are sequential, not an atomic multi-file snapshot.
 
-Authoritative shared `contextvoice.llm.spent_usd()` = **$2.25649741** at 2026-10-12T20:31:17+02:00 (charges plus unresolved reservations); report worker $0.
+Authoritative shared `contextvoice.llm.spent_usd()` = **$2.25649741** at 2026-10-12T20:36:37+02:00 (charges plus unresolved reservations); report worker $0.
 
-Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-2032.json`.
-Snapshot SHA256: `2d5d3679240ff52d31321249d687544a06fb64d2626b1136e132c327986a02c1`. This is a local inventory, not independent execution certification.
+Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-2037.json`.
+Snapshot SHA256: `b56063f186340e8b125394746270365673ae1079354148e005eaa9312a9b209c`. This is a local inventory, not independent execution certification.
 
 ## Baseline measurements
 
@@ -1278,6 +1278,12 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/error-analysis/current/sources/ff2289e84304a4d9583939d5e859cecb9d9c2608c7efb82e8c5a572b39f7dadc.json` | 1760 | 2026-10-12T18:46:51+02:00 | `ff2289e84304a4d9583939d5e859cecb9d9c2608c7efb82e8c5a572b39f7dadc` |
 | `D:/contextvoice-data/runs/error-analysis/current/sources/ff9fe831bc4a629719e30794542d2b8fba6ca1116f498da73d5be59bcd415920.json` | 7504 | 2026-10-12T18:56:21+02:00 | `ff9fe831bc4a629719e30794542d2b8fba6ca1116f498da73d5be59bcd415920` |
 | `D:/contextvoice-data/runs/error-analysis/current/summary.json` | 1629582 | 2026-10-12T18:56:43+02:00 | `3590a6db94e2a93bc5193bbd2b75c4543b986ad6aefa9271bf1b98dcebada84c` |
+| `D:/contextvoice-data/runs/public-human/full-cache-audit-v3/analysis.json` | 12764 | 2026-10-12T19:33:55+02:00 | `8f3c364fe9faa13de13ea2459abbb31a24a10cc5524b97b1a88e0d654e6c844c` |
+| `D:/contextvoice-data/runs/public-human/full-cache-audit-v3/outputs.jsonl` | 2862664 | 2026-10-12T19:29:15+02:00 | `28b1c354ce77fd92cd4fd9a095617871fba9bb3ff24cd9b537ea0766c7827e52` |
+| `D:/contextvoice-data/runs/public-human/full-cache-audit-v3/plan.json` | 1529978 | 2026-10-12T19:28:56+02:00 | `6c6821a72e427133537804857423ee642897aab3692a38f647e19af483d19a26` |
+| `D:/contextvoice-data/runs/public-human/full-cache-audit-v3/READY.json` | 212 | 2026-10-12T19:29:15+02:00 | `d736b319f1ac7e63b02cfe17d58e48d411f5cba3de6478b79b43a16c9197494d` |
+| `D:/contextvoice-data/runs/public-human/full-cache-audit-v3/report.json` | 11453 | 2026-10-12T19:29:15+02:00 | `c3fea0b2830b08b7a085e4ec616c3c0335ee6f6bf6811f3f9220db3dc8db827f` |
+| `D:/contextvoice-data/runs/public-human/full-cache-audit-v3/scored.jsonl` | 3198571 | 2026-10-12T19:29:15+02:00 | `577eceaf2ca6aa2a2d62ee8bbded111756bcbeefd0a432206d332ce4848dbd4f` |
 | `D:/contextvoice-data/runs/public-human/full-cpu2/cache-handoff-stop.json` | 325 | 2026-10-12T19:24:48+02:00 | `6d91fda4f2749ec2c6d747c69564e2c8c190ecc97521082755b2447bfd5fc1ec` |
 | `D:/contextvoice-data/runs/public-human/full-cpu2/load-observations.jsonl` | 10446 | 2026-10-12T19:23:33+02:00 | `1c1879c2c326439edf1257d513d4d4eb793969b0564cae8690b8ca0cd2b3489a` |
 | `D:/contextvoice-data/runs/public-human/full-cpu2/outputs.jsonl` | 1435957 | 2026-10-12T19:24:47+02:00 | `afe0fd823bed30d309a0b62b74b9210bbae9a5362892175ffcc3563bc040f3e4` |
