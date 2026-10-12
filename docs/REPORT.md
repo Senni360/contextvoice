@@ -1,6 +1,6 @@
 # ContextVoice — evidence-backed sprint DRAFT
 
-**Status: 2026-10-12, 20:27 CEST. Research and integration are active. Build stop is
+**Status: 2026-10-12, 20:31 CEST. Research and integration are active. Build stop is
 21:20; the lead owns final reconciliation, worker closure and push by 21:40. This
 document does not certify sprint completion.** The [evidence inventory](results/REPORT_EVIDENCE.md)
 records local artifact fingerprints, configs, denominators and timing coverage.
@@ -171,8 +171,8 @@ failures and partial runs, appears in the [complete evidence table](results/REPO
 | Same pilot TEST, lexical candidates + LLM | 9 | 4/10 | 4 / .4444 | 30/96 | R .54/.75; n=9. H call 1133.10/1397.02; n=6; fresh E2E unmeasured |
 | Same pilot TEST, recognized phones + context + LLM | 9 | 3/10 | 3 / .3333 | 35/96 | R 75.17/152.20; n=9. H call 1361.58/6689.10; n=5; fresh E2E unmeasured |
 | Same pilot TEST, PyTorch trie zero / frozen strength2 | 9 | 0/10 both | 1/.1111 → 2/.2222 | 41/96 → 40/96 | F 968.00/2791.36 → 1236.80/1707.40; 9 each |
-| Human LibriSpeech240, audited Parakeet plain / conservative aliases | 240 | N/A, 0 targets | 0 / .0000 | 167/5560 both | H ASR 919.32/2567.75; R paired audit 4.22/8.28; 240 each; no fresh full-run measurement |
-| Human AMI160, audited Parakeet plain / conservative aliases | 160 | 0/201 strict both; lexical 198/201 both | strict 0; lexical 1/.00625 both | 276/3400 both | H ASR 704.24/1643.86; R paired audit 5.89/11.00; 160 each; no fresh full-run measurement |
+| Human LibriSpeech240, audited Parakeet plain / conservative aliases | 240 | N/A, 0 targets | 0 / .0000 | 167/5560 both | H ASR 919.32/2567.75; R shared paired audit 4.22/8.28; n=240 per scope; no fresh full-run measurement |
+| Human AMI160, audited Parakeet plain / conservative aliases | 160 | 0/201 strict both; lexical 198/201 both | strict 0; lexical 1/.00625 both | 276/3400 both | H ASR 704.24/1643.86; R shared paired audit 5.89/11.00; n=160 per scope; no fresh full-run measurement |
 | Oracle-TTS ContextASR120, Parakeet plain / conservative aliases | 120 | 336/888 both | 0 / .0000 | 2006/12839 both | Plain F 5140.76/6718.57; aliases R 411.23/775.90; 120 each |
 | Hear320 TTS annotations, Parakeet plain / conservative aliases | 320 | 32/66 both | 0 / .0000 | 180/2128 both | Plain F 506.74/857.39; **40**; aliases R 22.18/28.51; 320 |
 
@@ -278,7 +278,8 @@ recovers no targets and doubles false terms despite a one-word WER improvement.
 
 The new [matched decoder comparison](results/DECODER_CONTROLS.md) freezes policy
 on DEV64 plus 46 independent control negatives before the 171-row TEST predictions
-are accessed. Both LLM arms receive the same label-independent ASR/context shortlist;
+are accessed (freeze 19:32:58 CEST; first prediction access 19:34). Both GPT-4.1-mini
+arms receive the same label-independent ASR/context shortlist;
 the phone arm additionally gates candidates and supplies recognized phones. Prompts
 also differ in evidence wording, so this does not isolate gating from prompting.
 The DEV-selected **5% phone coverage** gate is a weak research setting; the production
@@ -291,7 +292,8 @@ this does not validate selection safety when alternatives are admissible. No noi
 control companions or human audio were evaluated. No TEST-dependent tuning occurred.
 
 Original 73/9 coding client calls have recorded p50/p95 3509.19/14648.85 and
-1790.76/4520.73 ms; direct-stage medians are dominated by abstentions. App timings
+1790.76/4520.73 ms; direct-stage medians are dominated by abstentions. Client scope
+includes network and shared-ledger waiting, so it is not pure model speed. App timings
 reuse exact cached replies and saved acoustics. Final-source replay reproduces every
 route on all 240 held-out clips without new calls, and 329 offline tests include all 43 independent
 cases with expected-failure suppression removed. Tag spend $0.0240312 already belongs
@@ -392,12 +394,20 @@ retained failure diagnostics, not complete HTTP acceptance or a paired cold/warm
 comparison. [Performance evidence](results/PERFORMANCE_RELEASE.md); new warm
 HTTP owner documentation is integrated on main; acceptance remains partial.
 
+Separate cache-off GPU measurements on three fixed nonpilot DEV clips include
+context preparation, native model load/release and processing, excluding CLI startup
+and scoring. Whisper plain/hints/aliases/fusion fresh p50/p95 is respectively
+2892.42/2927.41, 2458.45/2477.98, 2482.68/3982.36 and 5308.88/9989.38 ms
+(n=3 each). This small cohort includes first phone-model load and shared-machine
+contention; it neither establishes population latency nor meets the target.
+Source `coding-dev3-whisper-gpu-uncached/report.json` is in the inventory.
+
 Runtime-install independently tested both CPU/GPU ORT installation orders in a
 disposable D: environment. GPU-last matches GPU wheel files and advertises CUDA;
 CPU-last overwrites shared native files despite GPU metadata remaining present.
 That audit's GPU session readiness is **not tested**. Successful measured ASR
-sessions and read-only doctor/health responses prove different things. Main
-integration and final current-environment reconciliation remain lead-owned.
+sessions and read-only doctor/health responses prove different things. Final
+current-environment reconciliation remains lead-owned.
 
 The [packaged console audit](RELEASE_AUDIT.md), evidence commit `9e23629`, verifies
 the 202,489-byte wheel (SHA256 `50b813d63cc155af4fbbf5cc395556b91cca7a9c44a336da294a248351a6af8d`),
@@ -408,8 +418,19 @@ or inference quality. The audit predates subsequent console hardening.
 Independent browser review identified startup-track, placeholder contrast and stale
 clipboard-notice issues. Owner commit `36a868b` fixes all three: 35 Node assertions,
 83 synthetic browser checks, 13/13 independent streams and contexts closed, placeholder
-contrast 5.804:1. Root adoption and independent closure verification are pending;
-actual microphone hardware and clipboard/paste remain unmeasured.
+contrast 5.804:1. Root adoption is integrated on main via `4fe1b68`. The
+[closure review](REVIEW_WEB_CONSOLE.md) closes all three reproductions: unchanged
+startup assertions pass before TODO removal; 35 Node assertions and 114 independent
+pytest cases pass, with two Windows symlink skips. Placeholder/stale-copy closure
+adopts the owner's 83 browser checks against identical source; this is **not a new
+browser or rebuilt-wheel run**. Actual microphone hardware and clipboard/paste remain
+unmeasured. The historical UI score is not reassessed.
+
+The final application owner commit `9507e53` separately fixes cleanup after engine
+close failures, nonfinite duration/config limits and malformed bearer headers.
+Its seven independent reproductions pass, with 403 distinct offline cases across
+prior acceptance, final review and new tests. These are owner results, pending
+root integration/independent closure; they do not prove real native resource recovery.
 
 ## Runnable Windows commands
 
@@ -466,7 +487,7 @@ $env:PYTHONPATH = "$PWD\src"
 
 ## Spend, remaining gates and next steps
 
-At **20:27 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
+At **20:31 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
 **$2.2564974144400014**, including any unresolved reservations. This is a moving, global ledger
 snapshot, not the sum of workers' individually quoted subtotals. The report worker
 spent **$0**, made no model/network/install calls and added no dependencies.
@@ -487,6 +508,6 @@ sign-off. Preserve failed/unbilled and cached-call distinctions; never reset the
 
 Pending critical evidence at this draft: final independent source/hash/latency review
 and integration of completed owner reports; complete warm HTTP/web-console validation;
-root verification of console hardening and current environment reconciliation; manual
+root integration/closure of final app fixes and current environment reconciliation; manual
 mic/paste and unseen human speech; final spend and worker closure. An absent measurement
 is not a zero, and unfinished artifacts remain explicitly provisional.

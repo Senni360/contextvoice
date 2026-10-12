@@ -1,11 +1,11 @@
 # Report evidence inventory
 
-Captured **2026-10-12T20:27:17+02:00 → 2026-10-12T20:27:22+02:00**. Active sprint; snapshots can change. File reads are sequential, not an atomic multi-file snapshot.
+Captured **2026-10-12T20:31:11+02:00 → 2026-10-12T20:31:18+02:00**. Active sprint; snapshots can change. File reads are sequential, not an atomic multi-file snapshot.
 
-Authoritative shared `contextvoice.llm.spent_usd()` = **$2.25649741** at 2026-10-12T20:27:21+02:00 (charges plus unresolved reservations); report worker $0.
+Authoritative shared `contextvoice.llm.spent_usd()` = **$2.25649741** at 2026-10-12T20:31:17+02:00 (charges plus unresolved reservations); report worker $0.
 
-Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-2028.json`.
-Snapshot SHA256: `d9d6634bf7c2c3cd5a3286b8d9ad737e52ba7e10692e9037b9ecbbf63b42ae94`. This is a local inventory, not independent execution certification.
+Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-2032.json`.
+Snapshot SHA256: `2d5d3679240ff52d31321249d687544a06fb64d2626b1136e132c327986a02c1`. This is a local inventory, not independent execution certification.
 
 ## Baseline measurements
 
@@ -1300,6 +1300,7 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/review-web-console/browser-report.json` | 17102 | 2026-10-12T19:57:23+02:00 | `28acb9b65876ab63a9eba745d7a5943a1279141a7fd97c1a86c3ed07128ee7d5` |
 | `D:/contextvoice-data/runs/review-web-console/packaged-browser-report.json` | 8598 | 2026-10-12T19:54:31+02:00 | `8ab1a0e914bafcded84b1bab1f5463cb0c1565145b3fbe2dfd027f489167dc4d` |
 | `D:/contextvoice-data/runs/review-web-console/wheel-report.json` | 1640 | 2026-10-12T19:53:32+02:00 | `d2d39976fd7e131f6a82d7cae022fc5f0b29542d542b7f1b551f18af60f079df` |
+| `D:/contextvoice-data/runs/review-web-console/wheel-unpacked-50b813d63cc1/contextvoice-0.1.0.dist-info/entry_points.txt` | 54 | 2026-10-12T19:53:28+02:00 | `191d587a58172248eb3cd07a358a1a5cf96f4b81ce6c6eb722907372dcaa5746` |
 | `D:/contextvoice-data/runs/web-console/browser-report.json` | 4447 | 2026-10-12T19:26:26+02:00 | `d7e32a54eb8e2d7c520f9032643636eefbd31fb7f841ce7da461be4c0562c65a` |
 | `D:/contextvoice-data/runs/trie-turbo/completion.json` | 2915 | 2026-10-12T20:19:06+02:00 | `2c47c58194922edd66eec4420401bd514e0b046bffd4b3688782adf59a8e43c3` |
 | `D:/contextvoice-data/runs/trie-turbo/dev-slot.log` | 0 | 2026-10-12T20:09:44+02:00 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
@@ -1309,6 +1310,17 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/trie-turbo/probe-slot.log` | 819 | 2026-10-12T20:14:48+02:00 | `037787ca4cec3928d232219b1aa8ac1b104f98ca1e6976a910420053fad39e91` |
 | `D:/contextvoice-data/runs/trie-turbo/probe.json` | 1394 | 2026-10-12T20:14:48+02:00 | `d98f81d6b5d75d477092ff60508ca0f95b845f1b7d827e679b7ee09f8b67f92e` |
 | `D:/contextvoice-data/runs/trie-turbo/protocol.json` | 5429128 | 2026-10-12T19:54:26+02:00 | `623d2005e4ef4d28ea3216fd1a9520c1ba2ce229c5f047f724788ed1290b1d45` |
+| `D:/contextvoice-data/runs/review-closure/node-final.txt` | 2032 | 2026-10-12T20:15:36+02:00 | `a82f4bb918ac55881b3bafb63fa9de9fb74e239428c4ef5b0ec347311800bd3a` |
+| `D:/contextvoice-data/runs/review-closure/node-webfix-final.txt` | 3388 | 2026-10-12T20:18:41+02:00 | `24ca446319277454987dd8a9437960673cac2b8ff034ec78acc6212adffdd92d` |
+| `D:/contextvoice-data/runs/review-closure/pytest-final.txt` | 376 | 2026-10-12T20:15:39+02:00 | `a40fb9e1ec52150c86f0cc776065610e818ade0e82f157244fedef9116127369` |
+| `D:/contextvoice-data/runs/review-closure/pytest-webfix-final.txt` | 376 | 2026-10-12T20:18:45+02:00 | `7d754addd41f9e6f67ed0e2cfc428826492a9792fc7976dfd4f92afe67652a25` |
+| `D:/contextvoice-data/runs/final-app-fixes/baseline.txt` | 9982 | 2026-10-12T20:22:29+02:00 | `ca83a8c460680ed5c18be076e0b22b949dc7a407ab4b1099c038995b0530c9be` |
+| `D:/contextvoice-data/runs/final-app-fixes/findings-fixed.txt` | 115 | 2026-10-12T20:26:32+02:00 | `2f7a1d6468132226a678d109c8a9fd9bcef197ba82e8ef4b62dab0a8dcc6f133` |
+| `D:/contextvoice-data/runs/final-app-fixes/new-tests-fixed.txt` | 101 | 2026-10-12T20:26:01+02:00 | `b7e1b951d6bc13662367edd347734ac7fdd0fefb5f042f9f4c7beead3a66fff7` |
+| `D:/contextvoice-data/runs/final-app-fixes/new-tests.txt` | 24357 | 2026-10-12T20:25:27+02:00 | `ad17d6f72e32f77a868ccc162a0542dac27157af68458bdbbe5f1410d54a3b29` |
+| `D:/contextvoice-data/runs/final-app-fixes/prior-fixed.txt` | 426 | 2026-10-12T20:26:39+02:00 | `fdc8ee502e526ecc0f13625354acfec5bd115873c171b98f6a38dc9973adc8fa` |
+| `D:/contextvoice-data/runs/final-app-fixes/rebased-combined.txt` | 507 | 2026-10-12T20:28:45+02:00 | `edf3646a0b0b53ad6207f17235e08c59afb3dd4cf3fcbc47a7af78c0e83a24ec` |
+| `D:/contextvoice-data/runs/final-app-fixes/review-fixed.txt` | 101 | 2026-10-12T20:26:42+02:00 | `df5f0bc2e75c52f6ff6af71d5bbd15156f552aed0c58a029d97956e67b8a3f0b` |
 | `D:/runs/baselines-real/first-gpu-batch-complete.json` | 5026 | 2026-10-12T18:19:58+02:00 | `1c351ae3e10dbca557f5ecbd3a53e7d26f526ac8e4251ee67b15311999d779ee` |
 | `D:/runs/baselines-real/progress.md` | 7129 | 2026-10-12T18:19:59+02:00 | `e379a23d00c474e6f9bd11fd81d975f86c4cbace6f89ed6ac4fbc056265dca60` |
 | `D:/runs/noise-ablation/cache-audit.json` | 3171 | 2026-10-12T18:34:45+02:00 | `f25c112086835d5ff2dcb878a6de73a8499b281e2eef951c4186175e03683fdb` |

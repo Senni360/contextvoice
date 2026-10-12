@@ -30,6 +30,8 @@ RUN_NAMES = (
     "review-web-console",
     "web-console",
     "trie-turbo",
+    "review-closure",
+    "final-app-fixes",
 )
 
 
@@ -493,7 +495,7 @@ def main() -> None:
                 for part in parts[:-1]
             ):
                 continue
-            if path.is_file() and path.suffix in (".json", ".jsonl", ".md", ".log"):
+            if path.is_file() and path.suffix in (".json", ".jsonl", ".md", ".log", ".txt"):
                 inventory.append(
                     {
                         "path": path.as_posix(),
