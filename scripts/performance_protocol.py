@@ -120,21 +120,53 @@ def summarize(records):
             "requests": len(rows),
             "unique_clips": len({row["id"] for row in rows}),
             "voices": len({row["speaker"] for row in rows}),
-            "wall_p50_ms": percentile([row["wall_ms"] for row in rows], .5),
-            "wall_p95_ms": percentile([row["wall_ms"] for row in rows], .95),
+            "wall_p50_ms": percentile([row["wall_ms"] for row in rows], 0.5),
+            "wall_p95_ms": percentile([row["wall_ms"] for row in rows], 0.95),
+            "context_preparation_p50_ms": percentile(
+                [
+                    row["context_preparation_ms"]
+                    for row in rows
+                    if row.get("context_preparation_ms") is not None
+                ],
+                0.5,
+            ),
+            "context_preparation_p95_ms": percentile(
+                [
+                    row["context_preparation_ms"]
+                    for row in rows
+                    if row.get("context_preparation_ms") is not None
+                ],
+                0.95,
+            ),
+            "including_preparation_p95_ms": percentile(
+                [row["wall_ms"] + (row.get("context_preparation_ms") or 0) for row in rows], 0.95
+            ),
+            "wall_rtf_p50": percentile(
+                [
+                    row["wall_ms"] / (row["duration_seconds"] * 1000)
+                    for row in rows
+                    if row.get("duration_seconds")
+                ],
+                0.5,
+            ),
             "under_1500ms": sum(row["wall_ms"] < 1500 for row in rows),
             "target_hits": sum(row["quality"]["target_hits"] for row in rows),
             "target_count": targets,
             "term_acc": sum(row["quality"]["target_hits"] for row in rows) / targets
-            if targets else None,
+            if targets
+            else None,
             "term_fa_per_request": sum(row["quality"]["term_fa"] for row in rows) / len(rows),
             "wer": sum(row["quality"]["word_errors"] for row in rows) / max(1, words),
             "stages": {
                 stage: {
-                    "p50_ms": percentile([row["timings_ms"][stage] for row in rows
-                                          if stage in row["timings_ms"]], .5),
-                    "p95_ms": percentile([row["timings_ms"][stage] for row in rows
-                                          if stage in row["timings_ms"]], .95),
+                    "p50_ms": percentile(
+                        [row["timings_ms"][stage] for row in rows if stage in row["timings_ms"]],
+                        0.5,
+                    ),
+                    "p95_ms": percentile(
+                        [row["timings_ms"][stage] for row in rows if stage in row["timings_ms"]],
+                        0.95,
+                    ),
                 }
                 for stage in sorted({stage for row in rows for stage in row["timings_ms"]})
             },
@@ -146,8 +178,11 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, default=Path(
-        "D:/contextvoice-data/datasets/synth-coding-production/manifest.jsonl"))
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=Path("D:/contextvoice-data/datasets/synth-coding-production/manifest.jsonl"),
+    )
     parser.add_argument("--output", type=Path, default=OUTPUT / "dev-selection.json")
     parser.add_argument("--count", type=int, default=12)
     args = parser.parse_args()
