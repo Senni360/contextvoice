@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>ContextVoice · Local console</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./console.css">
+  <script type="module" src="./console.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to workspace</a>
+  <div class="shell">
+    <header class="masthead">
+      <a class="brand" href="./" aria-label="ContextVoice console home"><img src="./mark.svg" width="32" height="32" alt=""><span>ContextVoice<span class="brand-note">LOCAL CONSOLE / 01</span></span></a>
+      <div class="connection"><span class="status-dot" id="connection-dot"></span><span id="connection-label" role="status">Checking API…</span><button id="check-health" class="text-button" type="button">Recheck</button></div>
+    </header>
+
+    <div class="intro">
+      <div><p class="eyebrow">A workspace for spoken instructions</p><h1>Speak it.<br><em>Keep the meaning.</em></h1></div>
+      <p class="intro-note">Bring a recording or use your microphone. Add project context, review the wording, then copy it when you’re ready.</p>
+    </div>
+
+    <main id="workspace" class="workspace">
+      <div class="input-column">
+        <section class="panel audio-panel" aria-labelledby="audio-heading">
+          <div class="section-heading"><span class="step">01</span><h2 id="audio-heading">Audio input</h2><span id="audio-state" class="small-label">NO AUDIO</span></div>
+          <div class="upload-zone">
+            <svg class="upload-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 22V5m-6 6 6-6 6 6M6 22v5h20v-5"/></svg>
+            <label for="audio-file" class="file-label">Choose a recording</label>
+            <p>WAV or FLAC <span aria-hidden="true">·</span> <span id="upload-limit">up to 60 seconds / 32 MiB</span></p>
+            <input id="audio-file" type="file" accept=".wav,.flac,audio/wav,audio/x-wav,audio/flac,audio/x-flac" aria-describedby="upload-note">
+            <p id="upload-note" class="caption">Converted in this browser to mono, 16 kHz WAV.</p>
+          </div>
+          <div class="divider"><span>or record here</span></div>
+          <div class="recorder">
+            <div class="record-readout"><span class="record-indicator" id="record-indicator" aria-hidden="true"></span><output id="elapsed" aria-label="Recording elapsed time" aria-live="off">00:00</output><span class="record-limit" id="record-limit">/ 01:00</span><meter id="audio-level" min="0" max="1" value="0" aria-label="Microphone input level"></meter></div>
+            <div class="button-row"><button id="record" class="button secondary" type="button"><span aria-hidden="true">●</span> Record microphone</button><button id="stop" class="button secondary" type="button" hidden>Stop recording</button><button id="cancel-record" class="text-button" type="button" hidden>Cancel</button></div>
+            <p class="caption" id="record-note">Microphone access starts only when you press Record.</p>
+          </div>
+          <div id="audio-summary" class="audio-summary" hidden><div><strong id="audio-name"></strong><span id="audio-detail" class="caption"></span></div><button id="remove-audio" class="text-button" type="button">Remove</button></div>
+        </section>
+
+        <section class="panel context-panel" aria-labelledby="context-heading">
+          <div class="section-heading"><span class="step">02</span><h2 id="context-heading">Project context</h2><span class="small-label">OPTIONAL</span></div>
+          <label for="repo">Repository path on the server</label>
+          <input id="repo" type="text" spellcheck="false" autocomplete="off" placeholder="C:\projects\your-repo" aria-describedby="repo-note">
+          <p class="caption" id="repo-note">Helps identify names, symbols, and files in your project.</p>
+          <div class="context-actions"><button id="refresh-context" class="text-button" type="button">↻ Refresh context</button><span id="context-status" class="caption" role="status">No refresh requested</span></div>
+        </section>
+
+        <div class="submit-area"><button id="transcribe" class="button primary" type="button" disabled>Transcribe audio <span aria-hidden="true">↗</span></button><button id="cancel-request" class="text-button" type="button" hidden>Cancel request</button><p class="caption" id="submit-note">Choose audio to begin. Sending is always explicit.</p></div>
+        <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+      </div>
+
+      <section class="panel transcript-panel" aria-labelledby="transcript-heading">
+        <div class="section-heading"><span class="step">03</span><h2 id="transcript-heading">Review &amp; copy</h2><span id="result-state" class="small-label">AWAITING AUDIO</span></div>
+        <div class="output-toolbar"><fieldset class="format-switch"><legend class="sr-only">Transcript format</legend><label><input type="radio" name="format" value="plain" checked><span>Plain</span></label><label><input type="radio" name="format" value="annotated"><span>Annotated</span></label><label id="resolved-format" hidden><input type="radio" name="format" value="resolved"><span>Resolved</span></label></fieldset><button id="copy" class="text-button copy-button" type="button" disabled>Copy text <span aria-hidden="true">↗</span></button></div>
+        <div class="transcript-surface" id="transcript-surface"><div id="empty-result" class="empty-result"><span class="empty-glyph" aria-hidden="true">“</span><h3>Your words, with context.</h3><p>The transcript will appear here after the API returns a result. Review alternatives before copying.</p></div><pre id="transcript" tabindex="0" aria-label="Transcript text" hidden></pre></div>
+        <p id="format-note" class="caption output-note">Plain text uses the server’s best wording. Nothing is pasted automatically.</p>
+        <div id="result-meta" class="result-meta" hidden></div>
+        <section id="alternatives-section" class="alternatives" aria-labelledby="alternatives-heading" hidden><div class="alternatives-heading"><h3 id="alternatives-heading">Wording alternatives</h3><span class="small-label">YOUR CHOICE</span></div><p class="caption">Choose a spelling for plain text. Scores are heuristic evidence, not probabilities. Annotated text keeps the server’s original evidence.</p><div id="alternatives-list"></div></section>
+        <div id="warnings" class="warnings" hidden></div>
+      </section>
+    </main>
+
+    <section class="service-panel" aria-labelledby="service-heading"><div class="service-title"><h2 id="service-heading">Service readout</h2><span id="health-time" class="caption">No verified response yet</span></div><div class="service-grid"><div><span class="small-label">ENDPOINT</span><span id="endpoint" class="service-value"></span></div><div><span class="small-label">PROCESSING</span><span id="policy" class="service-value">Unknown</span></div><div><span class="small-label">MODEL RESIDENCY</span><span id="residency" class="service-value">Not reported</span></div><div><span class="small-label">SERVER ACTIVITY</span><span id="server-busy" class="service-value">Unknown</span></div></div><details><summary>Server options</summary><dl id="server-options"><dt>Status</dt><dd>No health response yet</dd></dl></details></section>
+    <footer><span>CONTEXTVOICE <span aria-hidden="true">/</span> LOCAL BROWSER COMPANION</span><span>Audio stays in memory until you send it.</span></footer>
+  </div>
+</body>
+</html>
