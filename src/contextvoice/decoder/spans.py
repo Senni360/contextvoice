@@ -129,6 +129,38 @@ def _heard(span: Span) -> Candidate:
     )
 
 
+def _boundary_safe(heard: str, replacement: str) -> bool:
+    """Phone edit distance cannot authorize deleting negation or clause syntax.
+
+    Exterior punctuation belongs to the lossless renderer. Interior punctuation
+    must remain inside the selected lexical interval, in the same order. This
+    deliberately abstains on fuzzy rewrites across such boundaries.
+    """
+    lexical = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
+
+    def words(text):
+        return [m.group().casefold().replace("’", "'") for m in lexical.finditer(text)]
+
+    before, after = words(heard), words(replacement)
+    negatives = {"no", "not", "never", "neither", "nor", "without", "cannot"}
+    for word in set(before):
+        if (word in negatives or word.endswith("n't")) and after.count(word) < before.count(word):
+            return False
+
+    def interior(text):
+        positions = [i for i, char in enumerate(text) if char.isalnum() or char == "_"]
+        if not positions:
+            return ""
+        return "".join(
+            char
+            for char in text[positions[0] : positions[-1] + 1]
+            if not char.isalnum() and char not in " \t"
+        )
+
+    punctuation = interior(heard)
+    return not punctuation or punctuation == interior(replacement)
+
+
 def _base_rich(transcript: Transcript, phones: PhoneSeq | None) -> RichTranscript:
     start = transcript.words[0].start if transcript.words else 0
     end = transcript.words[-1].end if transcript.words else 0
@@ -292,6 +324,8 @@ def build_uncertain_spans(
                     continue
                 seen.add(term.text)
                 candidate = Candidate(term.text, 0, source="phonetic", term=term)
+                if not _boundary_safe(heard, candidate.text):
+                    continue
                 value = _candidate_distance(candidate, observed, g2p, distance, cache)
                 if value is not None and value <= max_phone_distance:
                     # Context breaks phonetic ties; it cannot bypass the acoustic gate.
@@ -386,6 +420,8 @@ class ConstrainedSpanDecoder:
             if observed and len(requests) < self.max_spans:
                 for candidate in span.candidates:
                     if not candidate.text or candidate.text in distances:
+                        continue
+                    if not _boundary_safe(span.heard, candidate.text):
                         continue
                     value = _candidate_distance(candidate, observed, self.g2p, self.distance, cache)
                     if value is not None and value <= self.max_phone_distance:
