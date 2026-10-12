@@ -48,3 +48,21 @@
   at 17:15 (uv-sync2.log); still active. One worker failed on provider capacity and
   was re-delegated with preserved downloads/CPU measurements. Total spend remains
   well below $1; next update records authoritative ledger total. Build continues.
+
+- 18:18 CEST: Shared venv complete (torch 2.11.0+cu128); both ASR CUDA smokes
+  passed. Five-second single-clip warm medians: Whisper 407 ms, Parakeet 70 ms;
+  cold adapters 14.2 s / 23.4 s. Phones GPU median 588 ms / p95 790 ms; ten outputs
+  matched the ONNX export exactly over 661 units. Models released; baseline lane open.
+  ASR hint lists now bounded by 192 combined BPE tokens; auto CPU/workspace/cleanup
+  fixes merged. ORT CPU/GPU wheels pinned to working 1.24.4; no sync during active jobs.
+  Context hardening, cached app worker and public collision/provenance fixes merged;
+  combined tests: 621 passed before ASR additions. Safer fusion defaults frozen:
+  exploratory pilot 12/49 -> 31/49 terms, but zero gain from actual phones over aliases.
+  Controls TEST preserves 0/54 negative insertion with 2/15 positive restorations;
+  prior test exposure is disclosed. Real production-context coverage is 558/985
+  vs stand-in 985/985, confirming target-selection bias. Paired 600-row production
+  view ready; final holdout excludes nine pilot overlaps (171 rows / 234 targets).
+  Resolver control experiment cost $0.1916924 and still has false insertions;
+  source/builder/proposal failures retained. Active: large paired baseline runs,
+  decoder real experiments, acoustic/app reviews, pronunciation diagnostics,
+  performance protocol, paired scorer fixes and noise robustness. Cutoffs unchanged.
