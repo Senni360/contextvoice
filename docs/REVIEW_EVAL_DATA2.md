@@ -1,5 +1,9 @@
 # Independent evaluation/data review, round two
 
+Lead integration, 18:58 CEST: R2-N1 and R2-N2 are closed by paired scorer
+commit `a44b95a`, merged in `40ed517`. Both independent reproductions now run
+as ordinary regressions. Historical findings and dataset caveats below remain.
+
 Reviewer branch: `w/review-eval-data2`, assigned worktree
 `C:/Users/senni/contextvoice-wt/review-eval-data2`, 2026-10-12.
 Read `docs/TEAM.md` and `docs/ARCHITECTURE.md` fully. Restored only the prior

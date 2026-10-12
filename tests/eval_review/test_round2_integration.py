@@ -154,7 +154,6 @@ def test_companion_actual_source_inventory_retains_groups_and_case_policy():
     assert all(term == term.upper() for term in info["fixed_vocabulary"])
 
 
-@pytest.mark.xfail(strict=True, reason="R2-N1: companion ignores eval fixture/execution declarations")
 def test_companion_requires_scripted_opt_in_for_hardened_fixture_report(
     review_root, dataset_factory, manifest_rows, silent_loader
 ):
@@ -163,7 +162,6 @@ def test_companion_requires_scripted_opt_in_for_hardened_fixture_report(
         scorer.build_report(review_root, [path], benchmark="ami", draws=10)
 
 
-@pytest.mark.xfail(strict=True, reason="R2-N2: companion accepts malformed failure as denominator exclusion")
 def test_companion_rejects_unstructured_scored_failure(
     review_root, dataset_factory, manifest_rows, silent_loader
 ):
