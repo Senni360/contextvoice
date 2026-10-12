@@ -594,6 +594,39 @@ def test_full_holdout_excludes_all_pilot_splits_and_spoken_overlap():
     assert [r["id"] for r in excluded] == ["written", "spoken"]
 
 
+def test_external_phone_cache_is_hash_matched_and_never_fresh(dataset, tmp_path):
+    records, _ = h.load_records(dataset)
+    source = tmp_path / "phones.jsonl"
+    item = {
+        "id": "acoustic-id",
+        "audio_sha256": h.file_digest(records[0].audio_path),
+        "audio_sha256_format": "encoded WAV file bytes",
+        "device": "cpu",
+        "model_id": "pinned-onnx",
+        "model_revision": "revision",
+        "model_sha256": "weights",
+        "model_config_sha256": "config",
+        "config": {"backend": "onnx", "threads": 4},
+        "stage_latency_ms": {"phonetics": 1234.0},
+        "phones": asdict(PhoneSeq([Phone("u", 0, 0.5, 0.9)], "onnx", 1234.0)),
+    }
+    source.write_text(json.dumps(item), encoding="utf-8")
+    cache = h.ExternalPhoneCache(tmp_path / "cache", "readwrite", source, "pinned-onnx")
+    rows = h.run_variant(
+        records[:1], "fusion", h.RunConfig(), FakeStages(), cache, loader=fake_loader, scorer=Metric
+    )
+    assert rows[0]["status"] == "ok"
+    assert rows[0]["stages"]["phones"]["cache_hit"]
+    assert rows[0]["stages"]["phones"]["observed_stage_wall_ms"] is None
+    assert rows[0]["fresh_end_to_end_ms"] is None
+    with pytest.raises(FileNotFoundError, match="SHA256"):
+        cache.get("phones", {}, "other-audio", None, lambda: pytest.fail("must not infer"))
+    item["reference"] = "TRUTH_ONLY"
+    source.write_text(json.dumps(item), encoding="utf-8")
+    with pytest.raises(ValueError, match="acoustic-only"):
+        h.ExternalPhoneCache(tmp_path / "cache", "readwrite", source, "pinned-onnx")
+
+
 def test_hear_pairs_keep_both_interpretations_and_parent_groups(dataset, tmp_path):
     # One waveform can fit two references: C0 gets one right, explicit C3 gets both.
     records, _ = h.load_records(dataset)

@@ -728,6 +728,94 @@ def output_text(result) -> str:
     raise TypeError("unsupported pipeline output")
 
 
+class ExternalPhoneCache(StageCache):
+    """Replay a frozen acoustic-only producer artifact; never claim fresh inference."""
+
+    def __init__(self, root, mode, source: Path, model_id: str):
+        super().__init__(root, mode)
+        raw = source.read_bytes()
+        self.source_sha256 = hashlib.sha256(raw).hexdigest()
+        self.source_path = str(source.resolve())
+        self.by_audio = {}
+        allowed = {
+            "id",
+            "audio",
+            "audio_sha256",
+            "audio_sha256_format",
+            "duration_s",
+            "device",
+            "model_id",
+            "model_revision",
+            "model_config_sha256",
+            "config",
+            "stage_latency_ms",
+            "model_file",
+            "model_sha256",
+            "phones",
+        }
+        for line in raw.decode("utf-8").splitlines():
+            item = strict_json(line)
+            if item.keys() - allowed or item["model_id"] != model_id:
+                raise ValueError("external phones must be acoustic-only and match --phone-model")
+            if item["device"] != "cpu" or item["config"]["backend"] != "onnx":
+                raise ValueError("external phone artifact must declare CPU ONNX")
+            if item["audio_sha256_format"] != "encoded WAV file bytes":
+                raise ValueError("external cache requires encoded-WAV SHA256")
+            checksum = item["audio_sha256"]
+            if not re.fullmatch(r"[0-9a-f]{64}", checksum):
+                raise ValueError("invalid external audio SHA256")
+            phones_from_dict(item["phones"])
+            elapsed = item["stage_latency_ms"]["phonetics"]
+            if isinstance(elapsed, bool) or not math.isfinite(elapsed) or elapsed < 0:
+                raise ValueError("invalid external historical phone timing")
+            if checksum in self.by_audio:
+                old = self.by_audio[checksum]["phones"]
+                if (
+                    old["phones"] != item["phones"]["phones"]
+                    or old["engine"] != item["phones"]["engine"]
+                ):
+                    raise ValueError("conflicting phone predictions for same encoded audio")
+            self.by_audio[checksum] = item
+        if not self.by_audio:
+            raise ValueError("empty external phone cache")
+
+    def get(self, stage, identity, audio_sha, context, produce):
+        if stage != "phones":
+            return super().get(stage, identity, audio_sha, context, produce)
+        if context is not None:
+            raise ValueError("phone replay never consumes context")
+        start = time.perf_counter()
+        if audio_sha not in self.by_audio:
+            raise FileNotFoundError("external phone cache has no matching encoded-WAV SHA256")
+        item = self.by_audio[audio_sha]
+        value = phones_from_dict(copy.deepcopy(item["phones"]))
+        provenance = {
+            key: item[key]
+            for key in (
+                "model_id",
+                "model_revision",
+                "model_sha256",
+                "model_config_sha256",
+                "config",
+                "device",
+            )
+        }
+        return value, {
+            "cache_hit": True,
+            "key": digest(
+                {"artifact": self.source_sha256, "audio": audio_sha, "consumer_identity": identity}
+            ),
+            "current_wall_ms": (time.perf_counter() - start) * 1000,
+            "observed_stage_wall_ms": None,
+            "historical_stage_wall_ms": item["stage_latency_ms"]["phonetics"],
+            "historical_created_at": None,
+            "source": "external_acoustic_cache_replay; producer CPU ONNX; no current inference",
+            "source_artifact_sha256": self.source_sha256,
+            "source_provenance": provenance,
+            "includes_engine_gpu_wait": False,
+        }
+
+
 def run_variant(
     records: list[Record],
     variant: str,

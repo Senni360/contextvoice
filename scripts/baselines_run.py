@@ -13,6 +13,7 @@ from baselines_harness import (
     SCHEMA,
     VARIANTS,
     WER_NOTE,
+    ExternalPhoneCache,
     RealStages,
     RunConfig,
     StageCache,
@@ -78,6 +79,11 @@ def parser():
     )
     p.add_argument("--phone-model", default="facebook/wav2vec2-xlsr-53-espeak-cv-ft")
     p.add_argument("--phone-backend", choices=("torch", "onnx"), default="torch")
+    p.add_argument(
+        "--external-phone-cache",
+        type=Path,
+        help="frozen acoustic-only CPU ONNX outputs; quality replay, never fresh latency",
+    )
     p.add_argument("--trie-model", default="tiny.en")
     p.add_argument("--trie-strength", type=float, default=2.0)
     for stage in ("asr", "phone", "fusion"):
@@ -94,6 +100,8 @@ def execute(args) -> int:
     assert_local_source()
     if not 0 <= args.warm_batch_size <= 16:
         raise ValueError("warm-batch-size must be in [0,16]")
+    if args.external_phone_cache and args.cache_mode == "off":
+        raise ValueError("external phone replay cannot be used with cache-mode off")
     config = RunConfig(
         engine=args.engine,
         device=args.device,
@@ -195,13 +203,29 @@ def execute(args) -> int:
     )
     cache_root = d_path(args.cache)
     output.mkdir(parents=True, exist_ok=False)
-    cache = StageCache(cache_root, args.cache_mode)
+    if args.external_phone_cache:
+        if config.phone_backend != "onnx" or config.phone_options:
+            raise ValueError("external phones require --phone-backend onnx and no phone-options")
+        source = d_path(args.external_phone_cache)
+        artifact = output / "artifacts" / "external-phones.jsonl"
+        artifact.parent.mkdir()
+        artifact.write_bytes(source.read_bytes())
+        cache = ExternalPhoneCache(cache_root, args.cache_mode, artifact, config.phone_model)
+    else:
+        cache = StageCache(cache_root, args.cache_mode)
     torch_seeded = seed_runtime(config.seed, device=config.device)
     details = metadata(config)
     details["seeds"]["torch"] = config.seed if torch_seeded else "not used for explicit CPU run"
     details.update(cache_root=str(cache_root), cache_mode=args.cache_mode)
     details["warm_batch_size"] = args.warm_batch_size
     details["latency_mode"] = "warm_session" if args.warm_batch_size else "ordinary_calls"
+    if args.external_phone_cache:
+        details["external_phone_cache"] = {
+            "path": cache.source_path,
+            "sha256": cache.source_sha256,
+            "unique_audio": len(cache.by_audio),
+            "role": "cached quality only; no fresh phone inference",
+        }
     details["component_source_sha256"] = {
         name: implementation_digest(name)
         for name in ("asr", "phonetics", "fusion", "decoder", "resolve", "eval")
