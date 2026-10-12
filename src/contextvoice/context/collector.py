@@ -5,6 +5,7 @@ from __future__ import annotations
 import fnmatch
 import heapq
 import json
+import keyword
 import math
 import os
 import re
@@ -390,7 +391,7 @@ _CODE_NOISE = re.compile(
     r'''"""[\s\S]*?(?:"""|$)|\x27\x27\x27[\s\S]*?(?:\x27\x27\x27|$)|"(?:\\.|[^"\\])*(?:"|$)|\x27(?:\\.|[^\x27\\])*(?:\x27|$)|`(?:\\.|[^`\\])*(?:`|$)|/\*[\s\S]*?(?:\*/|$)|//[^\n]*|\#[^\n]*'''
 )
 _DECLARATION = re.compile(
-    r"\b(class|interface|struct|trait|enum|type|def|function|fn|func)\s+([A-Za-z_]\w*)"
+    r"\b(class|interface|struct|trait|enum|type|def|function|fn|func)[ \t]+([A-Za-z_]\w*)"
 )
 _ASSIGNMENT = re.compile(r"\b(?:export\s+)?(?:const|let|var)\s+([A-Za-z_]\w*)")
 _INLINE_CODE = re.compile(r"`([^`\n]+)`")
@@ -496,13 +497,13 @@ def _secret_end(text: str, start: int, key_start: int) -> int:
     while pos < len(text) and text[pos].isspace():
         pos += 1
     # YAML literal/folded scalars and nested maps/lists belong to their key.
-    if head.startswith(("|", ">")) or (not head and pos < len(text) and text[pos] not in "\"'[{("):
-        end = line_end
-        for line in text[line_end:].splitlines(keepends=True):
-            if line.strip() and len(line) - len(line.lstrip(" \t")) <= indent:
-                break
-            end += len(line)
-        return end
+    nested_quoted_key = not head and re.match(r"['\"][^\n]+?['\"]\s*:", text[pos:])
+    if (
+        head.startswith(("|", ">"))
+        or nested_quoted_key
+        or (not head and pos < len(text) and text[pos] not in "\"'[{(")
+    ):
+        return _continuation_end(text, line_end, indent)
     stack = []
     quote = ""
     end = pos
@@ -531,9 +532,17 @@ def _secret_end(text: str, start: int, key_start: int) -> int:
             if container and not stack:
                 return end + 1
         elif not stack and char in ",\n}\r":
-            return end
+            return _continuation_end(text, end, indent) if char in "\n\r" else end
         end += 1
     return len(text)
+
+
+def _continuation_end(text: str, end: int, indent: int) -> int:
+    for line in text[end:].splitlines(keepends=True):
+        if line.strip() and len(line) - len(line.lstrip(" \t")) <= indent:
+            break
+        end += len(line)
+    return end
 
 
 def _linked(path: Path) -> bool:
@@ -567,6 +576,7 @@ class _Evidence:
     relevance: float = 0.0
     strength: float = 0.0
     quality: float = 0.0
+    channels: int = 0
 
 
 class _Collector:
@@ -586,10 +596,12 @@ class _Collector:
         relevance: float,
         strength: float = 1.0,
         declared: bool = False,
+        channel: int = 0,
     ) -> None:
         known = self.evidence.get(text)
         if (
             len(text) < 2
+            or keyword.iskeyword(text)
             or len(text) > self.options.max_term_chars
             or (
                 text.strip("_").lower() in _COMMON
@@ -613,6 +625,11 @@ class _Collector:
         # Keep structural evidence paired with its source. A declaration in a
         # test must not inherit the relevance of a production-code reference.
         entry.quality = max(entry.quality, strength * relevance)
+        entry.channels |= channel
+        if source.startswith(("chat:", "markdown:")):
+            entry.channels |= 1
+        if kind == "file":
+            entry.channels |= 4
 
     def document(
         self,
@@ -626,7 +643,11 @@ class _Collector:
     ) -> None:
         text = _clean(text)
         self.document_count += 1
-        identifiers = _CODE_NOISE.sub(" ", text) if code else text
+        # Preserve offsets so __all__ examples inside comments/docstrings cannot
+        # masquerade as actual export declarations.
+        identifiers = (
+            _CODE_NOISE.sub(lambda match: " " * len(match.group()), text) if code else text
+        )
         declarations = (
             {
                 name: 4.0
@@ -641,7 +662,10 @@ class _Collector:
             for name in _ASSIGNMENT.findall(identifiers):
                 declarations.setdefault(name, 1.5)
             public = {
-                name for block in _PY_ALL.findall(text) for name in _QUOTED_NAME.findall(block)
+                name
+                for match in _PY_ALL.finditer(text)
+                if identifiers[match.start() : match.start() + 7] == "__all__"
+                for name in _QUOTED_NAME.findall(match.group(1))
             }
             if source.endswith("/__init__.py"):
                 public.update(_PY_REEXPORT.findall(identifiers))
@@ -701,6 +725,7 @@ class _Collector:
                 relevance,
                 strength,
                 token in declarations or token in marked,
+                channel=2 if repo_prose and not code else 0,
             )
         if snippet and self.options.max_snippets and self.options.snippet_chars:
             excerpt = " ".join(text.split())[: self.options.snippet_chars]
@@ -744,9 +769,31 @@ class _Collector:
             )
             scored.append((round(weight, 6), text, entry))
         # Materialize pronunciations/Term objects only for the bounded winners.
-        selected = heapq.nsmallest(
-            self.options.max_terms, scored, key=lambda item: (-item[0], item[1])
+        key = lambda item: (-item[0], item[1])
+        selected = []
+        retained = set()
+        # Reserve small portions for current context, filenames and repo docs;
+        # unused slots return to the globally strongest candidates.
+        for channel, quota in (
+            (1, self.options.max_terms // 10),
+            (4, self.options.max_terms // 20),
+            (2, self.options.max_terms // 20),
+        ):
+            winners = heapq.nsmallest(
+                quota,
+                (item for item in scored if item[2].channels & channel and item[1] not in retained),
+                key=key,
+            )
+            selected.extend(winners)
+            retained.update(item[1] for item in winners)
+        selected.extend(
+            heapq.nsmallest(
+                self.options.max_terms - len(selected),
+                (item for item in scored if item[1] not in retained),
+                key=key,
+            )
         )
+        selected.sort(key=key)
         terms = []
         for weight, text, entry in selected:
             terms.append(
@@ -836,6 +883,7 @@ def _repo(collector: _Collector, root: Path) -> None:
     if (
         not options.max_files
         or not options.max_paths
+        or not options.max_file_bytes
         or collector.bytes_read >= options.max_total_bytes
     ):
         return
@@ -888,7 +936,8 @@ def _repo(collector: _Collector, root: Path) -> None:
                 if name.lower() not in _IGNORE_DIRS and not _matches(relative, True, active):
                     heapq.heappush(pending, (_category(relative), relative, path, active))
             elif (
-                path.suffix.lower() in _TEXT_EXT
+                stat.S_ISREG(info.st_mode)
+                and path.suffix.lower() in _TEXT_EXT
                 and name.lower() not in _LOCK_NAMES
                 and not _matches(relative, False, active)
                 and (
@@ -903,7 +952,9 @@ def _repo(collector: _Collector, root: Path) -> None:
     auxiliary = options.max_files // 10
     quotas = [options.max_files - docs - auxiliary, auxiliary, docs]
     byte_budget = max(0, options.max_total_bytes - collector.bytes_read)
-    byte_quotas = [byte_budget * 8 // 10, byte_budget // 10, byte_budget // 10]
+    reserved_aux = byte_budget // 10 if candidates[1] and quotas[1] else 0
+    reserved_docs = byte_budget // 10 if candidates[2] and quotas[2] else 0
+    byte_quotas = [byte_budget - reserved_aux - reserved_docs, reserved_aux, reserved_docs]
     positions = [0, 0, 0]
     files = 0
 

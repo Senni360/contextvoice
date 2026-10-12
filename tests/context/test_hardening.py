@@ -18,6 +18,8 @@ from contextvoice.context import CollectOptions, collect, to_dict
         "password: |\n  SecretSentinel\n\n  OtherSecret\nvisible: SafeNeighbor",
         "settings:\n  password: >-\n    SecretSentinel\n    OtherSecret\n  visible: SafeNeighbor",
         "password:\n  nested:\n    - SecretSentinel\nvisible: SafeNeighbor",
+        "password: SecretSentinel\n  OtherSecret\nvisible: SafeNeighbor",
+        "password:\n  'nested': SecretSentinel\nvisible: SafeNeighbor",
         "password = '''\nSecretSentinel\nOtherSecret\n'''\nvisible = SafeNeighbor",
         '{"password": "SecretSentinel\\"OtherSecret", "visible": "SafeNeighbor"}',
     ],
@@ -79,12 +81,20 @@ def test_source_comments_strings_and_docstrings_are_not_identifiers(tmp_path):
     (tmp_path / "core.py").write_text(
         "# ProseNoise " * 50 + '\n"""DocumentationNoise FakeClass."""\n'
         'class HTTPClient:\n    endpoint = "https://AvatarNoise.example/URLNoise"\n'
-        "    def send_request(self):\n        return self.endpoint\n",
+        "    def send_request(self):\n        return self.endpoint\n"
+        '"""__all__ = ["FakeExport"]"""\n',
         encoding="utf-8",
     )
     terms = {term.text for term in collect(repo=tmp_path).terms}
     assert {"HTTPClient", "send_request"} <= terms
-    assert not terms & {"ProseNoise", "DocumentationNoise", "FakeClass", "AvatarNoise", "URLNoise"}
+    assert not terms & {
+        "ProseNoise",
+        "DocumentationNoise",
+        "FakeClass",
+        "AvatarNoise",
+        "URLNoise",
+        "FakeExport",
+    }
 
 
 def test_public_exports_preserve_common_names_and_exact_case(tmp_path):
@@ -167,3 +177,34 @@ def test_low_relevance_declaration_cannot_promote_source_local(tmp_path):
     (tmp_path / "tests/test_api.ts").write_text("export class dummyNoise {}", encoding="utf-8")
     bundle = collect(repo=tmp_path, options=CollectOptions(max_terms=1))
     assert bundle.terms[0].text == "WantedClass"
+
+
+def test_dense_source_keeps_current_context_docs_and_filename(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "src/AuthProvider.py").write_text(
+        "\n".join(f"class PublicType{i}: pass" for i in range(100)), encoding="utf-8"
+    )
+    (tmp_path / "docs/guide.md").write_text("RepoDocCue", encoding="utf-8")
+    options = CollectOptions(max_terms=20)
+    first = collect(
+        repo=tmp_path, markdown="CurrentPlanCue", chat="CurrentChatCue", options=options
+    )
+    second = collect(
+        repo=tmp_path, markdown="CurrentPlanCue", chat="CurrentChatCue", options=options
+    )
+    assert to_dict(first) == to_dict(second)
+    assert len(first.terms) == 20
+    assert {"AuthProvider.py", "RepoDocCue", "CurrentPlanCue", "CurrentChatCue"} <= {
+        term.text for term in first.terms
+    }
+
+
+def test_type_annotations_do_not_declare_following_language_keywords(tmp_path):
+    (tmp_path / "core.py").write_text(
+        "class Context:\n    factory: type\n\n    def events(self):\n        yield Context\n",
+        encoding="utf-8",
+    )
+    terms = {term.text for term in collect(repo=tmp_path).terms}
+    assert {"Context", "events"} <= terms
+    assert not terms & {"def", "yield", "class"}
