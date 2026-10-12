@@ -12,6 +12,7 @@ from unittest.mock import patch
 from resolve_model_compare import (
     FROZEN,
     OUTPUT,
+    ROOT,
     audit,
     fixed_limits,
     read_json,
@@ -21,6 +22,8 @@ from resolve_model_compare import (
 
 from contextvoice import llm
 from contextvoice.data.controls import write_json
+from contextvoice.eval.manifest import load_manifest
+from contextvoice.eval.metrics import contains_term
 from contextvoice.resolve.controls import resolve_choices
 
 
@@ -46,6 +49,29 @@ def replay_row(row, evidence, ctx, limits):
             raise ValueError("failed/skipped call did not preserve base")
 
 
+def target_options(base, prompt, targets):
+    """Report actual offered target options separately from editable span coverage."""
+    return [
+        {
+            "target": target,
+            "already_in_base": contains_term(base, target),
+            "offered_at": [
+                {
+                    "slot": index,
+                    "range": slot["range"],
+                    "heard": slot["heard"],
+                    "option": option["index"],
+                    "text": option["text"],
+                }
+                for index, slot in enumerate(prompt["slots"])
+                for option in slot["options"]
+                if contains_term(option["text"], target)
+            ],
+        }
+        for target in targets
+    ]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--frozen", type=Path, default=FROZEN)
@@ -55,7 +81,26 @@ def main():
     audit(args.frozen, args.output)
     freeze = read_json(args.frozen / "freeze.json")
     counts = Counter()
+    coverage = {}
     for split in ("dev", "test"):
+        references = {u.id: u for u in load_manifest(ROOT / "manifest.jsonl", split=split)}
+        frozen_rows = [
+            r
+            for r in read_rows(args.frozen / f"{split}-rows.jsonl")
+            if r["method"].endswith("resolver")
+        ]
+        coverage[split] = [
+            {
+                "id": row["id"],
+                "method": row["method"],
+                "base": row["base"],
+                "targets": target_options(
+                    row["base"], row["prompt_data"], references[row["id"]].target_terms
+                ),
+            }
+            for row in frozen_rows
+            if references[row["id"]].target_terms
+        ]
         cases = {
             (source["id"], source["method"]): (evidence, ctx)
             for source, evidence, ctx, _ in requests(split, args.frozen, freeze)
@@ -66,6 +111,18 @@ def main():
     result = read_json(args.output / "audit.json")
     result["offline_frozen_response_replays"] = sum(counts.values())
     result["replayed_statuses"] = dict(counts)
+    result["frozen_target_option_coverage"] = {
+        split: {
+            "targets": sum(len(row["targets"]) for row in rows),
+            "available_targets": sum(
+                target["already_in_base"] or bool(target["offered_at"])
+                for row in rows
+                for target in row["targets"]
+            ),
+        }
+        for split, rows in coverage.items()
+    }
+    write_json(args.output / "candidate-coverage.json", coverage)
     result["replay_note"] = (
         "No HTTP, ASR, GPU, or paid calls; exact frozen parser/veto/reconstruction replay."
     )
