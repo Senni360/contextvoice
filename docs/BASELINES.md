@@ -3,6 +3,8 @@
 Owned entry point: `scripts/baselines_run.py`; implementation: `scripts/baselines_harness.py`.
 Real CPU experiments began on 2026-10-12; durable progress and per-row artifacts
 are in `D:/contextvoice-data/runs/baselines-real/`. Spend cap is **$0**.
+Completed paired heldout171 results, measured cache-off GPU latency and limitations
+are in [BASELINES_PAIRED_CODING.md](results/BASELINES_PAIRED_CODING.md).
 Plan/validation and injected fake tests work before component merges; real `run` needs
 the merged `contextvoice.eval`, ASR, and any selected downstream components in this checkout.
 Never add a component worktree to `PYTHONPATH`. Rebase the committed branch onto main first.
@@ -32,6 +34,11 @@ Exit status: 0 complete/validated; 1 completed with utterance errors; 2 invalid 
 manifest, missing required eval import, or preflight failure. Interrupts propagate.
 Each completed utterance is flushed to JSONL, and `report.json` is checkpointed after
 each dataset/variant. An interrupted run is marked interrupted and retains its partial logs.
+If a Windows owner-transport shutdown bypasses Python cleanup, record the stop
+explicitly in the report with normal-boundary evidence and completed row counts.
+The final RAM-pressure stop is recorded in `native-drain-final.json`: both owner
+PIDs exited after session cleanup, releasing retained CPU model memory as well as
+GPU ownership. Its public Whisper cohort contains only32 LibriSpeech acoustic rows.
 
 ## Ablations and interpretation
 
@@ -298,6 +305,8 @@ phone identity is `bb78a9e3b8416303d6f9d5baf6c2d9639ebb31a36b180704e34a14c0dd0dd
 `controls-test-producer-protocol.json` records the pin and policy hash. Producer
 cleanup changes on main are deferred until the acoustic cohort is finished;
 fusion/guard evaluation must use a rebased consumer, preserving this provenance.
+Controls TEST is an exposure-disclosed diagnostic: earlier small TEST aggregates
+were already visible. It is separate from the overlap-excluded coding171 holdout.
 
 `baselines_devcohort.py` freezes full-coding DEV64 after excluding normalized
 written OR spoken overlap with any of the 30 pilot smoke rows. Its seeded
