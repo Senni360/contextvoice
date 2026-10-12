@@ -7,6 +7,7 @@ import json
 import sys
 import time
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 
 from baselines_harness import (
@@ -21,6 +22,7 @@ from baselines_harness import (
     assert_local_source,
     d_path,
     digest,
+    file_digest,
     implementation_digest,
     load_records,
     metadata,
@@ -38,6 +40,15 @@ from baselines_harness import (
 PERFORMANCE_ROOT = Path("D:/contextvoice-data/runs/performance-gpu")
 
 
+def has_expired(value: dict) -> bool:
+    """Only a valid explicit timezone-aware expiry releases an abandoned pause."""
+    try:
+        deadline = datetime.fromisoformat(value["expires_at"])
+        return deadline.tzinfo is not None and datetime.now(UTC) >= deadline
+    except (KeyError, TypeError, AttributeError, ValueError):
+        return False
+
+
 def wait_for_gpu_lane(
     root: Path = PERFORMANCE_ROOT, *, sleep=time.sleep, pause_request: Path | None = None
 ) -> float:
@@ -45,6 +56,7 @@ def wait_for_gpu_lane(
     started = time.perf_counter()
     announced = False
     pause_request = pause_request or root.parent / "baselines-real/gpu-pause-requested.json"
+    warm_http = root.parent / "warm-http"
 
     def released():
         marker = root / "gpu-complete.json"
@@ -60,9 +72,40 @@ def wait_for_gpu_lane(
         except (OSError, json.JSONDecodeError):
             return False
 
-    while pause_request.is_file() or ((root / "gpu-authorized.json").is_file() and not released()):
+    def http_pending():
+        authorization = warm_http / "gpu-authorized.json"
+        if not authorization.is_file() or (warm_http / "gpu-complete.json").is_file():
+            return False
+        try:
+            grant = json.loads(authorization.read_text(encoding="utf-8"))
+            return grant.get("authorized") is True and not has_expired(grant)
+        except (OSError, json.JSONDecodeError):
+            return True  # A grant being written must not race a model acquisition.
+
+    def explicit_pause():
+        if not pause_request.is_file():
+            return False
+        try:
+            return not has_expired(json.loads(pause_request.read_text(encoding="utf-8")))
+        except (OSError, json.JSONDecodeError):
+            return True
+
+    while (
+        explicit_pause()
+        or ((root / "gpu-authorized.json").is_file() and not released())
+        or http_pending()
+    ):
         if not announced:
-            print(json.dumps({"gpu_paused_until": str(root / "gpu-complete.json")}), flush=True)
+            print(
+                json.dumps(
+                    {
+                        "gpu_coordination_paused": True,
+                        "performance_completion": str(root / "gpu-complete.json"),
+                        "warm_http_completion": str(warm_http / "gpu-complete.json"),
+                    }
+                ),
+                flush=True,
+            )
             announced = True
         sleep(1)
     return (time.perf_counter() - started) * 1000 if announced else 0.0
@@ -98,6 +141,15 @@ def parser():
         "--context-policy", choices=("ordinary", "strict", "diagnostic"), default="ordinary"
     )
     p.add_argument("--experiment-label")
+    p.add_argument(
+        "--settings-freeze", type=Path, help="published DEV numeric-policy freeze to snapshot"
+    )
+    p.add_argument(
+        "--pinned-producer-source", type=Path, help="own frozen native acoustic source ZIP"
+    )
+    p.add_argument(
+        "--producer-protocol", type=Path, help="exact checked acoustic identities/source hash"
+    )
     p.add_argument("--compute-type")
     p.add_argument("--beam-size", type=int, default=5)
     p.add_argument("--cpu-threads", type=int, help="bounded faster-whisper CPU threads")
@@ -159,6 +211,24 @@ def execute(args) -> int:
         fusion_options=strict_json(args.fusion_options),
     )
     variants = list(dict.fromkeys(args.variant or ["plain", "hints", "aliases", "fusion"]))
+    if bool(args.pinned_producer_source) != bool(args.producer_protocol):
+        raise ValueError("pinned producer source and protocol must be provided together")
+    if args.pinned_producer_source and (
+        set(variants) - {"plain", "hints", "acoustics"}
+        or config.cpu_threads is not None
+        or config.phone_backend != "torch"
+    ):
+        raise ValueError(
+            "pinned source is native acoustic-only; no fusion/decoder/thread overrides"
+        )
+    settings = None
+    if args.settings_freeze:
+        settings_path = d_path(args.settings_freeze)
+        settings = strict_json(settings_path.read_text(encoding="utf-8"))
+        if settings.get("phase") != "dev" or not settings.get("frozen_at_utc"):
+            raise ValueError("settings-freeze must be a published DEV policy")
+        if digest(settings["config"]) != digest(asdict(RealStages(config).fusion_config())):
+            raise ValueError("requested fusion options differ from frozen DEV policy")
     datasets = []
     for manifest in args.manifest:
         if args.dataset and manifest.parent.name not in args.dataset:
@@ -212,6 +282,15 @@ def execute(args) -> int:
         },
         "datasets": [{k: v for k, v in d.items() if k != "records"} for d in datasets],
         "wer_note": WER_NOTE,
+        "settings_freeze": (
+            {
+                "path": str(settings_path),
+                "sha256": file_digest(settings_path),
+                "frozen_at_utc": settings["frozen_at_utc"],
+            }
+            if settings
+            else None
+        ),
         "max_attempts": sum(d["selected_count"] for d in datasets)
         * sum(v["enabled"] for v in availability.values()),
     }
@@ -241,6 +320,9 @@ def execute(args) -> int:
     )
     cache_root = d_path(args.cache)
     output.mkdir(parents=True, exist_ok=False)
+    if settings:
+        settings_copy = output / "artifacts" / "dev-settings.json"
+        write_json(settings_copy, settings)
     if args.external_phone_cache:
         if config.phone_backend != "onnx" or config.phone_options:
             raise ValueError("external phones require --phone-backend onnx and no phone-options")
@@ -258,6 +340,7 @@ def execute(args) -> int:
     details = metadata(config)
     details["seeds"]["torch"] = config.seed if torch_seeded else "not used: CPU or readonly replay"
     details.update(cache_root=str(cache_root), cache_mode=args.cache_mode)
+    details["settings_freeze"] = plan["settings_freeze"]
     details["warm_batch_size"] = args.warm_batch_size
     details["latency_mode"] = "warm_session" if args.warm_batch_size else "ordinary_calls"
     if args.external_phone_cache:
@@ -267,10 +350,32 @@ def execute(args) -> int:
             "unique_audio": len(cache.by_audio),
             "role": "cached quality only; no fresh phone inference",
         }
+    stages = RealStages(config)
+    if args.pinned_producer_source:
+        from baselines_pinned import PinnedProducerStages
+
+        source = d_path(args.pinned_producer_source)
+        protocol = d_path(args.producer_protocol)
+        stages = PinnedProducerStages(
+            config, source, protocol, output / "artifacts/pinned-producer"
+        )
+        details["pinned_acoustic_producer"] = {
+            "archive": str(source),
+            "archive_sha256": stages.archive_sha256,
+            "protocol": str(protocol),
+            "protocol_sha256": file_digest(protocol),
+            "source_root": str(stages.source_root),
+            "identities": {s: stages.identity(s) for s in ("asr", "phones")},
+            "role": "exact frozen native acoustic implementation; current checkout scores output",
+        }
     details["component_source_sha256"] = {
         name: implementation_digest(name)
         for name in ("asr", "phonetics", "fusion", "decoder", "resolve", "eval")
     }
+    if args.pinned_producer_source:
+        details["consumer_component_source_sha256"] = dict(details["component_source_sha256"])
+        details["component_source_sha256"]["asr"] = stages.identity("asr")["implementation"]
+        details["component_source_sha256"]["phonetics"] = stages.identity("phones")["implementation"]
     report = {
         "schema_version": SCHEMA,
         "kind": "baseline_run",
@@ -282,7 +387,6 @@ def execute(args) -> int:
         "session_batches": [],
     }
     write_json(output / "report.json", report)
-    stages = RealStages(config)
     failed = False
     try:
         for dataset in datasets:

@@ -369,12 +369,15 @@ class RunConfig:
                     "min_phones",
                     "max_phone_distance",
                     "min_lexical_similarity",
+                    "min_word_count_similarity",
                     "min_acoustic_gain",
                     "min_candidate_score",
                     "min_replace_score",
                     "ambiguity_margin",
                     "max_alternatives",
                     "exact_mappings",
+                    "mode",
+                    "ambiguous_spoken_forms",
                 },
             ),
         ):
@@ -559,15 +562,21 @@ class RealStages:
 
     def aliases(self, transcript, ctx):
         from contextvoice.fusion import fuse_no_phones
+
+        return fuse_no_phones(transcript, ctx, config=self.fusion_config())
+
+    def fusion_config(self):
         from contextvoice.fusion.config import FusionConfig
 
-        return fuse_no_phones(transcript, ctx, config=FusionConfig(**self.config.fusion_options))
+        options = copy.deepcopy(self.config.fusion_options)
+        if "ambiguous_spoken_forms" in options:
+            options["ambiguous_spoken_forms"] = tuple(options["ambiguous_spoken_forms"])
+        return FusionConfig(**options)
 
     def fusion(self, transcript, phones, ctx):
         from contextvoice.fusion import fuse
-        from contextvoice.fusion.config import FusionConfig
 
-        return fuse(transcript, phones, ctx, config=FusionConfig(**self.config.fusion_options))
+        return fuse(transcript, phones, ctx, config=self.fusion_config())
 
     def decoder_nbest(self, transcript, ctx):
         # Adapter is ready for a separately authorized round. Current CLI never enables it.

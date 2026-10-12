@@ -79,8 +79,8 @@ def report(root: Path, destination: Path):
         "# Real ContextVoice baseline measurements",
         f"\nUpdated UTC: {utc_now()}",
         "\nPaid calls: **0**; worker spend: **$0**. LLM decoding and resolver remain blocked.",
-        "\n| Run / status | Dataset / split / condition | Variant | n | Errors | Written WER | TermAcc | Attempted term recall | TermFA/utt | Spoken WER | Fresh E2E ms | Fresh n | RTF |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "\n| Run / status | Dataset / split / condition | Variant | n | Errors | Written WER | TermAcc | Attempted term recall | TermFA/utt | Spoken WER | Absent ctx targets | Fresh E2E ms | Fresh n | RTF |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     evidence = []
     for path in sorted(root.glob("*/report.json")):
@@ -107,6 +107,9 @@ def report(root: Path, destination: Path):
                 "downstream_hints": original["metadata"]["config"].get("downstream_hints", False),
                 "status": original["status"],
                 "records": str(log),
+                "config": original["metadata"]["config"],
+                "git_commit": original["metadata"].get("git_commit"),
+                "component_source_sha256": original["metadata"].get("component_source_sha256"),
             }
             if dataset == "hearincontext-english":
                 sidecar = {
@@ -136,7 +139,7 @@ def report(root: Path, destination: Path):
                     f"{s['attempted']} | {s['failed']} | {fmt(s['wer'], True)} | "
                     f"{fmt(s['term_acc'], True)} | "
                     f"{fmt(s['attempted_target_recall_lower_bound'], True)} | {fmt(s['term_fa'])} | "
-                    f"{fmt(s['spoken_wer']['wer'], True)} | {fmt(fresh['mean'])} | "
+                    f"{fmt(s['spoken_wer']['wer'], True)} | {s['targets_absent_from_context']} | {fmt(fresh['mean'])} | "
                     f"{fresh['count']} | {fmt(fresh['rtf'])} |"
                 )
             evidence.append(item)
@@ -144,6 +147,19 @@ def report(root: Path, destination: Path):
         [
             "\nQuality uses canonical evaluator micro-aggregated metrics. Written and spoken references differ.",
             "Incomplete run rows are flushed partial measurements, not full dataset scores.",
+            (
+                "Historical pilot and early controls aliases/fusion used pre-guard source revisions; "
+                "they are diagnostic measurements, not scores for the later conservative release policy. "
+                "The JSON evidence retains each run's configuration and component source hashes. "
+                "Acoustics rows retain plain ASR output while measuring independent phone production; "
+                "they do not apply fusion."
+            ),
+            (
+                "Paired coding context study: production_context_ablation keeps missing-context targets in all denominators. "
+                "Full600 stand-in coverage is985/985 versus production558/985; top64 is757 versus184, "
+                "while the actual fixed hint cap16 covers213 versus46 before tokenizer limits. "
+                "The original stand-in context is target-selected; coverage is not an oracle-free accuracy claim."
+            ),
             (
                 "Fresh E2E covers only zero-cache rows. Cache-write overhead is included for readwrite runs; "
                 "cache-off runs independently measure complete pipelines. Warm-session rows exclude startup/cleanup, "

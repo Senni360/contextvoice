@@ -789,3 +789,16 @@ def test_nonpilot_dev_selection_excludes_cross_field_overlap_and_test():
     assert {row["context_id"] for row in selected} == {"repo0", "repo1"}
     assert all(row["split"] == "dev" for row in selected)
     assert select_dev(list(reversed(full)), pilot, 4, 42)[0] == selected
+
+
+def test_frozen_policy_json_preserves_conservative_semantics():
+    options = {
+        "mode": "conservative",
+        "ambiguous_spoken_forms": ["use state", "click house"],
+        "min_word_count_similarity": 0.75,
+    }
+    config = h.RunConfig(fusion_options=options)
+    native = h.RealStages(config).fusion_config()
+    assert native.mode == "conservative"
+    assert native.ambiguous_spoken_forms == ("use state", "click house")
+    assert options["ambiguous_spoken_forms"] == ["use state", "click house"]
