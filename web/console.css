@@ -63,7 +63,8 @@ input[type=text],select {
 }
 
 input::placeholder {
-  color:#72766b;
+  color:var(--muted);
+  opacity:1;
 }
 
 input[type=text] {
