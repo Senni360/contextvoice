@@ -76,7 +76,7 @@ that later publication.
 ### Matched decoder update received at 20:24
 
 Independent source-text scoring reproduces the frozen matched 171-row **Whisper,
-standin-context, synthetic** comparison:
+standin-context, synthetic** comparison with `openai/gpt-4.1-mini`:
 
 | Method | Target hits | False terms | Micro WER errors/words |
 |---|---:|---:|---:|
