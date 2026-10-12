@@ -158,6 +158,8 @@ New-Item -ItemType Directory -Force D:\contextvoice-data\runs\runtime-doctor | O
 & $python -m ruff format --check src/contextvoice/doctor.py tests/doctor
 ```
 
-Initial offline verification: **24 passed in 0.14 seconds**; Ruff lint passed. Test scratch
-and caches are on D:. There are no new dependencies, paid calls, model downloads, or shared
-source edits in this lane.
+Final offline verification after rebasing onto main `8c033e6`: **25 passed in 0.15 seconds**;
+Ruff lint, formatting and `git diff --check` passed. Console metadata mode and real lightweight
+JSON mode both ran successfully; the saved JSON parsed and confirmed the shared interpreter,
+CUDA availability and untested inference status. Test scratch, reports and caches are on D:.
+There are no new dependencies, paid calls, model downloads, or shared source edits in this lane.
