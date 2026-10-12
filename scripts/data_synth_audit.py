@@ -13,6 +13,7 @@ import soundfile as sf
 
 from contextvoice.data.synth import tagged_spend, validate_dataset
 from contextvoice.data.synth_assets import json_write, sha256
+from contextvoice.data.synth_freeze import freeze_dataset
 
 
 def audit(dataset: Path) -> dict:
@@ -63,6 +64,7 @@ def audit(dataset: Path) -> dict:
                    "audio_bytes": sum((dataset / row["audio"]).stat().st_size for row in rows),
                    "tag_spend_usd": tagged_spend(), "verified_audio_hashes": len(rows)})
     json_write(dataset / "audit.json", report)
+    freeze_dataset(dataset)
     return report
 
 

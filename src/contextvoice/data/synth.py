@@ -124,6 +124,8 @@ def build_dataset(root: Path, dataset: Path, *, per_repo: int = 60, seed: int = 
               "repo_commits": {r["name"]: r["commit"] for r in assets["repos"]},
               "tts_assets": assets["tts"], "format_version": 1}
     with FileLock(str(dataset / "build.lock"), timeout=0):
+        from .synth_freeze import freeze_dataset, verify_frozen
+        verify_frozen(dataset)
         config_path = dataset / "build.json"
         saved_config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else None
         # Early pilot used v1; retain its recipe on resume, use independent conditions for new builds.
@@ -132,8 +134,10 @@ def build_dataset(root: Path, dataset: Path, *, per_repo: int = 60, seed: int = 
             saved_config.setdefault("recipe_version", 1)
         if saved_config is not None and saved_config != config:
             raise ValueError("Dataset configuration changed; use a new output directory")
-        json_write(config_path, config)
-        json_write(dataset / "provenance.json", assets)
+        if not config_path.exists():
+            json_write(config_path, config)
+        if not (dataset / "provenance.json").exists():
+            json_write(dataset / "provenance.json", assets)
         runtime_path = dataset / "runtime.json"
         if not runtime_path.exists():
             from importlib.metadata import PackageNotFoundError, version
@@ -210,6 +214,7 @@ def build_dataset(root: Path, dataset: Path, *, per_repo: int = 60, seed: int = 
                     progress(root, "synthesizing CPU", dataset, completed=completed, total=total,
                              repository=repo["name"], spend_usd=tagged_spend())
         report = validate_dataset(dataset)
+        freeze_dataset(dataset)
         progress(root, "complete", dataset, **report, spend_usd=tagged_spend())
         return report
 
@@ -217,6 +222,8 @@ def build_dataset(root: Path, dataset: Path, *, per_repo: int = 60, seed: int = 
 def validate_dataset(dataset: Path) -> dict:
     """Validate scoring targets, repo-disjoint splits, and physical mono 16k WAVs."""
     import soundfile as sf
+    from .synth_freeze import verify_frozen
+    verify_frozen(dataset)
     rows = [json.loads(line) for line in (dataset / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
     seen = set()
     splits: dict[str, str] = {}

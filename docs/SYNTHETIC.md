@@ -37,6 +37,18 @@ The two datasets share requests and must never be evaluated as independent sets.
 Do not launch concurrent builds: a per-dataset lock prevents duplicate writers,
 but request caches and the progress file are worker-owned and intended for one run.
 
+After validation, `fingerprints.json` freezes manifest, configuration, provenance,
+runtime, every context/recipe/WAV, and `bindings.jsonl`. Bindings explicitly associate
+each written/spoken reference and manifest record hash with its context and WAV hash.
+Validation/audit/resume refuses changed frozen files. During generation, request caches
+already pin each context's SHA256, so rebuilt context cannot silently reuse old requests.
+
+On 2026-10-12 at approximately 17:05 the full corpus restarted once to remove a
+voice/augmentation correlation (v1 -> v2). Extraction stayed `standin`; contexts and
+cached requests did not change. The obsolete 131-clip partial output is archived at
+`runs/data-synth/archives/synth-coding-v1-partial`, outside the dataset discovery tree.
+The validated pilot's manifest/audio/context bytes remain unchanged and are stable for ASR.
+
 ## APIs and integration
 
 `contextvoice.data.synth.build_dataset(root, dataset, per_repo=60, seed=20261012,

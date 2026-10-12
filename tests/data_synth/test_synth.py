@@ -140,6 +140,7 @@ def test_builder_and_resume_adapter(tmp_path):
     assert set(rows[0]) == {"id", "audio", "text", "spoken", "context_id", "target_terms",
                            "source", "speaker", "split"}
     rows[1]["split"] = "test"
+    (output / "fingerprints.json").unlink()  # Test semantic leakage independently of immutable bindings.
     (output / "manifest.jsonl").write_text("\n".join(map(json.dumps, rows)))
     with pytest.raises(ValueError, match="multiple splits"):
         validate_dataset(output)
@@ -188,3 +189,8 @@ def test_resume_after_tts_failure_preserves_completed_clip(tmp_path):
                          request_generator=requests)["utterances"] == 2
     assert engine.calls == 3
     assert (dataset / "audio/synth-alpha-0000.wav").read_bytes() == first_clip
+    assert (dataset / "fingerprints.json").is_file()
+    assert len((dataset / "bindings.jsonl").read_text().splitlines()) == 2
+    (dataset / "contexts/repo-alpha.json").write_text('{}')
+    with pytest.raises(ValueError, match="fingerprint changed"):
+        validate_dataset(dataset)
