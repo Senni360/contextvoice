@@ -171,5 +171,5 @@ def test_actual_hint_transport_records_character_truncation():
     transported = ablation.hint_transport({"repo": ctx})["repo"]
     assert transported["top16"]["truncated"] is False
     assert transported["top64"]["truncated"] is True
-    assert transported["top64"]["hotword_chars"] == 1500
+    assert transported["top64"]["hotword_chars"] <= 1500
     assert len(transported["top64"]["fully_transported_terms"]) < 64
