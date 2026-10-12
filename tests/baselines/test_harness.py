@@ -1,7 +1,10 @@
+import copy
 import json
 from dataclasses import asdict
 
+import baselines_freeze as freezing
 import baselines_harness as h
+import baselines_report as reporting
 import baselines_run as cli
 import numpy as np
 import pytest
@@ -547,3 +550,55 @@ def test_merged_real_asr_adapter_and_alias_api_with_injected_engine(dataset, tmp
     assert rows[0]["status"] == "ok"
     assert rows[0]["hypothesis"] == "use state"
     assert rows[0]["metrics"]["term_acc"] == 0
+
+
+def test_frozen_manifest_and_context_survive_source_append(dataset, tmp_path):
+    destination = tmp_path / "snapshot"
+    info = freezing.freeze(dataset.parent, destination)
+    frozen = (destination / "manifest.jsonl").read_bytes()
+    context = destination / "contexts" / "repo-react.json"
+    with dataset.open("a") as handle:
+        handle.write("{}\n")
+    (dataset.parent / "contexts" / "repo-react.json").write_text("{}")
+    assert (destination / "manifest.jsonl").read_bytes() == frozen
+    assert json.loads(context.read_text())["summary"] == "project vocabulary"
+    assert info["records"] == 6
+    assert info["manifest_sha256"] == h.file_digest(destination / "manifest.jsonl")
+    with pytest.raises(FileExistsError):
+        freezing.freeze(dataset.parent, destination)
+
+
+def test_hear_pairs_keep_both_interpretations_and_parent_groups(dataset, tmp_path):
+    # One waveform can fit two references: C0 gets one right, explicit C3 gets both.
+    records, _ = h.load_records(dataset)
+    template = h.run_variant(
+        records[:1],
+        "plain",
+        h.RunConfig(),
+        FakeStages(),
+        h.StageCache(tmp_path / "cache"),
+        loader=fake_loader,
+    )[0]
+    rows, sidecar = [], {}
+    for branch in ("right", "write"):
+        for condition in ("C0", "C1", "U", "C3"):
+            row = copy.deepcopy(template)
+            row["id"] = f"{branch}-{condition}"
+            row["hypothesis"] = branch if condition == "C3" else "right"
+            rows.append(row)
+            sidecar[row["id"]] = {
+                "upstream": {
+                    "parent_id": "one-paired-parent",
+                    "case_id": branch,
+                    "tts_gender": "female",
+                    "condition": condition,
+                    "branch_word": branch,
+                }
+            }
+    result = reporting.hear_summaries(rows, sidecar)
+    assert result["conditions"]["C0"]["branch_recall"] == 0.5
+    assert result["conditions"]["C3"]["branch_recall"] == 1
+    delta = result["paired_conditions"]["C3-C0"]
+    assert delta["parent_groups"] == 1 and delta["matched_branch_voice_pairs"] == 2
+    assert delta["mean_parent_branch_recall_delta"] == 0.5
+    assert delta["improved"] == 1 and delta["regressed"] == 0
