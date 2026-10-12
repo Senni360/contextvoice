@@ -114,6 +114,15 @@ Original client p50/p95 is 3509.19/14648.85 ms for no-phone (n73) and
 separate; historical ASR and stage medians are never added. Source costs belong
 to the existing $0.0240312 decoder-controls ledger tag, not new review spend.
 
+### Framing compatibility replay
+
+Independent rescoring and rows/frame hash checks reproduce DEV56 context 8/10,
+FA0, WER19/387 and biased 7/10, FA0, WER20/387. Exposed TEST69 context gives
+6/15, FA2, WER25/468; biased gives 4/15, FA1, WER26/468. New calls and spend are
+zero; current replay latency is unmeasured. This DEV-derived framing repair is
+a separate exposed-data diagnostic. Original Sonnet TEST schema failures and
+0/15 outputs remain attributed to the unchanged original frozen method.
+
 The first pass independently rescored 71 baseline groups/7,742 successful rows,
 with zero saved-metric or summary discrepancies. Later passes also checked 85
 decoder groups, 18 fusion groups, 16 resolver groups and the 400-record human cache

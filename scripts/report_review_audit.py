@@ -936,6 +936,57 @@ def audit_resolvers(reader: Reader, root: Path) -> list[dict]:
     return groups
 
 
+def audit_compat(reader: Reader, root: Path) -> list[dict]:
+    directory = root / "resolver-compat"
+    reference_rows = reader.rows(root.parent / "datasets/coding-controls/manifest.jsonl")
+    references = {r["id"]: r for r in reference_rows}
+    inventory = reader.json(root / "resolver-models/test-report.json")["term_inventory"]
+    result = []
+    for split in ("dev", "test"):
+        report = reader.json(directory / f"{split}-compat-report.json")
+        path = directory / f"{split}-compat-rows.jsonl"
+        rows = reader.rows(path)
+        reader.read(directory / f"{split}-frames.json")
+        grouped = defaultdict(list)
+        for row in rows:
+            grouped[row["method"]].append(row)
+        for method, selected in grouped.items():
+            scored = [
+                score(
+                    references[r["id"]]["text"],
+                    r["text"],
+                    references[r["id"]]["target_terms"],
+                    inventory,
+                )
+                for r in selected
+            ]
+            totals = sum_scores(scored)
+            result.append(
+                {
+                    "split": split,
+                    "method": method,
+                    "n": len(selected),
+                    **totals,
+                    "metric_mismatches": sum(
+                        any(s[k] != r["metrics"][k] for k in COUNTS)
+                        for s, r in zip(scored, selected)
+                    ),
+                    "rows_hash_matches": reader.fingerprints[str(path)]["sha256"]
+                    == report["rows_sha256"],
+                    "frames_hash_matches": reader.fingerprints[
+                        str(directory / f"{split}-frames.json")
+                    ]["sha256"]
+                    == report["frames_sha256"],
+                    "new_cost_usd": sum(r["new_cost_usd"] for r in selected),
+                    "new_calls": report["new_calls"],
+                    "timing": "Current replay unmeasured; original paid-call timing is separate provenance",
+                    "statuses": dict(Counter(r["status"] for r in selected)),
+                    "limits": "DEV-derived framing repair on exposed TEST; original frozen schema failures retained",
+                }
+            )
+    return result
+
+
 def ledger_account(rows: list[dict]) -> dict:
     by_request, by_tag = defaultdict(list), defaultdict(float)
     total = 0.0
@@ -1081,6 +1132,7 @@ def main() -> None:
     result["fusion"] = audit_fusion(reader, args.root)
     result["paired"] = audit_pairs(reader, args.root)
     result["matched"] = audit_matched(reader, args.root)
+    result["compat"] = audit_compat(reader, args.root)
     result["ledger"] = audit_ledger(reader, args.root)
     result["inventory"] = audit_inventory(reader, evidence, result["baseline"])
     result["fingerprints"] = reader.fingerprints
