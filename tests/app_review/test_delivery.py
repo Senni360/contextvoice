@@ -21,7 +21,9 @@ def test_close_during_recorder_start_serializes_and_never_submits_audio(app_unde
         events.append("started")
 
     rec = SimpleNamespace(start=start, close=lambda: events.append("closed"))
-    ptt = module.PushToTalk(rec, lambda *args: pytest.fail("no inference"), on_status=lambda _: None)
+    ptt = module.PushToTalk(
+        rec, lambda *args: pytest.fail("no inference"), on_status=lambda _: None
+    )
     presser = threading.Thread(target=ptt.press)
     presser.start()
     assert starting.wait(2)
@@ -56,16 +58,22 @@ def test_close_during_inference_suppresses_result_and_clipboard(app_under_review
         return "late result"
 
     ptt = module.PushToTalk(
-        recorder(audio), infer, foreground=lambda: target,
-        paster=module.ClipboardPaster(foreground=lambda: target, copy=copied.append,
-                                     paste_keys=lambda: pasted.append(True)),
-        on_result=results.append, on_status=lambda _: None,
+        recorder(audio),
+        infer,
+        foreground=lambda: target,
+        paster=module.ClipboardPaster(
+            foreground=lambda: target, copy=copied.append, paste_keys=lambda: pasted.append(True)
+        ),
+        on_result=results.append,
+        on_status=lambda _: None,
     )
     # Observe shutdown after _closed is set; avoid timing sleeps.
     original = ptt._executor.shutdown
+
     def shutdown(*args, **kwargs):
         closing.set()
         return original(*args, **kwargs)
+
     ptt._executor.shutdown = shutdown
     assert ptt.press() and ptt.release()
     assert entered.wait(2)
@@ -93,10 +101,17 @@ def test_close_request_during_modifier_wait_must_cancel_pending_paste(app_under_
         return True
 
     ptt = module.PushToTalk(
-        recorder(audio), lambda *args: "pending paste", foreground=lambda: target,
-        paster=module.ClipboardPaster(foreground=lambda: target, copy=copied.append,
-                                     paste_keys=lambda: pasted.append(True), keys_released=keys_released),
-        on_result=lambda _: None, on_status=lambda _: None,
+        recorder(audio),
+        lambda *args: "pending paste",
+        foreground=lambda: target,
+        paster=module.ClipboardPaster(
+            foreground=lambda: target,
+            copy=copied.append,
+            paste_keys=lambda: pasted.append(True),
+            keys_released=keys_released,
+        ),
+        on_result=lambda _: None,
+        on_status=lambda _: None,
     )
     original_lock = ptt._lock
 
@@ -138,16 +153,22 @@ def test_aborted_after_copy_restores_original_clipboard(app_under_review, change
         if change == "modifier":
             keys_up[0] = False
         else:
-            current[0] = module.FocusTarget(3, 2) if change == "window" else module.FocusTarget(1, 4)
+            current[0] = (
+                module.FocusTarget(3, 2) if change == "window" else module.FocusTarget(1, 4)
+            )
 
     paster = module.ClipboardPaster(
-        foreground=lambda: current[0], copy=copy, keys_released=lambda: keys_up[0],
-        paste_keys=lambda: pasted.append(True), wait_seconds=0,
+        foreground=lambda: current[0],
+        copy=copy,
+        keys_released=lambda: keys_up[0],
+        paste_keys=lambda: pasted.append(True),
+        wait_seconds=0,
     )
     # Existing implementation has no clipboard-read hook. A remedy can use this
     # mock pyperclip facade or add an injected read hook while preserving copy.
     import sys
     from types import ModuleType
+
     original_module = sys.modules.get("pyperclip")
     fake = ModuleType("pyperclip")
     fake.paste = lambda: clipboard[0]
@@ -162,16 +183,21 @@ def test_aborted_after_copy_restores_original_clipboard(app_under_review, change
             sys.modules["pyperclip"] = original_module
     assert delivered is False
     assert pasted == []
-    assert clipboard == ["previous user clipboard"], "skipped paste still destroyed previous clipboard"
+    assert clipboard == ["previous user clipboard"], (
+        "skipped paste still destroyed previous clipboard"
+    )
 
 
-@pytest.mark.parametrize("current,keys_up", [(None, True), ((1, 3), True), ((3, 2), True), ((1, 2), False)])
+@pytest.mark.parametrize(
+    "current,keys_up", [(None, True), ((1, 3), True), ((3, 2), True), ((1, 2), False)]
+)
 def test_focus_and_modifier_rejections_never_touch_clipboard(app_under_review, current, keys_up):
     module = app_under_review.desktop
     target = module.FocusTarget(1, 2)
     paster = module.ClipboardPaster(
         foreground=lambda: module.FocusTarget(*current) if current else None,
-        keys_released=lambda: keys_up, wait_seconds=0,
+        keys_released=lambda: keys_up,
+        wait_seconds=0,
         copy=lambda _: pytest.fail("unsafe clipboard access"),
         paste_keys=lambda: pytest.fail("unsafe keyboard access"),
     )

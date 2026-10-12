@@ -10,19 +10,17 @@ import pytest
 from fastapi.testclient import TestClient
 from filelock import FileLock
 
-from contextvoice.app.pipeline import Pipeline, PipelineError, PipelineOptions, _LazyEngine
-from contextvoice.app.server import create_app
-from contextvoice.app.worker import PipelineWorker
 from contextvoice.asr._common import LazyEngine
 from contextvoice.types import ContextBundle, Transcript
 
 
 @pytest.mark.parametrize("device", ["auto", "cuda"])
 def test_native_caller_nested_filelock_worker_inference_failure_and_shutdown(
-    monkeypatch, tmp_path, audio, device
+    app_under_review, monkeypatch, tmp_path, audio, device
 ):
     from contextvoice import util
-    import contextvoice.app.pipeline as module
+
+    module = app_under_review.pipeline
 
     lock = FileLock(str(tmp_path / "fake-gpu.lock"))
     events = []
@@ -70,8 +68,10 @@ def test_native_caller_nested_filelock_worker_inference_failure_and_shutdown(
             super().close()
 
     monkeypatch.setattr(module, "_symbol", lambda targets: FakeGPU)
-    p = Pipeline(_LazyEngine(["fake:Engine"], device), options=PipelineOptions(device=device))
-    worker = PipelineWorker(p)
+    p = module.Pipeline(
+        module._LazyEngine(["fake:Engine"], device), options=module.PipelineOptions(device=device)
+    )
+    worker = app_under_review.worker.PipelineWorker(p)
     done = threading.Event()
     errors = []
 
@@ -81,12 +81,12 @@ def test_native_caller_nested_filelock_worker_inference_failure_and_shutdown(
             with pytest.raises(RuntimeError, match="fake native"):
                 worker.call("transcribe", audio)
             assert worker.call("transcribe", audio).text == "offline"
-        except BaseException as error:
+        except BaseException as error:  # noqa: BLE001 - report native thread failures to pytest
             errors.append(error)
         finally:
             try:
                 worker.close()
-            except BaseException as error:
+            except BaseException as error:  # noqa: BLE001 - report shutdown failure to pytest
                 errors.append(error)
             done.set()
 
@@ -101,13 +101,15 @@ def test_native_caller_nested_filelock_worker_inference_failure_and_shutdown(
     assert not lock.is_locked
     # Another thread acquires after failure/close: no leaked thread-local lock count.
     with ThreadPoolExecutor(max_workers=1) as callers:
+
         def acquire_elsewhere():
             with FileLock(str(tmp_path / "fake-gpu.lock")).acquire(timeout=0.5):
                 return True
+
         assert callers.submit(acquire_elsewhere).result(timeout=2)
 
 
-def test_worker_close_drains_accepted_work_rejects_new_work_and_closes_on_owner():
+def test_worker_close_drains_accepted_work_rejects_new_work_and_closes_on_owner(app_under_review):
     started, release, closing = threading.Event(), threading.Event(), threading.Event()
     events = []
 
@@ -121,12 +123,12 @@ def test_worker_close_drains_accepted_work_rejects_new_work_and_closes_on_owner(
         def close(self):
             events.append(("close", threading.get_ident()))
 
-    worker = PipelineWorker(FakePipeline())
+    worker = app_under_review.worker.PipelineWorker(FakePipeline())
     original = worker._executor.submit
 
     def observe_close(fn, *args, **kwargs):
         result = original(fn, *args, **kwargs)
-        if getattr(fn, "__name__", None) == "close":
+        if getattr(fn, "__name__", None) in {"close", "_finish"}:
             closing.set()
         return result
 
@@ -138,7 +140,7 @@ def test_worker_close_drains_accepted_work_rejects_new_work_and_closes_on_owner(
     closer.start()
     try:
         assert closing.wait(2)
-        with pytest.raises(PipelineError, match="closed"):
+        with pytest.raises(app_under_review.pipeline.PipelineError, match="closed"):
             worker.submit("run", "late")
     finally:
         release.set()
@@ -149,7 +151,7 @@ def test_worker_close_drains_accepted_work_rejects_new_work_and_closes_on_owner(
     assert len({e[1] for e in events}) == 1
 
 
-def test_single_cancel_waits_for_native_completion_before_releasing_caller():
+def test_single_cancel_waits_for_native_completion_before_releasing_caller(app_under_review):
     async def experiment():
         started, release = threading.Event(), threading.Event()
 
@@ -158,7 +160,7 @@ def test_single_cancel_waits_for_native_completion_before_releasing_caller():
                 started.set()
                 assert release.wait(3)
 
-        worker = PipelineWorker(FakePipeline(), close_pipeline=False)
+        worker = app_under_review.worker.PipelineWorker(FakePipeline(), close_pipeline=False)
         task = asyncio.create_task(worker.acall("run"))
         try:
             assert await asyncio.to_thread(started.wait, 2)
@@ -175,9 +177,10 @@ def test_single_cancel_waits_for_native_completion_before_releasing_caller():
     asyncio.run(experiment())
 
 
-def test_repeated_cancel_cannot_release_native_admission_early(wav_bytes):
+def test_repeated_cancel_cannot_release_native_admission_early(app_under_review, wav_bytes):
     async def experiment():
         from starlette.requests import Request
+
         started, release = threading.Event(), threading.Event()
 
         class Engine:
@@ -186,15 +189,24 @@ def test_repeated_cancel_cannot_release_native_admission_early(wav_bytes):
                 assert release.wait(3)
                 return Transcript("finished")
 
-        app = create_app(Pipeline(Engine(), use_gpu_lock=False))
+        app = app_under_review.server.create_app(
+            app_under_review.pipeline.Pipeline(Engine(), use_gpu_lock=False)
+        )
         health = next(route.endpoint for route in app.routes if route.path == "/health")
         transcribe = next(route.endpoint for route in app.routes if route.path == "/transcribe")
 
         async def receive():
             return {"type": "http.request", "body": wav_bytes, "more_body": False}
 
-        request = Request({"type": "http", "method": "POST", "path": "/transcribe",
-                           "headers": [(b"content-type", b"audio/wav")]}, receive)
+        request = Request(
+            {
+                "type": "http",
+                "method": "POST",
+                "path": "/transcribe",
+                "headers": [(b"content-type", b"audio/wav")],
+            },
+            receive,
+        )
         task = asyncio.create_task(transcribe(request))
         try:
             assert await asyncio.to_thread(started.wait, 2)
@@ -205,7 +217,9 @@ def test_repeated_cancel_cannot_release_native_admission_early(wav_bytes):
             task.cancel()
             await asyncio.sleep(0)
             await asyncio.sleep(0)
-            assert health()["busy"] is True, "HTTP gate released while native inference remained blocked"
+            assert health()["busy"] is True, (
+                "HTTP gate released while native inference remained blocked"
+            )
         finally:
             release.set()
             try:
@@ -217,7 +231,9 @@ def test_repeated_cancel_cannot_release_native_admission_early(wav_bytes):
     asyncio.run(experiment())
 
 
-def test_http_busy_rejects_other_context_refresh_and_recovers_without_cross_talk(wav_bytes):
+def test_http_busy_rejects_other_context_refresh_and_recovers_without_cross_talk(
+    app_under_review, wav_bytes
+):
     started, release = threading.Event(), threading.Event()
     contexts = []
     calls = []
@@ -234,14 +250,22 @@ def test_http_busy_rejects_other_context_refresh_and_recovers_without_cross_talk
         contexts.append(repo)
         return ContextBundle(summary=repo)
 
-    p = Pipeline(Engine(), collector=collect, use_gpu_lock=False)
-    with TestClient(create_app(p)) as client, ThreadPoolExecutor(max_workers=1) as callers:
+    p = app_under_review.pipeline.Pipeline(Engine(), collector=collect, use_gpu_lock=False)
+    with (
+        TestClient(app_under_review.server.create_app(p)) as client,
+        ThreadPoolExecutor(max_workers=1) as callers,
+    ):
         headers = {"Content-Type": "audio/wav"}
-        future = callers.submit(client.post, "/transcribe?repo=alpha", content=wav_bytes, headers=headers)
+        future = callers.submit(
+            client.post, "/transcribe?repo=alpha", content=wav_bytes, headers=headers
+        )
         try:
             assert started.wait(2)
             assert client.get("/health").json()["busy"] is True
-            assert client.post("/transcribe?repo=beta", content=wav_bytes, headers=headers).status_code == 409
+            assert (
+                client.post("/transcribe?repo=beta", content=wav_bytes, headers=headers).status_code
+                == 409
+            )
             assert client.post("/context/refresh?repo=gamma").status_code == 409
         finally:
             release.set()
@@ -249,14 +273,18 @@ def test_http_busy_rejects_other_context_refresh_and_recovers_without_cross_talk
         beta = client.post("/transcribe?repo=beta", content=wav_bytes, headers=headers)
         again = client.post("/transcribe?repo=alpha", content=wav_bytes, headers=headers)
         assert [r.status_code for r in (alpha, beta, again)] == [200, 200, 200]
-        assert [r.json()["context"]["summary"] for r in (alpha, beta, again)] == ["alpha", "beta", "alpha"]
+        assert [r.json()["context"]["summary"] for r in (alpha, beta, again)] == [
+            "alpha",
+            "beta",
+            "alpha",
+        ]
         assert again.json()["stage_status"]["context"] == "hit"
         assert contexts == ["alpha", "beta"]
         assert len(set(calls)) == 1
         assert client.get("/health").json()["busy"] is False
 
 
-def test_http_engine_error_is_generic_and_admission_gate_recovers(wav_bytes):
+def test_http_engine_error_is_generic_and_admission_gate_recovers(app_under_review, wav_bytes):
     calls = []
 
     class Engine:
@@ -266,8 +294,8 @@ def test_http_engine_error_is_generic_and_admission_gate_recovers(wav_bytes):
                 raise RuntimeError("synthetic private provider payload")
             return Transcript("recovered")
 
-    p = Pipeline(Engine(), use_gpu_lock=False)
-    with TestClient(create_app(p)) as client:
+    p = app_under_review.pipeline.Pipeline(Engine(), use_gpu_lock=False)
+    with TestClient(app_under_review.server.create_app(p)) as client:
         headers = {"Content-Type": "audio/wav"}
         bad = client.post("/transcribe", content=wav_bytes, headers=headers)
         good = client.post("/transcribe", content=wav_bytes, headers=headers)
