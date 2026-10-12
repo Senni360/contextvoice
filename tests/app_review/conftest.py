@@ -62,10 +62,13 @@ def app_under_review(monkeypatch):
         package.__path__ = [str(Path(root) / "src" / "contextvoice" / "app")]
         monkeypatch.setitem(sys.modules, package_name, package)
     try:
-        yield SimpleNamespace(**{
+        modules = SimpleNamespace(**{
             name: importlib.import_module(f"{package_name}.{name}")
             for name in ("pipeline", "desktop", "server")
         })
+        if "asr_hints" not in modules.pipeline.PipelineOptions.__dataclass_fields__:
+            pytest.skip("Polish not merged: set CONTEXTVOICE_REVIEW_POLISH_ROOT for explicit read-only branch review")
+        yield modules
     finally:
         if root:
             for name in list(sys.modules):
