@@ -196,6 +196,18 @@ phones, G2P-derived phone evidence, timestamps inferred from text, or acoustic
 confidence estimates in this experiment. Semantic selection cannot certify
 what the waveform contains.
 
+The final controls configuration includes three conservative vetoes learned
+from DEV failures: `Clause` near agreement/contract/query; `Provider` in an
+about-service request; `useState` in state preferences. They are explicit regex
+rules serialized in the frozen configuration, not learned acoustic evidence or
+a universal semantic guarantee. A veto restores that span's base wording even
+if the model selected the project spelling. Existing canonical terms are
+protected against overlapping proposals; the experiment does not repair all
+ordinary ASR errors. Its model can still make wrong supported choices. Strict
+cardinality/type validation rejects malformed decisions and retains the whole
+unhinted hypothesis. Returned canonical terms outside the offered candidates
+are separately audited, in addition to reference-based TermFA.
+
 `scripts/resolve_controls.py` runs only the DEV clean split before recording
 `freeze.json` with exact held-out IDs and code/data/config/prompt hashes. Its
 `test` stage refuses changed frozen sources. References and target labels are
