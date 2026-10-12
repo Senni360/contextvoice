@@ -26,8 +26,11 @@ def build_fixture(root: str | Path) -> Path:
 
 def fixture_pipeline(utterance, context):
     """Scripted text adapter for runner validation; makes no model calls."""
-    outputs = {"fixture-1": "rename useState in AuthProvider.tsx",
-               "fixture-2": "keep useStateful Redux", "fixture-3": "call parseUrl"}
+    outputs = {
+        "fixture-1": "rename useState in AuthProvider.tsx",
+        "fixture-2": "keep useStateful Redux",
+        "fixture-3": "call parseUrl",
+    }
     return outputs[utterance.id]
 
 

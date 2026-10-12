@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
-from typing import Iterable
 
 
 def contains_term(text: str, term: str) -> bool:
@@ -37,8 +37,7 @@ def edit_distance(reference: list[str], hypothesis: list[str]) -> int:
     for i, left in enumerate(reference, 1):
         current = [i]
         for j, right in enumerate(hypothesis, 1):
-            current.append(min(current[-1] + 1, previous[j] + 1,
-                               previous[j - 1] + (left != right)))
+            current.append(min(current[-1] + 1, previous[j] + 1, previous[j - 1] + (left != right)))
         previous = current
     return previous[-1]
 
@@ -48,11 +47,13 @@ def term_accuracy(hypothesis: str, target_terms: Iterable[str]) -> float | None:
     return sum(contains_term(hypothesis, t) for t in terms) / len(terms) if terms else None
 
 
-def false_context_terms(reference: str, hypothesis: str,
-                        context_terms: Iterable[str]) -> list[str]:
+def false_context_terms(reference: str, hypothesis: str, context_terms: Iterable[str]) -> list[str]:
     """Distinct inserted context terms; repetitions count once per utterance."""
-    return [t for t in dict.fromkeys(context_terms)
-            if not contains_term(reference, t) and contains_term(hypothesis, t)]
+    return [
+        t
+        for t in dict.fromkeys(context_terms)
+        if not contains_term(reference, t) and contains_term(hypothesis, t)
+    ]
 
 
 def word_error_rate(reference: str, hypothesis: str) -> float:
@@ -76,8 +77,12 @@ class TextMetrics:
         return asdict(self)
 
 
-def score_text(reference: str, hypothesis: str, target_terms: Iterable[str] = (),
-               context_terms: Iterable[str] = ()) -> TextMetrics:
+def score_text(
+    reference: str,
+    hypothesis: str,
+    target_terms: Iterable[str] = (),
+    context_terms: Iterable[str] = (),
+) -> TextMetrics:
     targets = list(dict.fromkeys(target_terms))
     for term in targets:
         if not contains_term(reference, term):
@@ -86,5 +91,13 @@ def score_text(reference: str, hypothesis: str, target_terms: Iterable[str] = ()
     false = false_context_terms(reference, hypothesis, context_terms)
     ref, hyp = normalize_words(reference), normalize_words(hypothesis)
     errors = edit_distance(ref, hyp)
-    return TextMetrics(hits, len(targets), hits / len(targets) if targets else None,
-                       len(false), false, errors, len(ref), errors / max(1, len(ref)))
+    return TextMetrics(
+        hits,
+        len(targets),
+        hits / len(targets) if targets else None,
+        len(false),
+        false,
+        errors,
+        len(ref),
+        errors / max(1, len(ref)),
+    )

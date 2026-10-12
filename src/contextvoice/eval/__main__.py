@@ -22,9 +22,13 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--split")
     run.add_argument("--limit", type=int)
     run.add_argument("--input-mode", choices=["audio", "utterance"], default="audio")
-    run.add_argument("--gpu-lock", action="store_true", help="hold shared GPU lock during each call")
+    run.add_argument(
+        "--gpu-lock", action="store_true", help="hold shared GPU lock during each call"
+    )
     run.add_argument("--output-dir")
-    run.add_argument("--allow-errors", action="store_true", help="return zero even with failed rows")
+    run.add_argument(
+        "--allow-errors", action="store_true", help="return zero even with failed rows"
+    )
     check = commands.add_parser("validate", help="strictly validate manifest metadata and paths")
     check.add_argument("manifest")
     aggregate = commands.add_parser("aggregate", help="pool disjoint evaluation reports by counts")
@@ -45,13 +49,19 @@ def main(argv: list[str] | None = None) -> int:
             pipeline = importlib.import_module(module)
             for part in attribute.split("."):
                 pipeline = getattr(pipeline, part)
-            report = evaluate(dataset, pipeline, name=args.name, input_mode=args.input_mode,
-                              gpu=args.gpu_lock)
+            report = evaluate(
+                dataset, pipeline, name=args.name, input_mode=args.input_mode, gpu=args.gpu_lock
+            )
         else:
             report = aggregate_reports(args.reports, name=args.name)
         json_path, md_path = write_report(report, args.output_dir)
-        print(json.dumps({"json": str(json_path), "markdown": str(md_path),
-                          "summary": report["summary"]}, ensure_ascii=False, allow_nan=False))
+        print(
+            json.dumps(
+                {"json": str(json_path), "markdown": str(md_path), "summary": report["summary"]},
+                ensure_ascii=False,
+                allow_nan=False,
+            )
+        )
         return 1 if report["summary"]["failed"] and not getattr(args, "allow_errors", False) else 0
     except (ValueError, OSError, ImportError, AttributeError, TypeError) as exc:
         print(f"eval: {type(exc).__name__}: {exc}", file=sys.stderr)

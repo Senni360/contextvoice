@@ -53,8 +53,14 @@ def safe_relative_path(root: str | Path, relative: str) -> Path:
         raise ManifestError(f"empty, dot, traversal or ambiguous path component: {relative!r}")
     if any(any(ord(c) < 32 or c in ':<>"|?*' for c in p) for p in parts):
         raise ManifestError(f"invalid Windows path character: {relative!r}")
-    reserved = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
-                *(f"LPT{i}" for i in range(1, 10))}
+    reserved = {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
     if any(p.split(".")[0].upper() in reserved for p in parts):
         raise ManifestError(f"reserved Windows device name: {relative!r}")
     root = Path(root).resolve()
@@ -134,8 +140,9 @@ class Dataset:
         return len(self.utterances)
 
 
-def load_manifest(path: str | Path, *, split: str | None = None,
-                  limit: int | None = None) -> Dataset:
+def load_manifest(
+    path: str | Path, *, split: str | None = None, limit: int | None = None
+) -> Dataset:
     """Validate every row before filtering. Relative assets use manifest.parent."""
     if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit < 1):
         raise ValueError("limit must be a positive integer")
@@ -145,11 +152,25 @@ def load_manifest(path: str | Path, *, split: str | None = None,
         content = raw.decode("utf-8-sig")
     except UnicodeError as exc:
         raise ManifestError("manifest must be UTF-8") from exc
-    allowed = {"id", "audio", "text", "context_id", "target_terms", "spoken", "source",
-               "speaker", "split", "duration_s"}
+    allowed = {
+        "id",
+        "audio",
+        "text",
+        "context_id",
+        "target_terms",
+        "spoken",
+        "source",
+        "speaker",
+        "split",
+        "duration_s",
+    }
     required = {"id", "audio", "text", "target_terms"}
     rows, ids = [], set()
-    for line_no, line in enumerate(content.splitlines(), 1):
+    # JSONL uses LF, not arbitrary Unicode paragraph/line separators inside text.
+    lines = content.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    for line_no, line in enumerate(lines, 1):
         try:
             row = strict_json(line)
             if not isinstance(row, dict):
@@ -168,19 +189,25 @@ def load_manifest(path: str | Path, *, split: str | None = None,
             terms = _strings(row["target_terms"], "target_terms", terms=True)
             for term in terms:
                 if not contains_term(text, term):
-                    raise ManifestError(f"target {term!r} absent from reference at token boundaries")
+                    raise ManifestError(
+                        f"target {term!r} absent from reference at token boundaries"
+                    )
             context_id = row.get("context_id")
             if context_id is not None:
                 _string(context_id, "context_id")
                 if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", context_id):
                     raise ManifestError("context_id must be a safe filename stem")
                 safe_relative_path(path.parent, f"contexts/{context_id}.json")
-            optional = {key: _string(row[key], key, empty=True)
-                        for key in ("spoken", "source", "speaker", "split") if key in row}
+            optional = {
+                key: _string(row[key], key, empty=True)
+                for key in ("spoken", "source", "speaker", "split")
+                if key in row
+            }
             if "duration_s" in row:
                 optional["duration_s"] = _number(row["duration_s"], "duration_s")
-            rows.append(Utterance(uid, audio, text, context_id, tuple(terms), path.parent,
-                                  **optional))
+            rows.append(
+                Utterance(uid, audio, text, context_id, tuple(terms), path.parent, **optional)
+            )
         except (ValueError, TypeError) as exc:
             raise ManifestError(f"{path.name}:{line_no}: {exc}") from exc
     if not rows:
@@ -222,5 +249,8 @@ def load_context(path: str | Path):
         if ipa is not None:
             _string(ipa, "term.ipa", empty=True)
         parsed.append(Term(text, spoken, weight, kind, source, ipa))
-    return ContextBundle(parsed, _strings(data.get("snippets", []), "snippets"),
-                         _string(data.get("summary", ""), "summary", empty=True))
+    return ContextBundle(
+        parsed,
+        _strings(data.get("snippets", []), "snippets"),
+        _string(data.get("summary", ""), "summary", empty=True),
+    )

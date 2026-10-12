@@ -1,7 +1,13 @@
 import unittest
 
-from contextvoice.eval.metrics import (contains_term, false_context_terms, normalize_words,
-                                       score_text, term_accuracy, word_error_rate)
+from contextvoice.eval.metrics import (
+    contains_term,
+    false_context_terms,
+    normalize_words,
+    score_text,
+    term_accuracy,
+    word_error_rate,
+)
 
 
 class MetricTests(unittest.TestCase):
@@ -23,8 +29,12 @@ class MetricTests(unittest.TestCase):
         self.assertIsNone(term_accuracy("anything", []))
 
     def test_false_alarms_distinct_and_reference_specific(self):
-        self.assertEqual(false_context_terms("useStateful", "useStateful Redux Redux",
-                                             ["useState", "Redux", "Redux"]), ["Redux"])
+        self.assertEqual(
+            false_context_terms(
+                "useStateful", "useStateful Redux Redux", ["useState", "Redux", "Redux"]
+            ),
+            ["Redux"],
+        )
         self.assertEqual(false_context_terms("useState", "useState", ["useState"]), [])
         self.assertEqual(false_context_terms("redux", "Redux", ["Redux"]), ["Redux"])
 
@@ -35,8 +45,8 @@ class MetricTests(unittest.TestCase):
 
     def test_wer_substitution_insertion_deletion(self):
         self.assertEqual(word_error_rate("a b c", "a x c"), 1 / 3)
-        self.assertEqual(word_error_rate("a b", "a b c"), .5)
-        self.assertEqual(word_error_rate("a b", "a"), .5)
+        self.assertEqual(word_error_rate("a b", "a b c"), 0.5)
+        self.assertEqual(word_error_rate("a b", "a"), 0.5)
         self.assertEqual(word_error_rate("a", "x y z"), 3)
 
     def test_empty_reference_policy(self):
@@ -45,8 +55,9 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(word_error_rate("two words", ""), 1)
 
     def test_score_contains_raw_counts(self):
-        metrics = score_text("call useState", "call UseState Redux", ["useState"],
-                             ["useState", "Redux"])
+        metrics = score_text(
+            "call useState", "call UseState Redux", ["useState"], ["useState", "Redux"]
+        )
         self.assertEqual((metrics.target_hits, metrics.target_count, metrics.term_acc), (0, 1, 0))
         self.assertEqual((metrics.term_fa, metrics.word_errors, metrics.reference_words), (1, 1, 2))
 

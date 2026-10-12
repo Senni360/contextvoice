@@ -4,12 +4,20 @@ import math
 import tempfile
 import unittest
 import wave
+from contextlib import contextmanager
 from pathlib import Path
+from unittest.mock import patch
 
-from contextvoice.eval import (PipelineOutput, aggregate_reports, evaluate, load_audio,
-                               load_manifest, markdown_report, write_report)
+from contextvoice.eval import (
+    PipelineOutput,
+    aggregate_reports,
+    evaluate,
+    load_audio,
+    load_manifest,
+    markdown_report,
+    write_report,
+)
 from contextvoice.eval.__main__ import main
-
 
 TEMP_ROOT = Path(r"D:\contextvoice-data\runs\eval\test-tmp")
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
@@ -24,9 +32,17 @@ class EvalCase(unittest.TestCase):
         self.root = Path(self.temp.name)
 
     def dataset(self, refs=("call useState",), **overrides):
-        rows = [{"id": f"u{i}", "audio": f"audio/u{i}.wav", "text": ref,
-                 "target_terms": ["useState"] if "useState" in ref else [],
-                 "duration_s": 99, **overrides} for i, ref in enumerate(refs)]
+        rows = [
+            {
+                "id": f"u{i}",
+                "audio": f"audio/u{i}.wav",
+                "text": ref,
+                "target_terms": ["useState"] if "useState" in ref else [],
+                "duration_s": 99,
+                **overrides,
+            }
+            for i, ref in enumerate(refs)
+        ]
         path = self.root / "manifest.jsonl"
         path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
         return load_manifest(path)
@@ -45,8 +61,9 @@ class RunnerTests(EvalCase):
             seen.append((audio, ctx))
             return "call useState"
 
-        report = evaluate(self.dataset(), pipeline, audio_loader=self.fake_audio,
-                          clock=lambda: next(ticks))
+        report = evaluate(
+            self.dataset(), pipeline, audio_loader=self.fake_audio, clock=lambda: next(ticks)
+        )
         row = report["utterances"][0]
         self.assertEqual(seen, [([0, 0], None)])
         self.assertEqual(row["status"], "ok")
@@ -54,7 +71,7 @@ class RunnerTests(EvalCase):
         self.assertEqual(row["manifest_duration_s"], 99)
         self.assertAlmostEqual(row["timings_ms"]["pipeline"], 1)
         self.assertAlmostEqual(row["timings_ms"]["total"], 6)
-        self.assertAlmostEqual(row["rtf"], .003)
+        self.assertAlmostEqual(row["rtf"], 0.003)
         self.assertEqual(report["summary"]["term_acc"], 1)
         self.assertIsNone(report["summary"]["timings_ms"]["gpu_wait"]["mean"])
 
@@ -64,13 +81,17 @@ class RunnerTests(EvalCase):
                 raise RuntimeError("engine unavailable")
             return utterance.text
 
-        report = evaluate(self.dataset(("call useState", "edit useState")), pipeline,
-                          input_mode="utterance", audio_loader=self.fake_audio)
+        report = evaluate(
+            self.dataset(("call useState", "edit useState")),
+            pipeline,
+            input_mode="utterance",
+            audio_loader=self.fake_audio,
+        )
         summary = report["summary"]
         self.assertEqual((summary["attempted"], summary["succeeded"], summary["failed"]), (2, 1, 1))
         self.assertEqual(summary["term_acc"], 1)
-        self.assertEqual(summary["coverage"], .5)
-        self.assertEqual(summary["attempted_target_recall_lower_bound"], .5)
+        self.assertEqual(summary["coverage"], 0.5)
+        self.assertEqual(summary["attempted_target_recall_lower_bound"], 0.5)
         failure = report["utterances"][1]
         self.assertIsNone(failure["hypothesis"])
         self.assertIsNone(failure["metrics"])
@@ -94,23 +115,32 @@ class RunnerTests(EvalCase):
     def test_bad_duration_is_prepare_error(self):
         for duration in (0, -1, True, math.nan, math.inf, "2"):
             with self.subTest(duration=duration):
-                report = evaluate(self.dataset(), lambda audio, ctx: "",
-                                  audio_loader=lambda path: ([], duration))
+                report = evaluate(
+                    self.dataset(),
+                    lambda audio, ctx: "",
+                    audio_loader=lambda path, duration=duration: ([], duration),
+                )
                 self.assertEqual(report["summary"]["failed"], 1)
                 self.assertEqual(report["utterances"][0]["error"]["stage"], "prepare")
 
     def test_reported_stage_coverage_and_invalid_values(self):
-        report = evaluate(self.dataset(), lambda a, c: PipelineOutput("call useState", {"asr": 12}),
-                          audio_loader=self.fake_audio)
+        report = evaluate(
+            self.dataset(),
+            lambda a, c: PipelineOutput("call useState", {"asr": 12}),
+            audio_loader=self.fake_audio,
+        )
         stage = report["summary"]["stage_latencies_ms"]["asr"]
         self.assertEqual(stage["source"], "pipeline_reported")
         self.assertEqual(stage["count"], 1)
         self.assertEqual(stage["mean"], 12)
-        self.assertEqual(stage["rtf"], .006)
+        self.assertEqual(stage["rtf"], 0.006)
         for value in (True, -1, math.nan, math.inf, "12"):
             with self.subTest(value=value):
-                report = evaluate(self.dataset(), lambda a, c: PipelineOutput("", {"asr": value}),
-                                  audio_loader=self.fake_audio)
+                report = evaluate(
+                    self.dataset(),
+                    lambda a, c, value=value: PipelineOutput("", {"asr": value}),
+                    audio_loader=self.fake_audio,
+                )
                 self.assertEqual(report["utterances"][0]["error"]["stage"], "output")
 
     def test_cancellation_propagates(self):
@@ -119,6 +149,27 @@ class RunnerTests(EvalCase):
 
         with self.assertRaises(KeyboardInterrupt):
             evaluate(self.dataset(), interrupted, audio_loader=self.fake_audio)
+
+    def test_shared_gpu_lock_wraps_pipeline_only(self):
+        held = []
+
+        @contextmanager
+        def fake_lock():
+            held.append(True)
+            try:
+                yield
+            finally:
+                held.pop()
+
+        def pipeline(a, c):
+            self.assertEqual(held, [True])
+            return "call useState"
+
+        with patch("contextvoice.util.gpu_lock", fake_lock):
+            report = evaluate(self.dataset(), pipeline, audio_loader=self.fake_audio, gpu=True)
+        self.assertEqual(held, [])
+        self.assertEqual(report["summary"]["succeeded"], 1)
+        self.assertIsNotNone(report["utterances"][0]["timings_ms"]["gpu_wait"])
 
     def test_wrong_mode_and_noncallable_fail_before_rows(self):
         with self.assertRaises(ValueError):
@@ -130,10 +181,15 @@ class RunnerTests(EvalCase):
     def test_shared_transcript_rich_and_unsupported_output(self):
         from contextvoice.types import Candidate, RichTranscript, Span, Transcript
 
-        for value in (Transcript("call useState"),
-                      RichTranscript([Span("call", 0, 1),
-                                      Span("use state", 1, 2, [Candidate("useState", .9)])])):
-            report = evaluate(self.dataset(), lambda a, c: value, audio_loader=self.fake_audio)
+        for value in (
+            Transcript("call useState"),
+            RichTranscript(
+                [Span("call", 0, 1), Span("use state", 1, 2, [Candidate("useState", 0.9)])]
+            ),
+        ):
+            report = evaluate(
+                self.dataset(), lambda a, c, value=value: value, audio_loader=self.fake_audio
+            )
             self.assertEqual(report["summary"]["term_acc"], 1)
             self.assertEqual(report["summary"]["stage_latencies_ms"], {})
         report = evaluate(self.dataset(), lambda a, c: None, audio_loader=self.fake_audio)
@@ -143,7 +199,8 @@ class RunnerTests(EvalCase):
     def test_context_fa_is_scored_before_pipeline_mutation(self):
         (self.root / "contexts").mkdir()
         (self.root / "contexts" / "ctx.json").write_text(
-            '{"terms":[{"text":"useState"},{"text":"Redux"}]}', encoding="utf-8")
+            '{"terms":[{"text":"useState"},{"text":"Redux"}]}', encoding="utf-8"
+        )
 
         def mutate(a, ctx):
             ctx.terms.clear()
@@ -155,8 +212,9 @@ class RunnerTests(EvalCase):
 
     @unittest.skipUnless(HAS_NUMPY, "shared sync still installing numpy")
     def test_missing_context_is_per_utterance_error(self):
-        report = evaluate(self.dataset(context_id="missing"), lambda a, c: "",
-                          audio_loader=self.fake_audio)
+        report = evaluate(
+            self.dataset(context_id="missing"), lambda a, c: "", audio_loader=self.fake_audio
+        )
         self.assertEqual(report["utterances"][0]["error"]["stage"], "prepare")
         self.assertEqual(report["utterances"][0]["error"]["type"], "FileNotFoundError")
 
@@ -183,15 +241,37 @@ class RunnerTests(EvalCase):
             output.writeframes(b"\x00\x00" * 800)
         audio, duration = load_audio(path)
         self.assertEqual(len(audio), 1600)
-        self.assertEqual(duration, .1)
+        self.assertEqual(duration, 0.1)
+
+    @unittest.skipUnless(HAS_AUDIO, "shared sync still installing numpy/soundfile")
+    def test_empty_and_nonfinite_audio_rejected(self):
+        import numpy as np
+        import soundfile as sf
+
+        path = self.root / "empty.wav"
+        sf.write(path, np.array([], dtype=np.float32), 16_000)
+        with self.assertRaises(ValueError):
+            load_audio(path)
+        path = self.root / "nan.wav"
+        sf.write(path, np.array([np.nan], dtype=np.float32), 16_000, subtype="FLOAT")
+        with self.assertRaises(ValueError):
+            load_audio(path)
 
 
 class ReportTests(EvalCase):
     def test_json_markdown_unique_output_and_pooled_counts(self):
-        first = evaluate(self.dataset(("call useState",)), lambda a, c: "call useState",
-                         audio_loader=self.fake_audio, name="first")
-        second = evaluate(self.dataset(("one two three",)), lambda a, c: "one two",
-                          audio_loader=self.fake_audio, name="second")
+        first = evaluate(
+            self.dataset(("call useState",)),
+            lambda a, c: "call useState",
+            audio_loader=self.fake_audio,
+            name="first",
+        )
+        second = evaluate(
+            self.dataset(("one two three",)),
+            lambda a, c: "one two",
+            audio_loader=self.fake_audio,
+            name="second",
+        )
         json1, md1 = write_report(first, self.root / "reports")
         json2, md2 = write_report(second, self.root / "reports")
         self.assertNotEqual(json1.parent, json2.parent)
@@ -200,7 +280,7 @@ class ReportTests(EvalCase):
         pooled = aggregate_reports([json1, json2])
         self.assertEqual(pooled["summary"]["reference_words"], 5)
         self.assertEqual(pooled["summary"]["word_errors"], 1)
-        self.assertEqual(pooled["summary"]["wer"], .2)
+        self.assertEqual(pooled["summary"]["wer"], 0.2)
         self.assertEqual(pooled["summary"]["term_acc"], 1)
         self.assertTrue(write_report(pooled, self.root / "reports")[0].is_file())
         self.assertTrue(md2.is_file())
@@ -221,6 +301,37 @@ class ReportTests(EvalCase):
         self.assertEqual(main(["validate", str(manifest)]), 0)
         self.assertEqual(main(["validate", str(self.root / "absent.jsonl")]), 2)
         self.assertEqual(main(["run", str(manifest), "--pipeline", "bad-spec"]), 2)
-        report = evaluate(self.dataset(), lambda a, c: "call useState", audio_loader=self.fake_audio)
+        self.assertEqual(
+            main(
+                [
+                    "run",
+                    str(manifest),
+                    "--pipeline",
+                    "builtins:str",
+                    "--output-dir",
+                    str(self.root / "failed"),
+                ]
+            ),
+            1,
+        )
+        self.assertEqual(
+            main(
+                [
+                    "run",
+                    str(manifest),
+                    "--pipeline",
+                    "builtins:str",
+                    "--allow-errors",
+                    "--output-dir",
+                    str(self.root / "failed"),
+                ]
+            ),
+            0,
+        )
+        report = evaluate(
+            self.dataset(), lambda a, c: "call useState", audio_loader=self.fake_audio
+        )
         json_path, _ = write_report(report, self.root / "reports")
-        self.assertEqual(main(["aggregate", str(json_path), "--output-dir", str(self.root / "pooled")]), 0)
+        self.assertEqual(
+            main(["aggregate", str(json_path), "--output-dir", str(self.root / "pooled")]), 0
+        )

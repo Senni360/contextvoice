@@ -5,10 +5,11 @@ from __future__ import annotations
 import math
 import time
 from collections import Counter
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any
 
 from .manifest import Dataset, load_context, load_manifest
 from .metrics import score_text
@@ -78,8 +79,12 @@ def _stats(values: list[float]) -> dict:
         upper = min(lower + 1, len(values) - 1)
         return values[lower] + (values[upper] - values[lower]) * (index - lower)
 
-    return {"count": len(values), "mean": sum(values) / len(values),
-            "p50": percentile(.5), "p95": percentile(.95)}
+    return {
+        "count": len(values),
+        "mean": sum(values) / len(values),
+        "p50": percentile(0.5),
+        "p95": percentile(0.95),
+    }
 
 
 def aggregate_results(rows: list[dict]) -> dict:
@@ -94,46 +99,80 @@ def aggregate_results(rows: list[dict]) -> dict:
     timings = {}
     for key in ("prepare", "gpu_wait", "pipeline", "total"):
         timed = [row for row in rows if row["timings_ms"].get(key) is not None]
-        eligible = [row for row in timed if row["audio_duration_s"] is not None
-                    and row["audio_duration_s"] > 0]
-        timings[key] = {**_stats([row["timings_ms"][key] for row in timed]),
-                        "source": "measured_perf_counter",
-                        "rtf_count": len(eligible),
-                        "rtf": (sum(row["timings_ms"][key] for row in eligible) / 1000 /
-                                sum(row["audio_duration_s"] for row in eligible))
-                        if eligible else None}
+        eligible = [
+            row
+            for row in timed
+            if row["audio_duration_s"] is not None and row["audio_duration_s"] > 0
+        ]
+        timings[key] = {
+            **_stats([row["timings_ms"][key] for row in timed]),
+            "source": "measured_perf_counter",
+            "rtf_count": len(eligible),
+            "rtf": (
+                sum(row["timings_ms"][key] for row in eligible)
+                / 1000
+                / sum(row["audio_duration_s"] for row in eligible)
+            )
+            if eligible
+            else None,
+        }
     stages = {}
     stage_names = sorted({name for row in rows for name in row["stage_latencies_ms"]})
     for name in stage_names:
         timed = [row for row in rows if name in row["stage_latencies_ms"]]
-        eligible = [row for row in timed if row["audio_duration_s"] is not None
-                    and row["audio_duration_s"] > 0]
-        stages[name] = {**_stats([row["stage_latencies_ms"][name] for row in timed]),
-                        "source": "pipeline_reported", "rtf_count": len(eligible),
-                        "rtf": (sum(row["stage_latencies_ms"][name] for row in eligible) /
-                                1000 / sum(row["audio_duration_s"] for row in eligible))
-                        if eligible else None}
+        eligible = [
+            row
+            for row in timed
+            if row["audio_duration_s"] is not None and row["audio_duration_s"] > 0
+        ]
+        stages[name] = {
+            **_stats([row["stage_latencies_ms"][name] for row in timed]),
+            "source": "pipeline_reported",
+            "rtf_count": len(eligible),
+            "rtf": (
+                sum(row["stage_latencies_ms"][name] for row in eligible)
+                / 1000
+                / sum(row["audio_duration_s"] for row in eligible)
+            )
+            if eligible
+            else None,
+        }
     return {
-        "attempted": len(rows), "succeeded": len(successful),
+        "attempted": len(rows),
+        "succeeded": len(successful),
         "failed": len(rows) - len(successful),
         "coverage": len(successful) / len(rows) if rows else None,
-        "failures_by_stage": dict(Counter(row["error"]["stage"] for row in rows
-                                         if row["status"] == "error")),
-        "target_hits": hits, "target_count": targets, "attempted_target_count": attempted_targets,
+        "failures_by_stage": dict(
+            Counter(row["error"]["stage"] for row in rows if row["status"] == "error")
+        ),
+        "target_hits": hits,
+        "target_count": targets,
+        "attempted_target_count": attempted_targets,
         "term_acc": hits / targets if targets else None,
         "attempted_target_recall_lower_bound": hits / attempted_targets
-        if attempted_targets else None,
-        "term_fa_count": fa, "term_fa": fa / len(successful) if successful else None,
-        "word_errors": errors, "reference_words": words,
+        if attempted_targets
+        else None,
+        "term_fa_count": fa,
+        "term_fa": fa / len(successful) if successful else None,
+        "word_errors": errors,
+        "reference_words": words,
         "wer": errors / max(1, words) if successful else None,
         "audio_duration_s": sum(row["audio_duration_s"] for row in successful),
-        "timings_ms": timings, "stage_latencies_ms": stages,
+        "timings_ms": timings,
+        "stage_latencies_ms": stages,
     }
 
 
-def evaluate(dataset: Dataset | str | Path, pipeline: Callable, *, name: str = "pipeline",
-             input_mode: str = "audio", audio_loader: Callable = load_audio,
-             gpu: bool = False, clock: Callable[[], float] = time.perf_counter) -> dict:
+def evaluate(
+    dataset: Dataset | str | Path,
+    pipeline: Callable,
+    *,
+    name: str = "pipeline",
+    input_mode: str = "audio",
+    audio_loader: Callable = load_audio,
+    gpu: bool = False,
+    clock: Callable[[], float] = time.perf_counter,
+) -> dict:
     """Call ``pipeline(audio, context)`` once per row (no retries or model calls here).
 
     ``input_mode='utterance'`` instead passes ``pipeline(utterance, context)``;
@@ -147,18 +186,29 @@ def evaluate(dataset: Dataset | str | Path, pipeline: Callable, *, name: str = "
         raise TypeError("pipeline must be callable")
     if not isinstance(dataset, Dataset):
         dataset = load_manifest(dataset)
-    started = datetime.now(timezone.utc).isoformat()
+    started = datetime.now(UTC).isoformat()
     rows = []
     for utterance in dataset:
-        row = {"id": utterance.id, "audio": utterance.audio, "reference": utterance.text,
-               "target_terms": list(utterance.target_terms), "context_id": utterance.context_id,
-               "source": utterance.source, "speaker": utterance.speaker, "split": utterance.split,
-               "status": "error", "hypothesis": None, "metrics": None, "error": None,
-               "audio_duration_s": None, "duration_source": "unmeasured",
-               "manifest_duration_s": utterance.duration_s,
-               "timings_ms": {"prepare": None, "gpu_wait": None, "pipeline": None,
-                              "total": None},
-               "stage_latencies_ms": {}, "rtf": None}
+        row = {
+            "id": utterance.id,
+            "audio": utterance.audio,
+            "reference": utterance.text,
+            "target_terms": list(utterance.target_terms),
+            "context_id": utterance.context_id,
+            "source": utterance.source,
+            "speaker": utterance.speaker,
+            "split": utterance.split,
+            "status": "error",
+            "hypothesis": None,
+            "metrics": None,
+            "error": None,
+            "audio_duration_s": None,
+            "duration_source": "unmeasured",
+            "manifest_duration_s": utterance.duration_s,
+            "timings_ms": {"prepare": None, "gpu_wait": None, "pipeline": None, "total": None},
+            "stage_latencies_ms": {},
+            "rtf": None,
+        }
         start = clock()
         stage = "prepare"
         prepare_start = clock()
@@ -187,9 +237,12 @@ def evaluate(dataset: Dataset | str | Path, pipeline: Callable, *, name: str = "
 
                 lock = nullcontext()
             lock_start = clock()
+            if gpu:
+                stage = "gpu_wait"
             with lock:
                 if gpu:
                     row["timings_ms"]["gpu_wait"] = (clock() - lock_start) * 1000
+                stage = "pipeline"
                 pipeline_start = clock()
                 try:
                     result = pipeline(audio if input_mode == "audio" else utterance, ctx)
@@ -200,27 +253,38 @@ def evaluate(dataset: Dataset | str | Path, pipeline: Callable, *, name: str = "
             row["hypothesis"] = hypothesis
             row["stage_latencies_ms"] = reported_stages
             stage = "metrics"
-            row["metrics"] = score_text(utterance.text, hypothesis, utterance.target_terms,
-                                        context_terms).to_dict()
+            row["metrics"] = score_text(
+                utterance.text, hypothesis, utterance.target_terms, context_terms
+            ).to_dict()
             row["status"] = "ok"
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - arbitrary pipeline errors must remain per-row.
             row["error"] = {"stage": stage, "type": type(exc).__name__, "message": str(exc)}
         finally:
             row["timings_ms"]["total"] = (clock() - start) * 1000
             if row["audio_duration_s"] is not None:
                 row["rtf"] = row["timings_ms"]["total"] / 1000 / row["audio_duration_s"]
         rows.append(row)
-    return {"schema_version": 1, "kind": "evaluation", "name": name,
-            "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
-            "manifest": str(dataset.manifest_path), "manifest_sha256": dataset.sha256,
-            "measurement": {"quality": "scored_successful_utterances_only",
-                            "latency": "measured_perf_counter_wall_time",
-                            "stages": "pipeline_reported_or_unmeasured",
-                            "rtf": "duration_weighted_latency_seconds_over_audio_seconds",
-                            "gpu_lock": gpu, "input_mode": input_mode,
-                            "wer_normalization": "NFKC_lowercase_remove_Unicode_punctuation",
-                            "term_boundaries": "Unicode_word_characters"},
-            "summary": aggregate_results(rows), "utterances": rows}
+    return {
+        "schema_version": 1,
+        "kind": "evaluation",
+        "name": name,
+        "started_at": started,
+        "finished_at": datetime.now(UTC).isoformat(),
+        "manifest": str(dataset.manifest_path),
+        "manifest_sha256": dataset.sha256,
+        "measurement": {
+            "quality": "scored_successful_utterances_only",
+            "latency": "measured_perf_counter_wall_time",
+            "stages": "pipeline_reported_or_unmeasured",
+            "rtf": "duration_weighted_latency_seconds_over_audio_seconds",
+            "gpu_lock": gpu,
+            "input_mode": input_mode,
+            "wer_normalization": "NFKC_lowercase_remove_Unicode_punctuation",
+            "term_boundaries": "Unicode_word_characters",
+        },
+        "summary": aggregate_results(rows),
+        "utterances": rows,
+    }
 
 
 run_evaluation = evaluate
