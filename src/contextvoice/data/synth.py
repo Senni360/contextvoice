@@ -50,7 +50,7 @@ def generate_requests(context: dict, count: int, *, model: str = DEFAULT_MODEL,
         prompt = {
             "summary": context["summary"], "snippets": context["snippets"], "count": needed,
             "terms": [{"text": t["text"], "spoken": t["spoken_forms"]} for t in selected],
-            "avoid_text": list(seen)[-12:],
+            "avoid_text": [row["text"] for row in rows[-12:]],
         }
         messages = [{"role": "system", "content":
             "Write realistic short requests dictated by a developer to a coding assistant. "
@@ -74,6 +74,8 @@ def generate_requests(context: dict, count: int, *, model: str = DEFAULT_MODEL,
         try:
             payload = json.loads(result.text)
             candidates = payload.get("requests", [])
+            if not isinstance(candidates, list):
+                continue
         except (ValueError, AttributeError):
             continue
         for candidate in candidates:
