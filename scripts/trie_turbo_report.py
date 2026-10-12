@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import statistics
+from datetime import datetime
 from pathlib import Path
 
 from trie_turbo_download import sha256
@@ -153,6 +154,71 @@ def report():
         )
     else:
         lines.append("Cold/warm acoustic latency and VRAM: **not measured**.")
+    completion_path = RUN / "completion.json"
+    if completion_path.exists():
+        completion = read_json(completion_path)
+        lines.extend(["", "## Authorized attempt and bounded diagnosis", ""])
+        for child in completion["children"]:
+            seconds = (
+                datetime.fromisoformat(child["exited_at"])
+                - datetime.fromisoformat(child["started_at"])
+            ).total_seconds()
+            lines.append(
+                f"{child['stage']} child: exit `{child['exit_code']}`, "
+                f"wall time **{seconds:.3f} s**; log `{child['log']}`."
+            )
+            lines.append("")
+        probe_path = RUN / "probe.json"
+        if probe_path.exists():
+            probe = read_json(probe_path)
+            free = probe["memory_before_load"]["available_commit"] / 1024**3
+            lines.extend(
+                [
+                    (
+                        "Initial DEV exited with Windows access violation **0xC0000005** before any "
+                        "row or batch artifact. Its stdout log is empty, so the failing native call "
+                        "cannot be localized. `original-crash-completion.json` preserves that attempt."
+                    ),
+                    "",
+                    (
+                        "ONE faulthandler diagnostic passed isolated Torch import, CUDA tensor "
+                        "matmul, and Whisper import. Neither `onnxruntime` nor `onnx_asr` was imported; "
+                        "`torch._C._onnx` is Torch's internal ONNX module, not ORT. No ORT conflict "
+                        "was reproduced or established."
+                    ),
+                    "",
+                    (
+                        f"Before Turbo load, free system commit was **{free:.2f} GiB**, below "
+                        "the 5 GiB guard. The diagnostic raised and retained a normal `MemoryError` "
+                        "without loading Turbo or running acoustic inference. The native crash was "
+                        "not reproduced. Memory pressure is a plausible contributor, **not a confirmed "
+                        "root cause**; recovery of another worker's allocation test is supporting context."
+                    ),
+                    "",
+                    (
+                        "A proposed loader uses `torch.load(mmap=True, map_location='cpu')` and "
+                        "FP16 model construction to avoid a separate FP32 model allocation. Tiny "
+                        "offline checkpoint tests verify FP16 parameter equality and dtype restoration; "
+                        "production Turbo load remains **unverified** because the memory guard stopped it."
+                    ),
+                    "",
+                    (
+                        "Final outcome: **0/64 coding DEV and 0/12 negative DEV rows completed; "
+                        "no winner, no TEST calls, no TermAcc/FA/WER or acoustic latency estimate**. "
+                        "The diagnostic's CUDA workspaces existed until its child exited; zero-VRAM "
+                        "native batch cleanup was not measured. All child processes exited and the "
+                        "native GPU lock was checked without waiting; final evidence is in `completion.json`."
+                    ),
+                    "",
+                    (
+                        "No further attempts under this grant. Shared Torch/ORT installation repair "
+                        "is deferred until all workers stop. Prior tiny-trie and phone/LLM measurements "
+                        "remain separate real research results; this failed Turbo attempt changes no "
+                        "production policy."
+                    ),
+                    "",
+                ]
+            )
     lines.extend(
         [
             "",
@@ -167,7 +233,7 @@ def report():
             "## Run and limits",
             "",
             (
-                "Offline validation: 12 scoped tests pass, including the installed private API with "
+                "Offline validation: 13 scoped tests pass, including the installed private API with "
                 "a fake model, pilot leakage, DEV-only selection, incomplete-control freeze gating, "
                 "beam masks, complete phrase rewards, and decode deadlines. Scoped Ruff passes."
             ),

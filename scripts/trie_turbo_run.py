@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import gc
 import importlib.metadata
 import inspect
@@ -18,6 +19,32 @@ from trie_turbo_protocol import PROTOCOL, RUN, STRENGTHS, choose_strength, read_
 AUTH = RUN / "gpu-authorized.json"
 FROZEN = RUN / "winner.json"
 FINISH = datetime(2026, 10, 12, 18, 35, tzinfo=UTC)
+
+
+def phase(message):
+    print(json.dumps({"phase": message, "at": datetime.now(UTC).isoformat()}), flush=True)
+
+
+def load_turbo_cpu():
+    """Same official weights, mmap + FP16 construction avoids a duplicate FP32 model."""
+    import torch
+    from whisper.model import ModelDimensions, Whisper
+
+    phase("checkpoint CPU mmap begin")
+    checkpoint = torch.load(str(CHECKPOINT), map_location="cpu", weights_only=True, mmap=True)
+    phase("checkpoint CPU mmap complete")
+    previous = torch.get_default_dtype()
+    try:
+        torch.set_default_dtype(torch.float16)
+        phase("FP16 CPU model construction begin")
+        model = Whisper(ModelDimensions(**checkpoint["dims"]))
+    finally:
+        torch.set_default_dtype(previous)
+    phase("CPU load_state_dict begin")
+    model.load_state_dict(checkpoint["model_state_dict"])
+    del checkpoint
+    phase("CPU load_state_dict complete")
+    return model
 
 
 class DeadlineFilter:
@@ -219,6 +246,8 @@ def summarize(stage, protocol, records):
 
 
 def run(stage, max_seconds=480):
+    faulthandler.enable(all_threads=True)
+    phase("runner entered")
     caches()
     protocol = read_json(PROTOCOL)
     if stage == "test":
@@ -229,11 +258,12 @@ def run(stage, max_seconds=480):
         selected = protocol["test"]
     else:
         strengths = STRENGTHS
-        selected = protocol["dev"] + protocol["controls"]
+        selected = protocol["controls"] + protocol["dev"]
     authorized()
+    phase("validation begin")
     validate(protocol)
+    phase("validation complete")
     import torch
-    import whisper
 
     from contextvoice.util import gpu_lock
 
@@ -266,8 +296,10 @@ def run(stage, max_seconds=480):
             try:
                 authorized()
                 cold_start = time.perf_counter()
-                model = whisper.load_model(str(CHECKPOINT), device="cpu")
+                model = load_turbo_cpu()
+                phase("GPU transfer begin")
                 model = model.half().to("cuda").eval()
+                phase("GPU transfer complete")
                 torch.cuda.synchronize()
                 cold_ms = (time.perf_counter() - cold_start) * 1000
                 torch.cuda.reset_peak_memory_stats()

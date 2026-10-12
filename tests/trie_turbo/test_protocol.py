@@ -200,3 +200,34 @@ def test_installed_private_api_with_fake_model_no_inference():
 def test_private_api_incompatibility_is_concrete():
     with pytest.raises(RuntimeError, match="unsupported OpenAI Whisper DecodingTask API"):
         configure_task(SimpleNamespace(), ContextBundle())
+
+
+@pytest.mark.skipif(importlib.util.find_spec("whisper") is None, reason="optional whisper")
+def test_memory_bounded_loader_preserves_fp16_weights_without_inference(monkeypatch, tmp_path):
+    import torch
+    import trie_turbo_run as runner
+    from whisper.model import ModelDimensions, Whisper
+
+    dims = ModelDimensions(
+        n_mels=80,
+        n_audio_ctx=8,
+        n_audio_state=16,
+        n_audio_head=2,
+        n_audio_layer=1,
+        n_vocab=64,
+        n_text_ctx=8,
+        n_text_state=16,
+        n_text_head=2,
+        n_text_layer=1,
+    )
+    original = Whisper(dims)
+    checkpoint = tmp_path / "tiny-fake.pt"
+    from dataclasses import asdict
+
+    torch.save({"dims": asdict(dims), "model_state_dict": original.state_dict()}, checkpoint)
+    monkeypatch.setattr(runner, "CHECKPOINT", checkpoint)
+    previous_dtype = torch.get_default_dtype()
+    loaded = runner.load_turbo_cpu().half()
+    assert torch.get_default_dtype() == previous_dtype
+    for name, value in original.state_dict().items():
+        assert torch.equal(loaded.state_dict()[name], value.half())
