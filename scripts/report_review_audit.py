@@ -710,6 +710,7 @@ def audit_resolvers(reader: Reader, root: Path) -> list[dict]:
             by_method[row.get("model", "historical-model"), row["method"]].append(row)
         for (model, method), selected in by_method.items():
             scored, mismatch = [], 0
+            offered_targets = candidate_targets = 0
             for row in selected:
                 reference = references[row["id"]]
                 metric = score(
@@ -720,6 +721,13 @@ def audit_resolvers(reader: Reader, root: Path) -> list[dict]:
                 )
                 mismatch += any(metric[k] != row["metrics"][k] for k in COUNTS)
                 scored.append(metric)
+                if "prompt_data" in row:
+                    options = [o for slot in row["prompt_data"]["slots"] for o in slot["options"]]
+                    candidate_targets += len(set(reference["target_terms"]))
+                    offered_targets += sum(
+                        any(o["text"] == target for o in options)
+                        for target in set(reference["target_terms"])
+                    )
             # Older artifacts predate request IDs; retain their exact request hash.
             # A stage/client latency without a call identity is never imputed.
             identity_key = (
@@ -735,6 +743,8 @@ def audit_resolvers(reader: Reader, root: Path) -> list[dict]:
                     "n": len(selected),
                     **sum_scores(scored),
                     "metric_mismatches": mismatch,
+                    "candidate_targets": candidate_targets,
+                    "offered_targets": offered_targets,
                     "original_client_ms": samples(calls.values()),
                     "call_identity": identity_key,
                     "statuses": dict(Counter(r.get("status", "no_call") for r in selected)),
