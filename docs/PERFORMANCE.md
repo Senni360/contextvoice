@@ -66,7 +66,40 @@ $env:TMP = $env:TEMP
 $python = 'D:/contextvoice-data/venv/Scripts/python.exe'
 & $python scripts/performance_protocol.py
 & $python -m pytest tests/performance -q -p no:cacheprovider --basetemp D:/runs/performance-release/pytest
+& $python scripts/performance_bounded.py --timeout 180 -- --output D:/runs/performance-release/tiny-new.json --engine tiny --device cpu --transport http --smoke-count 6 --repeats 2 --max-seconds 150
+& $python scripts/performance_cli.py --output D:/runs/performance-release/tiny-cli-new.json --count 2
+& $python scripts/performance_lifecycle.py
 ```
 
-Model settings, runner commands and actual results are recorded with each report.
+The native lifecycle script refuses replacing its existing result. CLI is CPU
+smoke only: CUDA CLI startup remains pending. HTTP uses an actual socket and
+uvicorn; TestClient timings are not substituted for transport measurements.
+
+Authorized CUDA examples (do not execute before the gate exists):
+
+```powershell
+& $python scripts/performance_bounded.py --timeout 300 -- --output D:/runs/performance-release/parakeet-session-dev.json --engine parakeet --device cuda --lifetime session --transport pipeline --context-modes fresh cached provided --repeats 2 --max-seconds 240
+& $python scripts/performance_bounded.py --timeout 300 -- --output D:/runs/performance-release/parakeet-http-app.json --engine parakeet --device cuda --lifetime app --transport http --smoke-count 3 --repeats 1 --max-seconds 240
+& $python scripts/performance_bounded.py --timeout 300 -- --output D:/runs/performance-release/whisper-b1-f16-dev.json --engine whisper --device cuda --lifetime session --beam 1 --compute-type float16 --repeats 2 --max-seconds 240
+```
+
+Whisper alternatives change only `--beam` (1/5) and `--compute-type`
+(float16/int8_float16), with distinct output paths. The GPU lock lives on the
+model worker throughout each bounded batch. Native calls can exceed the runner's
+between-request deadline; use `performance_bounded.py` for a hard process bound.
+Deadline termination returns 124; partial reports remain explicitly incomplete,
+and clean native release is unverified after forced termination. Normal shutdown
+explicitly closes injected engines because Pipeline treats them as caller-owned.
+
+Cold CLI wall includes interpreter/import/model startup and teardown. HTTP
+`health_ready_ms`, worker readiness and result-ready elapsed time begin at script
+startup; they exclude interpreter initialization. Retained-session model load is
+recorded separately from first inference. These are model-cold, filesystem-cache
+unspecified measurements; no machine reboot or eviction is implied.
+
+`context_preparation_ms` records forced real precollection before each cached or
+provided request. Report both request latency and latency including preparation.
+Stage p50/p95, micro quality and per-request output are in each JSON. Report
+settings and package versions distinguish Tiny's fixed beam1/int8 from CUDA
+settings. The external bound records total process wall separately when complete.
 No large models/outputs or dependency changes belong in this checkout.

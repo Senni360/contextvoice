@@ -88,3 +88,27 @@ def test_percentiles_and_quality_do_not_claim_joint_success():
     assert result["wer"] == 0.5
     assert result["under_1500ms"] == 3
     assert "success" not in result
+
+
+def test_freeze_refuses_replacement_and_checks_actual_audio(tmp_path, monkeypatch):
+    import json
+
+    import numpy as np
+    import soundfile as sf
+
+    monkeypatch.setattr(protocol, "OUTPUT", tmp_path)
+    rows = []
+    for index in range(2):
+        filename = f"{index}.wav"
+        sf.write(tmp_path / filename, np.zeros(80000, dtype=np.float32), 16000)
+        rows.append({"id": str(index), "speaker": str(index), "split": "dev", "audio": filename})
+    manifest = tmp_path / "manifest.jsonl"
+    manifest.write_text("\n".join(json.dumps(row) for row in rows))
+    destination = tmp_path / "freeze.json"
+    protocol.freeze(manifest, destination, 2)
+    protocol.load_selection(destination)
+    with pytest.raises(FileExistsError):
+        protocol.freeze(manifest, destination, 2)
+    sf.write(tmp_path / "0.wav", np.ones(80000, dtype=np.float32), 16000)
+    with pytest.raises(ValueError, match="audio changed"):
+        protocol.load_selection(destination)

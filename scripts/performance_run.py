@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import contextlib
 import ctypes
+import hashlib
 import json
 import os
 import socket
 import subprocess
 import threading
 import time
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from performance_protocol import (
@@ -200,6 +202,9 @@ def record(row, payload, wall_ms, phase, mode, preparation_ms=None):
         "timings_ms": payload["timings_ms"],
         "stage_status": payload["stage_status"],
         "warnings": payload["warnings"],
+        "context_sha256": hashlib.sha256(
+            json.dumps(payload["context"], sort_keys=True, ensure_ascii=False).encode()
+        ).hexdigest(),
     }
 
 
@@ -212,6 +217,18 @@ def run(args, report):
         clips = clips[: args.smoke_count]
     report["clips"] = [row["id"] for row in clips]
     pipeline = build_pipeline(args)
+    report["model_path"] = str(getattr(pipeline.asr, "model_dir", ""))
+    report["model_setting"] = str(getattr(pipeline.asr, "model", ""))
+    report["context_repositories"] = {}
+    for context_id in sorted({row["context_id"] for row in clips}):
+        repo = ROOT / "repos" / context_id.removeprefix("repo-")
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=repo, check=True, capture_output=True, text=True
+        ).stdout.strip()
+        report["context_repositories"][context_id] = {"head": head, "dirty": bool(dirty)}
     worker = PipelineWorker(pipeline)
     server = listener = thread = client = None
     end_batch = False
@@ -294,6 +311,7 @@ def run(args, report):
                     phase = "first_request" if not records else "subsequent_request"
                     entry = record(row, payload, wall, phase, mode, preparation)
                     entry["repeat"] = repeat
+                    entry["result_ready_script_elapsed_ms"] = (time.perf_counter() - STARTED) * 1000
                     records.append(entry)
                     # Save each completed request so an interrupted batch stays reviewable.
                     write_report(args.output, report)
@@ -390,6 +408,43 @@ def main():
             if directory != "scripts" or path.name.startswith("performance_")
         },
     }
+    report["engine_settings"] = {
+        "model": "tiny.en cached snapshot"
+        if args.engine == "tiny"
+        else "large-v3-turbo"
+        if args.engine == "whisper"
+        else "nemo-parakeet-tdt-0.6b-v3",
+        "beam": 1 if args.engine == "tiny" else args.beam if args.engine == "whisper" else None,
+        "compute_type": "int8"
+        if args.engine == "tiny"
+        else args.compute_type
+        if args.engine == "whisper"
+        else None,
+        "max_context_terms": 16 if args.engine != "parakeet" else 0,
+        "context_bias_supported": args.engine != "parakeet",
+        "vad_filter": True if args.engine != "parakeet" else None,
+        "temperature": 0.0 if args.engine != "parakeet" else None,
+        "phonetic": "none",
+        "decoder": "none",
+        "resolver": "none",
+    }
+    report["package_versions"] = {}
+    for package in (
+        "numpy",
+        "faster-whisper",
+        "ctranslate2",
+        "onnx-asr",
+        "onnxruntime-gpu",
+        "torch",
+        "soundfile",
+        "fastapi",
+        "uvicorn",
+        "httpx",
+    ):
+        try:
+            report["package_versions"][package] = version(package)
+        except PackageNotFoundError:
+            report["package_versions"][package] = None
     sampler = MemorySampler(args.device)
     sampler.sample()
     sampler.thread.start()
