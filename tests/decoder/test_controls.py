@@ -327,3 +327,113 @@ def test_freeze_checks_policy_sources_while_recording_runner_revision():
     changed_policy = {**first, "src/contextvoice/fusion/policy.py": "changed"}
     assert protocol.policy_hashes(first) == protocol.policy_hashes(changed_runner)
     assert protocol.policy_hashes(first) != protocol.policy_hashes(changed_policy)
+
+
+def test_frozen_source_check_handles_windows_paths_and_only_newline_changes(tmp_path, monkeypatch):
+    import hashlib
+
+    protocol = load_protocol()
+    relative = "src/contextvoice/fusion/policy.py"
+    path = tmp_path / relative
+    path.parent.mkdir(parents=True)
+    original = b"first_line\nsecond_line\n"
+    path.write_bytes(original.replace(b"\n", b"\r\n"))
+    frozen = {relative.replace("/", "\\"): hashlib.sha256(original).hexdigest()}
+    monkeypatch.setattr(protocol, "ROOT", tmp_path)
+    monkeypatch.setattr(
+        protocol, "code_hashes", lambda: {relative: hashlib.sha256(path.read_bytes()).hexdigest()}
+    )
+    assert protocol.policy_sources_match(frozen)
+    assert len(protocol.policy_hashes(frozen)) == 1
+    path.write_bytes(b"changed_source\r\n")
+    assert not protocol.policy_sources_match(frozen)
+    assert not protocol.policy_sources_match({})
+
+
+def test_reviewed_source_rebind_copies_thresholds_and_requires_original_dev(tmp_path, monkeypatch):
+    protocol = load_protocol()
+    manifest, pairs, parent_path = (
+        tmp_path / name for name in ("manifest.jsonl", "pairs.jsonl", "parent.json")
+    )
+    manifest.write_text("DEV labels", encoding="utf-8")
+    pairs.write_text("independent acoustic inputs", encoding="utf-8")
+    ctx = ContextBundle([Term("AuthProvider", ["auth provider"])])
+    record = {
+        "id": "dev",
+        "audio_sha256": "recorded",
+        "input_provenance": {
+            stage: {"identity": {"model": "fixed"}} for stage in ("asr", "phones")
+        },
+    }
+    prepared = [({"id": "dev", "split": "dev"}, record, None, None, ctx)]
+    parent = {
+        "tuning_split": "dev",
+        "model": "openai/gpt-4.1-mini",
+        "tag": TAG,
+        "budget_usd": BUDGET_USD,
+        "dev_ids": ["dev"],
+        "dev_audio_sha256": ["recorded"],
+        "manifest_sha256": protocol.file_digest(manifest),
+        "pairs_sha256": protocol.file_digest(pairs),
+        "identities": protocol.identities([record]),
+        "context_sha256": protocol.context_hashes([ctx]),
+        "code_sha256": {"src/contextvoice/decoder/spans.py": "before"},
+        "config": asdict(conservative_config()),
+        "grid": [{"historical": True}],
+    }
+    parent_path.write_text(json.dumps(parent), encoding="utf-8")
+    args = SimpleNamespace(
+        split="dev",
+        model=parent["model"],
+        manifest=manifest,
+        pairs=pairs,
+        parent_frozen=parent_path,
+    )
+    monkeypatch.setattr(protocol, "policy_sources_match", lambda *a, **k: True)
+    monkeypatch.setattr(
+        protocol, "code_hashes", lambda: {"src/contextvoice/decoder/spans.py": "after"}
+    )
+    rebound = protocol.rebind_reviewed_source(parent, prepared, args)
+    assert rebound["config"] == parent["config"] and rebound["grid"] == parent["grid"]
+    assert rebound["grid_inherited_from_parent"] is True
+    assert rebound["parent_frozen_sha256"] == protocol.file_digest(parent_path)
+    args.split = "test"
+    with pytest.raises(ValueError, match="unchanged complete DEV"):
+        protocol.rebind_reviewed_source(parent, prepared, args)
+    args.split = "dev"
+    pairs.write_text("changed acoustic inputs", encoding="utf-8")
+    with pytest.raises(ValueError, match="unchanged complete DEV"):
+        protocol.rebind_reviewed_source(parent, prepared, args)
+
+
+@pytest.mark.parametrize("stage,transfer", [("tune", False), ("rebind", False), ("score", True)])
+def test_test_split_cannot_tune_rebind_or_select_context_transfer(
+    tmp_path, monkeypatch, stage, transfer
+):
+    import sys
+
+    protocol = load_protocol()
+    arguments = [
+        "protocol",
+        "--stage",
+        stage,
+        "--split",
+        "test",
+        "--manifest",
+        str(tmp_path / "manifest"),
+        "--pairs",
+        str(tmp_path / "pairs"),
+        "--frozen",
+        str(tmp_path / "frozen"),
+        "--output",
+        str(tmp_path / "result.json"),
+    ]
+    if transfer:
+        arguments.append("--context-transfer")
+    monkeypatch.setattr(sys, "argv", arguments)
+    monkeypatch.setattr(
+        protocol, "load_pairs", lambda *a: pytest.fail("must reject before TEST data access")
+    )
+    with pytest.raises(SystemExit) as error:
+        protocol.main()
+    assert error.value.code == 2

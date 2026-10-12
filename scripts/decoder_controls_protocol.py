@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from dataclasses import asdict
@@ -41,7 +42,61 @@ def context_hashes(contexts):
 def policy_hashes(hashes):
     # Execution-wrapper fixes are auditable in each report. The exact frozen
     # decoder/fusion source and scalar policy still must match before scoring.
-    return {path: sha for path, sha in hashes.items() if path.startswith("src/")}
+    normalized = {path.replace("\\", "/"): sha for path, sha in hashes.items()}
+    return {path: sha for path, sha in normalized.items() if path.startswith("src/")}
+
+
+def source_digest_variants(path):
+    raw = path.read_bytes()
+    lf = raw.replace(b"\r\n", b"\n")
+    # Git's Windows checkout may normalize line endings during rebase. Only
+    # these equivalent byte encodings are permitted; any code edit fails closed.
+    return {hashlib.sha256(value).hexdigest() for value in (raw, lf, lf.replace(b"\n", b"\r\n"))}
+
+
+def policy_sources_match(frozen_hashes, *, reviewed_paths=()):
+    frozen = policy_hashes(frozen_hashes)
+    current = policy_hashes(code_hashes())
+    return (
+        bool(frozen)
+        and frozen.keys() == current.keys()
+        and all(
+            path in reviewed_paths or expected in source_digest_variants(ROOT / path)
+            for path, expected in frozen.items()
+        )
+    )
+
+
+def rebind_reviewed_source(parent, prepared, args):
+    """Reconfirm DEV after R8/R9; copy frozen scalars, never run a new grid."""
+    records = [p[1] for p in prepared]
+    contexts = [p[4] for p in prepared]
+    if (
+        args.split != "dev"
+        or parent["tuning_split"] != "dev"
+        or parent["model"] != args.model
+        or parent["tag"] != TAG
+        or parent["budget_usd"] != BUDGET_USD
+        or parent["dev_ids"] != [p[0]["id"] for p in prepared]
+        or parent["dev_audio_sha256"] != [p[1]["audio_sha256"] for p in prepared]
+        or parent["manifest_sha256"] != file_digest(args.manifest)
+        or parent["pairs_sha256"] != file_digest(args.pairs)
+        or parent["identities"] != identities(records)
+        or parent["context_sha256"] != context_hashes(contexts)
+        or not policy_sources_match(
+            parent["code_sha256"], reviewed_paths=("src/contextvoice/decoder/spans.py",)
+        )
+    ):
+        raise ValueError("reviewed-source rebind requires unchanged complete DEV inputs and policy")
+    restore_config(parent["config"])
+    return {
+        **parent,
+        "code_sha256": code_hashes(),
+        "parent_frozen": str(args.parent_frozen),
+        "parent_frozen_sha256": file_digest(args.parent_frozen),
+        "rebind_reason": "R8/R9 reviewed decoder boundary safety fix; every scalar threshold unchanged",
+        "grid_inherited_from_parent": True,
+    }
 
 
 def identities(records):
@@ -271,11 +326,16 @@ def score(prepared, config, args, cached):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=("tune", "score"), required=True)
+    parser.add_argument("--stage", choices=("tune", "score", "rebind"), required=True)
     parser.add_argument("--split", choices=("dev", "test"), required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--pairs", type=Path, required=True)
     parser.add_argument("--frozen", type=Path, required=True)
+    parser.add_argument(
+        "--parent-frozen",
+        type=Path,
+        help="rebind reviewed R8/R9 source to unchanged DEV thresholds",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--cache", type=Path, default=Path("D:/contextvoice-data/runs/decoder-controls/chat-cache")
@@ -286,16 +346,27 @@ def main():
         "--live", action="store_true", help="allow shared llm.chat cache misses, fixed $2 tag cap"
     )
     parser.add_argument("--app", action="store_true")
+    parser.add_argument(
+        "--context-transfer",
+        action="store_true",
+        help="DEV-only diagnostic in another corpus's independent contexts; keep every frozen scalar/identity",
+    )
     args = parser.parse_args()
     for path in (args.frozen, args.output, args.cache):
         if not path.resolve().is_relative_to(Path("D:/contextvoice-data").resolve()):
             parser.error("all artifacts must live under D:/contextvoice-data")
-    if args.output.exists() or (args.stage == "tune" and args.frozen.exists()):
+    if args.output.exists() or (args.stage in ("tune", "rebind") and args.frozen.exists()):
         parser.error("refusing to overwrite frozen policies or measured reports")
-    if args.stage == "tune" and args.split != "dev":
+    if args.stage in ("tune", "rebind") and args.split != "dev":
         parser.error("only DEV can tune")
     if args.model.startswith("ollama/"):
         parser.error("controls replay never authorizes GPU execution")
+    if args.stage == "rebind" and args.parent_frozen is None:
+        parser.error("reviewed-source rebind requires the original immutable frozen file")
+    if args.context_transfer and (args.stage != "score" or args.split != "dev"):
+        parser.error(
+            "context transfer is a frozen DEV diagnostic only, never tuning or TEST selection"
+        )
     prepared = load_pairs(args.manifest, args.pairs, args.split)
     records = [p[1] for p in prepared]
     contexts = [p[4] for p in prepared]
@@ -322,6 +393,11 @@ def main():
         }
         args.frozen.parent.mkdir(parents=True, exist_ok=True)
         args.frozen.write_text(json.dumps(frozen, indent=2, ensure_ascii=False), encoding="utf-8")
+    elif args.stage == "rebind":
+        parent = json.loads(args.parent_frozen.read_text(encoding="utf-8"))
+        frozen = rebind_reviewed_source(parent, prepared, args)
+        args.frozen.parent.mkdir(parents=True, exist_ok=True)
+        args.frozen.write_text(json.dumps(frozen, indent=2, ensure_ascii=False), encoding="utf-8")
     else:
         frozen = json.loads(args.frozen.read_text(encoding="utf-8"))
         if (
@@ -329,9 +405,9 @@ def main():
             or frozen["model"] != args.model
             or frozen["tag"] != TAG
             or frozen["budget_usd"] != BUDGET_USD
-            or policy_hashes(frozen["code_sha256"]) != policy_hashes(code_hashes())
+            or not policy_sources_match(frozen["code_sha256"])
             or frozen["identities"] != identities(records)
-            or frozen["context_sha256"] != context_hashes(contexts)
+            or (not args.context_transfer and frozen["context_sha256"] != context_hashes(contexts))
         ):
             parser.error(
                 "frozen source/model/acoustic identity/context mismatch; do not retune on TEST"
@@ -363,9 +439,10 @@ def main():
         "recognized_phone_rows": len(rows),
         "code_sha256": code_hashes(),
         "frozen_runner_matches": frozen["code_sha256"] == code_hashes(),
-        "frozen_policy_source_matches": policy_hashes(frozen["code_sha256"])
-        == policy_hashes(code_hashes()),
+        "frozen_policy_source_matches": policy_sources_match(frozen["code_sha256"]),
         "config": asdict(config),
+        "context_transfer": args.context_transfer,
+        "context_sha256": context_hashes(contexts),
         "timing_note": "acoustic timings historical; postprocess/app timings replay; never fresh end-to-end latency",
         "summary": summarize_groups(rows, fields),
         "rows": rows,
