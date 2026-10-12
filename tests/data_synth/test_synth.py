@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -10,7 +9,12 @@ import pytest
 from contextvoice.data.synth import build_dataset, generate_requests, validate_dataset
 from contextvoice.data.synth_assets import json_write
 from contextvoice.data.synth_audio import augment, recipe
-from contextvoice.data.synth_context import collect_standin, context_dict, normalize_request, spoken_form
+from contextvoice.data.synth_context import (
+    collect_standin,
+    context_dict,
+    normalize_request,
+    spoken_form,
+)
 
 
 @pytest.mark.parametrize("written,spoken", [
@@ -91,7 +95,7 @@ def test_each_voice_gets_every_condition():
 
 
 def test_llm_adapter_rejects_bad_rows_and_uses_tag(monkeypatch, context):
-    import contextvoice.llm as llm
+    from contextvoice import llm
     calls = []
     def chat(messages, model, **kwargs):
         calls.append(kwargs)
@@ -149,6 +153,7 @@ def test_builder_and_resume_adapter(tmp_path):
 def test_cpu_provider_is_explicit(monkeypatch, tmp_path):
     import kokoro_onnx
     import onnxruntime
+
     from contextvoice.data.synth_audio import KokoroCPU
     captures = {}
     class Session:

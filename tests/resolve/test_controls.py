@@ -1,11 +1,9 @@
-import json
 from types import SimpleNamespace
 
 import pytest
 
-from contextvoice.resolve import Limits, resolve
-from contextvoice.resolve import controls
-from contextvoice.types import ContextBundle, Term, RichTranscript, Transcript
+from contextvoice.resolve import Limits, controls, resolve
+from contextvoice.types import ContextBundle, RichTranscript, Term, Transcript
 
 
 def context():

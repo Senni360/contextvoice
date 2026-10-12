@@ -6,8 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contextvoice.resolve import Limits, RICH_SYSTEM_NOTE, build_messages, resolve
-from contextvoice.resolve import resolver
+from contextvoice.resolve import RICH_SYSTEM_NOTE, Limits, build_messages, resolve, resolver
 from contextvoice.types import Candidate, ContextBundle, RichTranscript, Span, Term, Transcript
 
 

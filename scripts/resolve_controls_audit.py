@@ -6,10 +6,11 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from resolve_controls import METHODS, digest, source_hashes
+
 from contextvoice import llm
 from contextvoice.data.controls import write_json
 from contextvoice.eval.metrics import contains_term, score_text
-from resolve_controls import METHODS, digest, source_hashes
 
 
 def main():

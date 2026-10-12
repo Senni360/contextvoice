@@ -19,8 +19,11 @@ _spec.loader.exec_module(compare)
 
 def test_tag_spend_ignores_other_workers_and_bad_rows(tmp_path, monkeypatch):
     ledger = tmp_path / "spend.jsonl"
-    ledger.write_text('\n'.join(['invalid', '{"tag":"decoder","cost_usd":12}',
-        '{"tag":"resolver","cost_usd":0.25}', '{"tag":"resolver","cost_usd":null}']),
+    ledger.write_text(
+        'invalid\n'
+        '{"tag":"decoder","cost_usd":12}\n'
+        '{"tag":"resolver","cost_usd":0.25}\n'
+        '{"tag":"resolver","cost_usd":null}',
         encoding="utf-8")
     monkeypatch.setattr(compare.llm, "LEDGER", ledger)
     assert compare._spent() == .25

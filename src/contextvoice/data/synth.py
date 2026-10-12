@@ -34,11 +34,13 @@ def tagged_spend() -> float:
 
 def generate_requests(context: dict, count: int, *, model: str = DEFAULT_MODEL,
                       existing: list[dict] | None = None, batch_size: int = 12) -> list[dict]:
+    from contextlib import nullcontext
+
     from filelock import FileLock
+
     from contextvoice.config import LOCKS_DIR
     from contextvoice.llm import chat
     from contextvoice.util import gpu_lock
-    from contextlib import nullcontext
 
     rows = list(existing or [])
     seen = {row["text"] for row in rows}
@@ -110,9 +112,10 @@ def build_dataset(root: Path, dataset: Path, *, per_repo: int = 60, seed: int = 
                   model: str = DEFAULT_MODEL, context_backend: str = "standin",
                   tts=None, request_generator=None) -> dict:
     """Inject adapters for offline tests; preserve every completed utterance on interruption."""
-    from filelock import FileLock
-    from .synth_audio import KokoroCPU, augment, recipe
     import soundfile as sf
+    from filelock import FileLock
+
+    from .synth_audio import KokoroCPU, augment, recipe
 
     if per_repo < 1:
         raise ValueError("per_repo must be positive")
@@ -222,6 +225,7 @@ def build_dataset(root: Path, dataset: Path, *, per_repo: int = 60, seed: int = 
 def validate_dataset(dataset: Path) -> dict:
     """Validate scoring targets, repo-disjoint splits, and physical mono 16k WAVs."""
     import soundfile as sf
+
     from .synth_freeze import verify_frozen
     verify_frozen(dataset)
     rows = [json.loads(line) for line in (dataset / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
