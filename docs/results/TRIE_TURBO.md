@@ -32,6 +32,8 @@ Timing: the audio/mel/encoder frontend is computed once per row and shared ident
 
 ## Run and limits
 
+Offline validation: 12 scoped tests pass, including the installed private API with a fake model, pilot leakage, DEV-only selection, incomplete-control freeze gating, beam masks, complete phrase rewards, and decode deadlines. Scoped Ruff passes.
+
 ```powershell
 $env:PYTHONPATH='C:/Users/senni/contextvoice-wt/trie-turbo/src'
 & D:/contextvoice-data/venv/Scripts/python.exe scripts/trie_turbo_download.py

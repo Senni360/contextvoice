@@ -348,7 +348,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         result_code = run(args.stage, args.max_seconds)
-    except Exception as exc:  # noqa: BLE001 -- preserve launch/load/API failures for the handoff
+    except Exception as exc:
         RUN.mkdir(parents=True, exist_ok=True)
         with (RUN / "launch-failures.jsonl").open("a", encoding="utf-8") as handle:
             handle.write(
