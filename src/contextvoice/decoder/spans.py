@@ -73,6 +73,9 @@ def _candidate_distance(
     candidate: Candidate, observed: str, g2p: Callable, distance: Callable, cache: dict
 ) -> float | None:
     term = candidate.term
+    if term and term.text != candidate.text:
+        # A term's pronunciation cannot acoustically authorize a different string.
+        return None
     pronunciations = [term.ipa] if term and term.ipa else []
     forms = (term.spoken_forms or [term.text]) if term else [candidate.text]
     for form in forms[:4]:

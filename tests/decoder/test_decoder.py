@@ -192,6 +192,17 @@ def test_phone_match_tolerates_one_noisy_phone_and_g2p_failure():
     assert result.rich.plain() == "useState here"
 
 
+def test_candidate_cannot_borrow_another_terms_acoustic_evidence():
+    source = rich()
+    source.spans[0].candidates = [
+        Candidate("use state", 0.5),
+        Candidate("deleteDatabase", 0.9, term=Term("useState", ipa="juzsteɪt")),
+    ]
+    result = ConstrainedSpanDecoder(g2p=lambda _: "", chat_fn=reply({})).decode(source)
+    assert result.rich.plain() == "use state here"
+    assert result.status.startswith("abstained:")
+
+
 def test_builds_multiword_uncertainty_and_keeps_confident_word():
     transcript = Transcript(
         "use state here",

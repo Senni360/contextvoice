@@ -28,8 +28,8 @@ this document. Shared contracts are unchanged.
    context terms and rewards matching prefixes during beam expansion.
    `TokenBiasFilter` changes real next-token logits. Its potential-shaped bonus is
    `completion_reward + next_prefix_potential - previous_prefix_potential`.
-   Partial-match bonuses cancel on abandonment in the accumulated **pre-softmax
-   deltas**; softmax normalization means this is not an exact additive sequence
+   Partial-match bonuses cancel on text-token abandonment in the accumulated
+   **pre-softmax deltas**; softmax normalization means this is not an exact additive sequence
    reward in log-probability space. Maximum term weight is 4, default strength 2,
    and duplicate next-token rewards use maximum rather than sum. Each call
    reconstructs states from a bounded history, so beam reordering cannot corrupt
@@ -199,7 +199,7 @@ fixtures, decoder recorded spend after these experiments is **$0.00196815**.
 Logits adapter real-audio accuracy and real recognized-phone span decoding are
 **not measured** in this delivery; the lead owns subsequent GPU scheduling.
 
-Current scoped verification: **51 offline tests pass**, and scoped Ruff checks
+Current scoped verification: **52 offline tests pass**, and scoped Ruff checks
 pass in the lead's CPU fallback environment. The CTranslate2 adapter additionally
 executed real model download/inference, beam extraction, and word alignment on
 the pilot. PyTorch Whisper adapter hooks are tested with offline fake tasks and
@@ -248,6 +248,9 @@ selects the first N manifest rows after split filtering and records failures.
   at token suffixes, without an extra lexical-boundary model. No phoneme gate is
   applied to trie logits. Tune strength on dev and measure held-out anti-context
   false alarms before enabling by default.
+  The filter leaves control/end/timestamp logits unchanged; ending a partial
+  match with a control token does not receive explicit score revocation. It is
+  a bounded logits heuristic, not an exact WFST sequence-score implementation.
 - The PyTorch adapter depends on Whisper internal hooks; constructing each task
   checks expected attributes, but future releases can change behavior. CPU models
   are practical executable references, not latency claims for large-v3-turbo.
