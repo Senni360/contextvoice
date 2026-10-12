@@ -16,6 +16,7 @@ from .pipeline import (
     create_pipeline,
     read_audio,
 )
+from .worker import PipelineWorker
 
 
 def create_app(
@@ -40,15 +41,18 @@ def create_app(
     owned = pipeline is None
     pipeline = pipeline or create_pipeline(options)
     gate = asyncio.Lock()
+    worker = PipelineWorker(pipeline, close_pipeline=owned)
 
     @asynccontextmanager
     async def lifespan(app: Any):
-        yield
-        if owned:
-            await run_in_threadpool(pipeline.close)
+        try:
+            yield
+        finally:
+            await run_in_threadpool(worker.close)
 
     app = FastAPI(title="ContextVoice local API", version="0.1.0", lifespan=lifespan)
     app.state.pipeline = pipeline
+    app.state.worker = worker
 
     @app.middleware("http")
     async def local_access(request: Request, call_next):
@@ -78,6 +82,7 @@ def create_app(
         markdown: Annotated[list[str] | None, Query()] = None,
         chat: str | None = None,
         output: str = "json",
+        refresh_context: bool = False,
     ):
         if output not in {"plain", "annotated", "json"}:
             raise HTTPException(422, "output must be plain, annotated, or json")
@@ -118,12 +123,19 @@ def create_app(
                 if info.frames / info.samplerate > max_duration_seconds:
                     raise PipelineError("Recording exceeds the configured duration limit")
                 audio, sample_rate = read_audio(bytes(body))
-                return pipeline.transcribe(
-                    audio, sample_rate, repo=repo, markdown=markdown, chat=chat
-                )
+                return audio, sample_rate
 
             try:
-                result = await run_in_threadpool(run)
+                audio, sample_rate = await run_in_threadpool(run)
+                result = await worker.acall(
+                    "transcribe",
+                    audio,
+                    sample_rate,
+                    repo=repo,
+                    markdown=markdown,
+                    chat=chat,
+                    refresh_context=refresh_context,
+                )
             except CloudNotAllowed as exc:
                 raise HTTPException(403, str(exc)) from exc
             except ComponentUnavailable as exc:
@@ -142,4 +154,26 @@ def create_app(
             return PlainTextResponse(result.format(output))
 
     app.post("/transcribe")(transcribe)
+
+    async def refresh_context(
+        repo: str | None = None,
+        markdown: Annotated[list[str] | None, Query()] = None,
+        chat: str | None = None,
+    ):
+        if gate.locked():
+            raise HTTPException(409, "Transcription busy; retry after the current recording")
+        async with gate:
+            try:
+                bundle, status = await worker.acall(
+                    "prepare_context",
+                    repo=repo,
+                    markdown=markdown,
+                    chat=chat,
+                    refresh=True,
+                )
+            except Exception:  # noqa: BLE001 - do not expose collector context or payloads
+                raise HTTPException(500, "Context refresh failed") from None
+        return {"status": status, "terms": len(bundle.terms)}
+
+    app.post("/context/refresh")(refresh_context)
     return app

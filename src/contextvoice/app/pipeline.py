@@ -25,6 +25,8 @@ from contextvoice.types import (
     as_mono16k,
 )
 
+from .context_cache import ContextCache
+
 
 class PipelineError(RuntimeError):
     """An actionable application error, safe to show to a local user."""
@@ -56,6 +58,7 @@ class PipelineOptions:
     model: str = "ollama/qwen2.5:3b"
     allow_cloud: bool = False
     device: str = "auto"
+    context_max_age: float = 30.0
 
     def validate(self) -> None:
         if (
@@ -187,6 +190,16 @@ def _invoke(function: Callable, values: dict[str, Any], *, require_model: bool =
     return function(**kwargs)
 
 
+def _invoke_decoder(function: Callable, values: dict[str, Any]) -> Any:
+    if getattr(function, "__module__", None) == "contextvoice.decoder.api":
+        kind = getattr(function, "__name__", None)
+        if kind in {"decode", "rescore"}:
+            names = ["transcript", "ctx", "model"] + (["phones"] if kind == "decode" else [])
+            values = {name: values[name] for name in names}
+            values["chat_fn"] = _application_chat
+    return _invoke(function, values)
+
+
 class _LazyEngine:
     def __init__(self, targets: list[str], device: str) -> None:
         self.targets = targets
@@ -196,8 +209,7 @@ class _LazyEngine:
     def _get(self) -> Any:
         if self.instance is None:
             constructor = _symbol(self.targets)
-            kwargs = {} if self.device == "auto" else {"device": self.device}
-            self.instance = _invoke(constructor, kwargs)
+            self.instance = _invoke(constructor, {"device": self.device})
         return self.instance
 
     def transcribe(self, audio: np.ndarray, ctx: ContextBundle) -> Transcript:
@@ -253,6 +265,38 @@ class Pipeline:
         self.use_gpu_lock = use_gpu_lock
         self.auto_context = auto_context
         self.auto_fusion = auto_fusion
+        self.context_cache = ContextCache(self.options.context_max_age)
+
+    def clear_context(self) -> None:
+        self.context_cache.clear()
+
+    def prepare_context(
+        self, *, repo=None, markdown=None, chat=None, refresh=False, warnings=None
+    ) -> tuple[ContextBundle, str]:
+        collector = self.collector
+        if collector is None and self.auto_context and (repo or markdown or chat):
+            try:
+                collector = _symbol(
+                    ["contextvoice.context:collect", "contextvoice.context.collect:collect"]
+                )
+            except ComponentUnavailable as exc:
+                if warnings is not None:
+                    warnings.append(str(exc) + " Using empty context.")
+        if collector is None:
+            return ContextBundle(), "empty"
+        try:
+            return self.context_cache.get(
+                collector,
+                lambda: _invoke(
+                    collector, {"repo": repo, "markdown": markdown or [], "chat": chat}
+                ),
+                repo=repo,
+                markdown=markdown,
+                chat=chat,
+                refresh=refresh,
+            )
+        except TypeError as exc:
+            raise PipelineError("Context collector must return ContextBundle") from exc
 
     def transcribe_file(self, path: str | Path, **kwargs: Any) -> PipelineResult:
         audio, sample_rate = read_audio(path)
@@ -282,6 +326,7 @@ class Pipeline:
         repo: str | Path | None = None,
         markdown: list[str | Path] | None = None,
         chat: str | Path | None = None,
+        refresh_context: bool = False,
     ) -> PipelineResult:
         started = time.perf_counter()
         timings: dict[str, float] = {}
@@ -296,29 +341,18 @@ class Pipeline:
 
         samples = stage("audio", lambda: normalize_audio(audio, sample_rate))
         if ctx is None:
-            collector = self.collector
-            if collector is None and self.auto_context and (repo or markdown or chat):
-                try:
-                    collector = _symbol(
-                        ["contextvoice.context:collect", "contextvoice.context.collect:collect"]
-                    )
-                except ComponentUnavailable as exc:
-                    warnings.append(str(exc) + " Using empty context.")
-            ctx = (
-                stage(
-                    "context",
-                    lambda: _invoke(
-                        collector,
-                        {
-                            "repo": repo,
-                            "markdown": markdown or [],
-                            "chat": chat,
-                        },
-                    ),
-                )
-                if collector
-                else ContextBundle()
+            ctx, stage_status["context"] = stage(
+                "context",
+                lambda: self.prepare_context(
+                    repo=repo,
+                    markdown=markdown,
+                    chat=chat,
+                    refresh=refresh_context,
+                    warnings=warnings,
+                ),
             )
+        else:
+            stage_status["context"] = "provided"
         if not isinstance(ctx, ContextBundle):
             raise PipelineError("Context collector must return ContextBundle")
         if self.use_gpu_lock:
@@ -335,12 +369,15 @@ class Pipeline:
             def decode(rich: RichTranscript, phones: PhoneSeq | None) -> RichTranscript:
                 decoded = stage(
                     "decoder",
-                    lambda: _invoke(
+                    lambda: _invoke_decoder(
                         self.decoder,
                         {
                             "rich": rich,
-                            "transcript": rich.base or transcript,
-                            "phones": phones or PhoneSeq(),
+                            # Span-callable APIs name their rich input `transcript`.
+                            # N-best adapters explicitly run before fusion instead.
+                            "transcript": (rich.base or transcript) if before_fusion else rich,
+                            "asr_transcript": rich.base or transcript,
+                            "phones": phones if phones is not None else rich.phones,
                             "ctx": ctx,
                             "audio": samples,
                             "model": self.options.model,
@@ -378,7 +415,10 @@ class Pipeline:
                     "Decoder must return RichTranscript, Transcript, str, or decoder report"
                 )
 
-            before_fusion = getattr(self.decoder, "phase", None) == "before_fusion"
+            before_fusion = getattr(self.decoder, "phase", None) == "before_fusion" or (
+                getattr(self.decoder, "__module__", None) == "contextvoice.decoder.api"
+                and getattr(self.decoder, "__name__", None) == "rescore"
+            )
             if self.decoder and before_fusion:
                 rescored = decode(plain_rich(transcript), None)
                 transcript = rescored.base or transcript
@@ -427,6 +467,7 @@ class Pipeline:
         return PipelineResult(rich, ctx, timings, warnings, resolved, stage_status)
 
     def close(self) -> None:
+        self.clear_context()
         # Only release engines assembled here; injected engines stay caller-owned.
         from contextvoice.util import gpu_lock
 
@@ -472,7 +513,23 @@ class _ClassDecoder:
         # Fusion may already supply better boundaries. Otherwise let the decoder build spans.
         if any(span.ambiguous for span in values["rich"].spans):
             return decoder.decode(values["rich"], values["ctx"])
-        return decoder.transcribe(values["transcript"], values["phones"], values["ctx"])
+        return decoder.transcribe(values["asr_transcript"], values["phones"], values["ctx"])
+
+
+class _PublicDecoder:
+    """Public **options are decoder settings, not arbitrary pipeline stage inputs."""
+
+    def __init__(self, kind: str):
+        self.kind = kind
+        self.phase = "before_fusion" if kind == "rescore" else "after_fusion"
+
+    def __call__(self, **values: Any) -> Any:
+        function = _symbol([f"contextvoice.decoder:{self.kind}"])
+        kwargs = {name: values[name] for name in ("transcript", "ctx", "model")}
+        if self.kind == "decode":
+            kwargs["phones"] = values["phones"]
+        kwargs["chat_fn"] = _application_chat
+        return _invoke(function, kwargs, require_model=True)
 
 
 def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
@@ -516,6 +573,13 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
     if options.decoder != "none":
         if options.decoder in {"rescore", "decode"}:
             decoder = _ClassDecoder(options.decoder)
+        elif options.decoder in {
+            "contextvoice.decoder:decode",
+            "contextvoice.decoder.api:decode",
+            "contextvoice.decoder:rescore",
+            "contextvoice.decoder.api:rescore",
+        }:
+            decoder = _PublicDecoder(options.decoder.rsplit(":", 1)[1])
         elif ":" in options.decoder:
             decoder = _lazy_function([options.decoder], llm=True)
         else:
@@ -539,5 +603,8 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         decoder=decoder,
         resolver=resolver,
         options=options,
+        use_gpu_lock=options.device != "cpu"
+        or options.decoder != "none"
+        or options.resolver != "none",
         auto_fusion=options.fusion == "auto",
     )

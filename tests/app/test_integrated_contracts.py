@@ -82,3 +82,330 @@ def test_real_fusion_and_resolver_with_mocked_local_chat(monkeypatch, asr, audio
         assert calls == ["resolver"]
     finally:
         assembled.close()
+
+
+def test_actual_rescore_adapter_resolver_and_no_alternatives(monkeypatch, asr, audio, context):
+    import json
+    import sys
+    from contextlib import nullcontext
+    from types import ModuleType
+
+    from contextvoice import llm, util
+    from contextvoice.app import PipelineOptions, create_pipeline
+    from contextvoice.types import Transcript
+
+    plugin = ModuleType("real_decoder_asr")
+    plugin.Engine = lambda: asr
+    monkeypatch.setitem(sys.modules, plugin.__name__, plugin)
+    calls = []
+
+    def chat(messages, model, **kwargs):
+        assert model == "ollama/qwen2.5:3b"
+        calls.append(kwargs["tag"])
+        if kwargs["tag"] == "app":
+            payload = json.loads(messages[1]["content"])
+            assert [h["text"] for h in payload["hypotheses"]] == ["use state", "useState"]
+            return SimpleNamespace(text='{"scores":[{"id":0,"score":0},{"id":1,"score":1}]}')
+        return SimpleNamespace(text='{"text":"useState"}')
+
+    monkeypatch.setattr(llm, "chat", chat)
+    monkeypatch.setattr(util, "gpu_lock", lambda **kw: nullcontext())
+    asr.transcribe = lambda *args: Transcript(
+        "use state", nbest=[("use state", -0.1), ("useState", -0.2)]
+    )
+    p = create_pipeline(
+        PipelineOptions(
+            asr="real_decoder_asr:Engine",
+            decoder="rescore",
+            resolver="llm",
+            fusion="none",
+            device="cpu",
+        )
+    )
+    p.use_gpu_lock = False
+    try:
+        result = p.transcribe(audio, ctx=context)
+        assert result.text == "useState"
+        assert result.stage_status["decoder"] == "selected"
+        assert calls == ["app", "resolver"]
+        asr.transcribe = lambda *args: Transcript("use state")
+        p.resolver = None
+        calls.clear()
+        result = p.transcribe(audio, ctx=context)
+        assert result.text == "use state"
+        assert result.stage_status["decoder"] == "no_alternatives"
+        assert calls == []
+    finally:
+        p.close()
+
+
+def test_actual_span_adapter_acoustic_gate_and_resolver_fallback(monkeypatch, asr, audio, context):
+    import sys
+    from contextlib import nullcontext
+    from types import ModuleType
+
+    from contextvoice import llm, util
+    from contextvoice.app import PipelineOptions, create_pipeline
+    from contextvoice.types import (
+        Candidate,
+        Phone,
+        PhoneSeq,
+        RichTranscript,
+        Span,
+        Term,
+        Transcript,
+    )
+
+    plugin = ModuleType("real_span_asr")
+    plugin.Engine = lambda: asr
+    monkeypatch.setitem(sys.modules, plugin.__name__, plugin)
+    monkeypatch.setattr(util, "gpu_lock", lambda **kw: nullcontext())
+    calls = []
+
+    def chat(messages, model, **kwargs):
+        calls.append(kwargs["tag"])
+        if kwargs["tag"] == "app":
+            return SimpleNamespace(text='{"choices":[{"span_id":0,"candidate_id":1}]}')
+        return SimpleNamespace(text="invalid offline response")
+
+    monkeypatch.setattr(llm, "chat", chat)
+    term = Term("useState", ["use state"], ipa="juzsteɪt")
+    phones = PhoneSeq([Phone(s, i / 8, (i + 1) / 8, 0.95) for i, s in enumerate("juzsteɪt")])
+    asr.transcribe = lambda *args: Transcript("use state")
+    p = create_pipeline(
+        PipelineOptions(
+            asr="real_span_asr:Engine",
+            decoder="decode",
+            resolver="llm",
+            fusion="none",
+            device="cpu",
+        )
+    )
+    p.use_gpu_lock = False
+    p.fusion = lambda transcript, _, ctx: RichTranscript(
+        [
+            Span(
+                "use state",
+                0,
+                1,
+                [Candidate("use state", 0.5), Candidate("useState", 0.9, term=term)],
+            )
+        ],
+        transcript,
+        phones,
+    )
+    try:
+        result = p.transcribe(audio, ctx=context)
+        assert result.text == "useState"
+        assert result.stage_status["decoder"] == "selected"
+        assert calls == ["app", "resolver"]
+        phones.phones.clear()
+        calls.clear()
+        result = p.transcribe(audio, ctx=context)
+        assert result.text == "use state"
+        assert result.stage_status["decoder"] == "abstained:no_admissible_choices"
+        assert calls == ["resolver"]
+    finally:
+        p.close()
+
+
+def test_public_decode_delegate_receives_lossless_rich(asr, audio, context):
+    from contextvoice.decoder import decode
+    from contextvoice.fusion.result import FusedTranscript
+    from contextvoice.types import Candidate, RichTranscript, Span, Transcript
+
+    source = Transcript('  "use state"!\n')
+    rich = FusedTranscript([Span(source.text, 0, 1, [Candidate(source.text, 1)])], source)
+    seen = []
+
+    def decoder(transcript, phones, ctx, model):
+        seen.append(transcript)
+        assert isinstance(transcript, RichTranscript)
+        return decode(
+            transcript,
+            phones,
+            ctx,
+            model=model,
+            chat_fn=lambda *a, **k: pytest.fail("unnecessary LLM call"),
+        )
+
+    asr.transcribe = lambda *args: source
+    result = Pipeline(
+        asr, fusion=lambda *args: rich, decoder=decoder, use_gpu_lock=False
+    ).transcribe(audio, ctx=context)
+    assert seen == [rich]
+    assert result.text == source.text
+    assert isinstance(result.rich, FusedTranscript)
+
+
+@pytest.mark.parametrize(
+    "target", ["contextvoice.decoder:decode", "contextvoice.decoder.api:decode"]
+)
+def test_public_decode_plugin_filters_pipeline_metadata(monkeypatch, asr, audio, context, target):
+    import sys
+    from types import ModuleType
+
+    from contextvoice import llm
+    from contextvoice.app import PipelineOptions, create_pipeline
+    from contextvoice.fusion.result import FusedTranscript
+    from contextvoice.types import Candidate, Span, Transcript
+
+    plugin = ModuleType("public_decode_asr")
+    plugin.Engine = lambda: asr
+    monkeypatch.setitem(sys.modules, plugin.__name__, plugin)
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: pytest.fail("unnecessary LLM call"))
+    source = Transcript('  "use state"!\n')
+    asr.transcribe = lambda *args: source
+    rich = FusedTranscript([Span(source.text, 0, 1, [Candidate(source.text, 1)])], source)
+    p = create_pipeline(
+        PipelineOptions(asr="public_decode_asr:Engine", decoder=target, fusion="none", device="cpu")
+    )
+    p.use_gpu_lock = False
+    p.fusion = lambda *args: rich
+    try:
+        result = p.transcribe(audio, ctx=context)
+        assert result.text == source.text
+        assert isinstance(result.rich, FusedTranscript)
+    finally:
+        p.close()
+
+
+@pytest.mark.parametrize(
+    "target", ["contextvoice.decoder:rescore", "contextvoice.decoder.api:rescore"]
+)
+def test_public_rescore_plugin_retains_transcript_and_precedes_fusion(
+    monkeypatch, asr, audio, context, target
+):
+    import sys
+    from types import ModuleType
+
+    from contextvoice import llm
+    from contextvoice.app import PipelineOptions, create_pipeline
+    from contextvoice.types import Candidate, RichTranscript, Span, Transcript
+
+    plugin = ModuleType("public_rescore_asr")
+    plugin.Engine = lambda: asr
+    monkeypatch.setitem(sys.modules, plugin.__name__, plugin)
+    calls = []
+
+    def chat(messages, **kwargs):
+        calls.append(kwargs["tag"])
+        return SimpleNamespace(text='{"scores":[{"id":0,"score":0},{"id":1,"score":1}]}')
+
+    monkeypatch.setattr(llm, "chat", chat)
+    asr.transcribe = lambda *args: Transcript(
+        "use state", nbest=[("use state", -0.1), ("useState", -0.2)]
+    )
+    p = create_pipeline(
+        PipelineOptions(
+            asr="public_rescore_asr:Engine", decoder=target, fusion="none", device="cpu"
+        )
+    )
+    p.use_gpu_lock = False
+
+    def fusion(transcript, phones, ctx):
+        assert isinstance(transcript, Transcript)
+        assert transcript.text == "useState"
+        return RichTranscript(
+            [Span(transcript.text, 0, 1, [Candidate(transcript.text, 1)])], transcript
+        )
+
+    p.fusion = fusion
+    try:
+        assert p.transcribe(audio, ctx=context).text == "useState"
+        assert calls == ["app"]
+    finally:
+        p.close()
+
+
+@pytest.mark.parametrize("kind", ["decode", "rescore"])
+def test_direct_public_callable_filters_options_and_chooses_input(
+    monkeypatch, asr, audio, context, kind
+):
+    from contextvoice import decoder, llm
+    from contextvoice.fusion.result import FusedTranscript
+    from contextvoice.types import Candidate, Span, Transcript
+
+    source = Transcript(
+        '  "use state"!\n', nbest=[('  "use state"!\n', -0.1), ('  "useState"!\n', -0.2)]
+    )
+    asr.transcribe = lambda *args: source
+    calls = []
+
+    def chat(messages, **kwargs):
+        calls.append(kwargs["tag"])
+        return SimpleNamespace(text='{"scores":[{"id":0,"score":0},{"id":1,"score":1}]}')
+
+    monkeypatch.setattr(llm, "chat", chat)
+
+    def fusion(transcript, phones, ctx):
+        assert isinstance(transcript, Transcript)
+        expected = source.text if kind == "decode" else '  "useState"!\n'
+        assert transcript.text == expected
+        return FusedTranscript([Span(expected, 0, 1, [Candidate(expected, 1)])], transcript)
+
+    p = Pipeline(asr, decoder=getattr(decoder, kind), fusion=fusion, use_gpu_lock=False)
+    result = p.transcribe(audio, ctx=context)
+    assert result.text == (source.text if kind == "decode" else '  "useState"!\n')
+    assert calls == ([] if kind == "decode" else ["app"])
+
+
+def test_public_decode_preserves_rich_phone_evidence(monkeypatch, asr, audio, context):
+    import sys
+    from types import ModuleType
+
+    from contextvoice import llm
+    from contextvoice.app import PipelineOptions, create_pipeline
+    from contextvoice.types import (
+        Candidate,
+        Phone,
+        PhoneSeq,
+        RichTranscript,
+        Span,
+        Term,
+        Transcript,
+    )
+
+    plugin = ModuleType("public_phone_asr")
+    plugin.Engine = lambda: asr
+    monkeypatch.setitem(sys.modules, plugin.__name__, plugin)
+    source = Transcript("use state")
+    asr.transcribe = lambda *args: source
+    term = Term("useState", ["use state"], ipa="juzsteɪt")
+    # Authored fixture phones test routing, not recognized acoustic accuracy.
+    phones = PhoneSeq([Phone(s, i / 8, (i + 1) / 8, 0.95) for i, s in enumerate("juzsteɪt")])
+    rich = RichTranscript(
+        [
+            Span(
+                "use state",
+                0,
+                1,
+                [Candidate("use state", 0.5), Candidate("useState", 0.9, term=term)],
+            )
+        ],
+        source,
+        phones,
+    )
+    calls = []
+
+    def chat(messages, **kwargs):
+        calls.append(kwargs["tag"])
+        return SimpleNamespace(text='{"choices":[{"span_id":0,"candidate_id":1}]}')
+
+    monkeypatch.setattr(llm, "chat", chat)
+    p = create_pipeline(
+        PipelineOptions(
+            asr="public_phone_asr:Engine",
+            decoder="contextvoice.decoder:decode",
+            fusion="none",
+            device="cpu",
+        )
+    )
+    p.use_gpu_lock = False
+    p.fusion = lambda *args: rich
+    try:
+        assert p.transcribe(audio, ctx=context).text == "useState"
+        assert calls == ["app"]
+        assert rich.phones is phones
+    finally:
+        p.close()

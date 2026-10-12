@@ -371,6 +371,9 @@ def run_desktop(
     if input_device and input_device.isdecimal():
         device = int(input_device)
     pipeline = None if server_url else create_pipeline(options)
+    from .worker import PipelineWorker
+
+    worker = PipelineWorker(pipeline) if pipeline else None
     if server_url:
         transcribe = RemoteTranscriber(
             server_url,
@@ -381,8 +384,14 @@ def run_desktop(
             allow_remote=allow_remote,
         )
     else:
-        transcribe = lambda audio, sr: pipeline.transcribe(
-            audio, sr, repo=repo, markdown=markdown, chat=chat
+        # Prepare before listening; repeated clips reuse context up to its age bound.
+        try:
+            worker.call("prepare_context", repo=repo, markdown=markdown, chat=chat)
+        except BaseException:
+            worker.close()
+            raise
+        transcribe = lambda audio, sr: worker.call(
+            "transcribe", audio, sr, repo=repo, markdown=markdown, chat=chat
         )
     pressed: set[Any] = set()
     pressed_lock = threading.Lock()
@@ -431,5 +440,5 @@ def run_desktop(
     finally:
         listener.stop()
         controller.close()
-        if pipeline:
-            pipeline.close()
+        if worker:
+            worker.close()
