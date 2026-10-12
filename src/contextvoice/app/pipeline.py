@@ -190,6 +190,16 @@ def _invoke(function: Callable, values: dict[str, Any], *, require_model: bool =
     return function(**kwargs)
 
 
+def _invoke_decoder(function: Callable, values: dict[str, Any]) -> Any:
+    if getattr(function, "__module__", None) == "contextvoice.decoder.api":
+        kind = getattr(function, "__name__", None)
+        if kind in {"decode", "rescore"}:
+            names = ["transcript", "ctx", "model"] + (["phones"] if kind == "decode" else [])
+            values = {name: values[name] for name in names}
+            values["chat_fn"] = _application_chat
+    return _invoke(function, values)
+
+
 class _LazyEngine:
     def __init__(self, targets: list[str], device: str) -> None:
         self.targets = targets
@@ -359,12 +369,15 @@ class Pipeline:
             def decode(rich: RichTranscript, phones: PhoneSeq | None) -> RichTranscript:
                 decoded = stage(
                     "decoder",
-                    lambda: _invoke(
+                    lambda: _invoke_decoder(
                         self.decoder,
                         {
                             "rich": rich,
-                            "transcript": rich.base or transcript,
-                            "phones": phones or PhoneSeq(),
+                            # Span-callable APIs name their rich input `transcript`.
+                            # N-best adapters explicitly run before fusion instead.
+                            "transcript": (rich.base or transcript) if before_fusion else rich,
+                            "asr_transcript": rich.base or transcript,
+                            "phones": phones if phones is not None else rich.phones,
                             "ctx": ctx,
                             "audio": samples,
                             "model": self.options.model,
@@ -402,7 +415,10 @@ class Pipeline:
                     "Decoder must return RichTranscript, Transcript, str, or decoder report"
                 )
 
-            before_fusion = getattr(self.decoder, "phase", None) == "before_fusion"
+            before_fusion = getattr(self.decoder, "phase", None) == "before_fusion" or (
+                getattr(self.decoder, "__module__", None) == "contextvoice.decoder.api"
+                and getattr(self.decoder, "__name__", None) == "rescore"
+            )
             if self.decoder and before_fusion:
                 rescored = decode(plain_rich(transcript), None)
                 transcript = rescored.base or transcript
@@ -497,7 +513,23 @@ class _ClassDecoder:
         # Fusion may already supply better boundaries. Otherwise let the decoder build spans.
         if any(span.ambiguous for span in values["rich"].spans):
             return decoder.decode(values["rich"], values["ctx"])
-        return decoder.transcribe(values["transcript"], values["phones"], values["ctx"])
+        return decoder.transcribe(values["asr_transcript"], values["phones"], values["ctx"])
+
+
+class _PublicDecoder:
+    """Public **options are decoder settings, not arbitrary pipeline stage inputs."""
+
+    def __init__(self, kind: str):
+        self.kind = kind
+        self.phase = "before_fusion" if kind == "rescore" else "after_fusion"
+
+    def __call__(self, **values: Any) -> Any:
+        function = _symbol([f"contextvoice.decoder:{self.kind}"])
+        kwargs = {name: values[name] for name in ("transcript", "ctx", "model")}
+        if self.kind == "decode":
+            kwargs["phones"] = values["phones"]
+        kwargs["chat_fn"] = _application_chat
+        return _invoke(function, kwargs, require_model=True)
 
 
 def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
@@ -541,6 +573,13 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
     if options.decoder != "none":
         if options.decoder in {"rescore", "decode"}:
             decoder = _ClassDecoder(options.decoder)
+        elif options.decoder in {
+            "contextvoice.decoder:decode",
+            "contextvoice.decoder.api:decode",
+            "contextvoice.decoder:rescore",
+            "contextvoice.decoder.api:rescore",
+        }:
+            decoder = _PublicDecoder(options.decoder.rsplit(":", 1)[1])
         elif ":" in options.decoder:
             decoder = _lazy_function([options.decoder], llm=True)
         else:
