@@ -12,7 +12,6 @@ from contextvoice.app.server import create_app
 from contextvoice.types import Transcript
 
 
-@pytest.mark.xfail(strict=True, reason="P2: signature defaults echoed through PipelineError")
 def test_extension_signature_default_is_not_echoed_to_http():
     sentinel = "ReleasePrivacy" + "SyntheticCredential"
 

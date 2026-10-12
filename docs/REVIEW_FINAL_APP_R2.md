@@ -1,5 +1,10 @@
 # Independent final application review, round two
 
+Lead closure, 21:09 CEST: the owner cancellation follow-up is integrated. The
+independent NativeCleanupInterrupt assertion remains intact and its strict xfail
+is removed after owner and root verification with `--runxfail`. The historical
+P3 reproduction below is retained; native hardware recovery stays unmeasured.
+
 2026-10-12; worker `review-final-app-r2`, branch `w/review-final-app-r2`, fixed
 base `59e896a`. Read `TEAM.md`, `ARCHITECTURE.md`, original review `2e04227` and
 owner response `FINAL_APP_FIXES.md`. Original brief: independently review Windows

@@ -34,13 +34,7 @@ class NativeCleanupInterrupt(BaseException):
     [
         RuntimeError,
         OSError,
-        pytest.param(
-            NativeCleanupInterrupt,
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="R2-F1: native cleanup BaseException replaces request cancellation",
-            ),
-        ),
+        NativeCleanupInterrupt,
     ],
 )
 def test_cancel_shutdown_drains_before_both_failing_native_closes(monkeypatch, first_error):

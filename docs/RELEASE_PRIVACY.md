@@ -1,5 +1,10 @@
 # Independent release privacy review
 
+Lead closure, 21:09 CEST: the owner extension-error fix is integrated. The original
+HTTP assertion remains intact and its strict xfail is removed after verifying
+credential defaults and wrapper exception details do not reach the public error.
+The historical finding and earlier wheel scope below are retained.
+
 2026-10-12; branch `w/release-privacy`, source base
 `7f07ce265d4533b2aea6b122d0c30be9f2fd0324`. TEAM and ARCHITECTURE read.
 Only this report, `scripts/release_privacy.py`, and `tests/release_privacy/`
