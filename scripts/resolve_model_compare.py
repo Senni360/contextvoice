@@ -48,6 +48,11 @@ def object_hash(value):
     ).hexdigest()
 
 
+def source_digest(path):
+    """Git can convert Python LF to CRLF on checkout; hash executable text as LF."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -63,7 +68,12 @@ def verify_frozen(frozen=FROZEN):
         normalized = original.replace("\\", "/")
         marker = "/contextvoice-wt/resolver-controls/"
         path = REPO / normalized.split(marker, 1)[1] if marker in normalized else Path(original)
-        if digest(path) != expected:
+        # Two inherited Python files were frozen with LF and checked out as CRLF
+        # by the rebase. Accept only byte-identical source after LF conversion;
+        # prompt strings/data must still match the exact saved request hashes.
+        if digest(path) != expected and not (
+            path.suffix == ".py" and source_digest(path) == expected
+        ):
             raise ValueError(f"frozen source changed: {path.name}")
     if object_hash(freeze["config"]) != object_hash(read_json(frozen / "config.json")):
         raise ValueError("frozen config changed")
@@ -159,7 +169,7 @@ def prepare(frozen, output):
         "prompt_hashes": prompt_hashes,
         "conservative_sum_of_call_reservations_usd": bound,
         "rough_token_cost_estimate_usd": estimated,
-        "runner_sha256": digest(Path(__file__)),
+        "runner_sha256": source_digest(Path(__file__)),
         "git_commit": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=REPO, text=True
         ).strip(),
@@ -172,7 +182,7 @@ def prepare(frozen, output):
 def validate_plan(frozen, output):
     _, hashes = verify_frozen(frozen)
     plan = read_json(output / "plan.json")
-    if plan["frozen_artifacts"] != hashes or plan["runner_sha256"] != digest(Path(__file__)):
+    if plan["frozen_artifacts"] != hashes or plan["runner_sha256"] != source_digest(Path(__file__)):
         raise ValueError("plan provenance changed")
     if plan["models"] != list(MODELS) or plan["tag"] != TAG or plan["budget_usd"] != CAP:
         raise ValueError("fixed model/accounting plan changed")
