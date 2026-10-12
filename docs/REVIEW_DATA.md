@@ -1,5 +1,14 @@
 # Data review: offline artifact and metric validity
 
+**Round-one record:** the ranked findings, evolving full-corpus snapshot and
+test totals below are historical. The original tests and audit are integrated
+in `w/review-eval-data2`; current closure evidence and unresolved objections are
+in [REVIEW_EVAL_DATA2.md](REVIEW_EVAL_DATA2.md). The round-two read-only audit finds
+840 public records / 560 unique WAVs / 1,155 targets, and a frozen full coding
+corpus of 600 clips / 985 targets. All 30 pilot reference texts occur in the full
+corpus; do not pool them. The audit writes only
+`D:/contextvoice-data/runs/review-eval-data2/inventory.json`.
+
 Reviewer: `w/review-data`, 2026-10-12. Scope: four delivered public subsets,
 read-only pilot/full synthetic artifacts, and adversarial public-adapter fixtures.
 No dataset, builder, shared module, main checkout, or dependency file was edited.
@@ -187,7 +196,7 @@ $env:PYTHONPATH='C:/Users/senni/contextvoice-wt/review-data/src'
 $env:PYTHONDONTWRITEBYTECODE='1'
 $env:TEMP='D:/contextvoice-data/runs/review-data'
 $env:TMP=$env:TEMP
-$python='D:/contextvoice-data/lead-check-venv/Scripts/python.exe'
+$python='D:/contextvoice-data/venv/Scripts/python.exe'
 & $python tests/data_review/audit.py
 & $python -m pytest tests/data_review tests/data_public -q -rx `
   --basetemp D:/contextvoice-data/runs/review-data/pytest-review -p no:cacheprovider

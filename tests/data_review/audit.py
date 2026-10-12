@@ -19,7 +19,7 @@ from contextvoice.eval.manifest import load_context, load_manifest, strict_json
 from contextvoice.eval.metrics import contains_term
 
 DATA = Path("D:/contextvoice-data/datasets")
-OUTPUT = Path("D:/contextvoice-data/runs/review-data/inventory.json")
+OUTPUT = Path("D:/contextvoice-data/runs/review-eval-data2/inventory.json")
 PUBLIC = (
     "librispeech-test-clean",
     "ami-technical-test",

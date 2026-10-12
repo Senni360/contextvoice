@@ -17,7 +17,7 @@ def main():
     )
     fixture = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fixture)
-    root = Path(r"D:\contextvoice-data\runs\review-eval")
+    root = Path(r"D:\contextvoice-data\runs\review-eval-data2")
     dataset = load_manifest(fixture.build_fixture(root / "silent-fixture"))
     runs = []
     for index in range(10):
@@ -26,14 +26,15 @@ def main():
             fixture.fixture_pipeline,
             input_mode="utterance",
             name=f"review-scripted-{'first' if index == 0 else 'warm'}-{index}",
+            provenance={
+                "benchmark_eligibility": "fixture", "execution_mode": "scripted",
+                "cache_mode": "unknown", "startup_mode": "cold" if index == 0 else "warm",
+                "startup_scope": "first_evaluate_in_process_not_model_construction",
+            },
         )
         report["measurement"].update(
             {
                 "benchmark_kind": "scripted_silent_fixture_not_speech_quality",
-                "startup_mode": "first_evaluate_in_process" if index == 0 else "same_process_warm",
-                "cache_mode": "scripted_outputs_no_model_execution",
-                "pipeline_id": "scripts.eval_fixture:fixture_pipeline",
-                "model_execution": False,
             }
         )
         path, _ = write_report(report, root / "reports")
@@ -44,29 +45,40 @@ def main():
         lambda utterance, context: utterance.text,
         input_mode="utterance",
         name="review-reference-oracle-not-model-quality",
+        provenance={"benchmark_eligibility": "fixture", "execution_mode": "scripted",
+                    "startup_mode": "warm"},
     )
     oracle["measurement"].update(
         {
-            "benchmark_kind": "reference_leak_adversarial_test_not_speech_quality",
-            "startup_mode": "same_process_warm",
-            "cache_mode": "copies_reference_no_model_execution",
-            "model_execution": False,
+            "benchmark_kind": "reference_copy_blocked_adversarial_test_not_speech_quality",
         }
     )
     oracle_path, _ = write_report(oracle, root / "reports")
 
-    forged = copy.deepcopy(oracle)
+    assert oracle["summary"]["succeeded"] == 0
+    assert oracle["summary"]["failures_by_stage"] == {"pipeline": 3}
+    forged = copy.deepcopy(report)
     forged["name"] = "review-forged-counts-invalid-input"
     forged["utterances"][0]["metrics"]["target_hits"] = 999
     forged_path, _ = write_report(forged, root / "adversarial")
-    forged_pooled = aggregate_reports([forged_path])
+    try:
+        aggregate_reports([forged_path])
+    except ValueError as exc:
+        forged_rejection = str(exc)
+    else:
+        raise AssertionError("Forged counts accepted")
 
-    bad_status = copy.deepcopy(oracle)
+    bad_status = copy.deepcopy(report)
     bad_status["name"] = "review-unknown-status-invalid-input"
     bad_status["utterances"][1]["status"] = "discarded"
     status_path = root / "adversarial" / "unknown-status.json"
     status_path.write_text(json.dumps(bad_status), encoding="utf-8")
-    status_pooled = aggregate_reports([status_path])
+    try:
+        aggregate_reports([status_path])
+    except ValueError as exc:
+        status_rejection = str(exc)
+    else:
+        raise AssertionError("Unknown status accepted")
 
     warm_total_ms = sum(run["summary"]["timings_ms"]["total"]["mean"] * 3 for run in runs[1:])
     evidence = {
@@ -79,8 +91,8 @@ def main():
         "warm_total_rtf": warm_total_ms / 1000 / (27 * 0.25),
         "oracle_path": str(oracle_path),
         "oracle_summary": oracle["summary"],
-        "forged_aggregate_summary": forged_pooled["summary"],
-        "unknown_status_aggregate_summary": status_pooled["summary"],
+        "forged_aggregate_rejection": forged_rejection,
+        "unknown_status_aggregate_rejection": status_rejection,
         "spend_usd": 0,
         "model_calls": 0,
         "gpu_calls": 0,
@@ -102,9 +114,8 @@ def main():
                 "warm_total_rtf": evidence["warm_total_rtf"],
                 "oracle_term_acc": oracle["summary"]["term_acc"],
                 "oracle_wer": oracle["summary"]["wer"],
-                "forged_aggregate_term_acc": forged_pooled["summary"]["term_acc"],
-                "unknown_status_failed": status_pooled["summary"]["failed"],
-                "unknown_status_failures_by_stage": status_pooled["summary"]["failures_by_stage"],
+                "forged_aggregate_rejection": forged_rejection,
+                "unknown_status_aggregate_rejection": status_rejection,
             },
             indent=2,
         )

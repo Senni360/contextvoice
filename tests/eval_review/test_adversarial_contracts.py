@@ -1,7 +1,8 @@
-"""Evidence plus strict xfails for unresolved defects; no inference or network."""
+"""Round-two regressions for hardened contracts; no inference or network."""
 
 import copy
 import json
+from dataclasses import FrozenInstanceError
 
 import pytest
 
@@ -14,7 +15,16 @@ def oracle(utterance, context):
     return utterance.text
 
 
-def test_utterance_reference_oracle_obtains_perfect_silent_scores(dataset_factory, silent_loader):
+def scripted(request, context):
+    """Explicit fixture answers; scoring truth is not read from inference input."""
+    return {
+        "fixture-1": "rename useState in AuthProvider.tsx",
+        "fixture-2": "keep useStateful",
+        "fixture-3": "call parseURL",
+    }[request.id]
+
+
+def test_utterance_reference_oracle_fails_on_silent_inputs(dataset_factory, silent_loader):
     report = evaluate(
         dataset_factory(),
         oracle,
@@ -22,17 +32,19 @@ def test_utterance_reference_oracle_obtains_perfect_silent_scores(dataset_factor
         audio_loader=silent_loader,
     )
     summary = report["summary"]
-    assert (summary["term_acc"], summary["wer"], summary["coverage"]) == (1, 0, 1)
-    assert summary["audio_duration_s"] == 0.75
-    assert report["measurement"]["quality"] == "scored_successful_utterances_only"
+    assert (summary["term_acc"], summary["wer"], summary["coverage"]) == (None, None, 0)
+    assert summary["failures_by_stage"] == {"pipeline": 3}
+    assert all(row["error"]["type"] == "AttributeError" for row in report["utterances"])
+    assert report["measurement"]["reference_exposure"] == "withheld"
 
 
-@pytest.mark.xfail(strict=True, reason="R1: utterance callable receives reference/targets/spoken")
 def test_file_adapter_contract_withholds_reference(dataset_factory, silent_loader):
     seen = []
 
     def adapter(request, context):
         seen.append(request)
+        with pytest.raises(FrozenInstanceError):
+            request.id = "changed"
         return ""
 
     report = evaluate(
@@ -44,7 +56,9 @@ def test_file_adapter_contract_withholds_reference(dataset_factory, silent_loade
     assert report["summary"]["succeeded"] == 3
     assert seen
     assert all(
-        not hasattr(request, key) for request in seen for key in ("text", "spoken", "target_terms")
+        not hasattr(request, key)
+        for request in seen
+        for key in ("text", "spoken", "target_terms", "reference", "root", "context_path", "__dict__")
     )
 
 
@@ -69,34 +83,27 @@ def report_files(review_root, report, other=None):
     return first, second
 
 
-def test_duplicate_path_guard_does_not_detect_copied_run(
+def test_duplicate_path_and_run_id_guards_detect_copied_run(
     review_root, dataset_factory, silent_loader
 ):
-    report = evaluate(dataset_factory(), oracle, input_mode="utterance", audio_loader=silent_loader)
+    report = evaluate(dataset_factory(), scripted, input_mode="utterance", audio_loader=silent_loader)
     first, second = report_files(review_root, report)
-    pooled = aggregate_reports([first, second])
-    assert pooled["summary"]["attempted"] == 6
-    assert pooled["summary"]["target_count"] == 6
-    # Intentional repeat pooling is documented; disjointness is not enforced.
-    assert len({row["id"] for row in pooled["utterances"]}) == 3
+    with pytest.raises(ValueError, match="duplicate run_id"):
+        aggregate_reports([first, second])
     with pytest.raises(ValueError, match="duplicate report paths"):
         aggregate_reports([first, first])
 
 
-@pytest.mark.xfail(strict=True, reason="R2: aggregate trusts impossible persisted metric counts")
 def test_aggregate_rejects_forged_counts(review_root, dataset_factory, silent_loader):
-    report = evaluate(dataset_factory(), oracle, input_mode="utterance", audio_loader=silent_loader)
+    report = evaluate(dataset_factory(), scripted, input_mode="utterance", audio_loader=silent_loader)
     report["utterances"][0]["metrics"]["target_hits"] = 999
     path, _ = write_report(report, review_root / "forged")
     with pytest.raises(ValueError):
         aggregate_reports([path])
 
 
-@pytest.mark.xfail(
-    strict=True, reason="R2: aggregate silently excludes rows with unrecognized status"
-)
 def test_aggregate_rejects_unknown_status(review_root, dataset_factory, silent_loader):
-    report = evaluate(dataset_factory(), oracle, input_mode="utterance", audio_loader=silent_loader)
+    report = evaluate(dataset_factory(), scripted, input_mode="utterance", audio_loader=silent_loader)
     report["utterances"][1]["status"] = "discarded"
     path = review_root / "unknown-status.json"
     path.write_text(json.dumps(report), encoding="utf-8")
@@ -104,11 +111,8 @@ def test_aggregate_rejects_unknown_status(review_root, dataset_factory, silent_l
         aggregate_reports([path])
 
 
-@pytest.mark.xfail(
-    strict=True, reason="R3: aggregate drops and does not compare measurement policies"
-)
 def test_aggregate_rejects_incompatible_wer_policies(review_root, dataset_factory, silent_loader):
-    report = evaluate(dataset_factory(), oracle, input_mode="utterance", audio_loader=silent_loader)
+    report = evaluate(dataset_factory(), scripted, input_mode="utterance", audio_loader=silent_loader)
     other = copy.deepcopy(report)
     other["measurement"]["wer_normalization"] = "case_sensitive_keep_punctuation"
     paths = report_files(review_root, report, other)
@@ -116,19 +120,19 @@ def test_aggregate_rejects_incompatible_wer_policies(review_root, dataset_factor
         aggregate_reports(list(paths))
 
 
-def test_aggregate_source_provenance_loses_measurement_policy(
+def test_aggregate_source_provenance_preserves_measurement_policy(
     review_root,
     dataset_factory,
     silent_loader,
 ):
-    report = evaluate(dataset_factory(), oracle, input_mode="utterance", audio_loader=silent_loader)
+    report = evaluate(dataset_factory(), scripted, input_mode="utterance", audio_loader=silent_loader)
     path, _ = write_report(report, review_root / "reports")
     pooled = aggregate_reports([path])
-    assert "wer_normalization" not in pooled["measurement"]
-    assert "measurement" not in pooled["sources"][0]
+    assert pooled["measurement"]["wer_normalization"] == report["measurement"]["wer_normalization"]
+    assert pooled["sources"][0]["measurement"] == report["measurement"]
+    assert pooled["sources"][0]["provenance"] == report["provenance"]
 
 
-@pytest.mark.xfail(strict=True, reason="R4: target terms need not belong to the supplied context")
 def test_context_target_invariant_is_enforced(
     review_root,
     dataset_factory,
@@ -137,20 +141,31 @@ def test_context_target_invariant_is_enforced(
 ):
     dataset = dataset_factory([manifest_rows[0]])
     (review_root / "contexts" / "fixture.json").write_text('{"terms": []}', encoding="utf-8")
-    report = evaluate(dataset, oracle, input_mode="utterance", audio_loader=silent_loader)
+    calls = []
+    report = evaluate(dataset, lambda a, c: calls.append(a), audio_loader=silent_loader)
+    assert calls == []
     assert report["summary"]["succeeded"] == 0
     assert report["utterances"][0]["error"]["stage"] == "prepare"
 
 
-def test_absent_context_still_accepts_targets(dataset_factory, manifest_rows, silent_loader):
+def test_absent_context_is_labelled_control_and_strict_rejects_it(
+    dataset_factory, manifest_rows, silent_loader
+):
     row = {**manifest_rows[0], "context_id": None}
-    summary = evaluate(
-        dataset_factory([row]),
-        oracle,
+    dataset = dataset_factory([row])
+    report = evaluate(
+        dataset,
+        scripted,
         input_mode="utterance",
         audio_loader=silent_loader,
-    )["summary"]
+    )
+    summary = report["summary"]
     assert (summary["term_acc"], summary["term_fa"]) == (1, 0)
+    assert report["utterances"][0]["context_condition"] == "no_context_control"
+    assert summary["targets_absent_from_context"] == 2
+    strict = evaluate(dataset, scripted, input_mode="utterance", audio_loader=silent_loader,
+                      context_policy="strict")
+    assert strict["summary"]["failures_by_stage"] == {"prepare": 1}
 
 
 def test_context_changes_affect_scores_without_manifest_hash_change(
@@ -159,15 +174,19 @@ def test_context_changes_affect_scores_without_manifest_hash_change(
     silent_loader,
 ):
     dataset = dataset_factory()
-    first = evaluate(dataset, lambda a, c: "Redux", audio_loader=silent_loader)
+    options = {"audio_loader": silent_loader, "context_policy": "diagnostic",
+               "experiment_label": "changed-context-control"}
+    first = evaluate(dataset, lambda a, c: "Redux", **options)
     (review_root / "contexts" / "fixture.json").write_text('{"terms": []}', encoding="utf-8")
-    second = evaluate(dataset, lambda a, c: "Redux", audio_loader=silent_loader)
+    second = evaluate(dataset, lambda a, c: "Redux", **options)
     assert first["manifest_sha256"] == second["manifest_sha256"]
     assert (first["summary"]["term_fa"], second["summary"]["term_fa"]) == (1, 0)
     assert first["measurement"] == second["measurement"]
+    assert first["utterances"][0]["context_sha256"] != second["utterances"][0]["context_sha256"]
+    assert second["summary"]["targets_absent_from_context"] == 3
 
 
-def test_replay_and_fixture_callbacks_get_same_measurement_labels(dataset_factory, silent_loader):
+def test_undeclared_execution_is_explicitly_unknown(dataset_factory, silent_loader):
     outputs = ["rename useState in AuthProvider.tsx", "keep useStateful Redux", "call parseUrl"]
     reports = []
     for _ in range(2):
@@ -184,9 +203,10 @@ def test_replay_and_fixture_callbacks_get_same_measurement_labels(dataset_factor
         summary = report["summary"]
         assert (summary["term_acc"], summary["term_fa"], summary["wer"]) == (2 / 3, 1 / 3, 1 / 8)
         assert summary["stage_latencies_ms"] == {}
-    assert not {"cache_mode", "startup_mode", "pipeline_id", "benchmark_kind"}.intersection(
-        reports[0]["measurement"],
-    )
+    for key in ("cache_mode", "startup_mode", "execution_mode"):
+        assert reports[0]["provenance"][key] == "unknown"
+        assert all(row["execution"][key] == "unknown" for row in reports[0]["utterances"])
+    assert reports[0]["provenance"]["evidence"] == "caller_declarations_not_independent_execution_proof"
 
 
 @pytest.mark.parametrize(
@@ -218,7 +238,7 @@ def test_failed_rows_do_not_turn_into_quality_success_after_pooling(
     def broken(audio, context):
         raise RuntimeError("fake pipeline unavailable")
 
-    good = evaluate(dataset_factory(), oracle, input_mode="utterance", audio_loader=silent_loader)
+    good = evaluate(dataset_factory(), scripted, input_mode="utterance", audio_loader=silent_loader)
     bad = evaluate(dataset_factory(), broken, audio_loader=silent_loader)
     paths = report_files(review_root, good, bad)
     summary = aggregate_reports(list(paths))["summary"]

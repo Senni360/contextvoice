@@ -14,7 +14,7 @@ from contextvoice.eval import load_manifest
 
 @pytest.fixture
 def review_root():
-    parent = Path(r"D:\contextvoice-data\runs\review-eval\test-tmp")
+    parent = Path(r"D:\contextvoice-data\runs\review-eval-data2\test-tmp")
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=parent) as directory:
         root = Path(directory)

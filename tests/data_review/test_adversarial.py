@@ -1,8 +1,10 @@
 """Offline review regressions. Xfails document unfixed cross-owner defects."""
 
+import importlib.util
 import io
 import json
 import tarfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -187,10 +189,6 @@ def test_hear_different_source_paths_cannot_overwrite_audio(tmp_path, monkeypatc
         assert np.array_equal(actual, expected)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Eval checks reference targets but never requires membership in supplied context",
-)
 def test_eval_rejects_contextual_target_missing_from_context(tmp_path):
     public.write_json(tmp_path / "contexts/c.json", public.context(["distractor"]))
     row = public.manifest_row("x", "Call useState.", "c", ["useState"], "fixture", "voice")
@@ -223,7 +221,10 @@ def test_public_validator_rejects_duplicate_json_keys(tmp_path):
 
 def test_read_only_inventory_when_local_public_data_available():
     """Run manually via audit.py for complete source verification; this checks all rows."""
-    from audit import DATA, PUBLIC, inspect_dataset
+    spec = importlib.util.spec_from_file_location("review_data_audit", Path(__file__).with_name("audit.py"))
+    audit = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(audit)
+    DATA, PUBLIC, inspect_dataset = audit.DATA, audit.PUBLIC, audit.inspect_dataset
 
     if not all((DATA / name / "manifest.jsonl").exists() for name in PUBLIC):
         pytest.skip("Local public data not installed; adversarial fixtures remain offline")
@@ -239,3 +240,44 @@ def test_read_only_inventory_when_local_public_data_available():
         assert result["provenance_manifest_matches"]
         assert result["sidecar_ids_match"]
         assert result["sidecar_duration_mismatches"] == 0
+
+
+@pytest.mark.parametrize("second_path", ["two/same.wav", "two/SAME.wav"])
+def test_contextasr_collision_preflight_never_converts_or_writes_audio(tmp_path, monkeypatch, second_path):
+    metadata = tmp_path / "metadata.jsonl"
+    public.write_jsonl(metadata, [{
+        "uniq_id": str(index), "audio": path, "text": "reference", "entity_list": [],
+        "domain_label": "Technology" if index == 0 else "Other",
+    } for index, path in enumerate(["one/same.wav", second_path])])
+    writes = []
+    monkeypatch.setattr(public, "convert_audio", lambda *a, **kw: writes.append(a))
+    root = tmp_path / "new-output"
+    with pytest.raises(ValueError, match="Duplicate"):
+        public.build_contextasr(root, metadata, tmp_path / "must-not-open.tar", limit=1,
+                                domains=["Technology"])
+    assert writes == []
+    assert not root.exists()
+    assert not list(tmp_path.glob("*.building-*"))
+
+
+@pytest.mark.parametrize("defect", ["slug", "casepath", "conflicting_hash"])
+def test_hear_collision_preflight_never_downloads_or_converts(tmp_path, monkeypatch, defect):
+    first = hear("C0", example_id="name?", audio="audio/one.wav", audio_sha256="a" * 64,
+                 language="en", parent_id="parent")
+    second = {**first, "example_id": "second", "audio": "audio/two.wav"}
+    if defect == "slug":
+        second["example_id"] = "name!"
+    elif defect == "casepath":
+        second["audio"] = "audio/ONE.wav"
+    else:
+        second.update(audio=first["audio"], audio_sha256="b" * 64)
+    metadata = tmp_path / "metadata.jsonl"
+    public.write_jsonl(metadata, [first, second])
+    calls = []
+    monkeypatch.setattr(public, "download", lambda *a, **kw: calls.append("download"))
+    monkeypatch.setattr(public, "convert_audio", lambda *a, **kw: calls.append("convert"))
+    with pytest.raises(ValueError):
+        public.build_hearincontext(tmp_path / "out", metadata, tmp_path / "cache", groups=1)
+    assert calls == []
+    assert not (tmp_path / "out").exists()
+    assert not list(tmp_path.glob("*.building-*"))

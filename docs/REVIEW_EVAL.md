@@ -1,5 +1,14 @@
 # Evaluation review: benchmark integrity
 
+**Round-one record:** findings and numbers below describe the original review,
+not the hardened implementation. The original test paths are now integrated in
+`w/review-eval-data2`, with safe scripted answers and corrected contract assertions.
+For closure evidence, new findings, current commands and limitations, read
+[REVIEW_EVAL_DATA2.md](REVIEW_EVAL_DATA2.md). R1, R2, R3, R4 and the generic provenance
+gap in R5 are fixed by `7dbae99`; legacy TermFA completeness and independent model
+execution/startup proof remain explicitly unverified. The old perfect reference
+oracle now produces three pipeline failures, not perfect quality.
+
 Reviewed on 2026-10-12 in `w/review-eval`, initially at
 `22df4c572144bf19bed58bfc17af33b21f2c9e82`. Read `TEAM.md`, `ARCHITECTURE.md`,
 and `EVALUATION.md` in full. Scope: `contextvoice.eval` metrics, manifests,
@@ -221,10 +230,10 @@ $env:PYTHONPYCACHEPREFIX = 'D:\contextvoice-data\cache\review-eval-pycache'
 $env:NUMBA_CACHE_DIR = 'D:\contextvoice-data\cache\review-eval-numba'
 $env:HF_HUB_OFFLINE = '1'
 $env:TRANSFORMERS_OFFLINE = '1'
-$reviewPython = 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe'
+$reviewPython = 'D:\contextvoice-data\venv\Scripts\python.exe'
 & $reviewPython -m pytest tests/eval tests/eval_review -q -rx -o cache_dir=D:/contextvoice-data/cache/review-eval-pytest --junitxml=D:/contextvoice-data/runs/review-eval/pytest.xml
 & $reviewPython tests/eval_review/run_fixture.py
-& 'D:\contextvoice-data\lead-check-venv\Scripts\ruff.exe' check tests/eval_review
+& $reviewPython -m ruff check tests/eval_review
 ```
 
 Final combined result after rebasing onto main `4f596d9`: **88 passed, 5 xfailed,
