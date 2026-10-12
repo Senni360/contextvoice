@@ -94,3 +94,31 @@ def test_fixed_protocol_must_precede_first_paid_reservation():
     assert audit.plan_precedes_calls(plan, ledger)["plan_precedes_all_paid_calls"]
     with pytest.raises(ValueError, match="did not precede"):
         audit.plan_precedes_calls({"prepared_at": "2026-10-12T18:00:00+00:00"}, ledger)
+
+
+def test_ledger_provenance_rejects_wrong_model_or_usage():
+    rows = [
+        {
+            "ledger_request_id": "r",
+            "model": "deepseek/deepseek-v3.2",
+            "status": "selected",
+            "usage": {"cost": 0.001},
+        }
+    ]
+    ledger = [
+        {
+            "request_id": "r",
+            "model": "deepseek/deepseek-v3.2",
+            "tag": "resolver-models",
+            "status": "settled",
+            "usage": {"cost": 0.001},
+        }
+    ]
+    audit.verify_ledger_models(rows, ledger)
+    ledger[0]["model"] = "anthropic/claude-sonnet-4.5"
+    with pytest.raises(ValueError, match="model/tag"):
+        audit.verify_ledger_models(rows, ledger)
+    ledger[0]["model"] = rows[0]["model"]
+    ledger[0]["usage"] = {"cost": 0.002}
+    with pytest.raises(ValueError, match="usage"):
+        audit.verify_ledger_models(rows, ledger)
