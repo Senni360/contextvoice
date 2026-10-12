@@ -231,6 +231,7 @@ def main():
             row["nbest"] = stage(
                 select_nbest(nbest, weight), nbest.latency_ms, nbest.status, scores=nbest.scores
             )
+            row["nbest"]["chat_events"] = row["prepare_llm_cache_events"]
             for w in (0.0, 0.35, 0.75, 1.25, 2.0):
                 row[f"weight_{w}"] = stage(select_nbest(nbest, w))
             for params in grid:
@@ -298,12 +299,14 @@ def main():
         began = time.perf_counter()
         lexical = no_phone_candidates(transcript, ctx)
         row["context_exact"] = stage(lexical.plain(), (time.perf_counter() - began) * 1000)
+        event_start = len(cached.events)
         context_result = no_phone_choice(lexical, ctx, args.model, **options)
         row["context_llm"] = stage(
             context_result.rich.plain(),
             context_result.latency_ms,
             context_result.status,
             decisions=context_result.decisions,
+            chat_events=cached.events[event_start:],
         )
         rich, elapsed = measured_fusion(transcript, phones, ctx, config)
         row["phone_only"] = stage(
@@ -313,6 +316,7 @@ def main():
         row["research_phone_eligibility"] = eligibility_audit(
             transcript, phones, config.min_phone_coverage
         )
+        event_start = len(cached.events)
         default_result = ConstrainedSpanDecoder(args.model, **options).transcribe(
             transcript, phones, ctx
         )
@@ -321,6 +325,7 @@ def main():
             default_result.latency_ms,
             default_result.status,
             decisions=default_result.decisions,
+            chat_events=cached.events[event_start:],
         )
         for name, selection_ctx in (
             ("phone_llm", ctx),
@@ -328,6 +333,7 @@ def main():
             ("phone_llm_summary", ContextBundle(snippets=ctx.snippets, summary=ctx.summary)),
             ("phone_llm_no_selection_context", ContextBundle()),
         ):
+            event_start = len(cached.events)
             result = phone_choice(rich, selection_ctx, args.model, config, **options)
             row[name] = stage(
                 result.rich.plain(),
@@ -335,18 +341,23 @@ def main():
                 result.status,
                 decisions=result.decisions,
                 phonetic_constraint_score=constraint_score(result.decisions),
+                chat_events=cached.events[event_start:],
             )
+        event_start = len(cached.events)
         result = NBestRescorer(args.model, llm_weight=frozen["nbest_weight"], **options).rescore(
             transcript, None
         )
         row["nbest_no_context"] = stage(result.transcript.text, result.latency_ms, result.status)
+        row["nbest_no_context"]["chat_events"] = cached.events[event_start:]
         wrong_rich = no_phone_candidates(transcript, wrong)
+        event_start = len(cached.events)
         result = no_phone_choice(wrong_rich, wrong, args.model, **options)
         row["wrong_context"] = stage(
             result.rich.plain(),
             result.latency_ms,
             result.status,
             supplied_context_terms=[t.text for t in wrong.terms],
+            chat_events=cached.events[event_start:],
         )
         reversed_phones = (
             PhoneSeq(

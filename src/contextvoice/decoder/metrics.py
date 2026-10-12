@@ -15,6 +15,8 @@ def summarize(rows, field):
     errors = sum(s.word_errors for s in scores)
     words = sum(s.reference_words for s in scores)
     false = sum(s.term_fa for s in scores)
+    events = [e for r in rows for e in r[field].get("chat_events", [])]
+    unique = {e["key"]: e.get("network_ms", e.get("historical_network_ms")) for e in events}
     return {
         "utterances": len(rows),
         "term_hits": hits,
@@ -28,4 +30,8 @@ def summarize(rows, field):
         "median_stage_latency_ms": statistics.median(r[field].get("latency_ms", 0) for r in rows)
         if rows
         else None,
+        "llm_requests": len(events),
+        "cached_llm_requests": sum(e["cache_hit"] for e in events),
+        "unique_recorded_model_calls": len(unique),
+        "historical_network_p50_ms": statistics.median(unique.values()) if unique else None,
     }
