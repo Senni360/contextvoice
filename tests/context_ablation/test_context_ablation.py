@@ -166,10 +166,11 @@ def test_diagnostic_eval_keeps_missing_targets(tmp_path):
     assert result["utterances"][0]["targets_absent_from_context"] == ["MissingAPI"]
 
 
-def test_actual_hint_transport_records_character_truncation():
+def test_character_prefilter_records_whole_term_limits_only():
     ctx = ContextBundle([Term(f"LongIdentifier{i:02d}" + "x" * 60) for i in range(64)])
-    transported = ablation.hint_transport({"repo": ctx})["repo"]
-    assert transported["top16"]["truncated"] is False
-    assert transported["top64"]["truncated"] is True
+    transported = ablation.character_prefilter({"repo": ctx})["repo"]
+    assert transported["top16"]["character_limited"] is False
+    assert transported["top64"]["character_limited"] is True
     assert transported["top64"]["hotword_chars"] <= 1500
-    assert len(transported["top64"]["fully_transported_terms"]) < 64
+    assert len(transported["top64"]["retained_terms"]) < 64
+    assert "fully_transported_terms" not in transported["top64"]

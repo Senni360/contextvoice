@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata
+import inspect
 import json
 import os
 import re
@@ -16,12 +18,14 @@ import unicodedata
 import uuid
 from dataclasses import asdict
 from pathlib import Path
+from types import SimpleNamespace
 
 from contextvoice.context import CollectOptions, collect, to_dict
 from contextvoice.data.synth_context import collect_standin, context_dict
 from contextvoice.eval.manifest import load_context, load_manifest, safe_relative_path
 
 WORKTREE = Path(__file__).resolve().parents[1]
+TOKENIZER = Path("D:/contextvoice-data/models/whisper/large-v3-turbo/tokenizer.json")
 
 
 def sha(path):
@@ -115,8 +119,8 @@ def coverage(rows, contexts):
     return result
 
 
-def hint_transport(contexts):
-    """Inspect actual Whisper hotword truncation without loading any ASR model."""
+def character_prefilter(contexts):
+    """Inspect character limits only; this is not actual decoder transport."""
     from contextvoice.asr.whisper import context_hints
 
     result = {}
@@ -127,15 +131,258 @@ def hint_transport(contexts):
             selected = list(
                 dict.fromkeys(t.text.strip() for t in ctx.top_terms(n) if t.text.strip())
             )
-            transported = (hotwords or "").split(", ")
+            retained = []
+            for term in selected:
+                if len(", ".join([*retained, term])) <= 1500:
+                    retained.append(term)
+            if hotwords != (", ".join(retained) or None):
+                raise ValueError("Character prefilter no longer matches the inspected policy")
             result[cid][f"top{n}"] = {
                 "hotword_chars": len(hotwords or ""),
                 "prompt_chars": len(prompt or ""),
-                "selected_terms": len(selected),
-                "fully_transported_terms": [t for t in selected if t in transported],
-                "truncated": ", ".join(selected) != (hotwords or ""),
+                "requested_terms": selected,
+                "requested_count": len(selected),
+                "retained_terms": retained,
+                "omitted_terms": [t for t in selected if t not in retained],
+                "character_limited": selected != retained,
             }
     return result
+
+
+def cached_tokenizer(path=TOKENIZER):
+    """Open exactly one local tokenizer asset, with no download fallback."""
+    if not path.is_file():
+        raise FileNotFoundError(f"Cached multilingual tokenizer missing (never download): {path}")
+    from tokenizers import Tokenizer
+
+    return Tokenizer.from_file(str(path))
+
+
+def native_hint_payload(prompt, hotwords, tokenizer, *, without_timestamps=False):
+    """Run installed faster-whisper get_prompt unbound, without an acoustic model."""
+    from faster_whisper import WhisperModel
+    from faster_whisper.tokenizer import Tokenizer
+
+    native = Tokenizer(tokenizer, multilingual=True, task="transcribe", language="en")
+    previous = native.encode(" " + prompt.strip()) if prompt else []
+    hotword_tokens = native.encode(" " + hotwords.strip()) if hotwords else []
+    actual = WhisperModel.get_prompt(
+        SimpleNamespace(max_length=448),
+        native,
+        previous,
+        hotwords=hotwords,
+        without_timestamps=without_timestamps,
+    )
+    expected = ([native.sot_prev] + hotword_tokens + previous) if previous or hotwords else []
+    expected += native.sot_sequence
+    if without_timestamps:
+        expected.append(native.no_timestamps)
+    if actual != expected:
+        raise ValueError("Native decoder prompt changed/truncated the complete hint token payload")
+    return {
+        "initial_prompt_tokens": len(previous),
+        "hotword_tokens": len(hotword_tokens),
+        "combined_hint_tokens": len(previous) + len(hotword_tokens),
+        "native_prompt_tokens": len(actual),
+        "native_prefix_tokens": len(actual) - len(previous) - len(hotword_tokens),
+        "native_payload_sha256": hashlib.sha256(json.dumps(actual).encode()).hexdigest(),
+        "native_payload_preserved": True,
+    }
+
+
+def hint_transport(contexts, tokenizer):
+    """Actual bounded engine hints, verified against native decoder token payload."""
+    from contextvoice.asr.whisper import budgeted_context_hints
+
+    prefilter = character_prefilter(contexts)
+    result = {}
+    for cid, ctx in contexts.items():
+        result[cid] = {}
+        for n in (16, 64):
+            prompt, hotwords, diagnostics = budgeted_context_hints(ctx, n, tokenizer)
+            native = native_hint_payload(prompt, hotwords, tokenizer)
+            selected = diagnostics["effective_terms"]
+            if hotwords != (", ".join(selected) or None):
+                raise ValueError("Engine diagnostics disagree with hotword string")
+            if native["combined_hint_tokens"] != diagnostics["combined_hint_tokens"]:
+                raise ValueError("Engine/native tokenizer counts disagree")
+            if native["combined_hint_tokens"] > 192 or native["native_prompt_tokens"] + 248 > 448:
+                raise ValueError("Engine/native decoder budget exceeded")
+            requested = diagnostics["configured_terms"]
+            result[cid][f"top{n}"] = {
+                "character_prefilter": prefilter[cid][f"top{n}"],
+                "requested_terms": requested,
+                "requested_count": len(requested),
+                "fully_transported_terms": selected,
+                "fully_transported_count": len(selected),
+                "omitted_terms": [t for t in requested if t not in selected],
+                "selection_limited": requested != selected,
+                "engine_diagnostics": diagnostics,
+                "native": native,
+            }
+    return result
+
+
+def transport_coverage(rows, transport):
+    """Exact target scoring after selection; targets never enter hint generation."""
+    result = {}
+    for k in ("top16", "top64"):
+        result[k] = {}
+        for stage, key in (
+            ("requested", "requested_terms"),
+            ("character_prefilter", "retained_terms"),
+            ("fully_transported", "fully_transported_terms"),
+        ):
+            known = {
+                cid: set(
+                    info[k]["character_prefilter"][key]
+                    if stage == "character_prefilter"
+                    else info[k][key]
+                )
+                for cid, info in transport.items()
+            }
+            hits = [t for row in rows for t in row["target_terms"] if t in known[row["context_id"]]]
+            total = sum(len(row["target_terms"]) for row in rows)
+            result[k][stage] = {
+                "covered_occurrences": len(hits),
+                "total_occurrences": total,
+                "fraction": len(hits) / total if total else None,
+                "covered_distinct_strings": len(set(hits)),
+                "complete_utterances": sum(
+                    all(t in known[row["context_id"]] for t in row["target_terms"]) for row in rows
+                ),
+            }
+    return result
+
+
+def audit_transport(source, snapshot_dir, output, tokenizer_path=TOKENIZER, production_view=None):
+    """Write a separate audit; never regenerate or alter a frozen snapshot/view."""
+    frozen_roots = [source, snapshot_dir, *([production_view] if production_view else [])]
+    if any(output.resolve().is_relative_to(root.resolve()) for root in frozen_roots):
+        raise ValueError("Transport output must be outside every frozen input tree")
+    if output.exists():
+        raise FileExistsError(output)
+    verify_fingerprints(source)
+    verify_fingerprints(snapshot_dir)
+    snapshot_report = json.loads((snapshot_dir / "snapshot.json").read_text(encoding="utf-8"))
+    for filename, key in (
+        ("manifest.jsonl", "source_manifest_sha256"),
+        ("fingerprints.json", "source_fingerprints_sha256"),
+    ):
+        if sha(source / filename) != snapshot_report[key]:
+            raise ValueError(f"Snapshot/source {filename} mismatch")
+    rows = [
+        json.loads(line)
+        for line in (source / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    load_manifest(source / "manifest.jsonl")
+    cids = sorted({row["context_id"] for row in rows})
+    roots = {"standin": source, "production": snapshot_dir}
+    contexts = {
+        backend: {cid: load_context(root / "contexts" / f"{cid}.json") for cid in cids}
+        for backend, root in roots.items()
+    }
+    if production_view is not None:
+        verify_fingerprints(production_view)
+        for relative in ["manifest.jsonl", *(f"contexts/{cid}.json" for cid in cids)]:
+            expected_root = source if relative == "manifest.jsonl" else snapshot_dir
+            if sha(production_view / relative) != sha(expected_root / relative):
+                raise ValueError(f"Production view differs from frozen inputs: {relative}")
+    freeze_hashes = {root: sha(root / "fingerprints.json") for root in frozen_roots}
+    tokenizer = cached_tokenizer(tokenizer_path)
+    transported = {name: hint_transport(value, tokenizer) for name, value in contexts.items()}
+    heldout = set(snapshot_report["holdout_policy"]["selected_ids"])
+    groups = {
+        "all": rows,
+        **{s: [r for r in rows if r["split"] == s] for s in ("dev", "test")},
+        "heldout_test": [r for r in rows if r["id"] in heldout],
+        **{cid: [r for r in rows if r["context_id"] == cid] for cid in cids},
+    }
+    from faster_whisper import WhisperModel
+    from faster_whisper.tokenizer import Tokenizer
+
+    from contextvoice.asr import whisper
+
+    sources = [
+        Path(__file__),
+        Path(whisper.__file__),
+        Path(inspect.getfile(WhisperModel)),
+        Path(inspect.getfile(Tokenizer)),
+        WORKTREE / "src/contextvoice/types.py",
+    ]
+    report = {
+        "schema": 2,
+        "git_head": git(WORKTREE, "rev-parse", "HEAD"),
+        "python": sys.version,
+        "versions": {
+            name: importlib.metadata.version(name) for name in ("faster-whisper", "tokenizers")
+        },
+        "implementation_hashes": {str(path): sha(path) for path in sources},
+        "frozen_collector_hashes": snapshot_report["implementation_hashes"],
+        "inputs": {
+            "source": str(source),
+            "snapshot": str(snapshot_dir),
+            "manifest_sha256": sha(source / "manifest.jsonl"),
+            "source_fingerprints_sha256": sha(source / "fingerprints.json"),
+            "snapshot_sha256": sha(snapshot_dir / "snapshot.json"),
+            "snapshot_fingerprints_sha256": sha(snapshot_dir / "fingerprints.json"),
+            "pilot_manifest_sha256": snapshot_report["pilot_manifest_sha256"],
+            "production_view": str(production_view) if production_view else None,
+            "production_view_fingerprints_sha256": sha(production_view / "fingerprints.json")
+            if production_view
+            else None,
+            "context_hashes": {
+                name: {cid: sha(root / "contexts" / f"{cid}.json") for cid in cids}
+                for name, root in roots.items()
+            },
+            "tokenizer_path": str(tokenizer_path),
+            "tokenizer_sha256": sha(tokenizer_path),
+        },
+        "settings": {
+            "max_context_terms": [16, 64],
+            "multilingual": True,
+            "language": "en",
+            "task": "transcribe",
+            "without_timestamps": False,
+            "prefix": None,
+            "condition_on_previous_text": False,
+            "hint_budget_tokens": 192,
+            "overflow_summary_budget_tokens": 48,
+            "prefix_reserved_tokens": 8,
+            "decode_reserved_tokens": 248,
+            "decoder_positions": 448,
+            "hotword_character_cap": 1500,
+            "summary_character_cap": 500,
+        },
+        "hint_transport": transported,
+        "coverage": {
+            group: {name: transport_coverage(values, info) for name, info in transported.items()}
+            for group, values in groups.items()
+        },
+        "term_counts": {
+            name: {
+                k: {
+                    "requested": sum(v[k]["requested_count"] for v in info.values()),
+                    "character_prefilter": sum(
+                        len(v[k]["character_prefilter"]["retained_terms"]) for v in info.values()
+                    ),
+                    "fully_transported": sum(
+                        v[k]["fully_transported_count"] for v in info.values()
+                    ),
+                }
+                for k in ("top16", "top64")
+            }
+            for name, info in transported.items()
+        },
+        "policy": "Frozen repo contexts only; targets scoring-only; exact complete selected hotwords with entire native token payload verified; summary incidental mentions not counted; no acoustic model construction/inference, GPU, network, downloads, LLM or ranking changes",
+    }
+    # Recheck every input freeze before publishing the separate result.
+    for root in frozen_roots:
+        verify_fingerprints(root)
+        if sha(root / "fingerprints.json") != freeze_hashes[root]:
+            raise ValueError(f"Input freeze changed during transport audit: {root}")
+    write_json(output, report)
+    return report
 
 
 def collect_child(repo, backend):
@@ -246,9 +493,9 @@ def snapshot(source, pilot, repos, output, repeats=3):
             name: {"production": coverage(group, contexts), "standin": coverage(group, standins)}
             for name, group in groups.items()
         },
-        "hint_transport": {
-            "production": hint_transport(contexts),
-            "standin": hint_transport(standins),
+        "character_prefilter": {
+            "production": character_prefilter(contexts),
+            "standin": character_prefilter(standins),
         },
         "missing_targets": [
             {
@@ -342,10 +589,11 @@ def build_view(source, snapshot_dir, output):
     write_json(
         temporary / "hint-transport.json",
         {
-            "production": hint_transport(
+            "inspection": "character prefilter only; use transport action for actual BPE transport",
+            "production": character_prefilter(
                 {cid: load_context(temporary / "contexts" / f"{cid}.json") for cid in context_ids}
             ),
-            "standin": hint_transport(
+            "standin": character_prefilter(
                 {cid: load_context(source / "contexts" / f"{cid}.json") for cid in context_ids}
             ),
         },
@@ -408,7 +656,7 @@ def on_d(path):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=("snapshot", "view", "verify", "_collect"))
+    p.add_argument("action", choices=("snapshot", "view", "transport", "verify", "_collect"))
     p.add_argument(
         "--source", type=Path, default=Path("D:/contextvoice-data/datasets/synth-coding")
     )
@@ -418,6 +666,8 @@ def main():
     p.add_argument("--repos", type=Path, default=Path("D:/contextvoice-data/repos"))
     p.add_argument("--snapshot", type=Path)
     p.add_argument("--output", type=Path)
+    p.add_argument("--tokenizer", type=Path, default=TOKENIZER)
+    p.add_argument("--production-view", type=Path)
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--repo", type=Path)
     p.add_argument("--backend", choices=("production", "standin"))
@@ -431,6 +681,19 @@ def main():
         print(json.dumps(report["coverage"]["all"]))
     elif args.action == "view":
         print(json.dumps(build_view(on_d(args.source), on_d(args.snapshot), on_d(args.output))))
+    elif args.action == "transport":
+        report = audit_transport(
+            on_d(args.source),
+            on_d(args.snapshot),
+            on_d(args.output),
+            on_d(args.tokenizer),
+            on_d(args.production_view) if args.production_view else None,
+        )
+        print(
+            json.dumps(
+                {"term_counts": report["term_counts"], "coverage": report["coverage"]["all"]}
+            )
+        )
     else:
         result = verify_fingerprints(on_d(args.source))
         print(json.dumps({"verified_files": len(result["files"])}))
