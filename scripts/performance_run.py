@@ -156,7 +156,11 @@ def build_pipeline(args):
             return {"thread_id": threading.get_ident(), "loaded": self.asr.loaded}
 
         def model_state(self):
-            return {"loaded": self.asr.loaded, "thread_id": threading.get_ident()}
+            return {"loaded": self.asr.loaded, "thread_id": threading.get_ident(),
+                    "lifetime_events": self.lifetime_events}
+
+        def reset_lifetime_events(self):
+            self.lifetime_events.clear()
 
         def close(self):
             self.end_batch()
@@ -174,7 +178,7 @@ def build_pipeline(args):
         )
     else:
         engine = ParakeetEngine(device=args.device)
-    return MeasuredPipeline(
+    pipeline = MeasuredPipeline(
         engine,
         options=PipelineOptions(
             asr=args.engine, device=args.device, fusion=args.fusion, context_max_age=3600
@@ -182,6 +186,24 @@ def build_pipeline(args):
         auto_fusion=args.fusion == "auto",
         use_gpu_lock=args.device != "cpu",
     )
+    pipeline.lifetime_events = []
+    for name in ("_load_backend", "_release"):
+        original = getattr(engine, name, None)
+        if original is None:
+            continue
+
+        def timed(*positional, _original=original, _name=name, **kwargs):
+            started = time.perf_counter()
+            try:
+                return _original(*positional, **kwargs)
+            finally:
+                pipeline.lifetime_events.append({
+                    "operation": _name, "wall_ms": (time.perf_counter() - started) * 1000,
+                    "thread_id": threading.get_ident(),
+                })
+
+        setattr(engine, name, timed)
+    return pipeline
 
 
 def record(row, payload, wall_ms, phase, mode, preparation_ms=None):
@@ -292,6 +314,7 @@ def run(args, report):
                         else:
                             context, _ = worker.call("prepare_context", repo=repo, refresh=True)
                         preparation = (time.perf_counter() - start) * 1000
+                    worker.call("reset_lifetime_events")
                     start = time.perf_counter()
                     if client:
                         response = client.post(
@@ -444,6 +467,8 @@ def main():
         "vad_filter": True if args.engine != "parakeet" else None,
         "temperature": 0.0 if args.engine != "parakeet" else None,
         "phonetic": "none",
+        "asr_hints": False,
+        "effective_context_hint_count": 0,
         "decoder": "none",
         "resolver": "none",
     }
