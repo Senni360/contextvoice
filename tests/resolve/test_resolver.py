@@ -32,7 +32,7 @@ def test_chat_contract(calls):
     messages, model, kwargs = calls[0]
     assert model == "openai/test"
     assert kwargs == {"tag": "resolver", "temperature": 0.0, "max_tokens": 2048,
-                      "json_mode": True, "timeout": 90.0}
+                      "json_mode": True, "timeout": 90.0, "budget_usd": 2.0}
     assert [m["role"] for m in messages] == ["system", "user"]
 
 
@@ -143,7 +143,8 @@ def test_transport_and_budget_errors_propagate(monkeypatch):
 
 
 @pytest.mark.parametrize("kwargs", [{"input_chars": 0}, {"terms": True}, {"terms": 1.5},
-    {"context_chars": 20}, {"gpu_timeout": -1}, {"timeout": float("nan")}])
+    {"context_chars": 20}, {"gpu_timeout": -1}, {"timeout": float("nan")},
+    {"budget_usd": -1}, {"budget_usd": float("inf")}])
 def test_invalid_limits(kwargs):
     with pytest.raises(ValueError):
         Limits(**kwargs)

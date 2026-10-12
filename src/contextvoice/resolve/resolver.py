@@ -50,6 +50,7 @@ class Limits:
     candidates_per_span: int = 8
     timeout: float = 90.0
     gpu_timeout: float = 30.0
+    budget_usd: float | None = 2.0
 
     def __post_init__(self) -> None:
         for name in ("input_chars", "context_chars", "output_chars", "output_tokens",
@@ -63,6 +64,9 @@ class Limits:
             value = getattr(self, name)
             if not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive")
+        if self.budget_usd is not None and (not math.isfinite(self.budget_usd)
+                                           or self.budget_usd < 0):
+            raise ValueError("budget_usd must be finite and nonnegative, or None")
 
 
 def _json(data: object) -> str:
@@ -153,10 +157,12 @@ def resolve(
     if len(fallback) > limits.output_chars:
         raise ValueError("Transcript exceeds resolver output budget; split it into smaller requests")
     messages = build_messages(rich, ctx, limits=limits)
-    lock = util.gpu_lock(timeout=limits.gpu_timeout) if model.startswith("ollama/") else nullcontext()
+    lock = (util.gpu_lock(timeout=limits.gpu_timeout)
+            if model.startswith("ollama/") else nullcontext())
     with lock:
         result = llm.chat(messages, model, tag="resolver", temperature=0.0,
-                          max_tokens=limits.output_tokens, json_mode=True, timeout=limits.timeout)
+                          max_tokens=limits.output_tokens, json_mode=True, timeout=limits.timeout,
+                          budget_usd=limits.budget_usd)
     # Bound parsing work as well as the returned text. Never strip model fences or execute text.
     if len(result.text) > limits.output_chars * 6 + 128:
         return fallback

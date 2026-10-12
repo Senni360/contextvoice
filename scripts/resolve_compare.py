@@ -96,7 +96,7 @@ def _reserve(messages: list[dict], pricing: dict, limits: Limits) -> float:
 
 def run(args: argparse.Namespace) -> dict:
     limits = Limits(output_tokens=384, output_chars=2_000,
-                    timeout=args.timeout, gpu_timeout=args.gpu_timeout)
+                    timeout=args.timeout, gpu_timeout=args.gpu_timeout, budget_usd=args.cap)
     fixture = cases()
     prices = {}
     if any(not m.startswith("ollama/") for m in args.models):
@@ -161,14 +161,15 @@ def run(args: argparse.Namespace) -> dict:
                 with util.gpu_lock(timeout=limits.gpu_timeout):
                     result = measured_chat(messages, model, tag="resolver", temperature=0,
                                            max_tokens=limits.output_tokens, json_mode=True,
-                                           timeout=limits.timeout)
+                                           timeout=limits.timeout, budget_usd=args.cap)
             else:
                 result = measured_chat(messages, model, tag="resolver", temperature=0,
                                        max_tokens=limits.output_tokens, json_mode=True,
-                                       timeout=limits.timeout)
+                                       timeout=limits.timeout, budget_usd=args.cap)
             parsed = json.loads(result.text)
             output = parsed.get("text") if isinstance(parsed, dict) else None
-            row.update(output=output, raw_response=result.text, hallucinated=bool(output),
+            row.update(output=output, raw_response=result.text,
+                       hallucinated=bool(output) if isinstance(output, str) else None,
                        provider_latency_ms=round(result.latency_ms, 1), cost_usd=result.cost_usd)
         except Exception as exc:
             row["error"] = type(exc).__name__

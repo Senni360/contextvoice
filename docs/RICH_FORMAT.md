@@ -42,6 +42,10 @@ messages = build_messages(rich, ctx)  # inspect without calling a model
 
 All inference goes through `contextvoice.llm.chat`, tag `resolver`, temperature
 zero, JSON mode. Secrets and the shared cloud budget are managed by that client.
+The resolver passes a default $2 cumulative `resolver` tag budget to the hardened
+shared client, including conservative reservations for in-flight/uncertain calls.
+Outside this sprint, callers can set `Limits(budget_usd=...)` for their own cap,
+or `None` to rely on the shared global cap alone.
 No new dependencies. GPU usage always acquires `util.gpu_lock`, with a bounded
 30-second wait by default. Cloud calls never acquire that lock.
 
