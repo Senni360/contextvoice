@@ -43,7 +43,7 @@ New-Item -ItemType Directory -Force -Path $checks | Out-Null
 & $python -m ruff check src/contextvoice/cli.py src/contextvoice/app `
   src/contextvoice/doctor.py tests/app tests/doctor --cache-dir "$checks\ruff-cache"
 & $python -m ruff format --check src/contextvoice/cli.py src/contextvoice/app `
-  src/contextvoice/doctor.py tests/app tests/doctor
+  src/contextvoice/doctor.py tests/app tests/doctor --cache-dir "$checks\ruff-cache"
 git diff --check
 ```
 

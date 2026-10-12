@@ -21,6 +21,7 @@ $env:NUMBA_CACHE_DIR = 'D:\contextvoice-data\numba_cache'
 $env:TIKTOKEN_CACHE_DIR = 'D:\contextvoice-data\tokenizer_cache'
 $env:UV_CACHE_DIR = 'D:\contextvoice-data\venv-cache'
 $env:UV_LINK_MODE = 'copy'
+$env:RUFF_CACHE_DIR = 'D:\contextvoice-data\runs\release-guide\ruff-cache'
 $env:TEMP = 'D:\contextvoice-data\tmp'
 $env:TMP = $env:TEMP
 $env:HF_HUB_OFFLINE = '1'
@@ -63,7 +64,7 @@ The default doctor additionally imports Torch/ORT and inspects CUDA availability
 and advertised providers. It runs no inference, creates no model/session, makes
 no network request, reads no `.env`, and installs nothing. `--metadata-only`
 skips those runtime imports. `python -m contextvoice.cli doctor --metadata-only`
-is also available once the CLI integration is merged.
+is also available through the merged CLI.
 
 Look for the active shared interpreter, D: storage paths and nonempty model
 assets. Missing unused optional tools/models need not block a basic Whisper run.
@@ -245,6 +246,27 @@ $env:CONTEXTVOICE_API_TOKEN = [System.Net.NetworkCredential]::new('', `
   (Read-Host 'API bearer token' -AsSecureString)).Password
 ```
 
+For a deliberately selected remote setup, start the server with the token set:
+
+```powershell
+& $python -m contextvoice.cli serve --host 0.0.0.0 --port 8765 --allow-remote `
+  --token-env CONTEXTVOICE_API_TOKEN --device cpu --no-asr-hints `
+  --fusion-mode conservative
+```
+
+On the client, run the same masked prompt with the same token, then replace the
+documentation address `192.0.2.10` with your server's protected-network address:
+
+```powershell
+& $python -m contextvoice.cli desktop --server-url 'http://192.0.2.10:8765' `
+  --allow-remote --token-env CONTEXTVOICE_API_TOKEN --output annotated
+```
+
+Omit `--repo` unless you intend to send a repository path meaningful on that
+server. Explicit context file paths are likewise resolved by the server, not
+uploaded from the client. This command sends recorded audio to the remote server
+and prints the result; it does not opt into paste or a cloud LLM.
+
 Keep remote deployment to a trusted protected network: the alpha's bearer token
 and browser-origin check do not provide TLS or a public deployment boundary.
 Remote audio transport uses `--allow-remote`; LLM context transport separately
@@ -297,8 +319,8 @@ evidence are in [DECODER.md](DECODER.md) and [RICH_FORMAT.md](RICH_FORMAT.md).
 ## Troubleshooting and limits
 
 - **Unknown flag or missing doctor:** check `PYTHONPATH`, checkout and integration
-  status. These guides require the merged runtime-doctor, conservative fusion and
-  app-polish changes. Do not import another worktree's components into this one.
+  status. Use a revision containing the merged runtime-doctor, conservative fusion
+  and app-polish changes. Do not import another worktree's components into this one.
 - **Missing package/model:** use the doctor inventory and [RUNTIME.md](RUNTIME.md).
   Keep offline mode for cached use; schedule explicit asset repair separately.
 - **CUDA DLL error/provider fallback:** choose `--device cpu` for diagnosis.
