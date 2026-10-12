@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import fnmatch
+import heapq
 import json
+import keyword
 import math
 import os
 import re
+import stat
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -365,12 +368,40 @@ _LOCK_NAMES = {
 _TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:[.-][A-Za-z0-9_]+)*")
 _PARTS = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[0-9]|$)|[A-Z]?[a-z]+|[0-9]+")
 _SECRET_LINE = re.compile(
-    r"(?i)(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|"
+    r"(?i)(?<![A-Za-z0-9])(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|"
     r"client[_-]?secret|private[_-]?key|secret[_-]?key|token|secret)\s*[\"']?\s*[:=]"
 )
 _SECRET_VALUE = re.compile(
     r"(?i)\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{8,}|"
     r"AKIA[A-Z0-9]{16}|Bearer\s+[A-Za-z0-9._-]+)\b"
+)
+_PROSE_EXT = {".md", ".mdx", ".rst", ".txt"}
+_CODE_EXT = (
+    _TEXT_EXT
+    - _PROSE_EXT
+    - {".toml", ".yaml", ".yml", ".json", ".xml", ".ipynb", ".html", ".css", ".scss"}
+)
+_GENERATED = ("*.min.*", "*.generated.*", "*_generated.*", "*.g.*", "*.pb.*", "*_pb2*.py")
+_GENERATED_HEADER = re.compile(
+    r"(?i)\b(?:auto[- ]?generated|automatically generated|generated (?:file|code)|do not edit)\b"
+)
+_IDENT_SHAPE = re.compile(r"[a-z][A-Z]|_|[A-Z]{2}")
+# A lexical mask, not an AST: omit comments, docstrings and ordinary string literals.
+_CODE_NOISE = re.compile(
+    r'''"""[\s\S]*?(?:"""|$)|\x27\x27\x27[\s\S]*?(?:\x27\x27\x27|$)|"(?:\\.|[^"\\])*(?:"|$)|\x27(?:\\.|[^\x27\\])*(?:\x27|$)|`(?:\\.|[^`\\])*(?:`|$)|/\*[\s\S]*?(?:\*/|$)|//[^\n]*|\#[^\n]*'''
+)
+_DECLARATION = re.compile(
+    r"\b(class|interface|struct|trait|enum|type|def|function|fn|func)[ \t]+([A-Za-z_]\w*)"
+)
+_ASSIGNMENT = re.compile(r"\b(?:export\s+)?(?:const|let|var)\s+([A-Za-z_]\w*)")
+_INLINE_CODE = re.compile(r"`([^`\n]+)`")
+_PY_ALL = re.compile(r"\b__all__\s*=\s*[\[(]([\s\S]*?)[\])]")
+_QUOTED_NAME = re.compile(r"['\"]([A-Za-z_]\w*)['\"]")
+_PY_REEXPORT = re.compile(r"\b([A-Za-z_]\w*)\s+as\s+\1\b")
+_JS_EXPORT = re.compile(r"\bexport\s+(?:type\s+)?\{([^}]+)\}")
+_EXPORT_MEMBER = re.compile(r"\bexports\.([A-Za-z_]\w*)")
+_EXPORT_DECL = re.compile(
+    r"\bexport\s+(?:default\s+)?(?:async\s+)?(function|class|const|let|interface|type)\s+([A-Za-z_]\w*)"
 )
 
 
@@ -388,13 +419,16 @@ class CollectOptions:
     snippet_chars: int = 500
     max_term_chars: int = 100
     ignore: tuple[str, ...] = ()
+    include_generated: bool = False
 
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
-            if name != "ignore" and (
+            if name not in {"ignore", "include_generated"} and (
                 isinstance(value, bool) or not isinstance(value, int) or value < 0
             ):
                 raise ValueError(f"{name} must be a nonnegative integer")
+        if not isinstance(self.include_generated, bool):
+            raise TypeError("include_generated must be a boolean")
 
 
 def spoken_forms(text: str) -> list[str]:
@@ -431,25 +465,118 @@ def _secret_path(path: Path) -> bool:
 
 
 def _clean(text: str) -> str:
-    # Drop whole secret assignments, private-key blocks, and recognizable tokens.
+    # Redact values as spans, including nested JSON and YAML continuation blocks.
+    # Do this before tokenization/snippets, even for truncated or embedded fragments.
     text = re.sub(
         r"-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----",
         "",
         text,
         flags=re.DOTALL,
     )
-    return "\n".join(
-        _SECRET_VALUE.sub("", line) for line in text.splitlines() if not _SECRET_LINE.search(line)
-    )
+    pieces = []
+    cursor = 0
+    for match in _SECRET_LINE.finditer(text):
+        if match.start() < cursor:
+            continue
+        pieces.append(text[cursor : match.start()])
+        cursor = _secret_end(text, match.end(), match.start())
+    pieces.append(text[cursor:])
+    return _SECRET_VALUE.sub("", "".join(pieces))
 
 
-@dataclass
+def _secret_end(text: str, start: int, key_start: int) -> int:
+    """Fail closed for unterminated quoted/container values; keep adjacent keys."""
+    line_start = text.rfind("\n", 0, key_start) + 1
+    prefix = text[line_start:key_start]
+    indent = len(prefix) - len(prefix.lstrip(" \t"))
+    line_end = text.find("\n", start)
+    if line_end < 0:
+        line_end = len(text)
+    head = text[start:line_end].strip()
+    pos = start
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    # YAML literal/folded scalars and nested maps/lists belong to their key.
+    nested_quoted_key = not head and re.match(r"['\"][^\n]+?['\"]\s*:", text[pos:])
+    if (
+        head.startswith(("|", ">"))
+        or nested_quoted_key
+        or (not head and pos < len(text) and text[pos] not in "\"'[{(")
+    ):
+        return _continuation_end(text, line_end, indent)
+    stack = []
+    quote = ""
+    end = pos
+    container = pos < len(text) and text[pos] in "[{("
+    quoted = pos < len(text) and text[pos] in "\"'"
+    while end < len(text):
+        char = text[end]
+        if quote:
+            if char == "\\":
+                end += 2
+                continue
+            if text.startswith(quote, end):
+                end += len(quote)
+                quote = ""
+                if quoted and not stack:
+                    return end
+                continue
+        elif char in "\"'":
+            quote = char * 3 if text.startswith(char * 3, end) else char
+            end += len(quote)
+            continue
+        elif char in "[{(":
+            stack.append({"[": "]", "{": "}", "(": ")"}[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+            if container and not stack:
+                return end + 1
+        elif not stack and char in ",\n}\r":
+            return _continuation_end(text, end, indent) if char in "\n\r" else end
+        end += 1
+    return len(text)
+
+
+def _continuation_end(text: str, end: int, indent: int) -> int:
+    for line in text[end:].splitlines(keepends=True):
+        if line.strip() and len(line) - len(line.lstrip(" \t")) <= indent:
+            break
+        end += len(line)
+    return end
+
+
+def _linked(path: Path) -> bool:
+    """Reject symlinks and every Windows reparse point, including junctions."""
+    try:
+        info = path.lstat()
+        return stat.S_ISLNK(info.st_mode) or bool(
+            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        )
+    except OSError:
+        return True
+
+
+def _safe_path(path: Path, root: Path | None = None) -> bool:
+    try:
+        if root is not None:
+            # strict realpath avoids pathlib's extra stat/non-strict fallback on Windows.
+            resolved = os.path.realpath(path, strict=True)
+            return not _linked(path) and os.path.commonpath((resolved, str(root))) == str(root)
+        # Explicit inputs and roots must not reach a file through a linked parent.
+        return not any(_linked(parent) for parent in (path.absolute(), *path.absolute().parents))
+    except (OSError, ValueError):
+        return False
+
+
+@dataclass(slots=True)
 class _Evidence:
     count: int = 0
     documents: set[str] = field(default_factory=set)
-    sources: set[str] = field(default_factory=set)
     kind: str = "other"
     relevance: float = 0.0
+    strength: float = 0.0
+    quality: float = 0.0
+    channels: int = 0
 
 
 class _Collector:
@@ -460,21 +587,49 @@ class _Collector:
         self.document_count = 0
         self.bytes_read = 0
 
-    def add(self, text: str, source: str, kind: str, count: int, relevance: float) -> None:
+    def add(
+        self,
+        text: str,
+        source: str,
+        kind: str,
+        count: int,
+        relevance: float,
+        strength: float = 1.0,
+        declared: bool = False,
+        channel: int = 0,
+    ) -> None:
+        known = self.evidence.get(text)
         if (
             len(text) < 2
+            or keyword.iskeyword(text)
             or len(text) > self.options.max_term_chars
-            or (text.strip("_").lower() in _COMMON and not text.isupper())
+            or (
+                text.strip("_").lower() in _COMMON
+                and not text.isupper()
+                and not declared
+                and (known is None or known.strength < 2.0)
+            )
             or not text.strip("_")
         ):
             return
-        entry = self.evidence.setdefault(text, _Evidence())
-        entry.count += count
+        entry = known
+        if entry is None:
+            entry = self.evidence[text] = _Evidence()
+        # A repeated paragraph/minified expression cannot buy unlimited evidence.
+        entry.count += min(count, 6)
         entry.documents.add(source)
-        entry.sources.add(source)
         if kind == "file" or entry.kind == "other":
             entry.kind = kind
         entry.relevance = max(entry.relevance, relevance)
+        entry.strength = max(entry.strength, strength)
+        # Keep structural evidence paired with its source. A declaration in a
+        # test must not inherit the relevance of a production-code reference.
+        entry.quality = max(entry.quality, strength * relevance)
+        entry.channels |= channel
+        if source.startswith(("chat:", "markdown:")):
+            entry.channels |= 1
+        if kind == "file":
+            entry.channels |= 4
 
     def document(
         self,
@@ -484,10 +639,57 @@ class _Collector:
         code: bool = False,
         relevance: float = 1.0,
         snippet: bool = False,
+        repo_prose: bool = False,
     ) -> None:
         text = _clean(text)
         self.document_count += 1
-        counts = Counter(_TOKEN.findall(text))
+        # Preserve offsets so __all__ examples inside comments/docstrings cannot
+        # masquerade as actual export declarations.
+        identifiers = (
+            _CODE_NOISE.sub(lambda match: " " * len(match.group()), text) if code else text
+        )
+        declarations = (
+            {
+                name: 4.0
+                if category in {"class", "interface", "struct", "trait", "enum", "type"}
+                else 2.0
+                for category, name in _DECLARATION.findall(identifiers)
+            }
+            if code
+            else {}
+        )
+        if code:
+            for name in _ASSIGNMENT.findall(identifiers):
+                declarations.setdefault(name, 1.5)
+            public = {
+                name
+                for match in _PY_ALL.finditer(text)
+                if identifiers[match.start() : match.start() + 7] == "__all__"
+                for name in _QUOTED_NAME.findall(match.group(1))
+            }
+            if source.endswith("/__init__.py"):
+                public.update(_PY_REEXPORT.findall(identifiers))
+            for block in _JS_EXPORT.findall(identifiers):
+                for item in block.split(","):
+                    names = _TOKEN.findall(item)
+                    if names:
+                        public.add(names[-1])
+            public.update(_EXPORT_MEMBER.findall(identifiers))
+            for name in public:
+                declarations[name] = 5.0
+            for category, name in _EXPORT_DECL.findall(identifiers):
+                declarations[name] = max(
+                    declarations.get(name, 0.0),
+                    5.0 if category in {"function", "class", "const", "let"} else 3.0,
+                )
+        marked = (
+            {t for span in _INLINE_CODE.findall(text) for t in _TOKEN.findall(span)}
+            if not code
+            else set()
+        )
+        counts = Counter(_TOKEN.findall(identifiers))
+        for name in declarations:
+            counts[name] = max(1, counts[name])
         # Attribute/import paths and subtraction expressions still contain individually
         # speakable identifiers. Keep the full qualified spelling and its constituents.
         for token, count in list(counts.items()):
@@ -496,25 +698,47 @@ class _Collector:
                 for component in re.split(r"[.-]", token):
                     counts[component] += count
         for token, count in counts.items():
+            shaped = bool(_IDENT_SHAPE.search(token))
             if "." in token and token.rsplit(".", 1)[-1].lower() in _EXT_NAMES:
                 kind = "file"
-            elif code or "_" in token or any(c.isupper() for c in token[1:]):
+                strength = 0.55
+            elif code or shaped or token in marked:
                 kind = "identifier"
+                strength = declarations.get(token, 1.25 if shaped else 0.45)
+                if token in marked:
+                    strength = max(strength, 1.4)
             elif token[0].isupper():
                 kind = "proper_noun"
+                strength = 0.3
             else:
                 kind = "jargon"
-            self.add(token, source, kind, count, relevance)
+                strength = 0.08
+            if repo_prose and kind == "jargon":
+                continue
+            if token.startswith("_"):
+                strength *= 0.5
+            self.add(
+                token,
+                source,
+                kind,
+                count,
+                relevance,
+                strength,
+                token in declarations or token in marked,
+                channel=2 if repo_prose and not code else 0,
+            )
         if snippet and self.options.max_snippets and self.options.snippet_chars:
             excerpt = " ".join(text.split())[: self.options.snippet_chars]
             if excerpt:
                 self.snippets.append(excerpt)
                 self.snippets = self.snippets[-self.options.max_snippets :]
 
-    def read(self, path: Path) -> str | None:
-        if path.is_symlink() or _secret_path(path):
+    def read(self, path: Path, root: Path | None = None, limit: int | None = None) -> str | None:
+        if not _safe_path(path, root) or _secret_path(path):
             return None
         budget = min(self.options.max_file_bytes, self.options.max_total_bytes - self.bytes_read)
+        if limit is not None:
+            budget = min(budget, limit)
         if budget <= 0:
             return None
         try:
@@ -528,36 +752,66 @@ class _Collector:
             return None
 
     def bundle(self) -> ContextBundle:
-        terms = []
+        scored = []
         for text, entry in self.evidence.items():
             parts = [p.lower() for p in _PARTS.findall(text)]
             rarity = sum(p not in _COMMON for p in parts) / max(1, len(parts))
+            if entry.strength >= 2.0:
+                rarity = max(0.7, rarity)
             distinctive = float(entry.kind in {"identifier", "file", "proper_noun"})
             # Frequency saturates; IDF rewards project-specific terms occurring in fewer docs.
             idf = 1 + math.log((1 + self.document_count) / (1 + len(entry.documents)))
             weight = (
-                (1 + math.log1p(entry.count))
-                * (1 + 0.3 * math.log(idf))
+                (1 + math.log1p(min(entry.count, 100)))
+                * (1 + 0.1 * math.log(idf))
                 * (0.5 + rarity + 0.5 * distinctive)
-                * entry.relevance
+                * entry.quality
             )
+            scored.append((round(weight, 6), text, entry))
+        # Materialize pronunciations/Term objects only for the bounded winners.
+        key = lambda item: (-item[0], item[1])
+        selected = []
+        retained = set()
+        # Reserve small portions for current context, filenames and repo docs;
+        # unused slots return to the globally strongest candidates.
+        for channel, quota in (
+            (1, self.options.max_terms // 10),
+            (4, self.options.max_terms // 20),
+            (2, self.options.max_terms // 20),
+        ):
+            winners = heapq.nsmallest(
+                quota,
+                (item for item in scored if item[2].channels & channel and item[1] not in retained),
+                key=key,
+            )
+            selected.extend(winners)
+            retained.update(item[1] for item in winners)
+        selected.extend(
+            heapq.nsmallest(
+                self.options.max_terms - len(selected),
+                (item for item in scored if item[1] not in retained),
+                key=key,
+            )
+        )
+        selected.sort(key=key)
+        terms = []
+        for weight, text, entry in selected:
             terms.append(
                 Term(
                     text=text,
                     spoken_forms=spoken_forms(text),
-                    weight=round(weight, 6),
+                    weight=weight,
                     kind=entry.kind,
-                    source=";".join(sorted(entry.sources)[:5]),
+                    source=";".join(sorted(entry.documents)[:5]),
                 )
             )
-        terms.sort(key=lambda term: (-term.weight, term.text))
-        terms = terms[: self.options.max_terms]
         summary = "Project terms: " + ", ".join(t.text for t in terms[:30]) if terms else ""
         return ContextBundle(terms=terms, snippets=self.snippets, summary=summary)
 
 
 def _matches(relative: str, is_dir: bool, rules: list[tuple[str, str]]) -> bool:
     ignored = False
+    targets = {}
     for base, rule in rules:
         negate = rule.startswith("!")
         pattern = rule[1:] if negate else rule
@@ -565,81 +819,179 @@ def _matches(relative: str, is_dir: bool, rules: list[tuple[str, str]]) -> bool:
         pattern = pattern.strip("/")
         if not pattern or directory_only and not is_dir:
             continue
-        if base:
-            if not relative.startswith(base + "/"):
-                continue
-            target = relative[len(base) + 1 :]
-        else:
-            target = relative
-        candidates = (
-            [target] if "/" in pattern or rule.lstrip("!").startswith("/") else target.split("/")
-        )
+        if base not in targets:
+            if base and not relative.startswith(base + "/"):
+                targets[base] = None
+            else:
+                target = relative[len(base) + 1 :] if base else relative
+                targets[base] = (target, target.split("/"))
+        if targets[base] is None:
+            continue
+        target, components = targets[base]
+        candidates = [target] if "/" in pattern or rule.lstrip("!").startswith("/") else components
         if any(fnmatch.fnmatchcase(c, pattern) for c in candidates):
             ignored = not negate
     return ignored
 
 
+def _category(relative: str, suffix: str = "") -> int:
+    parts = {p.lower() for p in relative.split("/")[: -1 if suffix else None]}
+    if (
+        parts
+        & {"docs", "doc", "docs-v3", "docs-v4", "documentation", "changelog", "changes", "news"}
+        or suffix in _PROSE_EXT
+    ):
+        return 2
+    if parts & {
+        "tests",
+        "test",
+        "__tests__",
+        "__tests_dts__",
+        "testing",
+        "examples",
+        "example",
+        "docs_src",
+        "playground",
+        "tools",
+        "assets",
+        "questions",
+        "bench",
+        "benchmarks",
+        "fixtures",
+        "integration",
+        "treeshake",
+        "resolution",
+        "tsc",
+        ".github",
+        "scripts",
+    }:
+        return 1
+    if suffix and re.search(r"(?:^|/)(?:test_|conftest\.)|(?:\.test\.|\.spec\.|_test\.)", relative):
+        return 1
+    if suffix and suffix not in _CODE_EXT:
+        return 1
+    return 0
+
+
 def _repo(collector: _Collector, root: Path) -> None:
     if not root.is_dir():
         raise ValueError(f"repo is not a directory: {root}")
+    if not _safe_path(root):
+        raise ValueError(f"repo must not traverse a symlink or reparse point: {root}")
+    root = root.resolve()
     options = collector.options
+    if (
+        not options.max_files
+        or not options.max_paths
+        or not options.max_file_bytes
+        or collector.bytes_read >= options.max_total_bytes
+    ):
+        return
+    if (root / ".git").exists():
+        collector.add(root.name, "repo:project", "proper_noun", 1, 1.6, strength=5.0, declared=True)
     rules = [("", pattern) for pattern in options.ignore]
-    inherited: dict[str, list[tuple[str, str]]] = {}
-    files = paths = 0
-    for directory, dirs, names in os.walk(root, followlinks=False):
-        relative_dir = Path(directory).relative_to(root).as_posix()
-        if relative_dir == ".":
-            relative_dir = ""
-        parent = Path(relative_dir).parent.as_posix()
-        active = list(inherited.get(parent if parent != "." else "", rules))
-        ignore_path = Path(directory) / ".gitignore"
-        if ignore_path.is_file():
-            ignore_text = collector.read(ignore_path)
+    pending = [(0, "", root, rules)]
+    candidates: list[list[tuple[str, Path]]] = [[], [], []]
+    paths = 0
+    while pending and paths < options.max_paths:
+        _, relative_dir, directory, inherited = heapq.heappop(pending)
+        # Check again before scanning: queued directories may have changed.
+        if not _safe_path(directory, root):
+            continue
+        try:
+            with os.scandir(directory) as entries:
+                ordered = sorted(entries, key=lambda entry: entry.name)
+        except OSError:
+            continue
+        active = inherited
+        if any(entry.name == ".gitignore" for entry in ordered):
+            ignore_text = collector.read(directory / ".gitignore", root)
             if ignore_text:
-                active.extend(
+                active = inherited + [
                     (relative_dir, line.strip())
                     for line in ignore_text.splitlines()
                     if line.strip() and not line.lstrip().startswith("#")
-                )
-        inherited[relative_dir] = active
-        kept = []
-        for name in sorted(dirs):
+                ]
+        # Source directories are expanded before docs/tests even under max_paths.
+        for entry in ordered:
+            if paths >= options.max_paths:
+                break
             paths += 1
-            if paths > options.max_paths:
-                return
+            name = entry.name
+            path = directory / name
             relative = f"{relative_dir}/{name}".lstrip("/")
-            path = Path(directory) / name
+            if _secret_path(path):
+                continue
+            try:
+                is_dir = entry.is_dir(follow_symlinks=False)
+                info = entry.stat(follow_symlinks=False)
+            except OSError:
+                continue
             if (
-                name.lower() not in _IGNORE_DIRS
-                and not path.is_symlink()
-                and not _secret_path(path)
-                and not _matches(relative, True, active)
-            ):
-                kept.append(name)
-        dirs[:] = kept
-        for name in sorted(names):
-            paths += 1
-            if paths > options.max_paths or files >= options.max_files:
-                return
-            path = Path(directory) / name
-            relative = path.relative_to(root).as_posix()
-            if (
-                name.lower() in _LOCK_NAMES
-                or _secret_path(path)
-                or path.is_symlink()
-                or _matches(relative, False, active)
-                or path.suffix.lower() not in _TEXT_EXT
+                stat.S_ISLNK(info.st_mode)
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
             ):
                 continue
-            content = collector.read(path)
-            if content is None:
+            if is_dir:
+                if name.lower() not in _IGNORE_DIRS and not _matches(relative, True, active):
+                    heapq.heappush(pending, (_category(relative), relative, path, active))
+            elif (
+                stat.S_ISREG(info.st_mode)
+                and path.suffix.lower() in _TEXT_EXT
+                and name.lower() not in _LOCK_NAMES
+                and not _matches(relative, False, active)
+                and (
+                    options.include_generated
+                    or not any(fnmatch.fnmatchcase(name.lower(), p) for p in _GENERATED)
+                )
+            ):
+                candidates[_category(relative, path.suffix.lower())].append((relative, path))
+    for group in candidates:
+        group.sort(key=lambda item: item[0])
+    docs = max(1, options.max_files // 10) if options.max_files > 1 else 0
+    auxiliary = options.max_files // 10
+    quotas = [options.max_files - docs - auxiliary, auxiliary, docs]
+    byte_budget = max(0, options.max_total_bytes - collector.bytes_read)
+    reserved_aux = byte_budget // 10 if candidates[1] and quotas[1] else 0
+    reserved_docs = byte_budget // 10 if candidates[2] and quotas[2] else 0
+    byte_quotas = [byte_budget - reserved_aux - reserved_docs, reserved_aux, reserved_docs]
+    positions = [0, 0, 0]
+    files = 0
+
+    def consume(category: int, file_limit: int, byte_limit: int) -> None:
+        nonlocal files
+        read = accepted = 0
+        while (
+            positions[category] < len(candidates[category])
+            and accepted < file_limit
+            and read < byte_limit
+        ):
+            relative, path = candidates[category][positions[category]]
+            positions[category] += 1
+            before = collector.bytes_read
+            content = collector.read(path, root, byte_limit - read)
+            read += collector.bytes_read - before
+            if content is None or (
+                not options.include_generated and _GENERATED_HEADER.search(content[:2000])
+            ):
                 continue
+            accepted += 1
             files += 1
             source = "repo:" + relative
-            collector.add(name, source, "file", 1, 1.15)
+            relevance = (1.6, 0.5, 0.45)[category]
+            collector.add(path.name, source, "file", 1, relevance, strength=0.45)
             collector.document(
-                content, source, code=path.suffix.lower() not in {".md", ".mdx", ".rst", ".txt"}
+                content,
+                source,
+                code=path.suffix.lower() in _CODE_EXT,
+                relevance=relevance,
+                repo_prose=category != 0,
             )
+
+    for category in (0, 2, 1):
+        consume(category, quotas[category], byte_quotas[category])
+    # Return unused reservations to real source first, while preserving hard totals.
+    consume(0, options.max_files - files, options.max_total_bytes - collector.bytes_read)
 
 
 def _chat_texts(value: Any) -> list[str]:
@@ -723,7 +1075,9 @@ def collect(
                         raise ValueError(
                             "invalid or truncated chat JSON; increase byte limits"
                         ) from error
-                    chat = lines
+                    # Redact before splitting plain-text turns: otherwise a
+                    # credential key is disconnected from its continuation.
+                    chat = [line for line in _clean(text).splitlines() if line.strip()]
         else:
             # Parsed inputs get the same total-byte bound as on-disk JSON.
             encoded, _ = _input_text(collector, json.dumps(chat, ensure_ascii=False))
