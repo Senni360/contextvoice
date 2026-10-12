@@ -2,10 +2,13 @@
 
 import asyncio
 import io
+import re
 import secrets
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from .pipeline import (
     CloudNotAllowed,
@@ -17,6 +20,42 @@ from .pipeline import (
     read_audio,
 )
 from .worker import PipelineWorker
+
+
+def _loopback_authority(url: str, *, origin: bool = False) -> tuple[str, str, int] | None:
+    """Parse a literal loopback authority without DNS lookup or permissive URL repair."""
+    if any(
+        character.isspace() or ord(character) < 32 or ord(character) == 127 for character in url
+    ):
+        return None
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme not in {"http", "https"} or not re.fullmatch(
+            r"(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?", parsed.netloc, re.IGNORECASE
+        ):
+            return None
+        # Even empty query/fragment delimiters and a trailing slash are not an Origin.
+        if origin and (parsed.path or "?" in url or "#" in url):
+            return None
+        port = parsed.port
+        if port == 0:
+            return None
+        return (
+            parsed.scheme,
+            parsed.hostname,
+            port if port is not None else (443 if parsed.scheme == "https" else 80),
+        )
+    except ValueError:
+        return None
+
+
+def _console_directory() -> Path | None:
+    """Prefer checkout assets, with a wheel-local fallback; an API-only install is valid."""
+    module = Path(__file__).resolve()
+    for directory in (module.parents[3] / "web", module.parents[1] / "web"):
+        if (directory / "index.html").is_file():
+            return directory
+    return None
 
 
 def create_app(
@@ -32,6 +71,7 @@ def create_app(
         from fastapi import FastAPI, HTTPException, Query, Request
         from fastapi.responses import JSONResponse, PlainTextResponse
         from starlette.concurrency import run_in_threadpool
+        from starlette.staticfiles import StaticFiles
     except ImportError as exc:
         raise ComponentUnavailable("Server requires fastapi and uvicorn.") from exc
     if max_audio_bytes <= 0 or max_duration_seconds <= 0:
@@ -56,16 +96,42 @@ def create_app(
 
     @app.middleware("http")
     async def local_access(request: Request, call_next):
-        # Block drive-by browser submissions; CLI/native clients do not send Origin.
-        if request.headers.get("origin"):
-            return JSONResponse(
-                {"detail": "Browser-origin requests are disabled."}, status_code=403
+        # Origin is a browser boundary, never authorization. Native clients omit it.
+        origins = request.headers.getlist("origin")
+        allowed = not origins
+        if len(origins) == 1 and len(request.headers.getlist("host")) == 1:
+            origin_authority = _loopback_authority(origins[0], origin=True)
+            # Validate raw Host too: a slash/query in Host must not become a URL path.
+            host_authority = _loopback_authority(
+                f"{request.scope['scheme']}://{request.headers['host']}", origin=True
             )
-        if token:
+            allowed = (
+                origin_authority is not None
+                and origin_authority == host_authority
+                and origin_authority == _loopback_authority(str(request.url))
+            )
+        if not allowed:
+            response = JSONResponse(
+                {"detail": "Browser origin must match this literal loopback server."},
+                status_code=403,
+            )
+        elif token:
             supplied = request.headers.get("authorization", "")
             if not secrets.compare_digest(supplied, f"Bearer {token}"):
-                return JSONResponse({"detail": "Bearer token required."}, status_code=401)
-        return await call_next(request)
+                response = JSONResponse({"detail": "Bearer token required."}, status_code=401)
+            else:
+                response = await call_next(request)
+        else:
+            response = await call_next(request)
+        path = request.scope["path"]
+        if path == "/console" or path.startswith("/console/"):
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            )
+        return response
 
     @app.get("/health")
     def health():
@@ -177,4 +243,7 @@ def create_app(
         return {"status": status, "terms": len(bundle.terms)}
 
     app.post("/context/refresh")(refresh_context)
+    console = _console_directory()
+    if console is not None:
+        app.mount("/console", StaticFiles(directory=console, html=True), name="console")
     return app
