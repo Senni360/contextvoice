@@ -88,7 +88,7 @@ Engine choices and cloud permission are fixed by the server, not request data.
 ```powershell
 & $python -m contextvoice.cli desktop --repo .
 & $python -m contextvoice.cli desktop --repo . --paste
-# Reuse warmed server engines:
+# Reuse the configured server:
 & $python -m contextvoice.cli desktop --server-url http://127.0.0.1:8765 --repo . --paste
 ```
 
@@ -166,8 +166,10 @@ ambiguity. Timings are wall-clock milliseconds; total includes GPU lock wait.
 
 `Pipeline` is synchronous; serialize its callers. HTTP and desktop already do
 this. `Pipeline.close()` releases only engines it assembled, leaving injected
-engines caller-owned. Server engines stay warm until shutdown; consider explicitly
-closing a pipeline between GPU experiments to release its model references.
+engines caller-owned. The server retains engine objects until shutdown. The shared
+ASR implementation caches CPU backends and releases GPU backends between calls;
+app assembly follows that engine lifetime policy. Close a pipeline between GPU
+experiments to release its remaining model references.
 
 ## Offline verification
 

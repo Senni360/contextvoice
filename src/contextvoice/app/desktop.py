@@ -58,6 +58,18 @@ def foreground_target() -> FocusTarget | None:
     return FocusTarget(int(window), int(info.hwndFocus))
 
 
+def windows_modifiers_released() -> bool:
+    """Check physical modifiers too, including keys held before the listener started."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    get_state = ctypes.windll.user32.GetAsyncKeyState
+    get_state.argtypes = [ctypes.c_int]
+    get_state.restype = ctypes.c_short
+    return all(not get_state(key) & 0x8000 for key in (0x10, 0x11, 0x12, 0x5B, 0x5C))
+
+
 class ClipboardPaster:
     """No clipboard/key APIs are loaded until explicit paste delivery is requested."""
 
@@ -246,6 +258,8 @@ class PushToTalk:
                     self.on_status(
                         "Paste skipped: focus changed, a key is held, or the transcript is empty."
                     )
+        except PipelineError as exc:
+            self.on_status(f"Transcription unavailable: {exc}; nothing pasted.")
         except Exception:  # noqa: BLE001 - preserve listener and avoid unsafe delivery after any failure
             self.on_status(
                 "Recording/transcription failed; nothing pasted. Check selected engine and microphone."
@@ -282,7 +296,12 @@ class RemoteTranscriber:
         allow_remote: bool = False,
     ) -> None:
         parsed = urlparse(base_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username:
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
             raise PipelineError("server-url must be an HTTP(S) URL without credentials")
         if parsed.hostname not in {"127.0.0.1", "localhost", "::1"} and not allow_remote:
             raise PipelineError(
@@ -371,7 +390,8 @@ def run_desktop(
 
     def keys_released():
         with pressed_lock:
-            return not pressed  # Wait for all user keys, including chord modifiers, before Ctrl+V.
+            # Canonical tracking collapses left/right modifiers; verify physical state too.
+            return not pressed and windows_modifiers_released()
 
     controller = PushToTalk(
         MicrophoneRecorder(device=device, max_seconds=max_seconds),

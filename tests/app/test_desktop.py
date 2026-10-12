@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 import threading
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from contextvoice.app.desktop import ClipboardPaster, FocusTarget, PushToTalk, RemoteTranscriber
+from contextvoice.app.desktop import (
+    ClipboardPaster,
+    FocusTarget,
+    PushToTalk,
+    RemoteTranscriber,
+    windows_modifiers_released,
+)
 from contextvoice.app.pipeline import PipelineError
 
 
@@ -206,3 +213,22 @@ def test_remote_audio_request_is_offline_and_disables_redirects(monkeypatch, aud
     assert kwargs["content"].startswith(b"RIFF")
     assert kwargs["follow_redirects"] is False
     assert ("markdown", "PLAN.md") in kwargs["params"]
+
+
+@pytest.mark.parametrize("held,released", [(set(), True), ({0x11}, False), ({0x5C}, False)])
+def test_physical_modifier_guard_uses_only_mocked_windows_api(monkeypatch, held, released):
+    import ctypes
+
+    import contextvoice.app.desktop as module
+
+    def get_state(key):
+        return 0x8000 if key in held else 0
+
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(
+        ctypes,
+        "windll",
+        SimpleNamespace(user32=SimpleNamespace(GetAsyncKeyState=get_state)),
+        raising=False,
+    )
+    assert windows_modifiers_released() is released
