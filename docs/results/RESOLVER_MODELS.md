@@ -64,9 +64,41 @@ There are no automatic retries, alternate models, or schema repairs.
 
 ## Measurements
 
-Inference is in progress. Final DEV/TEST tables, costs, original client
-latencies, schema failures, and ledger reconciliation will be recorded here
-after both fixed stages complete.
+### DEV56 (46 negative, 10 positive clips)
+
+`Context` and `Biased` name the two unchanged candidate inventories. Costs
+are resolver-only dollars; latency is original client-call median in ms.
+GPT-4.1-mini rows reuse the original frozen v3 report and are not new calls.
+
+| Model / inventory | TermAcc | Negative insertions | FA total / clip | Micro WER | Median ms | Call cost | Invalid schema / calls |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| GPT-4.1-mini / Context (original) | 10/10 (100%) | 0/46 | 0 / 0.0000 | 5.168% | 1,163.1 | $0.02461880 | 0/53 |
+| GPT-4.1-mini / Biased (original) | 10/10 (100%) | 0/46 | 0 / 0.0000 | 5.168% | 1,161.1 | $0.02009800 | 0/53 |
+| Sonnet 4.5 / Context | 3/10 (30%) | 0/46 | 0 / 0.0000 | 6.460% | 7,009.7 | $0.38551200 | 51/53 |
+| Sonnet 4.5 / Biased | 3/10 (30%) | 0/46 | 0 / 0.0000 | 6.460% | 7,054.8 | $0.39032400 | 52/53 |
+| DeepSeek V3.2 / Context | 9/10 (90%) | 0/46 | 0 / 0.0000 | 5.426% | 1,550.6 | $0.00970211 | 0/53 |
+| DeepSeek V3.2 / Biased | 8/10 (80%) | 0/46 | 0 / 0.0000 | 5.685% | 1,652.4 | $0.00944770 | 0/53 |
+
+Each model/inventory has three no-choice/no-call clips, included in the 56
+scored clips. Total new DEV cost: **$0.79498581**, from 212 successful client
+calls. Sonnet returned valid schema only three times across both inventories;
+all its DEV outputs equaled the base transcript. Its zero insertions therefore
+cannot be presented as successful semantic selection. Of its 103 invalid
+responses, 45 used all 256 completion tokens. Prose/Markdown preceding or
+surrounding JSON violates the unchanged strict schema; responses are not
+extracted or repaired.
+
+DeepSeek's DEV misses were ordinary option-zero selections on `Claude`
+requests: context-only `As cloud to review the patch`, and biased `Ask Cloud
+to review the function/module`. All its 106 DEV responses passed schema.
+Neither new model triggered a DEV veto; the original GPT-4.1-mini v3 needed
+25 context and 26 biased vetoes. These observations are diagnostic on exposed
+DEV, not a new generalization claim.
+
+### TEST69
+
+The unchanged TEST stage is in progress. Final paired results and ledger
+reconciliation will be recorded after it completes.
 
 TermAcc uses exact case-sensitive bounded target matches. TermFA counts
 distinct false terms from the same fixed 16-term inventory used by the original
