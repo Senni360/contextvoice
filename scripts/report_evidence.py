@@ -36,8 +36,8 @@ def read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def fmt(value) -> str:
-    return "unmeasured" if value is None else f"{value:.2f}"
+def fmt(value, digits: int = 2) -> str:
+    return "unmeasured" if value is None else f"{value:.{digits}f}"
 
 
 def timing(value: dict) -> str:
@@ -151,7 +151,7 @@ def supplemental(root: Path, historical_root: Path | None = None) -> tuple[list[
             scope = "H" if method == "baseline" or path.name.startswith("trie") else "R"
             fa = metric.get("term_fa_per_utterance")
             lines.append(
-                f"| {path.parent.name}/{path.name} / {method} | {metric.get('utterances')} | {metric.get('term_hits')}/{metric.get('term_targets')} | {metric.get('false_terms')}/{fmt(fa)} | {metric.get('word_errors')}/{metric.get('reference_words')} | {scope} {timing(stage_t)} | H {timing(samples(calls.values()))} |"
+                f"| {path.parent.name}/{path.name} / {method} | {metric.get('utterances')} | {metric.get('term_hits')}/{metric.get('term_targets')} | {metric.get('false_terms')}/{fmt(fa, 4)} | {metric.get('word_errors')}/{metric.get('reference_words')} | {scope} {timing(stage_t)} | H {timing(samples(calls.values()))} |"
             )
     for path in [
         root / "resolver-controls/v3/dev-report.json",
@@ -217,7 +217,7 @@ def supplemental(root: Path, historical_root: Path | None = None) -> tuple[list[
                 if not isinstance(metric, dict) or "word_errors" not in metric:
                     continue
                 lines.append(
-                    f"| fusion-acoustic/{path.name} / {cohort} / {method} | {metric['utterances']} | {metric['target_hits']}/{metric['target_count']} | {metric['false_terms']}/{metric['term_fa_per_utterance']:.4f} | {metric['word_errors']}/{metric['reference_words']} | cached postprocess; fresh E2E unmeasured; per-row timing absent |"
+                    f"| fusion-acoustic/{path.name} / {cohort} / {method} | {metric['utterances']} | {metric['target_hits']}/{metric['target_count']} | {metric['false_terms']}/{fmt(metric['term_fa_per_utterance'], 4)} | {metric['word_errors']}/{metric['reference_words']} | cached postprocess; fresh E2E unmeasured; per-row timing absent |"
                 )
     lines.extend(
         [
@@ -346,6 +346,17 @@ def main() -> None:
                         .isoformat(timespec="seconds"),
                     }
                 )
+    for path in sorted((root / "report-draft").glob("*audit*.json")):
+        inventory.append(
+            {
+                "path": path.as_posix(),
+                "sha256": digest(path),
+                "bytes": path.stat().st_size,
+                "modified": datetime.fromtimestamp(path.stat().st_mtime)
+                .astimezone()
+                .isoformat(timespec="seconds"),
+            }
+        )
     baseline_rows = []
     for path in sorted((root / "baselines-real").glob("*/report.json")):
         data = read_json(path)

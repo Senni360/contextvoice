@@ -50,7 +50,27 @@ def test_duplicate_replay_call_has_one_historical_sample(tmp_path):
     row = next(line for line in lines if " / context_llm |" in line)
     assert "R 2.00/2.90; n=2" in row
     assert "H 1200.00/1200.00; n=1" in row
-    assert "1/2 | 1/0.50 | 2/10" in row
+    assert "1/2 | 1/0.5000 | 2/10" in row
+
+
+def test_empty_acoustic_cohort_is_unmeasured_not_zero_rate(tmp_path):
+    folder = tmp_path / "fusion-acoustic"
+    folder.mkdir()
+    metric = {
+        "utterances": 0,
+        "target_hits": 0,
+        "target_count": 0,
+        "false_terms": 0,
+        "term_fa_per_utterance": None,
+        "word_errors": 0,
+        "reference_words": 0,
+    }
+    (folder / "partial.json").write_text(
+        json.dumps({"groups": {"all": {"asr": metric}}}), encoding="utf-8"
+    )
+    lines, _ = report.supplemental(tmp_path)
+    row = next(line for line in lines if "partial.json / all / asr" in line)
+    assert "0/unmeasured" in row
 
 
 def test_reported_median_without_samples_has_no_fabricated_p95(tmp_path):

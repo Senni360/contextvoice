@@ -1,11 +1,11 @@
 # Report evidence inventory
 
-Captured **2026-10-12T19:20:28+02:00 → 2026-10-12T19:20:58+02:00**. Active sprint; snapshots can change. File reads are sequential, not an atomic multi-file snapshot.
+Captured **2026-10-12T19:32:20+02:00 → 2026-10-12T19:32:34+02:00**. Active sprint; snapshots can change. File reads are sequential, not an atomic multi-file snapshot.
 
 Authoritative spend temporarily unmeasured: ledger lock was unavailable within ten seconds. No unlocked estimate substitutes for spent_usd(); retain the last timestamped authoritative result in REPORT.md. Report worker $0.
 
-Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-1920.json`.
-Snapshot SHA256: `759956e7a4bac2fa2f19d430449379e4603690f2d394a3efdee4925c608dbd55`. This is a local inventory, not independent execution certification.
+Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-1931.json`.
+Snapshot SHA256: `46e915c3457631a584300220f92814a49af343b0339f48e5973d92da55db4acf`. This is a local inventory, not independent execution certification.
 
 ## Baseline measurements
 
@@ -15,6 +15,7 @@ Every available measured dataset/variant is retained, including partial runs and
 |---|---|---:|---:|---:|---:|---|---|
 | coding-dev4-producer-compatibility / synth-coding / acoustics | complete | 4/4; 0 | 2/10; 10 | 0 / 0.0000 | 19/42 | 1587.10/55874.86; n=4 | unmeasured/unmeasured; n=0 |
 | coding-dev64-gpu-acoustics / synth-coding / acoustics | complete | 64/64; 0 | 23/115; 115 | 5 / 0.0781 | 250/599 | unmeasured/unmeasured; n=0 | 688.37/2805.60; n=64 |
+| coding-heldout171-gpu-acoustics / synth-coding / acoustics | complete | 171/171; 0 | 22/234; 234 | 8 / 0.0468 | 815/1603 | 1204.14/3633.00; n=171 | unmeasured/unmeasured; n=0 |
 | controls-dev-first-gpu16 / coding-controls-project / plain | complete | 16/16; 0 | 1/1; 1 | 0 / 0.0000 | 1/113 | 340.80/869.81; n=16 | unmeasured/unmeasured; n=0 |
 | controls-dev-first-gpu16 / coding-controls-project / fusion | complete | 16/16; 0 | 1/1; 1 | 15 / 0.9375 | 14/113 | unmeasured/unmeasured; n=0 | 681.80/4494.32; n=16 |
 | controls-dev-gpu56 / coding-controls-project / plain | complete | 56/56; 0 | 3/10; 10 | 0 / 0.0000 | 11/387 | 347.90/1130.24; n=56 | unmeasured/unmeasured; n=0 |
@@ -27,7 +28,16 @@ Every available measured dataset/variant is retained, including partial runs and
 | paired-dev-whisper-gpu-asr / synth-coding / plain | interrupted | 420/420; 0 | 122/741; 741 | 25 / 0.0595 | 1616/4023 | 389.71/765.78; n=420 | unmeasured/unmeasured; n=0 |
 | paired-dev-whisper-gpu-asr / synth-coding / hints | interrupted | 420/420; 0 | 216/741; 741 | 23 / 0.0548 | 1389/4023 | 396.77/666.77; n=420 | unmeasured/unmeasured; n=0 |
 | paired-dev-whisper-gpu-asr / synth-coding-production / plain | interrupted | 420/420; 0 | 122/741; 741 | 217 / 0.5167 | 1616/4023 | unmeasured/unmeasured; n=0 | 40.35/188.66; n=420 |
-| paired-dev-whisper-guarded-aliases / synth-coding / aliases | running | 420/420; 0 | 439/741; 741 | 37 / 0.0881 | 1140/4023 | unmeasured/unmeasured; n=0 | 85.58/235.71; n=420 |
+| paired-dev-whisper-guarded-aliases / synth-coding / aliases | complete | 420/420; 0 | 439/741; 741 | 37 / 0.0881 | 1140/4023 | unmeasured/unmeasured; n=0 | 85.58/235.71; n=420 |
+| paired-dev-whisper-guarded-aliases / synth-coding-production / aliases | complete | 420/420; 0 | 174/741; 741 | 240 / 0.5714 | 1520/4023 | unmeasured/unmeasured; n=0 | 32.29/55.74; n=420 |
+| paired-heldout171-whisper-hints / synth-coding / hints | complete | 171/171; 0 | 32/234; 234 | 1 / 0.0058 | 680/1603 | 371.58/456.09; n=171 | unmeasured/unmeasured; n=0 |
+| paired-heldout171-whisper-hints / synth-coding-production / hints | complete | 171/171; 0 | 25/234; 234 | 101 / 0.5906 | 729/1603 | 386.50/463.87; n=171 | unmeasured/unmeasured; n=0 |
+| paired-heldout171-whisper-quality / synth-coding / plain | complete | 171/171; 0 | 22/234; 234 | 8 / 0.0468 | 815/1603 | unmeasured/unmeasured; n=0 | 3.77/5.25; n=171 |
+| paired-heldout171-whisper-quality / synth-coding / aliases | complete | 171/171; 0 | 129/234; 234 | 18 / 0.1053 | 636/1603 | unmeasured/unmeasured; n=0 | 6.68/11.68; n=171 |
+| paired-heldout171-whisper-quality / synth-coding / fusion | complete | 171/171; 0 | 129/234; 234 | 18 / 0.1053 | 636/1603 | unmeasured/unmeasured; n=0 | 7.93/12.93; n=171 |
+| paired-heldout171-whisper-quality / synth-coding-production / plain | complete | 171/171; 0 | 22/234; 234 | 81 / 0.4737 | 815/1603 | unmeasured/unmeasured; n=0 | 7.27/12.08; n=171 |
+| paired-heldout171-whisper-quality / synth-coding-production / aliases | complete | 171/171; 0 | 52/234; 234 | 85 / 0.4971 | 765/1603 | unmeasured/unmeasured; n=0 | 26.90/41.65; n=171 |
+| paired-heldout171-whisper-quality / synth-coding-production / fusion | complete | 171/171; 0 | 52/234; 234 | 85 / 0.4971 | 765/1603 | unmeasured/unmeasured; n=0 | 30.35/47.74; n=171 |
 | pilot-cpu-dev / synth-coding-pilot / plain | interrupted | 21/21; 0 | 9/39; 39 | 3 / 0.1429 | 60/248 | 22354.87/35150.78; n=21 | unmeasured/unmeasured; n=0 |
 | pilot-cpu-dev-aliases / synth-coding-pilot / aliases | complete | 21/21; 0 | 27/39; 39 | 6 / 0.2857 | 30/248 | unmeasured/unmeasured; n=0 | 125.72/214.62; n=21 |
 | pilot-cpu-hints16-dev / synth-coding-pilot / hints | complete | 21/21; 0 | 21/39; 39 | 1 / 0.0476 | 37/248 | 18233.69/30099.85; n=21 | unmeasured/unmeasured; n=0 |
@@ -88,91 +98,91 @@ All rows below are local artifact extraction. Historical stage (H), replay stage
 | tiny.en original controls clean test / unrelated | 69 | 0/15 | 0/0.0000 | 33/468 | H ASR 735.66/1351.19; n=69 | E2E unmeasured |
 | tiny.en original controls clean test / project | 69 | 15/15 | 17/0.2464 | 36/468 | H ASR 714.44/1286.30; n=69 | E2E unmeasured |
 | tiny.en original controls clean test / homophones | 69 | 15/15 | 19/0.2754 | 35/468 | H ASR 771.63/1209.22; n=69 | E2E unmeasured |
-| decoder-real/pilot-phone-dev-final.json / baseline | 21 | 12/39 | 0/0.00 | 68/248 | H 1087.15/1619.17; n=21 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-dev-final.json / nbest | 21 | 13/39 | 0/0.00 | 64/248 | R 0.51/0.79; n=21 | H 1859.60/14178.11; n=21 |
-| decoder-real/pilot-phone-dev-final.json / context_exact | 21 | 30/39 | 3/0.14 | 41/248 | R 3.23/5.01; n=21 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-dev-final.json / context_llm | 21 | 30/39 | 0/0.00 | 41/248 | R 0.49/0.76; n=21 | H 1379.66/2216.92; n=15 |
-| decoder-real/pilot-phone-dev-final.json / phone_only | 21 | 18/39 | 0/0.00 | 63/248 | R 54.72/90.33; n=21 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-dev-final.json / phone_default | 21 | 12/39 | 0/0.00 | 68/248 | R 0.20/0.38; n=21 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-dev-final.json / phone_llm | 21 | 23/39 | 0/0.00 | 56/248 | R 54.73/90.99; n=21 | H 2277.39/7643.47; n=10 |
-| decoder-real/pilot-phone-dev-final.json / phone_llm_terms | 21 | 23/39 | 0/0.00 | 56/248 | R 54.73/90.84; n=21 | H 1192.81/1648.32; n=10 |
-| decoder-real/pilot-phone-dev-final.json / phone_llm_summary | 21 | 22/39 | 0/0.00 | 57/248 | R 54.73/90.82; n=21 | H 1202.74/1666.98; n=10 |
-| decoder-real/pilot-phone-dev-final.json / phone_llm_no_selection_context | 21 | 19/39 | 0/0.00 | 60/248 | R 54.73/90.80; n=21 | H 1161.42/1773.49; n=10 |
-| decoder-real/pilot-phone-dev-final.json / nbest_no_context | 21 | 13/39 | 0/0.00 | 64/248 | R 0.47/0.60; n=21 | H 1602.80/2325.70; n=21 |
-| decoder-real/pilot-phone-dev-final.json / wrong_context | 21 | 12/39 | 0/0.00 | 68/248 | R 0.02/0.53; n=21 | H 1204.86/3217.50; n=5 |
-| decoder-real/pilot-phone-dev-final.json / reversed_phone_control | 21 | 12/39 | 0/0.00 | 68/248 | R 47.40/94.19; n=21 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-test-final.json / baseline | 9 | 0/10 | 1/0.11 | 38/96 | H 1467.93/1650.99; n=9 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-test-final.json / nbest | 9 | 0/10 | 1/0.11 | 38/96 | R 0.51/0.75; n=9 | H 1438.38/1710.83; n=9 |
-| decoder-real/pilot-phone-test-final.json / context_exact | 9 | 4/10 | 6/0.67 | 30/96 | R 2.09/4.86; n=9 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-test-final.json / context_llm | 9 | 4/10 | 4/0.44 | 30/96 | R 0.54/0.75; n=9 | H 1133.10/1397.02; n=6 |
-| decoder-real/pilot-phone-test-final.json / phone_only | 9 | 2/10 | 3/0.33 | 35/96 | R 75.16/151.56; n=9 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-test-final.json / phone_default | 9 | 0/10 | 1/0.11 | 38/96 | R 0.20/2.95; n=9 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-test-final.json / phone_llm | 9 | 3/10 | 3/0.33 | 35/96 | R 75.17/152.20; n=9 | H 1361.58/6689.10; n=5 |
-| decoder-real/pilot-phone-test-final.json / phone_llm_terms | 9 | 4/10 | 3/0.33 | 32/96 | R 75.17/152.24; n=9 | H 1177.01/1914.22; n=5 |
-| decoder-real/pilot-phone-test-final.json / phone_llm_summary | 9 | 4/10 | 3/0.33 | 32/96 | R 75.17/152.42; n=9 | H 1524.96/8673.45; n=5 |
-| decoder-real/pilot-phone-test-final.json / phone_llm_no_selection_context | 9 | 3/10 | 2/0.22 | 34/96 | R 75.17/152.28; n=9 | H 1187.06/5414.29; n=5 |
-| decoder-real/pilot-phone-test-final.json / nbest_no_context | 9 | 0/10 | 1/0.11 | 38/96 | R 0.39/0.49; n=9 | H 1339.79/2086.97; n=9 |
-| decoder-real/pilot-phone-test-final.json / wrong_context | 9 | 0/10 | 1/0.11 | 38/96 | R 0.02/0.03; n=9 | H unmeasured/unmeasured; n=0 |
-| decoder-real/pilot-phone-test-final.json / reversed_phone_control | 9 | 0/10 | 1/0.11 | 38/96 | R 73.74/128.48; n=9 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / baseline | 138 | 0/30 | 0/0.00 | 63/936 | H 528.06/937.39; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / nbest | 138 | 0/30 | 0/0.00 | 58/936 | R 8.67/17.59; n=138 | H 1345.58/1984.02; n=138 |
-| decoder-real/controls-context-test-final.json / context_exact | 138 | 6/30 | 92/0.67 | 115/936 | R 0.35/0.59; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / context_llm | 138 | 6/30 | 53/0.38 | 65/936 | R 0.48/13.74; n=138 | H 1137.92/1564.43; n=68 |
-| decoder-real/controls-context-test-final.json / phone_only | 138 | 0/30 | 0/0.00 | 63/936 | R 0.28/0.52; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / phone_default | 138 | 0/30 | 0/0.00 | 63/936 | R 0.01/0.02; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / phone_llm | 138 | 0/30 | 0/0.00 | 63/936 | R 0.29/0.53; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / phone_llm_terms | 138 | 0/30 | 0/0.00 | 63/936 | R 0.28/0.53; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / phone_llm_summary | 138 | 0/30 | 0/0.00 | 63/936 | R 0.28/0.53; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / phone_llm_no_selection_context | 138 | 0/30 | 0/0.00 | 63/936 | R 0.28/0.53; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / nbest_no_context | 138 | 0/30 | 0/0.00 | 54/936 | R 5.48/23.29; n=138 | H 1343.04/1989.72; n=138 |
-| decoder-real/controls-context-test-final.json / wrong_context | 138 | 0/30 | 0/0.00 | 63/936 | R 0.02/0.03; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-context-test-final.json / reversed_phone_control | 138 | 0/30 | 0/0.00 | 63/936 | R 0.26/0.47; n=138 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / baseline | 6 | 0/0 | 0/0.00 | 0/40 | H 819.57/3799.49; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / nbest | 6 | 0/0 | 0/0.00 | 0/40 | R 1817.74/3243.96; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / context_exact | 6 | 0/0 | 6/1.00 | 2/40 | R 0.34/0.80; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / context_llm | 6 | 0/0 | 2/0.33 | 0/40 | R 1189.01/2180.10; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / phone_only | 6 | 0/0 | 0/0.00 | 0/40 | R 5.55/6.86; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / phone_default | 6 | 0/0 | 0/0.00 | 0/40 | R 0.02/0.02; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / phone_llm | 6 | 0/0 | 0/0.00 | 0/40 | R 5.56/6.88; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / phone_llm_terms | 6 | 0/0 | 0/0.00 | 0/40 | R 5.55/6.87; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / phone_llm_summary | 6 | 0/0 | 0/0.00 | 0/40 | R 5.56/6.87; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / phone_llm_no_selection_context | 6 | 0/0 | 0/0.00 | 0/40 | R 5.55/6.87; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / nbest_no_context | 6 | 0/0 | 0/0.00 | 0/40 | R 1287.85/1503.38; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / wrong_context | 6 | 0/0 | 0/0.00 | 0/40 | R 0.02/0.03; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-dev-canonical.json / reversed_phone_control | 6 | 0/0 | 0/0.00 | 0/40 | R 5.20/6.62; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / baseline | 6 | 0/0 | 0/0.00 | 0/42 | H 908.43/2054.05; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / nbest | 6 | 0/0 | 0/0.00 | 0/42 | R 14.29/20.98; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / context_exact | 6 | 0/0 | 4/0.67 | 4/42 | R 0.34/0.54; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / context_llm | 6 | 0/0 | 4/0.67 | 4/42 | R 0.44/12.50; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / phone_only | 6 | 0/0 | 0/0.00 | 0/42 | R 4.02/5.11; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / phone_default | 6 | 0/0 | 0/0.00 | 0/42 | R 0.01/0.01; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / phone_llm | 6 | 0/0 | 0/0.00 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / phone_llm_terms | 6 | 0/0 | 0/0.00 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / phone_llm_summary | 6 | 0/0 | 0/0.00 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / phone_llm_no_selection_context | 6 | 0/0 | 0/0.00 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / nbest_no_context | 6 | 0/0 | 0/0.00 | 0/42 | R 13.16/14.73; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / wrong_context | 6 | 0/0 | 0/0.00 | 0/42 | R 0.02/0.02; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/controls-phone-test-canonical.json / reversed_phone_control | 6 | 0/0 | 0/0.00 | 0/42 | R 4.47/4.91; n=6 | H unmeasured/unmeasured; n=0 |
-| decoder-real/trie-dev.json / strength_0.0 | 21 | 12/39 | 0/0.00 | 65/248 | H 1017.34/2354.20; n=21 | H unmeasured/unmeasured; n=0 |
-| decoder-real/trie-dev.json / strength_0.5 | 21 | 13/39 | 0/0.00 | 62/248 | H 1334.53/2256.38; n=21 | H unmeasured/unmeasured; n=0 |
-| decoder-real/trie-dev.json / strength_1.0 | 21 | 13/39 | 0/0.00 | 60/248 | H 1317.26/1880.04; n=21 | H unmeasured/unmeasured; n=0 |
-| decoder-real/trie-dev.json / strength_2.0 | 21 | 13/39 | 0/0.00 | 58/248 | H 1274.05/1785.93; n=21 | H unmeasured/unmeasured; n=0 |
-| decoder-real/trie-test.json / strength_0.0 | 9 | 0/10 | 1/0.11 | 41/96 | H 931.29/1269.21; n=9 | H unmeasured/unmeasured; n=0 |
-| decoder-real/trie-test.json / strength_2.0 | 9 | 0/10 | 2/0.22 | 40/96 | H 1187.83/1295.35; n=9 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-dev-r8-r9-llm-app.json / baseline | 56 | 3/10 | 0/0.00 | 11/387 | H 321.76/1096.68; n=56 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-dev-r8-r9-llm-app.json / no_phone | 56 | 3/10 | 0/0.00 | 11/387 | R 0.42/0.66; n=56 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-dev-r8-r9-llm-app.json / phone | 56 | 3/10 | 0/0.00 | 11/387 | R 0.42/0.60; n=56 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-dev-r8-r9-llm-app.json / no_phone_llm | 56 | 3/10 | 0/0.00 | 11/387 | R 0.43/0.68; n=56 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-dev-r8-r9-llm-app.json / phone_llm | 56 | 3/10 | 0/0.00 | 11/387 | R 0.43/0.63; n=56 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-dev-r8-r9-llm-app.json / app_no_phone | 56 | 3/10 | 0/0.00 | 11/387 | R 0.55/0.76; n=56 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-dev-r8-r9-llm-app.json / app_phone | 56 | 3/10 | 0/0.00 | 11/387 | R 0.56/0.81; n=56 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-test-r8-r9-llm-app.json / baseline | 69 | 9/15 | 0/0.00 | 14/468 | H 319.12/587.23; n=69 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-test-r8-r9-llm-app.json / no_phone | 69 | 9/15 | 0/0.00 | 14/468 | R 0.48/0.87; n=69 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-test-r8-r9-llm-app.json / phone | 69 | 9/15 | 0/0.00 | 14/468 | R 0.46/0.83; n=69 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-test-r8-r9-llm-app.json / no_phone_llm | 69 | 9/15 | 0/0.00 | 14/468 | R 0.49/0.88; n=69 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-test-r8-r9-llm-app.json / phone_llm | 69 | 9/15 | 0/0.00 | 14/468 | R 0.47/0.86; n=69 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-test-r8-r9-llm-app.json / app_no_phone | 69 | 9/15 | 0/0.00 | 14/468 | R 0.62/1.06; n=69 | H unmeasured/unmeasured; n=0 |
-| decoder-controls/controls-test-r8-r9-llm-app.json / app_phone | 69 | 9/15 | 0/0.00 | 14/468 | R 0.64/1.18; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-dev-final.json / baseline | 21 | 12/39 | 0/0.0000 | 68/248 | H 1087.15/1619.17; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-dev-final.json / nbest | 21 | 13/39 | 0/0.0000 | 64/248 | R 0.51/0.79; n=21 | H 1859.60/14178.11; n=21 |
+| decoder-real/pilot-phone-dev-final.json / context_exact | 21 | 30/39 | 3/0.1429 | 41/248 | R 3.23/5.01; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-dev-final.json / context_llm | 21 | 30/39 | 0/0.0000 | 41/248 | R 0.49/0.76; n=21 | H 1379.66/2216.92; n=15 |
+| decoder-real/pilot-phone-dev-final.json / phone_only | 21 | 18/39 | 0/0.0000 | 63/248 | R 54.72/90.33; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-dev-final.json / phone_default | 21 | 12/39 | 0/0.0000 | 68/248 | R 0.20/0.38; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-dev-final.json / phone_llm | 21 | 23/39 | 0/0.0000 | 56/248 | R 54.73/90.99; n=21 | H 2277.39/7643.47; n=10 |
+| decoder-real/pilot-phone-dev-final.json / phone_llm_terms | 21 | 23/39 | 0/0.0000 | 56/248 | R 54.73/90.84; n=21 | H 1192.81/1648.32; n=10 |
+| decoder-real/pilot-phone-dev-final.json / phone_llm_summary | 21 | 22/39 | 0/0.0000 | 57/248 | R 54.73/90.82; n=21 | H 1202.74/1666.98; n=10 |
+| decoder-real/pilot-phone-dev-final.json / phone_llm_no_selection_context | 21 | 19/39 | 0/0.0000 | 60/248 | R 54.73/90.80; n=21 | H 1161.42/1773.49; n=10 |
+| decoder-real/pilot-phone-dev-final.json / nbest_no_context | 21 | 13/39 | 0/0.0000 | 64/248 | R 0.47/0.60; n=21 | H 1602.80/2325.70; n=21 |
+| decoder-real/pilot-phone-dev-final.json / wrong_context | 21 | 12/39 | 0/0.0000 | 68/248 | R 0.02/0.53; n=21 | H 1204.86/3217.50; n=5 |
+| decoder-real/pilot-phone-dev-final.json / reversed_phone_control | 21 | 12/39 | 0/0.0000 | 68/248 | R 47.40/94.19; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / baseline | 9 | 0/10 | 1/0.1111 | 38/96 | H 1467.93/1650.99; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / nbest | 9 | 0/10 | 1/0.1111 | 38/96 | R 0.51/0.75; n=9 | H 1438.38/1710.83; n=9 |
+| decoder-real/pilot-phone-test-final.json / context_exact | 9 | 4/10 | 6/0.6667 | 30/96 | R 2.09/4.86; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / context_llm | 9 | 4/10 | 4/0.4444 | 30/96 | R 0.54/0.75; n=9 | H 1133.10/1397.02; n=6 |
+| decoder-real/pilot-phone-test-final.json / phone_only | 9 | 2/10 | 3/0.3333 | 35/96 | R 75.16/151.56; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / phone_default | 9 | 0/10 | 1/0.1111 | 38/96 | R 0.20/2.95; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / phone_llm | 9 | 3/10 | 3/0.3333 | 35/96 | R 75.17/152.20; n=9 | H 1361.58/6689.10; n=5 |
+| decoder-real/pilot-phone-test-final.json / phone_llm_terms | 9 | 4/10 | 3/0.3333 | 32/96 | R 75.17/152.24; n=9 | H 1177.01/1914.22; n=5 |
+| decoder-real/pilot-phone-test-final.json / phone_llm_summary | 9 | 4/10 | 3/0.3333 | 32/96 | R 75.17/152.42; n=9 | H 1524.96/8673.45; n=5 |
+| decoder-real/pilot-phone-test-final.json / phone_llm_no_selection_context | 9 | 3/10 | 2/0.2222 | 34/96 | R 75.17/152.28; n=9 | H 1187.06/5414.29; n=5 |
+| decoder-real/pilot-phone-test-final.json / nbest_no_context | 9 | 0/10 | 1/0.1111 | 38/96 | R 0.39/0.49; n=9 | H 1339.79/2086.97; n=9 |
+| decoder-real/pilot-phone-test-final.json / wrong_context | 9 | 0/10 | 1/0.1111 | 38/96 | R 0.02/0.03; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / reversed_phone_control | 9 | 0/10 | 1/0.1111 | 38/96 | R 73.74/128.48; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / baseline | 138 | 0/30 | 0/0.0000 | 63/936 | H 528.06/937.39; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / nbest | 138 | 0/30 | 0/0.0000 | 58/936 | R 8.67/17.59; n=138 | H 1345.58/1984.02; n=138 |
+| decoder-real/controls-context-test-final.json / context_exact | 138 | 6/30 | 92/0.6667 | 115/936 | R 0.35/0.59; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / context_llm | 138 | 6/30 | 53/0.3841 | 65/936 | R 0.48/13.74; n=138 | H 1137.92/1564.43; n=68 |
+| decoder-real/controls-context-test-final.json / phone_only | 138 | 0/30 | 0/0.0000 | 63/936 | R 0.28/0.52; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_default | 138 | 0/30 | 0/0.0000 | 63/936 | R 0.01/0.02; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_llm | 138 | 0/30 | 0/0.0000 | 63/936 | R 0.29/0.53; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_llm_terms | 138 | 0/30 | 0/0.0000 | 63/936 | R 0.28/0.53; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_llm_summary | 138 | 0/30 | 0/0.0000 | 63/936 | R 0.28/0.53; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_llm_no_selection_context | 138 | 0/30 | 0/0.0000 | 63/936 | R 0.28/0.53; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / nbest_no_context | 138 | 0/30 | 0/0.0000 | 54/936 | R 5.48/23.29; n=138 | H 1343.04/1989.72; n=138 |
+| decoder-real/controls-context-test-final.json / wrong_context | 138 | 0/30 | 0/0.0000 | 63/936 | R 0.02/0.03; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / reversed_phone_control | 138 | 0/30 | 0/0.0000 | 63/936 | R 0.26/0.47; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / baseline | 6 | 0/0 | 0/0.0000 | 0/40 | H 819.57/3799.49; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / nbest | 6 | 0/0 | 0/0.0000 | 0/40 | R 1817.74/3243.96; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / context_exact | 6 | 0/0 | 6/1.0000 | 2/40 | R 0.34/0.80; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / context_llm | 6 | 0/0 | 2/0.3333 | 0/40 | R 1189.01/2180.10; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_only | 6 | 0/0 | 0/0.0000 | 0/40 | R 5.55/6.86; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_default | 6 | 0/0 | 0/0.0000 | 0/40 | R 0.02/0.02; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_llm | 6 | 0/0 | 0/0.0000 | 0/40 | R 5.56/6.88; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_llm_terms | 6 | 0/0 | 0/0.0000 | 0/40 | R 5.55/6.87; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_llm_summary | 6 | 0/0 | 0/0.0000 | 0/40 | R 5.56/6.87; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_llm_no_selection_context | 6 | 0/0 | 0/0.0000 | 0/40 | R 5.55/6.87; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / nbest_no_context | 6 | 0/0 | 0/0.0000 | 0/40 | R 1287.85/1503.38; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / wrong_context | 6 | 0/0 | 0/0.0000 | 0/40 | R 0.02/0.03; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / reversed_phone_control | 6 | 0/0 | 0/0.0000 | 0/40 | R 5.20/6.62; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / baseline | 6 | 0/0 | 0/0.0000 | 0/42 | H 908.43/2054.05; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / nbest | 6 | 0/0 | 0/0.0000 | 0/42 | R 14.29/20.98; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / context_exact | 6 | 0/0 | 4/0.6667 | 4/42 | R 0.34/0.54; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / context_llm | 6 | 0/0 | 4/0.6667 | 4/42 | R 0.44/12.50; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_only | 6 | 0/0 | 0/0.0000 | 0/42 | R 4.02/5.11; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_default | 6 | 0/0 | 0/0.0000 | 0/42 | R 0.01/0.01; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_llm | 6 | 0/0 | 0/0.0000 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_llm_terms | 6 | 0/0 | 0/0.0000 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_llm_summary | 6 | 0/0 | 0/0.0000 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_llm_no_selection_context | 6 | 0/0 | 0/0.0000 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / nbest_no_context | 6 | 0/0 | 0/0.0000 | 0/42 | R 13.16/14.73; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / wrong_context | 6 | 0/0 | 0/0.0000 | 0/42 | R 0.02/0.02; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / reversed_phone_control | 6 | 0/0 | 0/0.0000 | 0/42 | R 4.47/4.91; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-dev.json / strength_0.0 | 21 | 12/39 | 0/0.0000 | 65/248 | H 1017.34/2354.20; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-dev.json / strength_0.5 | 21 | 13/39 | 0/0.0000 | 62/248 | H 1334.53/2256.38; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-dev.json / strength_1.0 | 21 | 13/39 | 0/0.0000 | 60/248 | H 1317.26/1880.04; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-dev.json / strength_2.0 | 21 | 13/39 | 0/0.0000 | 58/248 | H 1274.05/1785.93; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-test.json / strength_0.0 | 9 | 0/10 | 1/0.1111 | 41/96 | H 931.29/1269.21; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-test.json / strength_2.0 | 9 | 0/10 | 2/0.2222 | 40/96 | H 1187.83/1295.35; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / baseline | 56 | 3/10 | 0/0.0000 | 11/387 | H 321.76/1096.68; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / no_phone | 56 | 3/10 | 0/0.0000 | 11/387 | R 0.42/0.66; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / phone | 56 | 3/10 | 0/0.0000 | 11/387 | R 0.42/0.60; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / no_phone_llm | 56 | 3/10 | 0/0.0000 | 11/387 | R 0.43/0.68; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / phone_llm | 56 | 3/10 | 0/0.0000 | 11/387 | R 0.43/0.63; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / app_no_phone | 56 | 3/10 | 0/0.0000 | 11/387 | R 0.55/0.76; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / app_phone | 56 | 3/10 | 0/0.0000 | 11/387 | R 0.56/0.81; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / baseline | 69 | 9/15 | 0/0.0000 | 14/468 | H 319.12/587.23; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / no_phone | 69 | 9/15 | 0/0.0000 | 14/468 | R 0.48/0.87; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / phone | 69 | 9/15 | 0/0.0000 | 14/468 | R 0.46/0.83; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / no_phone_llm | 69 | 9/15 | 0/0.0000 | 14/468 | R 0.49/0.88; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / phone_llm | 69 | 9/15 | 0/0.0000 | 14/468 | R 0.47/0.86; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / app_no_phone | 69 | 9/15 | 0/0.0000 | 14/468 | R 0.62/1.06; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / app_phone | 69 | 9/15 | 0/0.0000 | 14/468 | R 0.64/1.18; n=69 | H unmeasured/unmeasured; n=0 |
 | resolver-controls/v3/dev / base_unhinted | 56 | 3/10 | 0/0.0000 | 25/387 | saved ASR; E2E unmeasured | C unmeasured/unmeasured; n=0 |
 | resolver-controls/v3/dev / biased_asr | 56 | 6/10 | 21/0.3750 | 39/387 | saved ASR; E2E unmeasured | C unmeasured/unmeasured; n=0 |
 | resolver-controls/v3/dev / biased_rich_resolver | 56 | 10/10 | 0/0.0000 | 20/387 | saved ASR; E2E unmeasured | C 1161.05/2034.83; n=53 |
@@ -195,6 +205,15 @@ All rows below are local artifact extraction. Historical stage (H), replay stage
 | fusion-acoustic/coding-dev64-constrained-v1.json / controls / asr | 46 | 0/0 | 0/0.0000 | 6/322 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
 | fusion-acoustic/coding-dev64-constrained-v1.json / controls / no_phones | 46 | 0/0 | 0/0.0000 | 6/322 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
 | fusion-acoustic/coding-dev64-constrained-v1.json / controls / phones | 46 | 0/0 | 0/0.0000 | 6/322 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-heldout171-frozen-v2.json / all / asr | 171 | 22/234 | 8/0.0468 | 815/1603 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-heldout171-frozen-v2.json / all / no_phones | 171 | 129/234 | 18/0.1053 | 636/1603 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-heldout171-frozen-v2.json / all / phones | 171 | 129/234 | 18/0.1053 | 636/1603 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-heldout171-frozen-v2.json / coding / asr | 171 | 22/234 | 8/0.0468 | 815/1603 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-heldout171-frozen-v2.json / coding / no_phones | 171 | 129/234 | 18/0.1053 | 636/1603 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-heldout171-frozen-v2.json / coding / phones | 171 | 129/234 | 18/0.1053 | 636/1603 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-heldout171-frozen-v2.json / controls / asr | 0 | 0/0 | 0/unmeasured | 0/0 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-heldout171-frozen-v2.json / controls / no_phones | 0 | 0/0 | 0/unmeasured | 0/0 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-heldout171-frozen-v2.json / controls / phones | 0 | 0/0 | 0/unmeasured | 0/0 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
 | fusion-acoustic/controls-dev-v1.json / all / asr | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
 | fusion-acoustic/controls-dev-v1.json / all / no_phones | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
 | fusion-acoustic/controls-dev-v1.json / all / phones | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
@@ -278,9 +297,10 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/coding-dev64-acoustic-ready.json` | 112611 | 2026-10-12T18:56:32+02:00 | `45f58751ebb3db2a5e556ab383bcd069eeec4c1a4d87335f75975295135c09b2` |
 | `D:/contextvoice-data/runs/baselines-real/coding-dev64-gpu-acoustics/report.json` | 16814 | 2026-10-12T18:56:01+02:00 | `13876cabf061f3d0db1bdc6396fdbd80433c3e224415b2d1d0f99ae861947fd8` |
 | `D:/contextvoice-data/runs/baselines-real/coding-dev64-gpu-acoustics/synth-coding--acoustics.jsonl` | 314585 | 2026-10-12T18:56:00+02:00 | `d80852310ef665b9d046f8f661dfedc20f8411f63529679c632c9baa6c7afaf0` |
+| `D:/contextvoice-data/runs/baselines-real/coding-heldout171-acoustic-ready.json` | 292509 | 2026-10-12T19:26:50+02:00 | `f196c0543ab9499494e4cec7d3c4ae18140af36b4b297d5a56d6453949a1a4e7` |
 | `D:/contextvoice-data/runs/baselines-real/coding-heldout171-gpu-acoustics/artifacts/dev-settings.json` | 45206 | 2026-10-12T19:12:45+02:00 | `d1e1a62b8b92d29ccf40ddd7ab6acf4ed8ec1caefd46ba9686d183c34c746a7a` |
-| `D:/contextvoice-data/runs/baselines-real/coding-heldout171-gpu-acoustics/report.json` | 18404 | 2026-10-12T19:18:12+02:00 | `9b10000685ece332f8fdd7e35bf53fb4e506a13f7b7ba416a16c21b07f0b1572` |
-| `D:/contextvoice-data/runs/baselines-real/coding-heldout171-gpu-acoustics/synth-coding--acoustics.jsonl` | 337343 | 2026-10-12T19:18:12+02:00 | `a8789012ccf16b2e683a7a8a9560f36003d763a2c55304aac46abbe36f1a9cff` |
+| `D:/contextvoice-data/runs/baselines-real/coding-heldout171-gpu-acoustics/report.json` | 30894 | 2026-10-12T19:24:53+02:00 | `30614a3d1cf6592d9b086ef9025fdde0ba8fa232fa86045b3cb248830dc220c5` |
+| `D:/contextvoice-data/runs/baselines-real/coding-heldout171-gpu-acoustics/synth-coding--acoustics.jsonl` | 903546 | 2026-10-12T19:24:52+02:00 | `43760f603d2682d06d58cee5320a9eed72a046853247ef9032a224efd3503b4e` |
 | `D:/contextvoice-data/runs/baselines-real/coding-pinned-producer-protocol.json` | 5056 | 2026-10-12T19:09:40+02:00 | `e01d8332532a2436663808a10af8519288db610eeb039c252b56fa35224374ca` |
 | `D:/contextvoice-data/runs/baselines-real/controls-dev-acoustic-ready.json` | 15291 | 2026-10-12T18:26:24+02:00 | `1b513eabad2a51ce89668a1df95d2dcad5f78047d6cf2326c1abf17e5c336959` |
 | `D:/contextvoice-data/runs/baselines-real/controls-dev-clean/coding-controls-project/context_catalog.json` | 6678 | 2026-10-12T18:16:31+02:00 | `3efe513cd512c1bf15420a350917f77540bbada2537790d2360f0ecba5bc7815` |
@@ -402,6 +422,7 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/manifest.jsonl` | 63083 | 2026-10-12T17:38:35+02:00 | `ac84d9467c7ae71fb910a1d6f446bd7c0a46e7d4c74eb3f8bbf2fac4068ecfc1` |
 | `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/provenance.json` | 5185 | 2026-10-12T17:38:36+02:00 | `606d302eb437d8570ff67fd67d61d3351841a32a18d92fa8abacf73e8c42bd37` |
 | `D:/contextvoice-data/runs/baselines-real/notes.md` | 3275 | 2026-10-12T18:56:07+02:00 | `23eaccf79438fb4fbe35e8d8f5b75a245262ff6bf94eec4dec3bb68f3563407e` |
+| `D:/contextvoice-data/runs/baselines-real/paired-coding-dev-comparison.json` | 22848 | 2026-10-12T19:23:30+02:00 | `c3d0b1c0396513092cf038cd1759131288032c185042a22c8e6bd230b0cf65b3` |
 | `D:/contextvoice-data/runs/baselines-real/paired-context-coverage.json` | 728 | 2026-10-12T18:19:09+02:00 | `c9248d847cc0636862c36d2caa2e7bff81e43a6015c7bc9f6840e2d535749bf3` |
 | `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-gpu-asr/report.json` | 116904 | 2026-10-12T18:46:56+02:00 | `552043a2c2c43dbdaa6c0ec3b8c6e0804e83c58557c5c05fced0a49d01555314` |
 | `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-gpu-asr/synth-coding--hints.jsonl` | 1929463 | 2026-10-12T18:37:25+02:00 | `119da4b4497ffd308375859a1644353a2f1a11512f72ac300f7b8e9e94e2ffdc` |
@@ -409,9 +430,21 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-gpu-asr/synth-coding-production--hints.jsonl` | 1488194 | 2026-10-12T18:46:25+02:00 | `d773dff2d7d17fb018d3a7cd0aa30ab75905a410ccac45c774e6b7ee4b2ff291` |
 | `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-gpu-asr/synth-coding-production--plain.jsonl` | 4864310 | 2026-10-12T18:44:46+02:00 | `4f3bdf03c59d0923accaa26601cf23ad4e2217238d411ca6513d93f6f9c67b7c` |
 | `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-guarded-aliases/artifacts/dev-settings.json` | 45204 | 2026-10-12T19:19:22+02:00 | `fdcf60a50e04f3977301afb49d6cda24bea75f2f7c945da996400378a2ef2cc8` |
-| `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-guarded-aliases/report.json` | 43255 | 2026-10-12T19:20:14+02:00 | `ecace5d6ca28ffc61591e3fa92ee881dc354202b4262c9a6028c9db96f80495e` |
+| `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-guarded-aliases/report.json` | 49128 | 2026-10-12T19:20:51+02:00 | `01e54a744e8fc2fa5a88f2f6fc839c1fc8a3154b3db521e81033d27ea8548b38` |
 | `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-guarded-aliases/synth-coding--aliases.jsonl` | 1949445 | 2026-10-12T19:20:13+02:00 | `925e6221d8a9915725ece43ec2b13d7b17e996106e8dd28a994d16ff39f1c6fe` |
-| `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-guarded-aliases/synth-coding-production--aliases.jsonl` | 3748574 | 2026-10-12T19:20:34+02:00 | `b92cf67c48c20fbde065fc97b3b9d57b8b76291fc56404f5a37857217dfae151` |
+| `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-guarded-aliases/synth-coding-production--aliases.jsonl` | 4877865 | 2026-10-12T19:20:41+02:00 | `6ede2de7d76ab6d82f4af829c402ea85554e360fd10f5f7d572e0eee8826a90b` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-hints/artifacts/dev-settings.json` | 45204 | 2026-10-12T19:28:43+02:00 | `fdcf60a50e04f3977301afb49d6cda24bea75f2f7c945da996400378a2ef2cc8` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-hints/report.json` | 44039 | 2026-10-12T19:32:20+02:00 | `5af0e8409859282a8e3d62e7f99033314d6c3bcbb7dbec0fc6b97700cfb54836` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-hints/synth-coding--hints.jsonl` | 839701 | 2026-10-12T19:30:33+02:00 | `c7709497d1fd6a6cf6439a2ee8697b0a2b09bee99c12bacbe0728a264f01c7cb` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-hints/synth-coding-production--hints.jsonl` | 1814628 | 2026-10-12T19:32:20+02:00 | `da3f078cd4dc422b93083f8d607bd8751d1ebf708a0ceb48dc04b761ff89c89a` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-quality/artifacts/dev-settings.json` | 45204 | 2026-10-12T19:26:54+02:00 | `fdcf60a50e04f3977301afb49d6cda24bea75f2f7c945da996400378a2ef2cc8` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-quality/report.json` | 56225 | 2026-10-12T19:27:33+02:00 | `e3e0efd73d53e5858a2b9f450841ea07a50b35b15744c72a75e4ec6334eaac55` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-quality/synth-coding--aliases.jsonl` | 846247 | 2026-10-12T19:26:58+02:00 | `bfd6c9fc9d4f161d9bc07ef75b0c0ae6aa0cf7d8c4886f8774b6d123e45e56ac` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-quality/synth-coding--fusion.jsonl` | 905412 | 2026-10-12T19:27:01+02:00 | `0b8c691ab740ce52bc47da31fee55ce42acac3f0d276c948778d53380e00d0df` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-quality/synth-coding--plain.jsonl` | 840925 | 2026-10-12T19:26:56+02:00 | `84349a2530b9b45312f308e32e6bcd9fc403798f82d36581fc7138cb43165cd1` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-quality/synth-coding-production--aliases.jsonl` | 1821023 | 2026-10-12T19:27:17+02:00 | `e0c56c051d32648892c46266305c5706ac6e142f2ee030cdc88fa7658e3f2fd8` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-quality/synth-coding-production--fusion.jsonl` | 1880094 | 2026-10-12T19:27:30+02:00 | `e6a4b6c2ca8ac442a6d818146844245272a798aca7707dc64d26da3c7dae560a` |
+| `D:/contextvoice-data/runs/baselines-real/paired-heldout171-whisper-quality/synth-coding-production--plain.jsonl` | 1815570 | 2026-10-12T19:27:05+02:00 | `0cf6b10dbc5fe986d3e9817bbad461d1f21a6e5d18e76f8150fb957100196cab` |
 | `D:/contextvoice-data/runs/baselines-real/pause-performance-extension/lock-held.json` | 142 | 2026-10-12T18:46:25+02:00 | `ce54f8b3e5c10a8862b13f3805c20fd872ef61bdbfedb2a5203392fadf935302` |
 | `D:/contextvoice-data/runs/baselines-real/pause-performance-extension/release.json` | 51 | 2026-10-12T18:46:56+02:00 | `c2ff2c0c464590b3ff1c3c9060406d8e7b213f1438f76f377dc8f48199452c91` |
 | `D:/contextvoice-data/runs/baselines-real/pause-performance-extension/released.json` | 59 | 2026-10-12T18:46:56+02:00 | `45889ed0c179039c843344633199375e5a5f7a0093ef16668f86a7f876d3a949` |
@@ -463,9 +496,19 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-test/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T17:57:30+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
 | `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-test/report.json` | 11698 | 2026-10-12T17:57:31+02:00 | `7568be58346fcbd8258ff3284c416f4616e2d631eb73d8013891b54428c08aaf` |
 | `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-test/synth-coding-pilot--fusion.jsonl` | 41516 | 2026-10-12T17:57:31+02:00 | `e6f48c92e01f39dcb369b79e2f57ffc4eb0b583c898abe17c36b2df2f2edd20a` |
-| `D:/contextvoice-data/runs/baselines-real/progress.md` | 11416 | 2026-10-12T19:17:53+02:00 | `3204dd4ae24e764e84627bc15769700afb79b7f128fd28dc099f90bc4a7db75e` |
+| `D:/contextvoice-data/runs/baselines-real/production-dev-hints-remaining/synth-coding-production/bindings.jsonl` | 330840 | 2026-10-12T19:31:26+02:00 | `d2e39541e9832c4f5261680a5c9cdd2cd705bed426c5fc1a58502d3408a2d1d5` |
+| `D:/contextvoice-data/runs/baselines-real/production-dev-hints-remaining/synth-coding-production/completion-policy.json` | 11369 | 2026-10-12T19:31:27+02:00 | `4af258d93d14df80794d5ceb7547b1dda9458be946ba5d5fd26cb28fa6764d26` |
+| `D:/contextvoice-data/runs/baselines-real/production-dev-hints-remaining/synth-coding-production/experiment-policy.json` | 5940 | 2026-10-12T19:31:26+02:00 | `ef6e379b307ce7e7928520d8fd635b64fed00cfe9d2912c834fe2bddb03f46be` |
+| `D:/contextvoice-data/runs/baselines-real/production-dev-hints-remaining/synth-coding-production/fingerprints.json` | 63778 | 2026-10-12T19:31:26+02:00 | `6cf61e94f3b7c77b4f1a8d129ed0108f64fb62d064d78fc8c6c8d40acd70ebc3` |
+| `D:/contextvoice-data/runs/baselines-real/production-dev-hints-remaining/synth-coding-production/freeze.json` | 32052 | 2026-10-12T19:31:27+02:00 | `ec36ece1545ddf34bc3d5a4d861ae839121f017b2c842d6aa811f161d4a52d23` |
+| `D:/contextvoice-data/runs/baselines-real/production-dev-hints-remaining/synth-coding-production/hint-transport.json` | 48400 | 2026-10-12T19:31:26+02:00 | `4890584e51086667b54ecebcdd3c2b1926f0f2815e11083aeb469ffd2d7ceec5` |
+| `D:/contextvoice-data/runs/baselines-real/production-dev-hints-remaining/synth-coding-production/manifest.jsonl` | 110750 | 2026-10-12T19:31:21+02:00 | `b0d0a04cb987789b933e809519d16a8d7794e42fc4a55dbfa2c5583eb67d235b` |
+| `D:/contextvoice-data/runs/baselines-real/production-dev-hints-remaining/synth-coding-production/provenance.json` | 5962 | 2026-10-12T19:31:26+02:00 | `303ccc3dcbf4fb9173038a398cd08ed121e82eb28c328cfbd4ff8d29dad1d39c` |
+| `D:/contextvoice-data/runs/baselines-real/progress.md` | 12134 | 2026-10-12T19:23:29+02:00 | `49ea9ba01c0309b48cc3b3afa684a25107a1950b730941a3815ccb25e05d60b3` |
 | `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/ami-technical-test--aliases.jsonl` | 725464 | 2026-10-12T19:07:26+02:00 | `88c59699a8991fdb476c868401aa52bf36974ec46c7f33ba5081b4be41847d19` |
 | `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/ami-technical-test--plain.jsonl` | 725879 | 2026-10-12T19:07:20+02:00 | `bb13a2cf12f9c687c01c14393040a2eb09f4bb2c819017f3e8246befcb5df62d` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/companion-ami.json` | 3738648 | 2026-10-12T19:30:44+02:00 | `deeedb9e25be89dd225cc94b1bb5b8fa9adef2f8b4153a9ac649406fd6420627` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/companion-hear.json` | 4600374 | 2026-10-12T19:30:45+02:00 | `fa0caf9b8115f28ae617c33894aca4db913e4d1956fed6ff4bc843ba6a944e5e` |
 | `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/contextasr-english--aliases.jsonl` | 1693629 | 2026-10-12T19:18:52+02:00 | `da3b63e6d2e50f2320f077d738b92f483df01f4e0cbadf1ea683df6b41b6e71e` |
 | `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/contextasr-english--plain.jsonl` | 1693891 | 2026-10-12T19:17:59+02:00 | `1a451931bcd6b33260eb2781cbb7d1bfc3f06197d1d0b273e88762275883af2a` |
 | `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/hearincontext-english--aliases.jsonl` | 854933 | 2026-10-12T19:19:36+02:00 | `c6d5a32442a0c1a323df35d0b833f45ef40544f7f0e7fd7378d4871cc6826aa3` |
@@ -474,6 +517,7 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/librispeech-test-clean--plain.jsonl` | 1069838 | 2026-10-12T19:04:58+02:00 | `5650392cad742fa49829fa9a7f93cb3267be1d4b3389d9b46eb355a0b80be1d2` |
 | `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/report.json` | 95566 | 2026-10-12T19:19:36+02:00 | `ec98e96edbf346ad6793054a3ad10e475cef79a9795dafcf0b74e46058203441` |
 | `D:/contextvoice-data/runs/baselines-real/public-human-cache-ready.json` | 151927 | 2026-10-12T19:16:00+02:00 | `74ef3466e7545f0d8f53884d9aa02a0d33779749ea776a6bac223076d286364f` |
+| `D:/contextvoice-data/runs/baselines-real/public-human-timing-provenance.json` | 25207 | 2026-10-12T19:25:57+02:00 | `00913e3acd7addcf66292b9449b390912c6da0491c366abf5721d3feba586d0e` |
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/ami-technical-test--aliases.jsonl` | 41612 | 2026-10-12T17:52:04+02:00 | `f7b39b68d223bc702dd78aa6d697c0e13b5b7a31d912284837425c020b250738` |
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/ami-technical-test--plain.jsonl` | 41623 | 2026-10-12T17:52:03+02:00 | `297420a45e10c3d0dcc863b4ab8388efa42369d24f7898344d7d54ec9c3f6dca` |
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/companion-ami.json` | 103259 | 2026-10-12T17:57:36+02:00 | `487d5ba56a018b05e592e882b476b23e5fd1e76cf032ba9a6e6259bd42a6b165` |
@@ -482,8 +526,9 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/librispeech-test-clean--aliases.jsonl` | 64899 | 2026-10-12T17:51:56+02:00 | `e76aee30f76398c0c800984e56f40e4789e5e768bffddba6640e855d3fc40749` |
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/librispeech-test-clean--plain.jsonl` | 64940 | 2026-10-12T17:51:55+02:00 | `1422d564e18bc909a55c0cc7707cd2a4513af1473b3bcf4bb15e2b8541969093` |
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/report.json` | 41555 | 2026-10-12T17:53:13+02:00 | `3fdf325a092dc6a57f8af3175f5532a024e43e7e11dcd6f95bd68df026a64c26` |
-| `D:/contextvoice-data/runs/baselines-real/results-summary.json` | 315721 | 2026-10-12T18:43:47+02:00 | `1687d4053dbfd8578641f0fb3120cf42af525ee46121f4e8df1df6012aebce80` |
+| `D:/contextvoice-data/runs/baselines-real/results-summary.json` | 530521 | 2026-10-12T19:24:03+02:00 | `acf577860d69776b6b97c9d7ec52da3e97c5f752b024ed0c739ea5b6ed9e0095` |
 | `D:/contextvoice-data/runs/fusion-acoustic/coding-dev64-constrained-v1.json` | 600399 | 2026-10-12T19:02:57+02:00 | `239ddc8a27de9d8a43783240018c53910c7e15db92e94dd90c4bcdf4d76883f7` |
+| `D:/contextvoice-data/runs/fusion-acoustic/coding-heldout171-frozen-v2.json` | 653993 | 2026-10-12T19:28:28+02:00 | `6795bdd6bd3a92d8362d6862f1688ad78bb2d4f7d6926aab6d42ae457a54d492` |
 | `D:/contextvoice-data/runs/fusion-acoustic/coding-vocabulary-release-v2.catalog/repo-click.json` | 21405 | 2026-10-12T19:11:39+02:00 | `14ad9c09d8fd3debe4aa3eca2e663021c6bd6e7f3466c56925c629ee724d93fa` |
 | `D:/contextvoice-data/runs/fusion-acoustic/coding-vocabulary-release-v2.catalog/repo-express.json` | 5715 | 2026-10-12T19:11:39+02:00 | `aaef14584c498d351c429a4d485c86157041236170f99e6a01db6ed501ef756c` |
 | `D:/contextvoice-data/runs/fusion-acoustic/coding-vocabulary-release-v2.catalog/repo-fastapi.json` | 23909 | 2026-10-12T19:11:39+02:00 | `1ed0534cf00fe2fb06df5bd350715e639a2a46616d7ddca382260f8777e2bed0` |
@@ -579,6 +624,12 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/decoder-controls/matched-dev110/cohort.json` | 2120 | 2026-10-12T19:13:20+02:00 | `9cd6904bb98a6620c8ec2345d9a183d818f6ffbafa61306232b43994c2cea94a` |
 | `D:/contextvoice-data/runs/decoder-controls/matched-dev110/manifest.jsonl` | 48064 | 2026-10-12T19:13:20+02:00 | `d993b4ba52f186b7e4aabbeb76f6ac2c6349c10d5d461ec1025de803fc96e138` |
 | `D:/contextvoice-data/runs/decoder-controls/matched-dev110/pairs.jsonl` | 728714 | 2026-10-12T19:13:20+02:00 | `1560dc4ac541e767c988048d517f6010fc671e96ed7a7064db5feb9eea41564f` |
+| `D:/contextvoice-data/runs/decoder-controls/matched-dev110-bounded-llm.trial-0.json` | 739492 | 2026-10-12T19:31:17+02:00 | `69b164426a2e64cca1a616bf1a1e826e08ea79c9b2a9bcefcee94dceb7184bbf` |
+| `D:/contextvoice-data/runs/decoder-controls/matched-dev110-bounded-llm.trial-1.json` | 739432 | 2026-10-12T19:31:19+02:00 | `32050bd1d99725de58f5b973e98e2e3d3fc80d15d03d2dcdec9bb00705388d5f` |
+| `D:/contextvoice-data/runs/decoder-controls/matched-dev110-bounded-llm.trial-2.json` | 739462 | 2026-10-12T19:31:21+02:00 | `56aec03c8abb3463e021e1d6f8451cd8d8ede683d9ae53a1b0cc49dd2c0e9e97` |
+| `D:/contextvoice-data/runs/decoder-controls/matched-dev110-bounded-tune.log` | 20480 | 2026-10-12T19:31:21+02:00 | `2547d701dd3c5c17a8a108e7a80f282bcdfedc20965a1fa9d26690170bf1db60` |
+| `D:/contextvoice-data/runs/decoder-controls/matched-dev110-llm.trial-0.json` | 739338 | 2026-10-12T19:25:56+02:00 | `51945080da2dc4764f7dbb0afaa7b34974a7cd37cd630d8fbd00c3a08b5f4abf` |
+| `D:/contextvoice-data/runs/decoder-controls/matched-dev110-tune.log` | 7247 | 2026-10-12T19:31:10+02:00 | `e13f979b75d4e5ce2825bdf7150cdb7029e43460c357cb679ebfc4e26272725e` |
 | `D:/contextvoice-data/runs/decoder-controls/test-r8-r9-score.log` | 15255 | 2026-10-12T18:58:28+02:00 | `5b475d7b69f97334db5dab05f39c466e1c49660e9f1b2a5c42eac0604ea912a9` |
 | `D:/contextvoice-data/runs/decoder-controls/tune-v2.log` | 14503 | 2026-10-12T18:40:21+02:00 | `dd6bef5df9561aa4941564e000b4cd06c45bc7aee624f89081a0d78709826655` |
 | `D:/contextvoice-data/runs/decoder-controls/tune.log` | 0 | 2026-10-12T18:39:31+02:00 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
@@ -601,8 +652,8 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/resolver-models/dev-report.json` | 6438 | 2026-10-12T19:19:00+02:00 | `ac05a2edb67496944b73ebeae4b234d092b2a96f104aad6358cd7abf6914cbcc` |
 | `D:/contextvoice-data/runs/resolver-models/dev-rows.jsonl` | 2151314 | 2026-10-12T19:19:00+02:00 | `ca1bbf9329d2daf00cef57c815a720517e072694fe41b20cdfc0256ad44057fc` |
 | `D:/contextvoice-data/runs/resolver-models/plan.json` | 54086 | 2026-10-12T19:02:31+02:00 | `750519dc8641ba805f62b3f9226cf6a64c48bcec52119b5f88c35713e15c169f` |
-| `D:/contextvoice-data/runs/resolver-models/progress.md` | 85 | 2026-10-12T19:20:35+02:00 | `07d4d816f99a7a6d2f3371ff6e9d7891108ef8db4691cc9bc9c54e9d11eb96a2` |
-| `D:/contextvoice-data/runs/resolver-models/test-rows.jsonl` | 71946 | 2026-10-12T19:20:35+02:00 | `fc1e69509d87a7f1abf3239c39c562cd5c4032d4aab135aa1f16a0b3e6499773` |
+| `D:/contextvoice-data/runs/resolver-models/progress.md` | 87 | 2026-10-12T19:32:22+02:00 | `372d2423466c3975fa98c70671c7d1a8a16a6fd6ee361a290774a315d44a86a7` |
+| `D:/contextvoice-data/runs/resolver-models/test-rows.jsonl` | 1061435 | 2026-10-12T19:32:22+02:00 | `d2620f58e82b935e22ff6244ef1c3eadb4439aac33a52c79b90427ba03c841ad` |
 | `D:/contextvoice-data/runs/runtime-install/cpu-first_gpu-last.json` | 2338 | 2026-10-12T18:43:42+02:00 | `454a03f05453bc7a65b54cea9d9519ab13f717f10b14588e76885745dd207169` |
 | `D:/contextvoice-data/runs/runtime-install/final-audit.log` | 2498 | 2026-10-12T18:51:35+02:00 | `587ec0c7d9318e9fc52770a3713c729b04c450d0ef554bf011a4586e2304d0b8` |
 | `D:/contextvoice-data/runs/runtime-install/gpu-first_cpu-last.json` | 2258 | 2026-10-12T18:43:56+02:00 | `e928ed3511f6f7f4cdbf1016427e690e4d512be253bd11d79306c53b0f07c755` |
@@ -980,8 +1031,15 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/error-analysis/current/sources/ff2289e84304a4d9583939d5e859cecb9d9c2608c7efb82e8c5a572b39f7dadc.json` | 1760 | 2026-10-12T18:46:51+02:00 | `ff2289e84304a4d9583939d5e859cecb9d9c2608c7efb82e8c5a572b39f7dadc` |
 | `D:/contextvoice-data/runs/error-analysis/current/sources/ff9fe831bc4a629719e30794542d2b8fba6ca1116f498da73d5be59bcd415920.json` | 7504 | 2026-10-12T18:56:21+02:00 | `ff9fe831bc4a629719e30794542d2b8fba6ca1116f498da73d5be59bcd415920` |
 | `D:/contextvoice-data/runs/error-analysis/current/summary.json` | 1629582 | 2026-10-12T18:56:43+02:00 | `3590a6db94e2a93bc5193bbd2b75c4543b986ad6aefa9271bf1b98dcebada84c` |
+| `D:/contextvoice-data/runs/public-human/full-cpu2/cache-handoff-stop.json` | 325 | 2026-10-12T19:24:48+02:00 | `6d91fda4f2749ec2c6d747c69564e2c8c190ecc97521082755b2447bfd5fc1ec` |
+| `D:/contextvoice-data/runs/public-human/full-cpu2/load-observations.jsonl` | 10446 | 2026-10-12T19:23:33+02:00 | `1c1879c2c326439edf1257d513d4d4eb793969b0564cae8690b8ca0cd2b3489a` |
+| `D:/contextvoice-data/runs/public-human/full-cpu2/outputs.jsonl` | 1435957 | 2026-10-12T19:24:47+02:00 | `afe0fd823bed30d309a0b62b74b9210bbae9a5362892175ffcc3563bc040f3e4` |
 | `D:/contextvoice-data/runs/public-human/full-cpu2/plan.json` | 1528867 | 2026-10-12T19:20:30+02:00 | `060814f64d0f7689984a62cde0956a9fe0345f0964619105a85764351cec65f6` |
-| `D:/contextvoice-data/runs/public-human/full-cpu2/worker.log` | 0 | 2026-10-12T19:20:30+02:00 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `D:/contextvoice-data/runs/public-human/full-cpu2/READY.json` | 221 | 2026-10-12T19:24:49+02:00 | `6df053a80247647c9eb477a0d46e7de13a82ce07eb6a1b09b4024c9828210b5b` |
+| `D:/contextvoice-data/runs/public-human/full-cpu2/report.json` | 10843 | 2026-10-12T19:24:49+02:00 | `79f50fc32de93f95ebda0b0c28fdacb0f7250d66e0ca5d79ad02005ed79966c2` |
+| `D:/contextvoice-data/runs/public-human/full-cpu2/scored.jsonl` | 1721418 | 2026-10-12T19:24:49+02:00 | `1c74310d689dd786c1134b889b617ffaf3e9e6bf175aa57307e603a399722247` |
+| `D:/contextvoice-data/runs/public-human/full-cpu2/startup.json` | 147 | 2026-10-12T19:20:55+02:00 | `43e5efc8870f5f9e74e34dd56efb8df81f2a74d9651c91421ad5a98ad7601f9b` |
+| `D:/contextvoice-data/runs/public-human/full-cpu2/worker.log` | 243 | 2026-10-12T19:24:39+02:00 | `356808cc15a798505e55c22aaa47ebd7c3255c096202b27385f677b8a96f9fbc` |
 | `D:/contextvoice-data/runs/data-controls/progress.md` | 1118 | 2026-10-12T17:28:35+02:00 | `0fdb801a664e2077f7293f244ef73e0a4a75b50fa084a1221a6d79462657d37e` |
 | `D:/contextvoice-data/runs/data-controls/validation.json` | 582 | 2026-10-12T17:21:43+02:00 | `e43fa9c1ac9af8cf54204a4dcf80dbc50701d53f4fdd8a9d18896a3c57c34ccd` |
 | `D:/contextvoice-data/runs/data-controls/whisper-tiny-cpu/paired-report.json` | 384213 | 2026-10-12T17:27:04+02:00 | `d5bbcfddd2ce2637bb7f8bd8d04bece795cd6f8e87289ca0a5f6da24611e89c7` |
@@ -1022,3 +1080,6 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/runs/pronunciations/production-dev/ranking-examples.jsonl` | 77495 | 2026-10-12T18:21:57+02:00 | `129aecee3ab9bacc488ba9be54fcbc240795e4fa4a90e806ace5f91baa29af45` |
 | `D:/runs/pronunciations/production-dev/saved-asr-replay.json` | 130067 | 2026-10-12T18:21:58+02:00 | `c930212741ad2544c4ee0b286c988388b1e6cb6ebdff4e2bbe51f456d9f13812` |
 | `D:/runs/pronunciations/production-dev/summary.json` | 1889 | 2026-10-12T18:21:58+02:00 | `97d93c8e41c131e0d743837eaf2450f898d34b971fd6d3f3b67f862d99a3feeb` |
+| `D:/contextvoice-data/runs/report-draft/alias-lexical-audit-1926.json` | 1222 | 2026-10-12T19:26:35+02:00 | `36ca7b18642a1246ea6f815110575e30ba8ca97e7836fe49779a2aa176757f01` |
+| `D:/contextvoice-data/runs/report-draft/arithmetic-audit-1924.json` | 37019 | 2026-10-12T19:24:21+02:00 | `1ddc8186d0f73a86892440b5969d8a7ed7e70b287b79f5fee432dd7c24bc8d4d` |
+| `D:/contextvoice-data/runs/report-draft/holdout-audit-1930.json` | 852 | 2026-10-12T19:30:21+02:00 | `0ac765c38089c69715309222c685a91b95352e13df8f13513f0b67d8c58ab8f4` |
