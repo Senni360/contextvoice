@@ -9,49 +9,81 @@ import sys
 
 def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--asr", default="whisper", help="whisper, parakeet, or module:EngineClass")
-    parser.add_argument("--phonetic", "--phonetics", default="none", help="none, wav2vec2, or module:EngineClass")
+    parser.add_argument(
+        "--phonetic", "--phonetics", default="none", help="none, wav2vec2, or module:EngineClass"
+    )
     parser.add_argument("--fusion", default="auto", help="none, auto, phonetic, or module:function")
-    parser.add_argument("--decoder", default="none", help="none, rescore, decode, or module:function")
+    parser.add_argument(
+        "--decoder", default="none", help="none, rescore, decode, or module:function"
+    )
     parser.add_argument("--resolver", default="none", help="none, llm, or module:function")
-    parser.add_argument("--model", default="ollama/qwen2.5:3b", help="Local Ollama or opt-in OpenRouter model")
-    parser.add_argument("--allow-cloud", action="store_true", help="Allow the selected decoder/resolver to send context to a cloud model")
+    parser.add_argument(
+        "--model", default="ollama/qwen2.5:3b", help="Local Ollama or opt-in OpenRouter model"
+    )
+    parser.add_argument(
+        "--allow-cloud",
+        action="store_true",
+        help="Allow the selected decoder/resolver to send context to a cloud model",
+    )
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
 
 
 def _context(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--repo", help="Repository to collect identifiers from")
-    parser.add_argument("--markdown", action="append", default=[], help="Context markdown path (repeatable)")
+    parser.add_argument(
+        "--markdown", action="append", default=[], help="Context markdown path (repeatable)"
+    )
     parser.add_argument("--chat", help="Context chat export path")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="contextvoice", description="Local-first context-aware voice alpha")
+    parser = argparse.ArgumentParser(
+        prog="contextvoice", description="Local-first context-aware voice alpha"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     transcribe = commands.add_parser("transcribe", help="Transcribe an audio file")
     transcribe.add_argument("audio")
     _context(transcribe)
     _engines(transcribe)
-    transcribe.add_argument("--output", "--format", choices=["plain", "annotated", "json"], default="plain")
+    transcribe.add_argument(
+        "--output", "--format", choices=["plain", "annotated", "json"], default="plain"
+    )
     transcribe.add_argument("--output-file", help="Write UTF-8 result instead of stdout")
 
     serve = commands.add_parser("serve", help="Run the local FastAPI server")
     _engines(serve)
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
-    serve.add_argument("--allow-remote", action="store_true", help="Explicitly permit a non-loopback listener (requires token)")
-    serve.add_argument("--token-env", default="CONTEXTVOICE_API_TOKEN", help="Environment variable holding the API bearer token")
+    serve.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="Explicitly permit a non-loopback listener (requires token)",
+    )
+    serve.add_argument(
+        "--token-env",
+        default="CONTEXTVOICE_API_TOKEN",
+        help="Environment variable holding the API bearer token",
+    )
     serve.add_argument("--max-seconds", type=float, default=60)
 
     desktop = commands.add_parser("desktop", help="Hold a hotkey to record; release to transcribe")
     _engines(desktop)
     _context(desktop)
     desktop.add_argument("--hotkey", default="<ctrl>+<alt>+<space>")
-    desktop.add_argument("--paste", action="store_true", help="Opt in to clipboard and Ctrl+V delivery to the original focused window")
+    desktop.add_argument(
+        "--paste",
+        action="store_true",
+        help="Opt in to clipboard and Ctrl+V delivery to the original focused window",
+    )
     desktop.add_argument("--max-seconds", type=float, default=30)
     desktop.add_argument("--input-device", help="sounddevice microphone name or index")
-    desktop.add_argument("--server-url", help="Use a running local /transcribe HTTP API instead of local engines")
+    desktop.add_argument(
+        "--server-url", help="Use a running local /transcribe HTTP API instead of local engines"
+    )
     desktop.add_argument("--token-env", default="CONTEXTVOICE_API_TOKEN")
-    desktop.add_argument("--allow-remote", action="store_true", help="Permit an explicitly selected remote API")
+    desktop.add_argument(
+        "--allow-remote", action="store_true", help="Permit an explicitly selected remote API"
+    )
     return parser
 
 
@@ -60,14 +92,18 @@ def app(argv: list[str] | None = None) -> int:
     try:
         from contextvoice.app.pipeline import PipelineError, PipelineOptions, create_pipeline
 
-        options = PipelineOptions(**{name: getattr(args, name) for name in PipelineOptions.__dataclass_fields__})
+        options = PipelineOptions(
+            **{name: getattr(args, name) for name in PipelineOptions.__dataclass_fields__}
+        )
         options.validate()
         if args.command == "transcribe":
             from pathlib import Path
 
             pipeline = create_pipeline(options)
             try:
-                result = pipeline.transcribe_file(args.audio, repo=args.repo, markdown=args.markdown, chat=args.chat)
+                result = pipeline.transcribe_file(
+                    args.audio, repo=args.repo, markdown=args.markdown, chat=args.chat
+                )
                 text = result.format(args.output)
                 if args.output_file:
                     Path(args.output_file).write_text(text + "\n", encoding="utf-8")
@@ -81,32 +117,53 @@ def app(argv: list[str] | None = None) -> int:
             from contextvoice.app.server import create_app
 
             token = os.environ.get(args.token_env)
-            if args.host not in {"127.0.0.1", "localhost", "::1"}:
-                if not args.allow_remote or not token:
-                    raise PipelineError("Non-loopback listeners require --allow-remote and an API token environment variable")
+            if args.host not in {"127.0.0.1", "localhost", "::1"} and (
+                not args.allow_remote or not token
+            ):
+                raise PipelineError(
+                    "Non-loopback listeners require --allow-remote and an API token environment variable"
+                )
             import uvicorn
 
-            uvicorn.run(create_app(options=options, token=token, max_duration_seconds=args.max_seconds),
-                        host=args.host, port=args.port)
+            uvicorn.run(
+                create_app(options=options, token=token, max_duration_seconds=args.max_seconds),
+                host=args.host,
+                port=args.port,
+            )
         elif args.command == "desktop":
             from contextvoice.app.desktop import run_desktop
 
-            run_desktop(options=options, repo=args.repo, markdown=args.markdown, chat=args.chat,
-                        hotkey=args.hotkey, paste=args.paste, max_seconds=args.max_seconds,
-                        input_device=args.input_device, server_url=args.server_url,
-                        token=os.environ.get(args.token_env), allow_remote=args.allow_remote)
+            run_desktop(
+                options=options,
+                repo=args.repo,
+                markdown=args.markdown,
+                chat=args.chat,
+                hotkey=args.hotkey,
+                paste=args.paste,
+                max_seconds=args.max_seconds,
+                input_device=args.input_device,
+                server_url=args.server_url,
+                token=os.environ.get(args.token_env),
+                allow_remote=args.allow_remote,
+            )
         return 0
     except KeyboardInterrupt:
         return 130
     except (ImportError, OSError) as exc:
-        print(f"contextvoice: required dependency or resource unavailable ({type(exc).__name__}). See docs/APP.md.", file=sys.stderr)
+        print(
+            f"contextvoice: required dependency or resource unavailable ({type(exc).__name__}). See docs/APP.md.",
+            file=sys.stderr,
+        )
         return 2
     except PipelineError as exc:
         print(f"contextvoice: {exc}", file=sys.stderr)
         return 2
-    except Exception:
+    except Exception:  # noqa: BLE001 - provider exceptions can contain secrets
         # Avoid printing provider errors, which can contain secrets or recorded context.
-        print("contextvoice: selected component failed; inspect its configuration locally.", file=sys.stderr)
+        print(
+            "contextvoice: selected component failed; inspect its configuration locally.",
+            file=sys.stderr,
+        )
         return 1
 
 

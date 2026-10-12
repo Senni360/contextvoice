@@ -7,9 +7,10 @@ import importlib
 import inspect
 import io
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -57,9 +58,12 @@ class PipelineOptions:
     device: str = "auto"
 
     def validate(self) -> None:
-        if self.decoder != "none" or self.resolver != "none":
-            if not self.model.startswith("ollama/") and not self.allow_cloud:
-                raise CloudNotAllowed("Cloud model requires explicit --allow-cloud / allow_cloud=true.")
+        if (
+            (self.decoder != "none" or self.resolver != "none")
+            and not self.model.startswith("ollama/")
+            and not self.allow_cloud
+        ):
+            raise CloudNotAllowed("Cloud model requires explicit --allow-cloud / allow_cloud=true.")
         if self.fusion not in {"none", "auto", "phonetic"} and ":" not in self.fusion:
             raise PipelineError("fusion must be none, auto, phonetic, or module:attribute")
 
@@ -71,6 +75,7 @@ class PipelineResult:
     timings_ms: dict[str, float] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     resolved: str | None = None
+    stage_status: dict[str, str] = field(default_factory=dict)
 
     @property
     def text(self) -> str:
@@ -87,6 +92,7 @@ class PipelineResult:
             "context": asdict(self.context),
             "timings_ms": self.timings_ms,
             "warnings": self.warnings,
+            "stage_status": self.stage_status,
         }
 
     def format(self, output: str = "plain") -> str:
@@ -121,7 +127,7 @@ def normalize_audio(audio: np.ndarray, sample_rate: int) -> np.ndarray:
         raise PipelineError("Audio must be a nonempty mono or frames-by-channels array")
     if samples.dtype.kind not in "fiu":
         raise PipelineError("Audio samples must be numeric")
-    # Average PCM only after scaling: shared helper averages stereo integers before scaling.
+    # Explicit frame-by-channel handling also covers very short stereo clips.
     if samples.dtype.kind in "iu":
         info = np.iinfo(samples.dtype)
         samples = samples.astype(np.float32)
@@ -168,8 +174,12 @@ def _invoke(function: Callable, values: dict[str, Any], *, require_model: bool =
     signature = inspect.signature(function)
     accepts_kwargs = any(p.kind == p.VAR_KEYWORD for p in signature.parameters.values())
     if require_model and "model" not in signature.parameters:
-        raise PipelineError("LLM component must accept an explicit model parameter for local-only use.")
-    kwargs = values if accepts_kwargs else {k: v for k, v in values.items() if k in signature.parameters}
+        raise PipelineError(
+            "LLM component must accept an explicit model parameter for local-only use."
+        )
+    kwargs = (
+        values if accepts_kwargs else {k: v for k, v in values.items() if k in signature.parameters}
+    )
     try:
         signature.bind(**kwargs)
     except TypeError as exc:
@@ -234,9 +244,12 @@ class Pipeline:
         self.options = options or PipelineOptions()
         self.options.validate()
         # Injected LLM stages also obey the configured cloud policy.
-        if (decoder or resolver) and not self.options.model.startswith("ollama/"):
-            if not self.options.allow_cloud:
-                raise CloudNotAllowed("Injected LLM stages require allow_cloud=true for cloud models.")
+        if (
+            (decoder or resolver)
+            and not self.options.model.startswith("ollama/")
+            and not self.options.allow_cloud
+        ):
+            raise CloudNotAllowed("Injected LLM stages require allow_cloud=true for cloud models.")
         self.use_gpu_lock = use_gpu_lock
         self.auto_context = auto_context
         self.auto_fusion = auto_fusion
@@ -258,6 +271,7 @@ class Pipeline:
         started = time.perf_counter()
         timings: dict[str, float] = {}
         warnings: list[str] = []
+        stage_status: dict[str, str] = {}
 
         def stage(name: str, call: Callable) -> Any:
             t0 = time.perf_counter()
@@ -270,12 +284,26 @@ class Pipeline:
             collector = self.collector
             if collector is None and self.auto_context and (repo or markdown or chat):
                 try:
-                    collector = _symbol(["contextvoice.context:collect", "contextvoice.context.collect:collect"])
+                    collector = _symbol(
+                        ["contextvoice.context:collect", "contextvoice.context.collect:collect"]
+                    )
                 except ComponentUnavailable as exc:
                     warnings.append(str(exc) + " Using empty context.")
-            ctx = stage("context", lambda: _invoke(collector, {
-                "repo": repo, "markdown": markdown or [], "chat": chat,
-            })) if collector else ContextBundle()
+            ctx = (
+                stage(
+                    "context",
+                    lambda: _invoke(
+                        collector,
+                        {
+                            "repo": repo,
+                            "markdown": markdown or [],
+                            "chat": chat,
+                        },
+                    ),
+                )
+                if collector
+                else ContextBundle()
+            )
         if not isinstance(ctx, ContextBundle):
             raise PipelineError("Context collector must return ContextBundle")
         if self.use_gpu_lock:
@@ -288,39 +316,100 @@ class Pipeline:
             transcript = stage("asr", lambda: self.asr.transcribe(samples, ctx))
             if not isinstance(transcript, Transcript):
                 raise PipelineError("ASR engine must return Transcript")
-            phones = stage("phonetic", lambda: self.phonetic.recognize(samples)) if self.phonetic else None
+
+            def decode(rich: RichTranscript, phones: PhoneSeq | None) -> RichTranscript:
+                decoded = stage(
+                    "decoder",
+                    lambda: _invoke(
+                        self.decoder,
+                        {
+                            "rich": rich,
+                            "transcript": rich.base or transcript,
+                            "phones": phones or PhoneSeq(),
+                            "ctx": ctx,
+                            "audio": samples,
+                            "model": self.options.model,
+                        },
+                    ),
+                )
+                # Decoder worker returns reports, preserving abstention/fallback visibility.
+                status = getattr(decoded, "status", None)
+                if isinstance(status, str):
+                    stage_status["decoder"] = status
+                    if status.startswith("fallback:"):
+                        warnings.append(f"Decoder {status}; retained safe output.")
+                if isinstance(getattr(decoded, "rich", None), RichTranscript):
+                    decoded = decoded.rich
+                elif isinstance(getattr(decoded, "transcript", None), Transcript):
+                    decoded = decoded.transcript
+                if isinstance(decoded, RichTranscript):
+                    return decoded
+                if isinstance(decoded, Transcript):
+                    return plain_rich(decoded, phones)
+                if isinstance(decoded, str):
+                    return RichTranscript(
+                        [
+                            Span(
+                                transcript.text,
+                                0,
+                                len(samples) / SAMPLE_RATE,
+                                [Candidate(decoded, 1.0, "llm")],
+                            )
+                        ],
+                        transcript,
+                        phones,
+                    )
+                raise PipelineError(
+                    "Decoder must return RichTranscript, Transcript, str, or decoder report"
+                )
+
+            before_fusion = getattr(self.decoder, "phase", None) == "before_fusion"
+            if self.decoder and before_fusion:
+                rescored = decode(plain_rich(transcript), None)
+                transcript = rescored.base or transcript
+            phones = (
+                stage("phonetic", lambda: self.phonetic.recognize(samples))
+                if self.phonetic
+                else None
+            )
             if phones is not None and not isinstance(phones, PhoneSeq):
                 raise PipelineError("Phonetic engine must return PhoneSeq")
             fusion = self.fusion
             if fusion is None and self.auto_fusion:
                 try:
-                    fusion = _symbol(["contextvoice.fusion:fuse", "contextvoice.fusion.matcher:fuse"])
+                    fusion = _symbol(
+                        ["contextvoice.fusion:fuse", "contextvoice.fusion.matcher:fuse"]
+                    )
                 except ComponentUnavailable as exc:
                     warnings.append(str(exc) + " Returning unmodified ASR text.")
-            rich = stage("fusion", lambda: fusion(transcript, phones or PhoneSeq(), ctx)) if fusion else plain_rich(transcript, phones)
+            rich = (
+                stage("fusion", lambda: fusion(transcript, phones or PhoneSeq(), ctx))
+                if fusion
+                else plain_rich(transcript, phones)
+            )
             if not isinstance(rich, RichTranscript):
                 raise PipelineError("Fusion stage must return RichTranscript")
-            if self.decoder:
-                decoded = stage("decoder", lambda: _invoke(self.decoder, {
-                    "rich": rich, "transcript": transcript, "phones": phones or PhoneSeq(),
-                    "ctx": ctx, "audio": samples, "model": self.options.model,
-                }))
-                if isinstance(decoded, RichTranscript):
-                    rich = decoded
-                elif isinstance(decoded, Transcript):
-                    rich = plain_rich(decoded, phones)
-                elif isinstance(decoded, str):
-                    rich = RichTranscript([Span(transcript.text, 0, len(samples) / SAMPLE_RATE,
-                                                [Candidate(decoded, 1.0, "llm")])], transcript, phones)
-                else:
-                    raise PipelineError("Decoder must return RichTranscript, Transcript, or str")
-            resolved = stage("resolver", lambda: _invoke(self.resolver, {
-                "rich": rich, "ctx": ctx, "model": self.options.model,
-            })) if self.resolver else None
+            if self.decoder and not before_fusion:
+                rich = decode(rich, phones)
+            resolved = (
+                stage(
+                    "resolver",
+                    lambda: _invoke(
+                        self.resolver,
+                        {
+                            "rich": rich,
+                            "ctx": ctx,
+                            "model": self.options.model,
+                        },
+                    ),
+                )
+                if self.resolver
+                else None
+            )
             if resolved is not None and not isinstance(resolved, str):
                 raise PipelineError("Resolver must return str")
         timings["total"] = (time.perf_counter() - started) * 1000
-        return PipelineResult(rich, ctx, timings, warnings, resolved)
+        return PipelineResult(rich, ctx, timings, warnings, resolved, stage_status)
 
     def close(self) -> None:
         # Only release engines assembled here; injected engines stay caller-owned.
@@ -339,6 +428,38 @@ def _lazy_function(targets: list[str], *, llm: bool = False) -> Callable:
     return call
 
 
+def _application_chat(messages: list[dict], **kwargs: Any) -> Any:
+    """Use the app's assigned spend tag, including when adapting a decoder worker class."""
+    from contextvoice.llm import chat
+
+    kwargs.pop("tag", None)
+    return chat(messages, tag="app", **kwargs)
+
+
+class _ClassDecoder:
+    def __init__(self, kind: str) -> None:
+        self.kind = kind
+        self.phase = "before_fusion" if kind == "rescore" else "after_fusion"
+
+    def __call__(self, **values: Any) -> Any:
+        class_name = "NBestRescorer" if self.kind == "rescore" else "ConstrainedSpanDecoder"
+        module = "rescore" if self.kind == "rescore" else "spans"
+        constructor = _symbol(
+            [f"contextvoice.decoder:{class_name}", f"contextvoice.decoder.{module}:{class_name}"]
+        )
+        decoder = _invoke(
+            constructor,
+            {"model": values["model"], "chat_fn": _application_chat},
+            require_model=True,
+        )
+        if self.kind == "rescore":
+            return decoder.rescore(values["transcript"], values["ctx"])
+        # Fusion may already supply better boundaries. Otherwise let the decoder build spans.
+        if any(span.ambiguous for span in values["rich"].spans):
+            return decoder.decode(values["rich"], values["ctx"])
+        return decoder.transcribe(values["transcript"], values["phones"], values["ctx"])
+
+
 def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
     options = options or PipelineOptions()
     options.validate()
@@ -354,7 +475,10 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
     phonetic = None
     if options.phonetic != "none":
         if options.phonetic in {"wav2vec2", "phoneme"}:
-            phone_targets = ["contextvoice.phonetics:PhonemeEngine", "contextvoice.phonetics.engine:PhonemeEngine"]
+            phone_targets = [
+                "contextvoice.phonetics:PhonemeEngine",
+                "contextvoice.phonetics.engine:PhonemeEngine",
+            ]
         elif ":" in options.phonetic:
             phone_targets = [options.phonetic]
         else:
@@ -365,29 +489,40 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         fusion = _lazy_function(["contextvoice.fusion:fuse", "contextvoice.fusion.matcher:fuse"])
         # Fusion's guaranteed public interface is positional; give the lazy adapter named values.
         lazy_fusion = fusion
-        fusion = lambda transcript, phones, ctx: lazy_fusion(transcript=transcript, phones=phones, ctx=ctx)
+        fusion = lambda transcript, phones, ctx: lazy_fusion(
+            transcript=transcript, phones=phones, ctx=ctx
+        )
     elif ":" in options.fusion:
         lazy_fusion = _lazy_function([options.fusion])
-        fusion = lambda transcript, phones, ctx: lazy_fusion(transcript=transcript, phones=phones, ctx=ctx)
+        fusion = lambda transcript, phones, ctx: lazy_fusion(
+            transcript=transcript, phones=phones, ctx=ctx
+        )
     decoder = None
     if options.decoder != "none":
         if options.decoder in {"rescore", "decode"}:
-            decoder_targets = [f"contextvoice.decoder:{options.decoder}", f"contextvoice.decoder.{options.decoder}:{options.decoder}"]
+            decoder = _ClassDecoder(options.decoder)
         elif ":" in options.decoder:
-            decoder_targets = [options.decoder]
+            decoder = _lazy_function([options.decoder], llm=True)
         else:
             raise PipelineError("decoder must be none, rescore, decode, or module:function")
-        decoder = _lazy_function(decoder_targets, llm=True)
     resolver = None
     if options.resolver != "none":
         if options.resolver in {"llm", "resolve"}:
-            resolver_targets = ["contextvoice.resolve:resolve", "contextvoice.resolve.resolver:resolve"]
+            resolver_targets = [
+                "contextvoice.resolve:resolve",
+                "contextvoice.resolve.resolver:resolve",
+            ]
         elif ":" in options.resolver:
             resolver_targets = [options.resolver]
         else:
             raise PipelineError("resolver must be none, llm, or module:function")
         resolver = _lazy_function(resolver_targets, llm=True)
     return Pipeline(
-        _LazyEngine(targets, options.device), phonetic=phonetic, fusion=fusion,
-        decoder=decoder, resolver=resolver, options=options, auto_fusion=options.fusion == "auto",
+        _LazyEngine(targets, options.device),
+        phonetic=phonetic,
+        fusion=fusion,
+        decoder=decoder,
+        resolver=resolver,
+        options=options,
+        auto_fusion=options.fusion == "auto",
     )

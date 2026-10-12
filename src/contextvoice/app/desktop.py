@@ -6,9 +6,10 @@ import io
 import sys
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import urlparse
 
 import numpy as np
@@ -32,10 +33,14 @@ def foreground_target() -> FocusTarget | None:
 
     class GUIThreadInfo(ctypes.Structure):
         _fields_ = [
-            ("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD),
-            ("hwndActive", wintypes.HWND), ("hwndFocus", wintypes.HWND),
-            ("hwndCapture", wintypes.HWND), ("hwndMenuOwner", wintypes.HWND),
-            ("hwndMoveSize", wintypes.HWND), ("hwndCaret", wintypes.HWND),
+            ("cbSize", wintypes.DWORD),
+            ("flags", wintypes.DWORD),
+            ("hwndActive", wintypes.HWND),
+            ("hwndFocus", wintypes.HWND),
+            ("hwndCapture", wintypes.HWND),
+            ("hwndMenuOwner", wintypes.HWND),
+            ("hwndMoveSize", wintypes.HWND),
+            ("hwndCaret", wintypes.HWND),
             ("rcCaret", wintypes.RECT),
         ]
 
@@ -133,8 +138,13 @@ class MicrophoneRecorder:
                 self.chunks.append(chunk)
                 self.frames += len(chunk)
 
-        self.stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
-                                     device=self.device, callback=callback)
+        self.stream = sd.InputStream(
+            samplerate=SAMPLE_RATE,
+            channels=1,
+            dtype="float32",
+            device=self.device,
+            callback=callback,
+        )
         try:
             self.stream.start()
         except Exception:
@@ -146,7 +156,10 @@ class MicrophoneRecorder:
         self.close()
         if self.error:
             raise PipelineError(self.error)
-        return (np.concatenate(self.chunks) if self.chunks else np.empty(0, dtype=np.float32), SAMPLE_RATE)
+        return (
+            np.concatenate(self.chunks) if self.chunks else np.empty(0, dtype=np.float32),
+            SAMPLE_RATE,
+        )
 
     def close(self) -> None:
         if self.stream is not None:
@@ -195,7 +208,7 @@ class PushToTalk:
             self.target = self.foreground() if self.paster else None
             try:
                 self.recorder.start()
-            except Exception:
+            except Exception:  # noqa: BLE001 - isolate microphone backend failures
                 self.on_status("Microphone could not start; check input-device settings.")
                 return False
             self.state = "recording"
@@ -229,11 +242,14 @@ class PushToTalk:
             text = result.text if hasattr(result, "text") else str(result)
             self.on_result(text)
             with self._lock:
-                if self.paster and not self._closed:
-                    if not self.paster.deliver(text, target):
-                        self.on_status("Paste skipped: focus changed, a key is held, or the transcript is empty.")
-        except Exception:
-            self.on_status("Recording/transcription failed; nothing pasted. Check selected engine and microphone.")
+                if self.paster and not self._closed and not self.paster.deliver(text, target):
+                    self.on_status(
+                        "Paste skipped: focus changed, a key is held, or the transcript is empty."
+                    )
+        except Exception:  # noqa: BLE001 - preserve listener and avoid unsafe delivery after any failure
+            self.on_status(
+                "Recording/transcription failed; nothing pasted. Check selected engine and microphone."
+            )
         finally:
             with self._lock:
                 self.state = "idle" if not self._closed else "closed"
@@ -256,14 +272,22 @@ class PushToTalk:
 
 class RemoteTranscriber:
     def __init__(
-        self, base_url: str, *, repo: str | None = None, markdown: list[str] | None = None,
-        chat: str | None = None, token: str | None = None, allow_remote: bool = False,
+        self,
+        base_url: str,
+        *,
+        repo: str | None = None,
+        markdown: list[str] | None = None,
+        chat: str | None = None,
+        token: str | None = None,
+        allow_remote: bool = False,
     ) -> None:
         parsed = urlparse(base_url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username:
             raise PipelineError("server-url must be an HTTP(S) URL without credentials")
         if parsed.hostname not in {"127.0.0.1", "localhost", "::1"} and not allow_remote:
-            raise PipelineError("Remote server requires explicit --allow-remote; audio and context will leave this machine")
+            raise PipelineError(
+                "Remote server requires explicit --allow-remote; audio and context will leave this machine"
+            )
         self.url = base_url.rstrip("/") + "/transcribe"
         self.params = [("output", "plain")]
         if repo:
@@ -283,19 +307,32 @@ class RemoteTranscriber:
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         # Redirects could send audio or credentials to an unintended server.
-        response = httpx.post(self.url, params=self.params, content=body.getvalue(),
-                              headers=headers, timeout=120, follow_redirects=False)
+        response = httpx.post(
+            self.url,
+            params=self.params,
+            content=body.getvalue(),
+            headers=headers,
+            timeout=120,
+            follow_redirects=False,
+        )
         if not 200 <= response.status_code < 300:
             raise PipelineError(f"Transcription server returned HTTP {response.status_code}")
         return response.text
 
 
 def run_desktop(
-    *, options: PipelineOptions | None = None, repo: str | None = None,
-    markdown: list[str] | None = None, chat: str | None = None,
-    hotkey: str = "<ctrl>+<alt>+<space>", paste: bool = False, max_seconds: float = 30,
-    input_device: str | None = None, server_url: str | None = None,
-    token: str | None = None, allow_remote: bool = False,
+    *,
+    options: PipelineOptions | None = None,
+    repo: str | None = None,
+    markdown: list[str] | None = None,
+    chat: str | None = None,
+    hotkey: str = "<ctrl>+<alt>+<space>",
+    paste: bool = False,
+    max_seconds: float = 30,
+    input_device: str | None = None,
+    server_url: str | None = None,
+    token: str | None = None,
+    allow_remote: bool = False,
 ) -> None:
     if sys.platform != "win32":
         raise PipelineError("The desktop hotkey/paste client currently supports Windows only")
@@ -316,37 +353,57 @@ def run_desktop(
         device = int(input_device)
     pipeline = None if server_url else create_pipeline(options)
     if server_url:
-        transcribe = RemoteTranscriber(server_url, repo=repo, markdown=markdown, chat=chat,
-                                       token=token, allow_remote=allow_remote)
+        transcribe = RemoteTranscriber(
+            server_url,
+            repo=repo,
+            markdown=markdown,
+            chat=chat,
+            token=token,
+            allow_remote=allow_remote,
+        )
     else:
-        transcribe = lambda audio, sr: pipeline.transcribe(audio, sr, repo=repo, markdown=markdown, chat=chat)
+        transcribe = lambda audio, sr: pipeline.transcribe(
+            audio, sr, repo=repo, markdown=markdown, chat=chat
+        )
     pressed: set[Any] = set()
     pressed_lock = threading.Lock()
+    chord_active = False
 
     def keys_released():
         with pressed_lock:
             return not pressed  # Wait for all user keys, including chord modifiers, before Ctrl+V.
 
-    controller = PushToTalk(MicrophoneRecorder(device=device, max_seconds=max_seconds), transcribe,
-                            paster=ClipboardPaster(keys_released=keys_released) if paste else None,
-                            max_seconds=max_seconds)
+    controller = PushToTalk(
+        MicrophoneRecorder(device=device, max_seconds=max_seconds),
+        transcribe,
+        paster=ClipboardPaster(keys_released=keys_released) if paste else None,
+        max_seconds=max_seconds,
+    )
 
     def on_press(key):
+        nonlocal chord_active
         with pressed_lock:
             pressed.add(listener.canonical(key))
             active = required <= pressed
-        if active:
+            activated = active and not chord_active
+            chord_active = active
+        if activated:
             controller.press()
 
     def on_release(key):
+        nonlocal chord_active
         canonical = listener.canonical(key)
         with pressed_lock:
             pressed.discard(canonical)
+            chord_active = required <= pressed
         if canonical in required:
             controller.release()
 
-    print(f"ContextVoice: hold {hotkey}; Ctrl+C to quit. "
-          f"{'Paste enabled for the original focus.' if paste else 'Results print here; use --paste to enable delivery.'}", file=sys.stderr)
+    print(
+        f"ContextVoice: hold {hotkey}; Ctrl+C to quit. "
+        f"{'Paste enabled for the original focus.' if paste else 'Results print here; use --paste to enable delivery.'}",
+        file=sys.stderr,
+    )
     listener = keyboard.Listener(on_press=on_press, on_release=on_release)
     try:
         with listener:
