@@ -12,6 +12,7 @@ import hashlib
 import json
 import sys
 import time
+from contextlib import contextmanager
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
@@ -31,17 +32,85 @@ def producer_digest(value):
     ).hexdigest()
 
 
+def recorded_sources(plan):
+    """Validate every recorded file; retain producer bytes as the identity."""
+    verified = {}
+    for original, expected in plan["source_hashes"].items():
+        relative = original.replace("\\", "/")
+        if relative in verified:
+            raise ValueError("Duplicate recorded source path")
+        path = (h.ROOT / relative).resolve()
+        if not path.is_relative_to(h.ROOT.resolve()):
+            raise ValueError("Recorded source escapes checkout")
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            raise ValueError(f"Recorded source missing: {relative}") from exc
+        actual = hashlib.sha256(raw).hexdigest()
+        lf = raw.replace(b"\r\n", b"\n")
+        candidates = {actual}
+        if path.suffix == ".py":
+            candidates.update(
+                hashlib.sha256(value).hexdigest() for value in (lf, lf.replace(b"\n", b"\r\n"))
+            )
+        if expected not in candidates:
+            raise ValueError(f"Consumer source changed after freeze: {relative}")
+        verified[relative] = {
+            "producer_sha256": expected,
+            "checkout_sha256": actual,
+            "line_endings_only": actual != expected,
+        }
+    return verified
+
+
 def component_digest(plan, package):
-    root = h.ROOT / "src/contextvoice"
-    paths = [root / name for name in ("types.py", "config.py", "util.py")]
-    paths.extend(sorted((root / package).rglob("*.py")))
+    recorded_sources(plan)
+    normalized = {
+        name.replace("\\", "/"): (name, checksum)
+        for name, checksum in plan["source_hashes"].items()
+    }
+    common = [f"src/contextvoice/{name}" for name in ("types.py", "config.py", "util.py")]
+    paths = common + sorted(
+        name
+        for name in normalized
+        if name.startswith(f"src/contextvoice/{package}/") and name.endswith(".py")
+    )
+    if len(paths) == len(common):
+        raise ValueError(f"Recorded component absent: {package}")
     entries = []
-    for path in paths:
-        actual = h.file_hash(path)
-        if actual != plan["source_hashes"][str(path.relative_to(h.ROOT))]:
-            raise ValueError("Consumer source changed after freeze")
-        entries.append((str(path.relative_to(root)), actual))
+    for relative in paths:
+        original, expected = normalized[relative]
+        separator = "\\" if "\\" in original else "/"
+        # Preserve the producer's original path spelling and recorded byte hash.
+        entries.append((separator.join(relative.split("/")[2:]), expected))
     return h.digest(entries)
+
+
+@contextmanager
+def pinned_consumer(plan):
+    """Fail if replay executes an added component or code from another checkout."""
+    allowed = {(h.ROOT / name.replace("\\", "/")).resolve() for name in plan["source_hashes"]}
+    root = (h.ROOT / "src/contextvoice").resolve()
+    previous = sys.getprofile()
+    cache = {}
+
+    def check(frame, event, arg):
+        if event == "call":
+            filename = frame.f_code.co_filename
+            if filename not in cache:
+                path = Path(filename).resolve()
+                relevant = any(part.casefold() == "contextvoice" for part in path.parts)
+                cache[filename] = not relevant or (path.is_relative_to(root) and path in allowed)
+            if not cache[filename]:
+                raise ValueError(f"Replay executed unpinned source: {filename}")
+        if previous is not None:
+            previous(frame, event, arg)
+
+    sys.setprofile(check)
+    try:
+        yield
+    finally:
+        sys.setprofile(previous)
 
 
 def verify_payload(entry, cache, identity, audio_hash):
@@ -66,12 +135,36 @@ def verify_payload(entry, cache, identity, audio_hash):
     )
 
 
+def verify_dependencies(identity):
+    for name, expected in identity["dependencies"].items():
+        if version(name) != expected:
+            raise ValueError(f"Producer backend dependency mismatch: {name}")
+
+
+def verify_cached_source(entry, cache, identity, audio_hash, source):
+    transcript = verify_payload(entry, cache, identity, audio_hash)
+    if asdict(transcript) != source["base_transcript"]:
+        raise ValueError("Producer prediction differs from verified cached payload")
+    if source["stages"]["asr"]["key"] != entry["key"]:
+        raise ValueError("Producer row uses another ASR cache identity")
+    if transcript.text != source["hypothesis"]:
+        raise ValueError("Producer text differs from verified cached payload")
+    return transcript
+
+
 def audit(frozen_run, handoff_path, run):
     if run.drive.lower() != "d:":
         raise ValueError("Artifacts must live on D:")
     run.mkdir(parents=True, exist_ok=False)
     started = time.perf_counter()
     plan = json.loads((frozen_run / "plan.json").read_text(encoding="utf-8"))
+    source_verification = recorded_sources(plan)
+    additions = {
+        str(path.relative_to(h.ROOT)): h.file_hash(path)
+        for package in ("asr", "fusion")
+        for path in (h.ROOT / "src/contextvoice" / package).rglob("*.py")
+        if path.relative_to(h.ROOT).as_posix() not in source_verification
+    }
     handoff = json.loads(handoff_path.read_text(encoding="utf-8"))
     producer = json.loads(Path(handoff["source_report"]).read_text(encoding="utf-8"))
     if (
@@ -115,9 +208,7 @@ def audit(frozen_run, handoff_path, run):
     identity = identities[0]
     if identity["implementation"] != component_digest(plan, "asr"):
         raise ValueError("ASR source mismatch")
-    for name, value in identity["dependencies"].items():
-        if version(name) != value:
-            raise ValueError(f"Producer backend dependency mismatch: {name}")
+    verify_dependencies(identity)
     if producer["metadata"]["component_source_sha256"]["fusion"] != component_digest(
         plan, "fusion"
     ):
@@ -130,7 +221,12 @@ def audit(frozen_run, handoff_path, run):
         raise ValueError("Alias policy differs from frozen consumer settings")
     entries = {entry["id"]: entry for entry in handoff["records"]}
     expected_ids = {row["id"] for row in plan["rows"]}
-    if len(entries) != 400 or set(entries) != expected_ids:
+    if (
+        len(handoff["records"]) != 400
+        or len(plan["rows"]) != 400
+        or len(entries) != 400
+        or set(entries) != expected_ids
+    ):
         raise ValueError("Handoff cohort differs from frozen all400")
     source_rows, producer_aliases = {}, {}
     source_files = {}
@@ -160,6 +256,8 @@ def audit(frozen_run, handoff_path, run):
         audit_producer_report_sha256=h.file_hash(handoff["source_report"]),
         audit_script_sha256=h.file_hash(__file__),
         audit_started_at=h.utc_now(),
+        audit_source_verification=source_verification,
+        audit_unexecuted_component_additions=additions,
     )
     h.write_json(run / "plan.json", plan)
     results, equality = [], {"plain_equal": 0, "aliases_equal": 0}
@@ -197,20 +295,19 @@ def audit(frozen_run, handoff_path, run):
             raise ValueError("Exact per-record context mismatch")
         entry = entries[request.id]
         cache = json.loads(Path(entry["cache_path"]).read_text(encoding="utf-8"))
-        transcript = verify_payload(entry, cache, identity, record["audio_sha256"])
-        if asdict(transcript) != source["base_transcript"]:
-            raise ValueError("Producer prediction differs from verified cached payload")
-        if source["stages"]["asr"]["key"] != entry["key"]:
-            raise ValueError("Producer row uses another ASR cache identity")
+        transcript = verify_cached_source(entry, cache, identity, record["audio_sha256"], source)
         _, duration = load_audio(request.audio_path)
         metadata = h.validate_words(transcript, duration)
         prepare_s = time.perf_counter() - row_start
         aliases_start = time.perf_counter()
-        aliases = fuse_no_phones(
-            copy.deepcopy(transcript),
-            copy.deepcopy(context),
-            config=FusionConfig(mode="conservative"),
-        )
+        with pinned_consumer(plan):
+            aliases = fuse_no_phones(
+                copy.deepcopy(transcript),
+                copy.deepcopy(context),
+                config=FusionConfig(mode="conservative"),
+            )
+        if transcript.text != source["hypothesis"] or aliases.plain() != alias_source["hypothesis"]:
+            raise ValueError("Cached replay differs from producer text")
         aliases_s = time.perf_counter() - aliases_start
         equality["plain_equal"] += transcript.text == source["hypothesis"]
         equality["aliases_equal"] += aliases.plain() == alias_source["hypothesis"]
