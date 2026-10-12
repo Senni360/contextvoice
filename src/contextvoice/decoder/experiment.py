@@ -52,7 +52,7 @@ def policy(max_distance=0.30, replace_score=0.72, acoustic_gain=0.04):
         max_phone_distance=max_distance,
         min_phone_confidence=0.45,
         # CTC nonblank runs are sparse, not continuous alignment.
-        min_phone_coverage=0.0,
+        min_phone_coverage=0.05,
         min_candidate_score=0.50,
         min_replace_score=replace_score,
         min_acoustic_gain=acoustic_gain,
@@ -82,7 +82,7 @@ def candidate_audit(rich):
     for index, span in enumerate(rich.spans):
         if not span.ambiguous:
             continue
-        observed = _observed(span, rich.phones, 0.45)
+        observed = _observed(span, rich.phones, 0.45, 0.0)
         result.append(
             {
                 "span_id": index,
@@ -116,6 +116,7 @@ def phone_choice(rich, ctx, model, config, **chat_options):
         distance=phone_distance,
         max_phone_distance=config.max_phone_distance,
         min_phone_confidence=config.min_phone_confidence,
+        min_phone_coverage=config.min_phone_coverage,
         **chat_options,
     ).decode(heard_first(rich), ctx)
 

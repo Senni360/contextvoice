@@ -172,10 +172,10 @@ def test_noisy_or_missing_phones_abstain(evidence):
 
     source = rich()
     source.phones = evidence
-    # Even if fusion put a context candidate first, invalid evidence must abstain.
+    # Incoming accepted rich output is owned by fusion; abstention preserves it.
     source.spans[0].candidates.reverse()
     result = ConstrainedSpanDecoder(chat_fn=fail).decode(source)
-    assert result.rich.plain() == "use state here"
+    assert result.rich.plain() == source.plain()
     assert result.status.startswith("abstained:")
 
 
