@@ -1,5 +1,21 @@
 # Status
 
+- 20:09 CEST: Main 4ab1adc includes the local browser console and wheel assets;
+  latest full offline suite: 1405 passed, one Windows privilege skip. Independent
+  wheel/editable audits passed all seven packaged assets and origin/token/CSP
+  checks. Three console edge cases are assigned to web-hardening.
+  Full 171 repo-held-out Whisper replay: raw 22/234 targets, stand-in formatting
+  129/234, production formatting 52/234; zero incremental phone gains. WER
+  815/1603 -> 636/1603 stand-in or 765/1603 production; new false terms 10 or 4
+  within matched context inventories. Parakeet results remain separately reported.
+  Full human audit verifies 240 LibriSpeech and 160 AMI cached predictions;
+  WER 3.004% and 8.118%, no formatting changes. Actual warm HTTP remains partial.
+  Latest authoritative spent_usd at 19:56: $2.25649741444. Compatibility replay
+  adds zero spend and preserves original frozen results. Active: baseline closure,
+  decoder controls, report draft/review, console fixes, final bounded Turbo trie
+  run. Completed experiments and audits are queued for tested integration.
+  Manual microphone/paste and unseen human coding voice remain unverified.
+
 - 16:40 Scaffold, contracts and plan committed. Lead agent starting.
 
 - 16:42 CEST: All nine wave-1 workers launched in isolated branches (asr, phonetics,
