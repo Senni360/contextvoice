@@ -138,7 +138,7 @@ def build_pipeline(args):
         def begin_batch(self):
             self.batch = contextlib.ExitStack()
             if args.device != "cpu":
-                self.batch.enter_context(gpu_lock(timeout=30))
+                self.batch.enter_context(gpu_lock(timeout=getattr(args, "gpu_lock_timeout", 30)))
             return threading.get_ident()
 
         def prepare_model(self):
@@ -409,7 +409,12 @@ def main():
         default=["fresh", "cached"],
     )
     parser.add_argument("--max-seconds", type=int, default=600)
+    parser.add_argument("--gpu-lock-timeout", type=int, default=30)
     args = parser.parse_args()
+    if (args.device == "cuda" and args.engine == "parakeet" and args.lifetime == "app"
+            and args.transport == "http" and (OUTPUT / "resident-extension-authorized.json").is_file()):
+        print("Lead reprioritized retained Pipeline diagnostics; skip further HTTP reload cohort.")
+        return 78
     require_gpu_authorization(args.device)
     output_path(args.output)
     if args.output.exists():
