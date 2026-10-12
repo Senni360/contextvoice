@@ -1,5 +1,6 @@
 """Synthetic path contracts: no real dotenv loading, secrets, models or network."""
 
+import ast
 import importlib.util
 import os
 import sys
@@ -7,6 +8,8 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+
+from contextvoice.config_paths import default_repo_main
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "src/contextvoice/config.py"
@@ -47,7 +50,11 @@ def execute_config(monkeypatch, module_file, env):
     monkeypatch.setitem(sys.modules, "dotenv", dotenv)
     monkeypatch.setattr(os, "environ", dict(env))
     monkeypatch.setattr(Path, "mkdir", lambda path, **kwargs: directories.append(path))
-    namespace = {"__file__": str(module_file), "__name__": "isolated_config"}
+    namespace = {
+        "__file__": str(module_file),
+        "__name__": "isolated_config",
+        "__package__": "contextvoice",
+    }
     # Trusted repository source, executed only with stubbed dotenv and storage.
     exec(compile(CONFIG.read_text(encoding="utf-8"), str(module_file), "exec"), namespace)  # noqa: S102
     return namespace, calls, directories
@@ -207,3 +214,232 @@ def test_proposal_never_opens_env_or_starts_process(monkeypatch, tmp_path):
     assert probe.proposed_env(module, tmp_path, {}) == main / ".env"
     assert opened == [".git", "commondir"]
     assert "subprocess" not in probe.__dict__
+
+
+@pytest.mark.parametrize("layout", ["checkout", "archive", "wheel"])
+def test_runtime_helper_defaults(tmp_path, monkeypatch, layout):
+    monkeypatch.chdir(tmp_path)
+    if layout == "wheel":
+        module = tmp_path / "target/Lib/site-packages/contextvoice/config.py"
+        (tmp_path / "pyproject.toml").write_text("[project]\n")
+        expected = tmp_path
+    else:
+        module = source(tmp_path / "checkout")
+        expected = module.parents[2]
+        if layout == "checkout":
+            (expected / ".git").mkdir()
+    assert default_repo_main(module) == expected
+
+
+@pytest.mark.parametrize("pointer_absolute", [False, True])
+@pytest.mark.parametrize("common_absolute", [False, True])
+def test_runtime_helper_worktree_normalizes_paths(tmp_path, pointer_absolute, common_absolute):
+    main, module, admin = worktree(tmp_path, pointer_absolute)
+    # Include harmless dot/parent segments and CRLF, without changing the target.
+    common = str(main / ".git") if common_absolute else "../worker/../.."
+    (admin / "commondir").write_bytes((common + "\r\n").encode("utf-8"))
+    assert default_repo_main(module, tmp_path / "unrelated") == main
+    assert default_repo_main(main / "src/contextvoice/config.py", tmp_path) == main
+
+
+@pytest.mark.parametrize("target", ["pointer", "common"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "empty",
+        "nul",
+        "multiline",
+        "oversize",
+        "utf8-oversize",
+        "invalid-utf8",
+        "root",
+        "self",
+        "drive-relative",
+    ],
+)
+def test_runtime_helper_invalid_metadata_falls_back(tmp_path, target, fault):
+    _, module, admin = worktree(tmp_path)
+    pointer = module.parents[2] / ".git"
+    path = pointer if target == "pointer" else admin / "commondir"
+    payloads = {
+        "empty": b" \n",
+        "nul": b"../..\x00",
+        "multiline": b"../..\nother",
+        "oversize": b"x" * 4097,
+        "utf8-oversize": ("\u00e9" * 2049).encode("utf-8"),
+        "invalid-utf8": b"\xff",
+        "root": str(Path(module.anchor)).encode("utf-8"),
+        "self": str(pointer if target == "pointer" else admin).encode("utf-8"),
+        "drive-relative": b"D:relative",
+    }
+    payload = payloads[fault]
+    if target == "pointer":
+        payload = b"gitdir: " + payload
+    path.write_bytes(payload)
+    assert default_repo_main(module, tmp_path) == module.parents[2]
+
+
+def test_runtime_helper_commondir_cycle_does_not_recurse(tmp_path, monkeypatch):
+    _, module, admin = worktree(tmp_path)
+    sibling = admin.parent / "sibling"
+    sibling.mkdir()
+    (admin / "commondir").write_text("../sibling\n")
+    (sibling / "commondir").write_text("../worker\n")
+    original = Path.open
+    opened = []
+
+    def guarded(path, *args, **kwargs):
+        assert path in {module.parents[2] / ".git", admin / "commondir"}
+        opened.append(path)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guarded)
+    assert default_repo_main(module, tmp_path) == module.parents[2]
+    assert len(opened) == 2
+
+
+def test_runtime_helper_metadata_reads_are_bounded(monkeypatch, tmp_path):
+    from io import BytesIO
+
+    _, module, _ = worktree(tmp_path)
+    sizes = []
+
+    class BoundedStream(BytesIO):
+        def read(self, size=-1):
+            sizes.append(size)
+            assert size == 4097
+            return super().read(size)
+
+    monkeypatch.setattr(Path, "open", lambda *args, **kwargs: BoundedStream(b"x" * 5000))
+    assert default_repo_main(module, tmp_path) == module.parents[2]
+    assert sizes == [4097]
+
+
+def test_runtime_helper_wheel_does_not_probe_markers(monkeypatch, tmp_path):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("wheel layout must skip source/Git metadata")
+
+    monkeypatch.setattr(Path, "is_file", forbidden)
+    monkeypatch.setattr(Path, "open", forbidden)
+    module = tmp_path / "target/Lib/site-packages/contextvoice/config.py"
+    assert default_repo_main(module, tmp_path) == tmp_path
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "missing-common",
+        "unreadable",
+        "resolve-cycle",
+        "nonstandard-common",
+        "missing-main-marker",
+        "empty-pointer",
+    ],
+)
+def test_runtime_helper_unavailable_or_unconventional_git(tmp_path, monkeypatch, fault):
+    main, module, admin = worktree(tmp_path)
+    if fault == "missing-common":
+        (admin / "commondir").unlink()
+    elif fault == "unreadable":
+        original = Path.open
+
+        def blocked(path, *args, **kwargs):
+            if path == admin / "commondir":
+                raise PermissionError("synthetic unavailable metadata")
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "open", blocked)
+    elif fault == "resolve-cycle":
+        original = Path.resolve
+
+        def cyclic(path, *args, **kwargs):
+            if path == admin:
+                raise RuntimeError("synthetic symlink cycle")
+            return original(path, *args, **kwargs)
+
+        (module.parents[2] / ".git").write_text(f"gitdir: {admin}\n")
+        monkeypatch.setattr(Path, "resolve", cyclic)
+    elif fault == "nonstandard-common":
+        unrelated = tmp_path / "unrelated"
+        source(unrelated)
+        (unrelated / ".git").mkdir()
+        (admin / "commondir").write_text(str(unrelated / ".git"))
+    elif fault == "missing-main-marker":
+        (main / "pyproject.toml").unlink()
+    else:
+        (module.parents[2] / ".git").write_text("gitdir: \n")
+    assert default_repo_main(module, tmp_path) == module.parents[2]
+
+
+def test_runtime_helper_root_common_does_not_probe_root_project(tmp_path, monkeypatch):
+    _, module, admin = worktree(tmp_path)
+    root = Path(module.anchor)
+    (admin / "commondir").write_text(str(root))
+    original = Path.is_file
+
+    def guarded(path):
+        assert path != root / "pyproject.toml"
+        return original(path)
+
+    monkeypatch.setattr(Path, "is_file", guarded)
+    assert default_repo_main(module, tmp_path) == module.parents[2]
+
+
+def test_runtime_helper_opens_only_two_metadata_files(tmp_path, monkeypatch):
+    main, module, admin = worktree(tmp_path)
+    original = Path.open
+    opened = []
+
+    def guarded(path, *args, **kwargs):
+        assert path in {module.parents[2] / ".git", admin / "commondir"}
+        assert args == ("rb",)
+        opened.append(path)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guarded)
+    assert default_repo_main(module, tmp_path) == main
+    assert opened == [module.parents[2] / ".git", admin / "commondir"]
+
+
+@pytest.mark.parametrize("layout", ["checkout", "worktree", "wheel"])
+@pytest.mark.parametrize("explicit", [False, True])
+def test_independent_wired_config_contract(monkeypatch, tmp_path, layout, explicit):
+    """Exercise the exact lead wiring in memory; never write shared config."""
+    if layout == "worktree":
+        main, module, _ = worktree(tmp_path)
+        expected = main / ".env"
+    elif layout == "checkout":
+        module = source(tmp_path / "checkout")
+        expected = module.parents[2] / ".env"
+    else:
+        module = tmp_path / "target/Lib/site-packages/contextvoice/config.py"
+        expected = tmp_path / ".env"
+    monkeypatch.chdir(tmp_path)
+    tree = ast.parse(CONFIG.read_text(encoding="utf-8"))
+    assignments = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "REPO_MAIN" for target in node.targets
+        )
+    ]
+    assert len(assignments) == 1
+    assignment = assignments[0]
+    assignment.value = ast.parse("default_repo_main(Path(__file__))", mode="eval").body
+    calls = []
+    dotenv = ModuleType("dotenv")
+    dotenv.load_dotenv = lambda path, **kwargs: calls.append((path, kwargs))
+    monkeypatch.setitem(sys.modules, "dotenv", dotenv)
+    shared = str(tmp_path / "authorized-main/absent-shared.env")
+    monkeypatch.setattr(os, "environ", {"CONTEXTVOICE_ENV": shared} if explicit else {})
+    monkeypatch.setattr(Path, "mkdir", lambda *args, **kwargs: None)
+    namespace = {
+        "__file__": str(module),
+        "__name__": "isolated_config",
+        "__package__": "contextvoice",
+        "default_repo_main": default_repo_main,
+    }
+    exec(compile(ast.fix_missing_locations(tree), str(module), "exec"), namespace)  # noqa: S102
+    assert calls == [(shared if explicit else expected, {})]
+    assert namespace["DATA_ROOT"] == Path(r"D:\contextvoice-data")
