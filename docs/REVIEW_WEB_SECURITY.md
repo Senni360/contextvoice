@@ -1,6 +1,6 @@
 # Independent web security review
 
-## Lead closure integration — 2026-10-12 20:16 CEST (18:16 UTC)
+## Lead closure integration — 2026-10-12 20:19 CEST (18:19 UTC)
 
 **R1 is closed for both documented reproductions.** `w/review-closure` merges
 preserved review tip `a356673` with all three independent review commits as
@@ -11,11 +11,12 @@ removed. A separate model-free ASGI probe confirmed **`/docs` 404, `/redoc` 404,
 `/openapi.json` 200**, with zero synthetic transcription requests.
 
 Scoped independent pytest across decoder/security/console: **114 passed,
-2 skipped in 4.28 s**. The skips are Windows true-symlink privilege error 1314;
+2 skipped in 4.41 s**, after adopting tested web fix `36a868b`. The skips are
+Windows true-symlink privilege error 1314;
 the junction traversal test passed. Scoped Ruff lint/format passed. Logs:
-`D:/contextvoice-data/runs/review-closure/pytest-final.txt`. Main `36d3e9f` is
-inherited; reviewed production matches main. No browser rerun or new wheel
-claim, production edit, dependency, cloud/model/GPU call, real mic or OS
+`D:/contextvoice-data/runs/review-closure/pytest-webfix-final.txt`. Main `e417f16`
+is inherited; web assets exactly match owner fix `36a868b`. No browser rerun or
+new wheel claim, direct production edit, dependency, cloud/model/GPU call, real mic or OS
 clipboard use; spend **$0**. Historical proof and limitations remain below.
 
 ## Historical independent review (preserved)

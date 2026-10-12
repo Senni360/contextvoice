@@ -115,7 +115,7 @@ test('unresponsive worklet flush times out and releases tracks and live context'
   assert.equal(capture.chunks.length, 0);
 });
 
-test('startup rejects a track that ends while worklet module is loading', { todo: 'P1: ended listener is installed after addModule; see REVIEW_WEB_CONSOLE.md' }, async () => {
+test('startup rejects a track that ends while worklet module is loading', async () => {
   const descriptors = new Map(['navigator', 'isSecureContext', 'AudioContext', 'AudioWorkletNode'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const track = new EventTarget();
   track.readyState = 'live'; track.stop = () => { track.readyState = 'ended'; };

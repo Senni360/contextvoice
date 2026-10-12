@@ -1,23 +1,25 @@
 # Independent fusion / acoustic / LLM decoder review three
 
-## Lead closure integration — 2026-10-12 20:16 CEST (18:16 UTC)
+## Lead closure integration — 2026-10-12 20:19 CEST (18:19 UTC)
 
 `w/review-closure` preserves review commit `25d82b8` as an ancestor. Main's
 decoder fix `82cb330` is inherited through `22f149e`; R8 negation and R9 internal
 punctuation now pass their unchanged independent assertions. Only their strict
 xfail decorators were removed. R1–R7 remain mandatory regression tests.
 
-Against main `c4de022`, scoped independent pytest with `--runxfail` passed
-**114 tests, 2 Windows symlink skips** before and after marker removal; final
-run **4.28 s**. Scope: `tests/fusion_decoder_review`, `tests/web_security_review`,
+Scoped independent pytest with `--runxfail` passed **114 tests, 2 Windows
+symlink skips** before and after marker removal. Final rerun after adopting
+owner web fix `36a868b` and syncing main `e417f16`: **114 passed, 2 skipped
+in 4.41 s**. Scope: `tests/fusion_decoder_review`, `tests/web_security_review`,
 and the console review's actual `tests/web_review` directory. Scoped Ruff lint
-and format checks passed. Subsequent sync to main `36d3e9f` adds only resolver
-reports/scripts/tests; reviewed production and regression files are unchanged.
-Logs: `D:/contextvoice-data/runs/review-closure/pytest-final.txt`.
+and format checks passed; combined owner/independent Node: **35 passed, no
+TODOs**. Logs: `D:/contextvoice-data/runs/review-closure/pytest-webfix-final.txt`
+and `node-webfix-final.txt` in the same directory.
 
 This is integration closure of the documented reproductions, with injected
 phones and chat fixtures. No new acoustic/model/GPU/cloud execution, real mic,
-OS clipboard, dependencies or production edits; spend **$0**. Historical
+OS clipboard, dependencies or direct production edits; the tested web source
+is inherited unchanged by merge. Spend **$0**. Historical
 measurements below are preserved and were not remeasured.
 
 ## Historical independent review (preserved)

@@ -1,6 +1,6 @@
 # Fusion / decoder integration review
 
-## Lead closure integration — 2026-10-12 20:16 CEST (18:16 UTC)
+## Lead closure integration — 2026-10-12 20:19 CEST (18:19 UTC)
 
 **R1–R9 are closed for their documented independent reproductions.** Review
 commit `25d82b8` and its historical findings are preserved as ancestry on
@@ -9,9 +9,10 @@ with `--runxfail` before their strict markers were removed. Test bodies remain
 intact. All earlier R1–R7 regressions remain mandatory.
 
 Scoped offline integration verification: **114 passed, 2 Windows symlink skips
-in 4.28 s**, including the decoder, security and console independent pytest
-directories. Ruff lint/format passed. Main `36d3e9f` is inherited; its latest
-resolver evidence changes do not alter the reviewed runtime. See
+in 4.41 s**, including the decoder, security and console independent pytest
+directories after merging tested web fix `36a868b`. Ruff lint/format passed;
+combined owner/independent Node: **35 passed, zero TODOs**. Main `e417f16` is
+inherited; decoder source remains unchanged by this worker. See
 [REVIEW_DECODER3.md](REVIEW_DECODER3.md) for scope and saved log location.
 No new accuracy or acoustic-performance claim; spend **$0**.
 

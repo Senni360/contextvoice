@@ -1,6 +1,34 @@
 # Independent web console review — 2026-10-12
 
-## Lead closure integration — 2026-10-12 20:16 CEST (18:16 UTC)
+## Lead closure integration — 2026-10-12 20:19 CEST (18:19 UTC)
+
+**All three documented console findings are closed for their reproductions.**
+At the lead's direction, `w/review-closure` merged tested owner fix `36a868b`,
+retaining that commit as ancestry and its `web/` source byte-for-byte. No direct
+production edit was made. Preserved review tip `cdf879f` is also an ancestor.
+
+The original independent startup assertion passed before TODO removal; only
+its TODO option was removed. Final combined Node run: **35 passed, zero
+failures/skips/TODOs**, including all **11 independent assertions**. Scoped
+independent pytest with `--runxfail`: **114 passed, 2 Windows symlink skips
+in 4.41 s**. Ruff lint/format and `git diff --check` passed. Logs:
+`D:/contextvoice-data/runs/review-closure/pytest-webfix-final.txt` and
+`node-webfix-final.txt`. Main `e417f16` was synced before this final test run.
+
+The placeholder and stale-copy closures adopt the owner evidence in
+[WEB_HARDENING.md](WEB_HARDENING.md), verified against the identical merged
+source: **83 browser checks**, **13/13 independent synthetic streams ended and
+capture contexts closed**, placeholder contrast **5.803711826:1**, and the
+independent stale-rejection reproduction reports `reproduced: false` with
+unchanged cancellation notice/focus. These browser measurements are the
+owner's, not a new browser run by this integration worker. The historical
+16/20 score is not reassessed, and no newly built wheel is claimed.
+
+Spend **$0**; no new browser, models/GPU/cloud, real mic, OS clipboard or
+dependencies. The earlier partial checkpoint and original findings below
+remain historical evidence.
+
+## Earlier integration checkpoint — 2026-10-12 20:16 CEST (18:16 UTC)
 
 **Partial closure: the three console findings below remain open.** Review tip
 `cdf879f` and its preceding independent test commit are preserved as ancestors
