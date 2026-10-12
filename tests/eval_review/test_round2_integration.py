@@ -61,7 +61,7 @@ def test_reported_stages_and_execution_overrides_keep_distinct_timing_groups(
     assert report["summary"]["stage_latencies_ms"]["asr"]["source"] == "pipeline_reported"
 
 
-def test_baseline_fresh_cache_and_failure_rows_obey_validated_legacy_contract(
+def test_baseline_fresh_cache_and_failure_rows_obey_complete_and_legacy_contracts(
     review_root, dataset_factory, silent_loader
 ):
     harness = module("baselines_harness")
@@ -97,6 +97,15 @@ def test_baseline_fresh_cache_and_failure_rows_obey_validated_legacy_contract(
     assert cached_summary["timings_ms"]["pipeline"]["count"] == 0
     assert cached_summary["stage_latencies_ms"] == {}
     assert cached_summary["metric_validation_counts"] == {
+        "reference_hypothesis_context": 3
+    }
+    # New producers include the complete context inventory. Preserve the older
+    # guarantee separately: a legacy row cannot claim completeness without it.
+    legacy = copy.deepcopy(cached)
+    for row in legacy:
+        del row["context_terms"]
+        del row["targets_absent_from_context"]
+    assert harness.summarize(legacy)["metric_validation_counts"] == {
         "reference_hypothesis_only_FA_completeness_unverified": 3
     }
 
