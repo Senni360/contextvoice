@@ -97,7 +97,7 @@ PowerShell, from `C:/Users/senni/contextvoice-wt/data-public`:
 $env:PYTHONPATH = 'C:/Users/senni/contextvoice-wt/data-public/src'
 $python = 'D:/contextvoice-data/lead-check-venv/Scripts/python.exe'
 & $python scripts/data_public_build.py librispeech --limit 240
-& $python scripts/data_public_build.py ami --limit 160 --ami-shards 4 --revision 46f28f2503e2ec48f8867a84eef356c70476beab
+& $python scripts/data_public_build.py ami --limit 160 --ami-shards 2 --revision 46f28f2503e2ec48f8867a84eef356c70476beab
 & $python scripts/data_public_build.py contextasr --limit 120 --revision 7906fd98d1d093bf244df80e726e07fc8afed6a6
 & $python scripts/data_public_build.py hearincontext --limit 20 --revision b5a6a56469675bbb8d3aef4160eb0361402cfce6
 & $python scripts/data_public_build.py validate --output D:/contextvoice-data/datasets/librispeech-test-clean
@@ -123,5 +123,37 @@ nonempty references, relative paths, target membership in context/reference,
 and real WAV sample rate/channels/format/subtype/nonzero frame count. Offline
 tests use generated fixtures and need neither network nor GPU.
 
-WER, model TermAcc and latency have **not been measured** by this worker.
-The measured dataset inventory is recorded below after final validation.
+## Measured delivery (2026-10-12)
+
+All four manifest directories passed `validate()` against their actual WAVs.
+
+| Directory under datasets/ | Test records | Unique WAVs | Known speakers | Unique audio seconds | Target occurrences |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `librispeech-test-clean` | 240 | 240 | 40 | 2148.47525 | 0 |
+| `ami-technical-test` | 160 | 160 | 8 | 1084.17994 | 201 |
+| `contextasr-english` | 120 | 120 | Not supplied | 5153.38669 | 888 |
+| `hearincontext-english` | 320 | 40 | 12 | 123.08 | 66 (explicit C3) |
+| Total | 840 | 560 | — | 8509.12188 | 1155 |
+
+The 400 LibriSpeech/AMI WAVs are real recordings; the 160 unique ContextASR/
+HearInContext WAVs are publisher-synthesized audio. HearInContext's record-weighted
+duration is 984.64 seconds, because each waveform is evaluated under eight
+branch/condition combinations. It contains 20 parent groups and four condition
+types. AMI uses test shards 0 and 1; additional test shards 2 and 3 are cached
+for future expansion, but are not part of this delivered manifest.
+
+Dataset inventory and manifest hashes are saved in
+`D:/contextvoice-data/runs/data-public/inventory.json`; durable worker progress
+is `D:/contextvoice-data/runs/data-public/progress.md`. Output WAVs/sidecars total
+about 274 MB, and source archives/metadata/caches bring this worker's complete
+footprint to about 2.0 GB. No models were downloaded.
+
+Validation: **18 offline tests passed**, including shared ContextBundle
+deserialization, uppercase AMI ground-truth preservation, LibriSpeech speaker
+sampling, resampling/stereo conversion, archive traversal avoidance, invalid
+manifest rejection, and implicit-context leakage checks. Ruff passed for all
+owned Python files. Runs used the lead-authorized fallback CPU environment.
+
+WER, model TermAcc and latency have **not been measured** by this worker. No
+model calls, OpenRouter spending or GPU work occurred. No manual full-corpus
+audio/transcript audit was performed; ground truth is exactly the publisher's.
