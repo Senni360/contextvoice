@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 SPEC = importlib.util.spec_from_file_location(
     "report_evidence", Path(__file__).parents[2] / "scripts/report_evidence.py"
 )
@@ -21,7 +23,8 @@ def test_percentiles_use_real_samples_without_filling():
     assert result == {"count": 2, "p50": 300, "p95": 480}
 
 
-def test_duplicate_replay_call_has_one_historical_sample(tmp_path):
+@pytest.mark.parametrize("call_field", ["historical_network_ms", "network_ms"])
+def test_duplicate_replay_call_has_one_historical_sample(tmp_path, call_field):
     root = tmp_path / "runs"
     folder = root / "decoder-real"
     folder.mkdir(parents=True)
@@ -38,7 +41,7 @@ def test_duplicate_replay_call_has_one_historical_sample(tmp_path):
         {
             "context_llm": {
                 "latency_ms": latency,
-                "chat_events": [{"key": "same-request", "historical_network_ms": 1200}],
+                "chat_events": [{"key": "same-request", call_field: 1200}],
             }
         }
         for latency in (1, 3)

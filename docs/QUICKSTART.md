@@ -73,6 +73,12 @@ Reaudit ownership after any operation touching either wheel. Provider names or
 matching metadata alone do not prove GPU session readiness. No sync, repair or
 installation was performed for this guide.
 
+The lead-reported shared-runtime ownership snapshot has CPU distribution metadata **1.31.0**
+and GPU metadata **1.24.4**, with all **325 GPU RECORD hashes matching**. Matching
+GPU ownership does not establish that both distributions match the locked pins.
+The lead plans final repair after every target-environment user has stopped;
+that repair and final current-environment acceptance are still pending.
+
 ## 2. Inspect without inference
 
 ```powershell
@@ -408,6 +414,18 @@ Provider failures and reservations are not permission to delete/reset the ledger
 default; the default ASR adapters expose no genuine n-best list. Details and
 evidence are in [DECODER.md](DECODER.md) and [RICH_FORMAT.md](RICH_FORMAT.md).
 
+For an explicit env-file route, set a nonempty absolute `CONTEXTVOICE_ENV` path
+in each launching process before importing the app. Already-set process values
+remain in place. Root commit `1136d8f` wires the portable helper: the default is
+the source checkout's `.env`, a linked worktree's common main `.env`, or wheel
+launch cwd `.env`. Explicit env overrides and D: storage requirements are unchanged.
+The lead verified 101 scoped tests and Ruff with fake env loaders; this proves
+path-selection behavior, not that a user's credentials were loaded. The earlier
+[wheel audit](RELEASE_AUDIT.md) personal-root limitation is historical; the final
+wheel recheck after the remaining app fixes is pending. See
+[path helper](../src/contextvoice/config_paths.py) and
+[config wiring](../src/contextvoice/config.py).
+
 ## Troubleshooting and limits
 
 - **Unknown flag or missing doctor:** check `PYTHONPATH`, checkout and integration
@@ -440,7 +458,13 @@ with production context versus 129/234 (55.13%) with standin context; raw ASR is
 22/234 (9.40%). The larger result depends on the target-rich generation context.
 Production/standin hints reach 25/234 and 32/234. Realistic collector coverage and
 context mismatch remain limits; recent relevant Markdown/chat can supply useful
-terms but does not guarantee intent. Phones added zero incremental gain over
-aliases. See [context coverage](results/CONTEXT_ABLATION.md) and
-[fusion policy/evidence](FUSION.md). LLM stages remain experimental.
+terms but does not guarantee intent. Phones added zero incremental gain in
+deterministic fusion over aliases. The matched LLM research route instead
+trades recall for fewer false terms: phone/no-phone targets 136/234 versus
+140/234, FA 20 versus 32, WER 620/1603 versus 602/1603. The net FA reduction of
+12 comprises 13 removed and one new false term. Aliases have 129/234 targets,
+FA18 and WER636/1603. The research 5% coverage gate is not the production 50%
+default. See [context coverage](results/CONTEXT_ABLATION.md),
+[fusion policy/evidence](FUSION.md) and
+[matched decoder research](results/DECODER_CONTROLS.md). LLM stages remain experimental.
 There is no validated universal sub-1.5-second desktop latency claim.

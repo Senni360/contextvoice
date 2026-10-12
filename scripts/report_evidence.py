@@ -17,6 +17,7 @@ RUN_NAMES = (
     "decoder-controls",
     "resolver-controls",
     "resolver-models",
+    "resolver-compat",
     "context-ablation",
     "runtime-install",
     "performance-gpu",
@@ -25,6 +26,15 @@ RUN_NAMES = (
     "error-analysis",
     "public-human",
     "data-controls",
+    "release-audit",
+    "review-web-console",
+    "web-console",
+    "trie-turbo",
+    "review-closure",
+    "final-app-fixes",
+    "review-matched-decoder",
+    "provenance-portability",
+    "config-portability",
 )
 
 
@@ -147,6 +157,9 @@ def supplemental(root: Path, historical_root: Path | None = None) -> tuple[list[
         *(root / "decoder-real" / name for name in names),
         root / "decoder-controls/controls-dev-r8-r9-llm-app.json",
         root / "decoder-controls/controls-test-r8-r9-llm-app.json",
+        root / "decoder-controls/matched-dev110-bounded-llm.json",
+        root / "decoder-controls/matched-heldout171-llm-app.json",
+        root / "decoder-controls/matched-controls69-llm-app.json",
     ]
     for path in paths:
         if not path.exists():
@@ -174,12 +187,17 @@ def supplemental(root: Path, historical_root: Path | None = None) -> tuple[list[
                 if stage.get("latency_ms") is not None:
                     wall.append(stage["latency_ms"])
                 for event in stage.get("chat_events", []):
-                    if event.get("historical_network_ms") is not None and event.get("key"):
-                        calls[event["key"]] = event["historical_network_ms"]
+                    call_ms = event.get("historical_network_ms")
+                    if call_ms is None:
+                        call_ms = event.get("network_ms")
+                    if call_ms is not None and event.get("key"):
+                        calls[event["key"]] = call_ms
             stage_t = samples(wall)
             if stage_t["count"] == 0:
                 stage_t["p50"] = metric.get("median_stage_latency_ms")
             scope = "H" if method == "baseline" or path.name.startswith("trie") else "R"
+            if path.name.startswith("matched") and method.startswith("common_"):
+                scope = "Recorded postprocess (saved acoustics; abstentions/calls included)"
             fa = metric.get("term_fa_per_utterance")
             lines.append(
                 f"| {path.parent.name}/{path.name} / {method} | {metric.get('utterances')} | {metric.get('term_hits')}/{metric.get('term_targets')} | {metric.get('false_terms')}/{fmt(fa, 4)} | {metric.get('word_errors')}/{metric.get('reference_words')} | {scope} {timing(stage_t)} | H {timing(samples(calls.values()))} |"
@@ -349,7 +367,12 @@ def supplemental(root: Path, historical_root: Path | None = None) -> tuple[list[
             "|---|---:|---:|---:|---:|---|---|",
         ]
     )
-    for path in sorted((root / "resolver-models").glob("*-report.json")):
+    for path in (
+        root / "resolver-models/dev-report.json",
+        root / "resolver-models/test-report.json",
+    ):
+        if not path.exists():
+            continue
         model_report = read_json(path)
         rows_path = path.with_name(path.name.replace("-report.json", "-rows.jsonl"))
         if not rows_path.exists():
@@ -374,6 +397,30 @@ def supplemental(root: Path, historical_root: Path | None = None) -> tuple[list[
             }
             lines.append(
                 f"| {model_report['split']} / {model} / {method} | {len(selected)} | {metric['target_hits']}/{metric['target_count']} | {metric['term_fa_total']}/{metric['term_fa_per_clip']:.4f} | {errors}/{words} | {timing(samples(calls.values()))} | {json.dumps(metric['statuses'], sort_keys=True)} |"
+            )
+    lines.extend(
+        [
+            "",
+            "### Offline Sonnet framing compatibility replay",
+            "",
+            "DEV-derived framing repair reuses original responses on exposed TEST. New calls/spend are zero. Original paid-call latencies are provenance, not new latency; no current replay timing was recorded. Failed/no-call rows remain in denominators.",
+            "",
+            "| Split / inventory | Rows | Terms | FA total/per utterance | Micro WER | New latency |",
+            "|---|---:|---:|---:|---:|---|",
+        ]
+    )
+    for path in (
+        root / "resolver-compat/dev-compat-report.json",
+        root / "resolver-compat/test-compat-report.json",
+    ):
+        if not path.exists():
+            continue
+        data = read_json(path)
+        sources.append({"path": path.as_posix(), "sha256": digest(path), "metadata": data})
+        for method, metric in data["summary"].items():
+            n = metric["clips"]
+            lines.append(
+                f"| {data['split']} / {method} | {n} | {metric['target_hits']}/{metric['target_count']} | {metric['term_fa_total']}/{metric['term_fa_total'] / n:.4f} | {metric['word_errors']}/{metric['reference_words']} | unmeasured |"
             )
     lines.extend(
         [
@@ -443,15 +490,23 @@ def main() -> None:
             continue
         for path in sorted(base.rglob("*")):
             parts = path.relative_to(base).parts
-            if len(parts) > 3 or any(
-                any(
-                    token in part.lower()
-                    for token in ("pytest", "cache", "snapshot", ".phones", "test_", "contexts")
+            full_human_audit = (
+                base.name == "public-human"
+                and len(parts) == 2
+                and parts[0] == "full-cache-audit-v3"
+            )
+            if len(parts) > 3 or (
+                not full_human_audit
+                and any(
+                    any(
+                        token in part.lower()
+                        for token in ("pytest", "cache", "snapshot", ".phones", "test_", "contexts")
+                    )
+                    for part in parts[:-1]
                 )
-                for part in parts[:-1]
             ):
                 continue
-            if path.is_file() and path.suffix in (".json", ".jsonl", ".md", ".log"):
+            if path.is_file() and path.suffix in (".json", ".jsonl", ".md", ".log", ".txt"):
                 inventory.append(
                     {
                         "path": path.as_posix(),
@@ -474,12 +529,15 @@ def main() -> None:
             }
         )
     baseline_rows = []
+    referenced_logs = set()
     for path in sorted((root / "baselines-real").glob("*/report.json")):
         data = read_json(path)
         if data.get("kind") != "baseline_run":
             continue
         for result in data.get("results", []):
             summary = result["summary"]
+            if result.get("records"):
+                referenced_logs.add(Path(result["records"]).resolve())
             baseline_rows.append(
                 {
                     "run": path.parent.name,
@@ -495,6 +553,68 @@ def main() -> None:
                     "selection": data.get("plan", {}).get("datasets", []),
                 }
             )
+    orphan_rows = []
+    orphan_lines = [
+        "",
+        "### Interrupted flushed logs without a checkpointed result",
+        "",
+        "Counts below come from retained output rows, not requested but unattempted IDs. Failed targets stay in attempted denominators; WER/FA use successful rows only. These are partial runs and cannot establish full-cohort accuracy.",
+        "",
+        "| Log | Success/logged; failed | Successful terms; attempted targets | FA total/per successful row | Micro WER | Fresh pipeline p50/p95; n |",
+        "|---|---:|---:|---:|---:|---|",
+    ]
+    for path in sorted((root / "baselines-real").glob("*/*.jsonl")):
+        if path.resolve() in referenced_logs:
+            continue
+        raw_rows = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8-sig").splitlines()
+            if line.strip()
+        ]
+        if not raw_rows or not all(
+            key in raw_rows[0]
+            for key in ("reference", "hypothesis", "target_terms", "status", "metrics")
+        ):
+            continue
+        good = [
+            row for row in raw_rows if row.get("metrics") is not None and row.get("status") == "ok"
+        ]
+        metrics = [row["metrics"] for row in good]
+        targets = sum(len(set(row["target_terms"])) for row in raw_rows)
+        hits = sum(metric["target_hits"] for metric in metrics)
+        successful_targets = sum(metric["target_count"] for metric in metrics)
+        fa = sum(metric["term_fa"] for metric in metrics)
+        words = sum(metric["reference_words"] for metric in metrics)
+        errors = sum(metric["word_errors"] for metric in metrics)
+        fresh = samples(
+            row.get("fresh_end_to_end_ms") for row in good if row.get("cache_replay") is False
+        )
+        parent_path = path.parent / "report.json"
+        parent_report = read_json(parent_path) if parent_path.exists() else {}
+        orphan_rows.append(
+            {
+                "path": path.as_posix(),
+                "sha256": digest(path),
+                "status": parent_report.get("status"),
+                "succeeded": len(good),
+                "logged": len(raw_rows),
+                "failed": len(raw_rows) - len(good),
+                "target_hits": hits,
+                "successful_targets": successful_targets,
+                "attempted_targets": targets,
+                "term_fa": fa,
+                "word_errors": errors,
+                "reference_words": words,
+                "fresh_pipeline_ms": fresh,
+                "metadata": parent_report.get("metadata", {}),
+                "plan": parent_report.get("plan", {}),
+                "owner_stop": parent_report.get("owner_stop"),
+            }
+        )
+        terms = f"{hits}/{successful_targets}" if successful_targets else "N/A (0 targets)"
+        orphan_lines.append(
+            f"| {path.parent.name}/{path.name} ({parent_report.get('status', 'uncheckpointed')}) | {len(good)}/{len(raw_rows)}; {len(raw_rows) - len(good)} | {terms}; {targets} | {fa}/{fmt(fa / len(good), 4) if good else 'unmeasured'} | {f'{errors}/{words}' if words else 'unmeasured'} | {timing(fresh)} |"
+        )
     from filelock import Timeout
 
     from contextvoice.llm import _LEDGER_LOCK, spent_usd
@@ -516,6 +636,7 @@ def main() -> None:
         "spend_measured_at": spend_at,
         "inventory": inventory,
         "baselines": baseline_rows,
+        "interrupted_logs": orphan_rows,
         "supplemental_sources": extra_sources,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -556,6 +677,7 @@ def main() -> None:
         lines.append(
             f"| {row['run']} / {row['dataset']} / {row['variant']} | {row['status']} | {s.get('succeeded')}/{s.get('attempted')}; {s.get('failed')} | {terms} | {s.get('term_fa_count')} / {fa} | {s.get('word_errors')}/{s.get('reference_words')} | {timing(fresh)} | {timing(replay)} |"
         )
+    lines.extend(orphan_lines)
     lines.extend(extra_lines)
     lines.extend(
         [

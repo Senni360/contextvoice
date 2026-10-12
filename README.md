@@ -86,9 +86,20 @@ versus **129/234 (55.13%) with standin context that supplied the generated reque
 Production hints recovered 25/234 (10.68%); standin hints recovered 32/234 (13.68%).
 The 55.13% result is not a production-context estimate. Restoration helps when
 the relevant written form is present; realistic collection and context mismatch
-remain alpha limits. Recognized phones added **zero incremental gain** over aliases.
+remain alpha limits. Recognized phones added **zero incremental gain in
+deterministic fusion** over aliases.
 These are formatting gains on synthetic speech, not demonstrated phonemic or
 human coding-intent recovery.
+
+The separate matched LLM research comparison has a precision/recall tradeoff.
+On the same 171 clips, phone-guided LLM selection recovered **136/234** targets,
+with **20 false terms** and **620/1603 word errors**, versus **140/234**, **32**
+and **602/1603** without phones. It removed 13 false terms and added one new
+false term (net reduction 12), while losing four targets. Deterministic aliases
+had 129/234 targets, 18 false terms and 636/1603 word errors. Research used
+**5% phone coverage**; the production **50%** gate is unchanged. This does not
+establish an overall accuracy win or a new default. See
+[matched decoder evidence](docs/results/DECODER_CONTROLS.md).
 
 Restoration also introduced false terms: standin ASR/aliases had **8/18** total
 false terms, while production-context scoring had **81/85**. These context
@@ -117,9 +128,28 @@ requests with p50/p95 **409/1,285 ms**, excluding explicit context precollection
 Parakeet returned **0/12** before its first-request timeout. Default CUDA lifetime
 still releases between clips; warm-mode performance is not a general latency
 promise. See [lifecycle](docs/MODEL_RESIDENCY.md) and
-[performance scope](docs/results/PERFORMANCE_RELEASE.md).
+[performance scope](docs/results/PERFORMANCE_RELEASE.md) and
+[actual partial HTTP evidence](docs/results/WARM_HTTP.md).
 Microphone, global hotkey, focus and OS paste still need manual Windows acceptance;
 recognized-phone and LLM stages remain experimental.
+
+The lead's completed main integration record includes **1,730 passing offline tests** (three
+Windows privilege skips), **35 Node assertions** and **74 final Helium checks**
+using synthetic audio and injected engines/clipboard behavior. The audited
+**202,489-byte wheel** included all **seven web assets**, before the latest web
+fixes; current wheel bytes still need rechecking. See the
+[integration record](docs/STATUS.md), [console review](docs/REVIEW_WEB_CONSOLE.md),
+[lint evidence](docs/LINT.md) and [wheel audit](docs/RELEASE_AUDIT.md).
+Full-tree Ruff still has **12 documented findings**; scoped passing checks do
+not establish a clean full-tree lint result.
+
+Configuration defaults are portable after root commit `1136d8f`: source
+checkout `.env`, a linked worktree's common main `.env`, or installed-wheel
+launch cwd `.env`. An explicit `CONTEXTVOICE_ENV` still takes precedence, and
+D: storage defaults are unchanged. The earlier wheel audit's personal-root
+limitation describes its historical build; final wheel rechecking remains pending.
+See [path selection](src/contextvoice/config_paths.py) and
+[runtime wiring](src/contextvoice/config.py).
 
 ## Further reading
 
