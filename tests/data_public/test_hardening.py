@@ -283,3 +283,45 @@ def test_invalid_final_context_never_publishes(tmp_path):
         public.build_contextasr(tmp_path / "out", metadata, source)
     assert not (tmp_path / "out").exists()
     assert not list(tmp_path.glob("*.building-*"))
+
+
+@pytest.mark.parametrize(
+    "filename,raw",
+    [
+        ("records.jsonl", '{"id":"x", "id":"x", "duration_seconds":0.1}'),
+        ("records.jsonl", '{"id":"x", "duration_seconds":NaN}'),
+        ("provenance.json", '{"extra":1,"extra":2}'),
+        ("provenance.json", '{"extra":1e999}'),
+    ],
+)
+def test_validator_strictly_reads_optional_provenance(tmp_path, filename, raw):
+    dataset_fixture(tmp_path)
+    (tmp_path / filename).write_text(raw)
+    with pytest.raises(ValueError):
+        public.validate(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"id": "wrong"},
+        {"duration_seconds": 1},
+        {"duration_seconds": True},
+        {"conversion_seconds": -1},
+        {"source_audio_sha256": "invalid"},
+        {"output_audio_sha256": "0" * 64},
+    ],
+)
+def test_validator_checks_record_alignment_duration_and_hashes(tmp_path, changes):
+    dataset_fixture(tmp_path)
+    record = {"id": "x", "duration_seconds": 0.1, **changes}
+    public.write_jsonl(tmp_path / "records.jsonl", [record])
+    with pytest.raises(ValueError):
+        public.validate(tmp_path)
+
+
+def test_validator_checks_provenance_file_hashes(tmp_path):
+    dataset_fixture(tmp_path)
+    public.write_json(tmp_path / "provenance.json", {"manifest_sha256": "0" * 64})
+    with pytest.raises(ValueError, match="Provenance hash"):
+        public.validate(tmp_path)

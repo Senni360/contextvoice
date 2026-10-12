@@ -93,6 +93,13 @@ def safe_relative(path: str) -> str:
     return p.as_posix()
 
 
+def dataset_file(root: Path, relative: str) -> Path:
+    path = root / safe_relative(relative)
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Dataset path resolves outside its root")
+    return path
+
+
 def require_fresh_root(root: Path) -> None:
     if root.exists() and (not root.is_dir() or any(root.iterdir())):
         raise FileExistsError("Dataset output already exists; choose a fresh output directory")
@@ -373,6 +380,7 @@ def validate(root: Path) -> dict[str, Any]:
     import soundfile as sf
 
     seen = set()
+    rows = []
     unique_audio = {}
     seconds = 0.0
     targets = 0
@@ -390,7 +398,7 @@ def validate(root: Path) -> dict[str, Any]:
         cid = safe_relative(row["context_id"])
         if "/" in cid:
             raise ValueError("Context ID must be a filename stem")
-        ctx = strict_json((root / "contexts" / f"{cid}.json").read_text(encoding="utf-8"))
+        ctx = strict_json(dataset_file(root, f"contexts/{cid}.json").read_text(encoding="utf-8"))
         if not isinstance(ctx, dict):
             raise TypeError("ContextBundle must be an object")
         if set(ctx) != {"summary", "snippets", "terms"}:
@@ -435,7 +443,9 @@ def validate(root: Path) -> dict[str, Any]:
             for t in row["target_terms"]
         ):
             raise ValueError("Targets must occur in both context and reference")
-        info = sf.info(root / safe_relative(row["audio"]))
+        if len(set(row["target_terms"])) != len(row["target_terms"]):
+            raise ValueError("Duplicate target terms")
+        info = sf.info(dataset_file(root, row["audio"]))
         if (info.samplerate, info.channels, info.format, info.subtype) != (
             16000,
             1,
@@ -448,8 +458,10 @@ def validate(root: Path) -> dict[str, Any]:
         seconds += info.duration
         unique_audio[row["audio"]] = info.duration
         targets += len(row["target_terms"])
+        rows.append(row)
     if not seen:
         raise ValueError("Empty manifest")
+    _validate_sidecars(root, rows, unique_audio)
     return {
         "clips": len(seen),
         "audio_seconds": seconds,
@@ -459,11 +471,67 @@ def validate(root: Path) -> dict[str, Any]:
     }
 
 
+def _validate_sidecars(root: Path, rows: list[dict[str, Any]], durations: dict[str, float]) -> None:
+    records_path = root / "records.jsonl"
+    hashes = {}
+    if records_path.exists():
+        records = list(read_jsonl(records_path))
+        if [r.get("id") for r in records] != [r["id"] for r in rows]:
+            raise ValueError("Manifest and provenance record IDs must align")
+        for row, record in zip(rows, records, strict=True):
+            duration = record.get("duration_seconds")
+            if (
+                not isinstance(duration, (int, float))
+                or isinstance(duration, bool)
+                or not math.isfinite(duration)
+                or abs(duration - durations[row["audio"]]) > 1 / 16000
+            ):
+                raise ValueError("Sidecar duration differs from audio")
+            for key in (
+                "source_audio_sha256",
+                "source_archive_sha256",
+                "source_parquet_sha256",
+                "source_metadata_sha256",
+                "output_audio_sha256",
+            ):
+                digest = record.get(key)
+                if digest is not None and (
+                    not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)
+                ):
+                    raise ValueError("Invalid sidecar SHA256")
+            if "output_audio_sha256" in record:
+                path = row["audio"]
+                if path not in hashes:
+                    hashes[path] = file_hash(dataset_file(root, path))
+                if record["output_audio_sha256"] != hashes[path]:
+                    raise ValueError("Sidecar output hash differs from audio")
+            elapsed = record.get("conversion_seconds")
+            if elapsed is not None and (
+                not isinstance(elapsed, (int, float))
+                or isinstance(elapsed, bool)
+                or not math.isfinite(elapsed)
+                or elapsed < 0
+            ):
+                raise ValueError("Invalid conversion runtime seconds")
+    provenance_path = root / "provenance.json"
+    if provenance_path.exists():
+        provenance = strict_json(provenance_path.read_text(encoding="utf-8"))
+        if not isinstance(provenance, dict):
+            raise TypeError("Provenance must be an object")
+        for key, path in (
+            ("manifest_sha256", root / "manifest.jsonl"),
+            ("records_sha256", records_path),
+        ):
+            if key in provenance and (not path.exists() or provenance[key] != file_hash(path)):
+                raise ValueError("Provenance hash differs from dataset file")
+
+
 @atomic_build
 def build_librispeech(root: Path, archive: Path, *, limit: int = 240) -> dict[str, Any]:
     """Speaker round-robin subset of original test-clean, preserving original references."""
     if limit < 1:
         raise ValueError("limit must be positive")
+    archive_sha256 = file_hash(archive)
     root.mkdir(parents=True, exist_ok=True)
     write_json(root / "contexts" / "none.json", context())
     groups: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
@@ -504,6 +572,7 @@ def build_librispeech(root: Path, archive: Path, *, limit: int = 240) -> dict[st
                     "id": uid,
                     "upstream_id": original,
                     "archive_member": member.name,
+                    "source_archive_sha256": archive_sha256,
                     **conversion,
                     "source_split": "test-clean",
                 }
@@ -519,7 +588,7 @@ def build_librispeech(root: Path, archive: Path, *, limit: int = 240) -> dict[st
             "license": "CC-BY-4.0",
             "license_url": "https://creativecommons.org/licenses/by/4.0/",
             "attribution": "Vassil Panayotov, Guoguo Chen, Daniel Povey, Sanjeev Khudanpur; LibriSpeech (2015).",
-            "archive_sha256": file_hash(archive),
+            "archive_sha256": archive_sha256,
             "selection": f"Sorted speaker round robin; first {limit} clips",
             "context_policy": "Empty context; WER sanity only, no target terms.",
         },
@@ -758,6 +827,8 @@ def build_contextasr(
         stream = HashingReader(raw)
         with tarfile.open(fileobj=stream, mode="r|*") as tar:
             _read_contextasr(tar, root, metadata_rows, limit, rows, records)
+    for record in records:
+        record["source_archive_sha256"] = archive_sha256
     return finish(
         root,
         rows,
