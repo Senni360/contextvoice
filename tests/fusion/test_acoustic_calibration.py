@@ -265,6 +265,27 @@ def test_test_rejects_id_audio_and_normalized_request_overlap():
             API["reject_overlap"]([record], dict(freeze, **{field: [value]}))
 
 
+def test_implementation_fingerprint_survives_windows_line_endings(tmp_path, monkeypatch):
+    script = tmp_path / "scripts/fusion_acoustic.py"
+    files = [
+        script,
+        tmp_path / "src/contextvoice/fusion/policy.py",
+        tmp_path / "src/contextvoice/phonetics/g2p.py",
+        tmp_path / "src/contextvoice/phonetics/phones.py",
+    ]
+    for path in files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"# fixture\npass\n")
+    monkeypatch.setitem(API["implementation_hashes"].__globals__, "__file__", str(script))
+    before = API["implementation_hashes"]()
+    for path in files:
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    assert API["implementation_hashes"]() == before
+    assert all("\\" not in key for key in before)
+    files[1].write_bytes(b"# real policy change\npass\n")
+    assert API["implementation_hashes"]() != before
+
+
 def make_bundle(tmp_path):
     dataset, cache = tmp_path / "dataset", tmp_path / "cache"
     (dataset / "contexts").mkdir(parents=True)

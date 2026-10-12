@@ -56,9 +56,15 @@ both relative to no-phone fusion; then minimize word errors. Exact ties favor
 original strict defaults. If all acoustic trials lose to no-phone, use no-phone.
 This is a research selection rule; it does not alter production defaults.
 
-Final DEV freeze: `runs/fusion-acoustic/frozen-dev-v2.json`, saved
+Parameter freeze: `runs/fusion-acoustic/frozen-dev-v2.json`, saved
 **2026-10-12 16:42:26.544490 UTC**, before this worker's TEST phone replay.
 SHA-256: `66b1cd250d1f037fa7050da8a7488976f5946d000ad89e3ccd350ccebbe79943`.
+Release freeze: `runs/fusion-acoustic/frozen-dev-v3.json`, saved
+**2026-10-12 16:46:32.370006 UTC** before this worker's TEST phone replay,
+SHA-256 `7fadf5c98262ea1aef87524b475bf5256cf4373fb114922a639d7c350b6e6d77`.
+The same DEV grid was repeated with identical results solely after normalizing
+source fingerprints for Git's Windows CRLF/LF checkout conversion. No policy or
+inference threshold changed. All earlier artifacts remain preserved.
 Parent semantic freeze SHA-256:
 `184b8718b24e6f10bcc855c4cdb24f7a7ab40bef337087858b7e900af4cbf792`.
 Selected trial 0 is the **original strict default**: all 80 plain outputs tie.
@@ -67,7 +73,7 @@ observed**. This does not establish calibrated acoustic probabilities/thresholds
 
 ## Measured DEV results
 
-Report: `runs/fusion-acoustic/controls-dev-v2.json`.
+Release report: `runs/fusion-acoustic/controls-dev-v3.json` (v2 identical).
 ASR, no-phone fusion and frozen phone fusion each yield **3/10 target hits,
 0 false terms, 0/46 negative insertions, 11/387 word errors (2.84% WER)**.
 There are **zero accepted acoustic spans and zero phone-only changed utterances**,
@@ -113,9 +119,10 @@ python scripts/fusion_acoustic.py --phase dev `
   --output D:/contextvoice-data/runs/fusion-acoustic/controls-dev-reproduction.json
 ```
 
-Offline scoped validation: **138 passed** with shared Python and worktree imports;
+Offline scoped validation: **139 passed** with shared Python and worktree imports;
 Ruff check/format passes. New tests cover immutable semantic fields, exact cache
 coverage, digest tampering, independent unhinted cache contracts, DEV-only
 selection/objective, overlap rejection, native sparse CTC timing, heard-first
-semantic abstention and positive fixture wiring for a nonexact acoustic correction.
+semantic abstention, portable implementation fingerprints and positive fixture
+wiring for a nonexact acoustic correction.
 Authored fixture correction is unit evidence only, not measured model accuracy.
