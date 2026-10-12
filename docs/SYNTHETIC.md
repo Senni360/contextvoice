@@ -14,6 +14,7 @@ $python='D:/contextvoice-data/venv/Scripts/python.exe'
 & $python scripts/data_synth_build.py pilot
 & $python scripts/data_synth_build.py build
 & $python scripts/data_synth_build.py validate
+& $python scripts/data_synth_audit.py D:/contextvoice-data/datasets/synth-coding
 & $python -m pytest tests/data_synth -q
 ```
 
@@ -78,6 +79,7 @@ Gaussian noise (26–36 dB SNR), light room echoes (18–45 ms), and noise plus 
 Resampling uses scipy polyphase filtering; augmentation has per-clip fixed seeds.
 Audio peak is limited to 0.95. Sidecars record settings, duration, generation model,
 and actual WAV SHA256. Model/voice bytes and repo commit hashes are recorded.
+`runtime.json` records Python, platform, and inference/audio package versions.
 
 ## Repositories, splits, licenses
 
@@ -107,3 +109,7 @@ durable progress file. ASR accuracy and human speech realism are not measured by
 this builder. The fallback collector uses regex declarations, not a language parser.
 TTS acronym pronunciations are specified in spoken references but need listening
 review before drawing conclusions about real dictated coding requests.
+
+`data_synth_audit.py` checks every WAV for finite/non-silent samples, verifies hashes
+and duration sidecars, and records condition, repository, and target coverage in
+`audit.json`. It should be run after a completed build.

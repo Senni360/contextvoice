@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import platform
 import time
 from collections import Counter
 from pathlib import Path
@@ -128,6 +129,18 @@ def build_dataset(root: Path, dataset: Path, *, per_repo: int = 60, seed: int = 
             raise ValueError("Dataset configuration changed; use a new output directory")
         json_write(config_path, config)
         json_write(dataset / "provenance.json", assets)
+        runtime_path = dataset / "runtime.json"
+        if not runtime_path.exists():
+            from importlib.metadata import PackageNotFoundError, version
+            packages = {}
+            for name in ("numpy", "scipy", "soundfile", "kokoro-onnx", "onnxruntime",
+                         "espeakng-loader", "phonemizer", "httpx"):
+                try:
+                    packages[name] = version(name)
+                except PackageNotFoundError:
+                    packages[name] = "not installed"
+            json_write(runtime_path, {"python": platform.python_version(),
+                                      "platform": platform.platform(), "packages": packages})
         manifest_path = dataset / "manifest.jsonl"
         existing = {}
         if manifest_path.exists():
