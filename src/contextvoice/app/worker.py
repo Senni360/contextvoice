@@ -153,7 +153,7 @@ class PipelineWorker:
                         await asyncio.shield(drained)
                     except asyncio.CancelledError:
                         continue
-                    except Exception:  # noqa: BLE001 - cancellation takes precedence
+                    except BaseException:  # noqa: BLE001 - preserve the already pending cancellation
                         break
                 if not drained.cancelled():
                     drained.exception()

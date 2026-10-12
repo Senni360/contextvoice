@@ -195,7 +195,12 @@ def _symbol(targets: list[str]) -> Any:
 
 def _invoke(function: Callable, values: dict[str, Any], *, require_model: bool = False) -> Any:
     """Adapt named contract arguments; reject unknown required parameters before a model call."""
-    signature = inspect.signature(function)
+    try:
+        signature = inspect.signature(function)
+    except (TypeError, ValueError):
+        raise PipelineError(
+            "Cannot inspect component parameters; use a named-argument callable."
+        ) from None
     accepts_kwargs = any(p.kind == p.VAR_KEYWORD for p in signature.parameters.values())
     if require_model and "model" not in signature.parameters:
         raise PipelineError(
@@ -206,8 +211,28 @@ def _invoke(function: Callable, values: dict[str, Any], *, require_model: bool =
     )
     try:
         signature.bind(**kwargs)
-    except TypeError as exc:
-        raise PipelineError(f"Unsupported component signature {signature}: {exc}") from exc
+    except TypeError:
+        missing = [
+            name
+            for name, parameter in signature.parameters.items()
+            if parameter.default is inspect.Parameter.empty
+            and parameter.kind
+            in {
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            }
+            and name not in kwargs
+            and name.isascii()
+            and name.isidentifier()
+        ]
+        detail = (
+            "Missing required parameters: " + ", ".join(missing)
+            if missing
+            else "Component must accept the provided arguments by name."
+        )
+        # Signature/default/annotation reprs and custom binding errors may contain secrets.
+        raise PipelineError(f"Unsupported component parameters. {detail}") from None
     return function(**kwargs)
 
 
