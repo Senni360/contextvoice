@@ -204,14 +204,21 @@ def no_phone_candidates(transcript, ctx):
     return fuse_no_phones(transcript, ctx)
 
 
-def no_phone_choice(rich, ctx, model, **chat_options):
+def no_phone_choice(rich, ctx, model, *, preserve_accepted=False, **chat_options):
     """Diagnostic context-only LLM choice among exact lexical spoken-form matches.
 
     This is deliberately separate from the production acoustic decoder: it has
     no phoneme gate and is never labelled an acoustic measurement.
     """
     began = time.perf_counter()
-    safe = heard_first(rich)
+    safe = (
+        replace(
+            rich,
+            spans=[replace(s, candidates=[replace(c) for c in s.candidates]) for s in rich.spans],
+        )
+        if preserve_accepted
+        else heard_first(rich)
+    )
     result = SpanDecodeResult(safe)
     requests = [
         {
@@ -220,7 +227,7 @@ def no_phone_choice(rich, ctx, model, **chat_options):
             "candidates": [{"id": j, "text": c.text} for j, c in enumerate(span.candidates)],
         }
         for i, span in enumerate(safe.spans)
-        if span.ambiguous
+        if span.ambiguous and (not preserve_accepted or span.best == span.heard)
     ][:12]
     if not requests:
         result.status = "abstained:no_lexical_choices"

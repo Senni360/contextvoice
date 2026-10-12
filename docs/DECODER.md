@@ -340,3 +340,52 @@ Final reports expose per-stage current wall time, cache-event counts and separat
 original model-call p50 values. Cached API responses are not fresh API latency;
 recorded ASR/phone timing is historical, and app replay is not fresh end-to-end
 inference. No held-out result is chosen from a test-only parameter sweep.
+
+## Controls follow-up
+
+See [DECODER_CONTROLS.md](results/DECODER_CONTROLS.md) for the conservative
+positive-and-negative real-phone comparison, frozen policy, cache contracts and
+limitations. This opt-in experiment follows the merged fusion guard and preserves
+all round-two pilot observations. It never performs acoustic/GPU inference.
+
+```powershell
+Set-Location C:/Users/senni/contextvoice-wt/decoder-controls
+$env:PYTHONPATH = "$PWD/src"
+$env:PYTHONPYCACHEPREFIX = 'D:/contextvoice-data/cache/decoder-controls-pycache'
+$env:OMP_NUM_THREADS = '2'
+$env:MKL_NUM_THREADS = '2'
+$env:HF_HUB_OFFLINE = '1'
+$env:TRANSFORMERS_OFFLINE = '1'
+$python = 'D:/contextvoice-data/venv/Scripts/python.exe'
+$run = 'D:/contextvoice-data/runs/decoder-controls'
+$base = 'D:/contextvoice-data/runs/baselines-real'
+$dev = "$base/controls-dev-clean/coding-controls-project/manifest.jsonl"
+
+# Cache-only import; refuses partial coverage and overwrites.
+& $python scripts/decoder_controls_cache.py --manifest $dev --records "$base/controls-dev-gpu56/coding-controls-project--fusion.jsonl" --split dev --output "$run/controls-dev-pairs.jsonl"
+
+# Freeze once from complete DEV, before requesting/reading new TEST predictions.
+# Existing evidence is immutable: use new output names for reproduction.
+& $python scripts/decoder_controls_protocol.py --stage tune --split dev --manifest $dev --pairs "$run/controls-dev-pairs.jsonl" --frozen "$run/controls-frozen.json" --output "$run/controls-dev-deterministic.json" --app
+
+# Exact frozen replay; --live permits paid cache misses through shared llm.chat
+# only, tag decoder-controls and budget_usd=2. Without --live it is offline.
+& $python scripts/decoder_controls_protocol.py --stage score --split dev --manifest $dev --pairs "$run/controls-dev-pairs.jsonl" --frozen "$run/controls-frozen.json" --output "$run/controls-dev-llm-app.json" --llm --live --app
+
+# Complete acoustic coverage audit; no reference-based selection or inference.
+& $python scripts/decoder_controls_inventory.py --manifest D:/contextvoice-data/datasets/synth-coding/manifest.jsonl --frozen "$run/controls-frozen.json" --output "$run/full-coding-cache-inventory.json"
+
+# When the lead supplies complete TEST rows, import them with --split test and
+# score with --stage score --split test against the same immutable frozen file.
+& $python -m pytest tests/decoder tests/app -q -o cache_dir=D:/contextvoice-data/cache/decoder-controls-pytest --basetemp "$run/pytest-final"
+& $python -m ruff check src/contextvoice/decoder scripts/decoder*.py tests/decoder
+```
+
+`controls_cache.read_stage` verifies StageCache schema/key/payload integrity,
+null inference context, pinned recognizer identity and native `prob`/timestamps.
+The pipeline never consumes the source worker's already-fused hypothesis.
+`controls.matched_fusion` and `matched_choice` apply the same conservative
+orthographic allowlist to both routes. The acoustic route additionally requires
+recognized-phone gates. Reports distinguish current replay times from historical
+ASR/phone timings, expose source hashes and positive/negative denominators, and
+record all failed LLM selections rather than silently calling them successful.
