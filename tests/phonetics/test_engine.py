@@ -38,6 +38,24 @@ def test_ctc_clips_last_frame_and_accepts_empty_logits():
     )
 
 
+def test_ctc_ignores_word_delimiters_and_whitespace():
+    seq = decode_ctc(
+        _logits([1, 2, 3, 4]),
+        {1: "p", 2: "|", 3: " ", 4: "æ"},
+        blank_id=0,
+        frame_stride=0.02,
+        duration=0.08,
+    )
+    assert seq.ipa == "p æ"
+    assert [(p.start, p.end) for p in seq.phones] == [(0, 0.02), (0.06, 0.08)]
+
+
+@pytest.mark.parametrize("stride,duration", [(float("nan"), 1), (0.02, float("inf"))])
+def test_ctc_rejects_nonfinite_timing_parameters(stride, duration):
+    with pytest.raises(ValueError, match="finite"):
+        decode_ctc(_logits([1]), {1: "p"}, blank_id=0, frame_stride=stride, duration=duration)
+
+
 @pytest.mark.parametrize(
     "audio",
     [
@@ -58,11 +76,45 @@ def test_construct_and_empty_input_never_load_model():
     assert engine._model is None
 
 
+def test_local_model_loading_disables_tokenizer_g2p_and_reuses_weights(monkeypatch, tmp_path):
+    calls = []
+    model = SimpleNamespace(eval=lambda: "eval-model")
+
+    def component(name, value):
+        def load(model_id, **kwargs):
+            calls.append((name, model_id, kwargs))
+            return value
+
+        return SimpleNamespace(from_pretrained=load)
+
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        SimpleNamespace(
+            Wav2Vec2FeatureExtractor=component("extractor", "extractor"),
+            Wav2Vec2PhonemeCTCTokenizer=component("tokenizer", "tokenizer"),
+            Wav2Vec2ForCTC=component("model", model),
+        ),
+    )
+    engine = PhonemeEngine("local-checkpoint", cache_dir=tmp_path, local_files_only=True)
+    engine._load()
+    engine._load()
+    assert len(calls) == 3
+    assert all(kwargs["local_files_only"] for _, _, kwargs in calls)
+    assert all(kwargs["cache_dir"] == str(tmp_path) for _, _, kwargs in calls)
+    assert calls[1][2]["do_phonemize"] is False
+    assert (engine._extractor, engine._tokenizer, engine._model) == (
+        "extractor",
+        "tokenizer",
+        "eval-model",
+    )
+
+
 @pytest.mark.parametrize("fail", [False, True])
 def test_cuda_transfer_and_inference_are_locked_and_release_weights(monkeypatch, fail):
     import contextvoice
 
-    state = {"locked": False, "devices": [], "emptied": False}
+    state = {"locked": False, "devices": [], "emptied": False, "workspaces_cleared": False}
 
     @contextmanager
     def lock(timeout):
@@ -114,7 +166,12 @@ def test_cuda_transfer_and_inference_are_locked_and_release_weights(monkeypatch,
         assert state["locked"]
         state["emptied"] = True
 
+    def clear_workspaces():
+        assert state["locked"]
+        state["workspaces_cleared"] = True
+
     torch = SimpleNamespace(
+        _C=SimpleNamespace(_cuda_clearCublasWorkspaces=clear_workspaces),
         device=lambda d: SimpleNamespace(type=d),
         inference_mode=inference_mode,
         cuda=SimpleNamespace(empty_cache=empty_cache),
@@ -134,4 +191,9 @@ def test_cuda_transfer_and_inference_are_locked_and_release_weights(monkeypatch,
     else:
         result = engine.recognize(audio)
         assert [p.start for p in result.phones] == [0, 0.1]
-    assert state == {"locked": False, "devices": ["cuda", "cpu"], "emptied": True}
+    assert state == {
+        "locked": False,
+        "devices": ["cuda", "cpu"],
+        "emptied": True,
+        "workspaces_cleared": True,
+    }

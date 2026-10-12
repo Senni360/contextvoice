@@ -91,3 +91,33 @@ def test_empty_threshold_and_invalid_options():
     for threshold in [-1, 2, float("nan")]:
         with pytest.raises(ValueError):
             search("k", terms, max_distance=threshold)
+
+
+def test_substring_search_against_exhaustive_nonempty_spans():
+    rng = random.Random(109)
+    alphabet = ["p", "b", "t", "k", "i", "ɪ", "ɑ", "s"]
+    terms = [
+        Term(str(i), ipa=" ".join(rng.choices(alphabet, k=rng.randint(2, 6)))) for i in range(20)
+    ]
+    lexicon = PhoneLexicon(terms)
+    for _ in range(8):
+        query = rng.choices(alphabet, k=rng.randint(6, 12))
+        expected = {}
+        for term in terms:
+            distance = min(
+                phone_distance(term.ipa, query[a:b], normalized=False) / len(term.ipa.split())
+                for a in range(len(query))
+                for b in range(a + 1, len(query) + 1)
+            )
+            if distance <= 0.45:
+                expected[term.text] = distance
+        actual = lexicon.search(query, substring=True, top_k=20)
+        assert {m.text for m in actual} == expected.keys()
+        for match in actual:
+            assert match.distance == pytest.approx(expected[match.text])
+            assert match.distance == pytest.approx(
+                phone_distance(
+                    match.ipa, query[match.phone_start : match.phone_end], normalized=False
+                )
+                / len(match.ipa.split())
+            )
