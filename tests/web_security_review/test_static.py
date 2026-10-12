@@ -61,6 +61,27 @@ def test_external_symlink_does_not_serve_target(boundary_app, directory):
         policy(response)
 
 
+def test_windows_directory_junction_does_not_serve_external_target(boundary_app):
+    import _winapi
+
+    build, _, assets = boundary_app
+    target = assets.parent / "outside-junction"
+    target.mkdir()
+    (target / "private.txt").write_text("review sentinel outside assets")
+    link = assets / "junction"
+    _winapi.CreateJunction(str(target), str(link))
+    try:
+        with TestClient(build()) as client:
+            response = client.get("/console/junction/private.txt")
+            assert response.status_code == 404
+            assert "review sentinel" not in response.text
+            policy(response)
+    finally:
+        # Delete the checked junction itself, never recursively traverse its target.
+        assert link.parent.resolve() == assets.resolve()
+        link.rmdir()
+
+
 def test_cache_range_head_method_and_auth_failures_retain_policy(boundary_app):
     build, _, _ = boundary_app
     with TestClient(build(), base_url="http://127.0.0.1:8765") as client:
