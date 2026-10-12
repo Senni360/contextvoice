@@ -40,7 +40,8 @@ def from_dict(value: dict[str, Any]) -> ContextBundle:
         if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not math.isfinite(weight) or weight < 0:
             raise ValueError("weight must be finite and nonnegative")
         kind, source, ipa = raw.get("kind", "other"), raw.get("source", ""), raw.get("ipa")
-        if kind not in _KINDS or not isinstance(source, str) or (ipa is not None and not isinstance(ipa, str)):
+        if (not isinstance(kind, str) or kind not in _KINDS or not isinstance(source, str)
+                or (ipa is not None and not isinstance(ipa, str))):
             raise ValueError("invalid term kind, source, or ipa")
         terms.append(Term(raw["text"], list(forms), float(weight), kind, source, ipa))
     return ContextBundle(terms=terms, snippets=list(snippets), summary=summary)

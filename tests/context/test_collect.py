@@ -116,6 +116,21 @@ def test_frequency_and_rarity():
     assert found["QuantumFlux"].weight > found["useState"].weight
 
 
+def test_qualified_code_identifiers_and_common_acronyms(tmp_path):
+    write(tmp_path, "api.ts", "HTTPClient.useState(API); AlphaThing-BetaThing;")
+    found = terms(collect(repo=tmp_path))
+    assert {"HTTPClient", "useState", "API", "AlphaThing", "BetaThing"} <= found.keys()
+    assert "a p i" in found["API"].spoken_forms
+
+
+def test_plain_secret_redaction_and_strict_secret_paths(tmp_path):
+    path = write(tmp_path, ".env.local", "ForbiddenThing")
+    bundle = collect(markdown=[path, "VisibleThing\ntoken='ForbiddenThing'\nsecret='ForbiddenThing'"],
+                     chat="Bearer ForbiddenThing\nVisibleThing")
+    assert "VisibleThing" in terms(bundle)
+    assert "ForbiddenThing" not in str(to_dict(bundle))
+
+
 def test_deterministic_caps(tmp_path):
     for name in ("z.py", "b.py", "a.py"):
         write(tmp_path, name, "ZebraThing AlphaThing BetaThing")
@@ -141,6 +156,20 @@ def test_resource_byte_limits_and_zero_caps(tmp_path):
     assert collect(markdown="Thing", options=CollectOptions(max_snippets=0)).snippets == []
 
 
+def test_explicit_context_has_priority_over_repo_read_budget(tmp_path):
+    write(tmp_path, "large.py", "RepoThing " * 1000)
+    found = terms(collect(repo=tmp_path, chat="RecentThing",
+                          options=CollectOptions(max_total_bytes=11)))
+    assert "RecentThing" in found
+    assert "RepoThing" not in found
+
+
+def test_truncated_chat_json_is_not_treated_as_message_text():
+    chat = '{"messages": [{"content": "VisibleThing"}], "metadata": "ForbiddenThing"}'
+    with pytest.raises(ValueError, match="truncated chat JSON"):
+        collect(chat=chat, options=CollectOptions(max_file_bytes=20))
+
+
 def test_context_roundtrip_and_minimal_manifest_schema(tmp_path):
     bundle = collect(markdown="Use AuthProvider.tsx and useState", chat="Claude")
     bundle.terms[0].ipa = "test ipa"
@@ -156,6 +185,7 @@ def test_context_roundtrip_and_minimal_manifest_schema(tmp_path):
     {"terms": [{"text": "term", "weight": -1}]},
     {"terms": [{"text": "term", "spoken_forms": "wrong"}]},
     {"terms": [{"text": "term", "kind": "wrong"}]},
+    {"terms": [{"text": "term", "kind": []}]},
 ])
 def test_invalid_context_schema(value):
     with pytest.raises(ValueError):

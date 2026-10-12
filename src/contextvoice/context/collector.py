@@ -42,13 +42,14 @@ _TEXT_EXT = set(""".py .pyi .js .jsx .ts .tsx .mjs .cjs .java .kt .kts .go .rs .
 .cc .cpp .hpp .cs .swift .rb .php .scala .sh .ps1 .sql .vue .svelte .html .css .scss
 .md .mdx .rst .txt .toml .yaml .yml .json .xml .graphql .proto .tf .ex .exs .dart
 .clj .cljs .lua .r .jl .fs .fsx .vb .ipynb""".split())
+_EXT_NAMES = {extension[1:] for extension in _TEXT_EXT}
 _LOCK_NAMES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "uv.lock",
                "poetry.lock", "cargo.lock", "composer.lock"}
 _TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:[.-][A-Za-z0-9_]+)*")
 _PARTS = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[0-9]|$)|[A-Z]?[a-z]+|[0-9]+")
 _SECRET_LINE = re.compile(
     r"(?i)(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|"
-    r"client[_-]?secret|private[_-]?key|secret[_-]?key)\s*[\"']?\s*[:=]"
+    r"client[_-]?secret|private[_-]?key|secret[_-]?key|token|secret)\s*[\"']?\s*[:=]"
 )
 _SECRET_VALUE = re.compile(
     r"(?i)\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{8,}|"
@@ -73,7 +74,8 @@ class CollectOptions:
 
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
-            if name != "ignore" and (not isinstance(value, int) or value < 0):
+            if name != "ignore" and (isinstance(value, bool) or
+                                     not isinstance(value, int) or value < 0):
                 raise ValueError(f"{name} must be a nonnegative integer")
 
 
@@ -88,15 +90,13 @@ def spoken_forms(text: str) -> list[str]:
     spoken = [words(chunk) for chunk in chunks]
     full = " dot ".join(s for s in spoken if s)
     forms = [full]
-    if len(chunks) > 1 and chunks[-1].lower() in {e[1:] for e in _TEXT_EXT}:
+    if len(chunks) > 1 and chunks[-1].lower() in _EXT_NAMES:
         extension = " ".join(chunks[-1].lower())
         forms.insert(0, " dot ".join(spoken[:-1]) + " dot " + extension)
         forms.append(" dot ".join(spoken[:-1]))
     # ASR often renders acronyms as a single word, so retain that alternative too.
-    collapsed = " ".join(re.sub(r"([a-z]) (?=[a-z](?: |$))", r"\1", s)
-                         if chunk.isupper() else s for chunk, s in zip(chunks, spoken))
-    if len(chunks) == 1:
-        forms.append(collapsed)
+    if text.isupper() and len(chunks) == 1:
+        forms.append(text.lower().replace("_", " "))
     return list(dict.fromkeys(f for f in forms if f))
 
 
@@ -134,7 +134,8 @@ class _Collector:
 
     def add(self, text: str, source: str, kind: str, count: int, relevance: float) -> None:
         if (len(text) < 2 or len(text) > self.options.max_term_chars or
-                text.strip("_").lower() in _COMMON or not text.strip("_")):
+                (text.strip("_").lower() in _COMMON and not text.isupper())
+                or not text.strip("_")):
             return
         entry = self.evidence.setdefault(text, _Evidence())
         entry.count += count
@@ -148,9 +149,16 @@ class _Collector:
                  relevance: float = 1.0, snippet: bool = False) -> None:
         text = _clean(text)
         self.document_count += 1
-        for token, count in Counter(_TOKEN.findall(text)).items():
-            if "." in token and token.rsplit(".", 1)[-1].lower() in {
-                    e[1:] for e in _TEXT_EXT}:
+        counts = Counter(_TOKEN.findall(text))
+        # Attribute/import paths and subtraction expressions still contain individually
+        # speakable identifiers. Keep the full qualified spelling and its constituents.
+        for token, count in list(counts.items()):
+            is_file = "." in token and token.rsplit(".", 1)[-1].lower() in _EXT_NAMES
+            if code and not is_file and any(separator in token for separator in ".-"):
+                for component in re.split(r"[.-]", token):
+                    counts[component] += count
+        for token, count in counts.items():
+            if "." in token and token.rsplit(".", 1)[-1].lower() in _EXT_NAMES:
                 kind = "file"
             elif code or "_" in token or any(c.isupper() for c in token[1:]):
                 kind = "identifier"
@@ -325,8 +333,8 @@ def collect(*, repo: str | Path | None = None,
     JSON/JSONL chats are accepted, as are parsed exports; messages run oldest to newest.
     """
     collector = _Collector(options or CollectOptions())
-    if repo is not None:
-        _repo(collector, Path(repo))
+    # Explicit user context has first claim on the shared read budget. A large repo
+    # must not silently consume the budget intended for the current conversation.
     if isinstance(markdown, (str, Path)):
         markdown = [markdown]
     for index, value in enumerate(markdown or []):
@@ -341,7 +349,9 @@ def collect(*, repo: str | Path | None = None,
                 lines = [line for line in text.splitlines() if line.strip()]
                 try:
                     chat = [json.loads(line) for line in lines]
-                except ValueError:
+                except ValueError as error:
+                    if text.lstrip().startswith(("{", "[")):
+                        raise ValueError("invalid or truncated chat JSON; increase byte limits") from error
                     chat = lines
         else:
             # Parsed inputs get the same total-byte bound as on-disk JSON.
@@ -356,4 +366,6 @@ def collect(*, repo: str | Path | None = None,
             recency = (index + 1) / max(1, len(messages))
             collector.document(message, f"chat:{index}", relevance=1.3 + .7 * recency,
                                snippet=True)
+    if repo is not None:
+        _repo(collector, Path(repo))
     return collector.bundle()
