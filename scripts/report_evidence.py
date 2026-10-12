@@ -32,6 +32,9 @@ RUN_NAMES = (
     "trie-turbo",
     "review-closure",
     "final-app-fixes",
+    "review-matched-decoder",
+    "provenance-portability",
+    "config-portability",
 )
 
 

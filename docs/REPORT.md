@@ -1,6 +1,6 @@
 # ContextVoice — evidence-backed sprint DRAFT
 
-**Status: 2026-10-12, 20:38 CEST. Research and integration are active. Build stop is
+**Status: 2026-10-12, 20:48 CEST. Research and integration are active. Build stop is
 21:20; the lead owns final reconciliation, worker closure and push by 21:40. This
 document does not certify sprint completion.** The [evidence inventory](results/REPORT_EVIDENCE.md)
 records local artifact fingerprints, configs, denominators and timing coverage.
@@ -11,7 +11,7 @@ Later revisions must update this timestamp and retain missing measurements expli
 Keep the local dictation alpha and conservative, heard-first annotations. Exact
 identifier **format restoration is useful** on synthetic coding speech. Independent
 recognized phones add zero changes in deterministic fusion. The matched LLM phone
-route reduces false terms versus the no-phone LLM but loses recall and worsens WER.
+route reduces total FA versus the no-phone LLM but loses recall and worsens WER.
 Context hints and unrestricted aliases can improve target spelling while
 introducing wrong project terms into ordinary dictation. Neither the small-model
 LLM experiments nor available speed diagnostics establish a production-quality
@@ -31,8 +31,8 @@ gain must remain labeled as target-selected context evidence.
 On that same Whisper standin holdout, matched no-phone LLM selection reaches
 140/234 with FA32 and WER602/1603; recognized-phone LLM reaches 136/234 with FA20
 and WER620/1603. Versus aliases, the phone LLM gains seven targets and adds two
-false terms. Versus matched no-phone LLM, it removes 12 false terms, loses four
-targets and worsens WER. This is a research selection tradeoff, not an overall
+false terms. Versus matched no-phone LLM, it reduces total FA by 12 (**13 removed,
+one new**), loses four targets and worsens WER. This is a research selection tradeoff, not an overall
 matched accuracy win or a change to the production default.
 
 The separate **Parakeet** paired holdout yields 14/234→136/234 with standin context
@@ -66,7 +66,7 @@ original authored quality fixtures establish contracts and wiring. Their perfect
 or improved fixture scores are **not acoustic measurements**. New `--warm-model`,
 HTTP lifetime and web-console integration are pending complete product validation;
 do not transfer the retained-session diagnostic's scores to those interfaces.
-The main status at 20:36 reports **1,717 passing offline tests and three Windows
+The latest lead-reported suite has **1,730 passing offline tests and three Windows
 privilege skips**; these test contracts, not acoustic accuracy.
 
 ## Data and independence
@@ -93,6 +93,13 @@ and 400/400 equality to each producer variant. Execution is verified cache repla
 not new full inference. The earlier 12-row and stopped duplicate fresh measurements
 remain separate. Source `READY_PUBLIC_HUMAN_FULL.json` is true; owner document
 [full human audit](results/PUBLIC_HUMAN_FULL.md) is integrated on main.
+
+The [unfrozen auditor repairs](PROVENANCE_PORTABILITY.md), `cdfd487`, separately
+reproduce 400 human rows, 500 original model responses and 250 compatibility rows,
+with 61 original artifacts unchanged and zero new calls/spend. That acceptance
+predates portable-config wiring `1136d8f`; the preserved human source manifest includes
+`config.py`. Final current-config provenance reconciliation remains lead-owned.
+Historical completed scores remain valid; frozen producer identities are not regenerated.
 
 Primary sources and licenses: [OpenSLR LibriSpeech](https://www.openslr.org/12/),
 [AMI](https://groups.inf.ed.ac.uk/ami/corpus/),
@@ -283,15 +290,21 @@ recovers no targets and doubles false terms despite a one-word WER improvement.
 The new [matched decoder comparison](results/DECODER_CONTROLS.md) freezes policy
 on DEV64 plus 46 independent control negatives before the 171-row TEST predictions
 are accessed (freeze 19:32:58 CEST; first prediction access 19:34). Both GPT-4.1-mini
-arms receive the same label-independent ASR/context shortlist;
-the phone arm additionally gates candidates and supplies recognized phones. Prompts
-also differ in evidence wording, so this does not isolate gating from prompting.
+arms start from the same label-independent ASR/context shortlist, but routing is
+different: the phone arm filters eligibility and supplies recognized phones, making
+only **nine recorded client calls versus 73** without phones. Prompts also differ.
+The FA tradeoff therefore **cannot isolate LLM phoneme understanding from stricter
+acoustic eligibility, abstention and fewer queries**. Shared pre-filter inventory does
+not mean matched admissible choices or call counts.
 The DEV-selected **5% phone coverage** gate is a weak research setting; the production
 50% default is unchanged. On TEST, 16/171 outputs differ between LLM arms, with zero
 unique extra target recoveries from phones and four from no-phone. FA is 24 new +
-8 inherited for no-phone, versus 12 new +8 inherited for phone. Both app routes match
+8 inherited for no-phone, versus 12 new +8 inherited for phone. Relative to no-phone,
+phone reduces total FA by 12 through **13 removals and one new false term**.
+Both app routes match
 all direct outputs. All 69 controls remain 9/15, zero FA and 0/54 negative insertion
-clips, but phone LLM abstains on every control and no-phone makes only one request;
+clips, but **both arms make zero requests on all 54 negatives**. Phone LLM abstains
+on every control; the one no-phone request is positive. Thus
 this does not validate selection safety when alternatives are admissible. No noisy
 control companions or human audio were evaluated. No TEST-dependent tuning occurred.
 
@@ -304,6 +317,11 @@ cases with expected-failure suppression removed. Tag spend $0.0240312 already be
 to the authoritative global ledger; it is not added again. Report-side scoring independently
 reconciles all 18 DEV110/171/control69 method totals, including new/inherited FA;
 `matched-decoder-audit-2026.json` is fingerprinted in the inventory.
+The [independent matched review](REVIEW_MATCHED_DECODER.md), commit `7e8bdbd`,
+finds no new blocking defect and reproduces all 350 direct/app pairs per arm using
+91 exact selected request hashes, without fresh calls. It checks recorded provenance,
+not an independent recognizer rerun. Report-side paired audit independently confirms
+16 differing rows, zero/four unique recoveries and 13 removed/one new false term.
 
 Candidate-only resolution improves the frozen tiny.en TEST-family clean-control tradeoff,
 but still inserts `Clause`/`Rich` into ordinary text and misses three `AuthProvider`
@@ -420,6 +438,13 @@ all seven UI assets/78 hashed RECORD entries, and isolated wheel/editable CLI,
 metadata-only doctor and fake-ASR HTTP checks. Dependencies were borrowed from the
 shared environment; this does not establish clean dependency resolution, GPU readiness
 or inference quality. The audit predates subsequent console hardening.
+The audited wheel's default personal repository path required an explicit environment
+override: this is a **historical wheel limitation**. Current source `1136d8f` uses
+the [portable path helper](CONFIG_PORTABILITY.md) for checkout, common Git main root
+and installed-wheel cwd defaults; explicit environment and D: storage choices remain.
+The lead reports 101 scoped checks and Ruff passing. Final integrated-wheel recheck
+is scheduled after app fixes around 21:05, so the old wheel audit does not certify
+the final package.
 Independent browser review identified startup-track, placeholder contrast and stale
 clipboard-notice issues. Owner commit `36a868b` fixes all three: 35 Node assertions,
 83 synthetic browser checks, 13/13 independent streams and contexts closed, placeholder
@@ -434,8 +459,15 @@ unmeasured. The historical UI score is not reassessed.
 The final application owner commit `9507e53` separately fixes cleanup after engine
 close failures, nonfinite duration/config limits and malformed bearer headers.
 Its seven independent reproductions pass, with 403 distinct offline cases across
-prior acceptance, final review and new tests. These are owner results, pending
-root integration/independent closure; they do not prove real native resource recovery.
+prior acceptance, final review and new tests. Root `8bb9e0e` integrates the fixes;
+the [second independent review](REVIEW_FINAL_APP_R2.md) closes all three original
+findings, with all 51 original assertions passing before marker removal. Offline
+closure does not prove real native resource recovery.
+A later P3 review identifies reporting of native `BaseException` cancellation, with
+no observed leak or admission bypass. Owner `ded240a` preserves the original pending
+request cancellation after cleanup; the unchanged independent assertion and normal
+uncancelled exception test pass. Root integration/marker closure of this follow-up
+is still pending.
 
 ## Runnable Windows commands
 
@@ -492,7 +524,7 @@ $env:PYTHONPATH = "$PWD\src"
 
 ## Spend, remaining gates and next steps
 
-At **20:36 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
+At **20:48 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
 **$2.2564974144400014**, including any unresolved reservations. This is a moving, global ledger
 snapshot, not the sum of workers' individually quoted subtotals. The report worker
 spent **$0**, made no model/network/install calls and added no dependencies.
@@ -512,7 +544,7 @@ sign-off. Preserve failed/unbilled and cached-call distinctions; never reset the
    negative controls, literal spelling, WER and false-insertion tradeoffs together.
 
 Pending critical evidence at this draft: final root evidence reconciliation and
-integration/independent closure of final app fixes; complete fresh warm HTTP acceptance;
+integration/independent closure of the final cancellation follow-up; complete fresh warm HTTP acceptance;
 current environment reconciliation; manual
 mic/paste and unseen human speech; final spend and worker closure. An absent measurement
 is not a zero, and unfinished artifacts remain explicitly provisional.

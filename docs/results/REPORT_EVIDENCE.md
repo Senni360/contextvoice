@@ -1,11 +1,11 @@
 # Report evidence inventory
 
-Captured **2026-10-12T20:36:31+02:00 → 2026-10-12T20:36:39+02:00**. Active sprint; snapshots can change. File reads are sequential, not an atomic multi-file snapshot.
+Captured **2026-10-12T20:48:19+02:00 → 2026-10-12T20:48:26+02:00**. Active sprint; snapshots can change. File reads are sequential, not an atomic multi-file snapshot.
 
-Authoritative shared `contextvoice.llm.spent_usd()` = **$2.25649741** at 2026-10-12T20:36:37+02:00 (charges plus unresolved reservations); report worker $0.
+Authoritative shared `contextvoice.llm.spent_usd()` = **$2.25649741** at 2026-10-12T20:48:26+02:00 (charges plus unresolved reservations); report worker $0.
 
-Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-2037.json`.
-Snapshot SHA256: `b56063f186340e8b125394746270365673ae1079354148e005eaa9312a9b209c`. This is a local inventory, not independent execution certification.
+Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-final-2048.json`.
+Snapshot SHA256: `c61010c27a46fcdf700612f021d9b0b8cb641f763169cf7cd02ab04d4851c271`. This is a local inventory, not independent execution certification.
 
 ## Baseline measurements
 
@@ -1325,8 +1325,85 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/final-app-fixes/new-tests-fixed.txt` | 101 | 2026-10-12T20:26:01+02:00 | `b7e1b951d6bc13662367edd347734ac7fdd0fefb5f042f9f4c7beead3a66fff7` |
 | `D:/contextvoice-data/runs/final-app-fixes/new-tests.txt` | 24357 | 2026-10-12T20:25:27+02:00 | `ad17d6f72e32f77a868ccc162a0542dac27157af68458bdbbe5f1410d54a3b29` |
 | `D:/contextvoice-data/runs/final-app-fixes/prior-fixed.txt` | 426 | 2026-10-12T20:26:39+02:00 | `fdc8ee502e526ecc0f13625354acfec5bd115873c171b98f6a38dc9973adc8fa` |
+| `D:/contextvoice-data/runs/final-app-fixes/privacy-baseline.txt` | 2073 | 2026-10-12T20:48:02+02:00 | `f849bfa505e531aa581707df01c374074f776858fc46904239dd9dc5d79ec011` |
+| `D:/contextvoice-data/runs/final-app-fixes/r2-baseline.txt` | 6979 | 2026-10-12T20:39:32+02:00 | `8f3dbd053e5bf4b325a74a761b54042164ed26b2bee399c2ccdb66a617534e63` |
+| `D:/contextvoice-data/runs/final-app-fixes/r2-final-combined.txt` | 507 | 2026-10-12T20:42:55+02:00 | `9c527feb7c0004972cc946bfce6d7b4f4f83e940ac58ddc061148598c459c741` |
+| `D:/contextvoice-data/runs/final-app-fixes/r2-final-normal.txt` | 115 | 2026-10-12T20:42:57+02:00 | `2012aa45220b26e916bb92375cece0dd217747ab00ed49c282184b1204247fc0` |
+| `D:/contextvoice-data/runs/final-app-fixes/r2-findings-fixed.txt` | 115 | 2026-10-12T20:40:51+02:00 | `dad21942b7f5f70bacac035338d1713fcbe2726328033c4bebbb492d0fab4a71` |
+| `D:/contextvoice-data/runs/final-app-fixes/r2-normal-fixed.txt` | 116 | 2026-10-12T20:40:53+02:00 | `70811faca008734644eac2f7e5f084058a481c0b7be060d2ba18bac8d7aa2c5c` |
+| `D:/contextvoice-data/runs/final-app-fixes/r2-rebased-combined.txt` | 507 | 2026-10-12T20:42:05+02:00 | `85601004cfb62b2f84df7e2d7540ff99f8f2899a58a84a30499344342594460c` |
+| `D:/contextvoice-data/runs/final-app-fixes/r2-rebased-normal.txt` | 115 | 2026-10-12T20:42:06+02:00 | `325a8e3d7a142164d9832144b72d0277c6c6dcfd4bea57ebd00b54e88f632ff8` |
 | `D:/contextvoice-data/runs/final-app-fixes/rebased-combined.txt` | 507 | 2026-10-12T20:28:45+02:00 | `edf3646a0b0b53ad6207f17235e08c59afb3dd4cf3fcbc47a7af78c0e83a24ec` |
 | `D:/contextvoice-data/runs/final-app-fixes/review-fixed.txt` | 101 | 2026-10-12T20:26:42+02:00 | `df5f0bc2e75c52f6ff6af71d5bbd15156f552aed0c58a029d97956e67b8a3f0b` |
+| `D:/contextvoice-data/runs/review-matched-decoder/evidence-audit.json` | 3685 | 2026-10-12T20:28:40+02:00 | `df4fd3849e8412087f8f23792682e07fa6a4c109b94755657f9bfb20b0f135f1` |
+| `D:/contextvoice-data/runs/review-matched-decoder/final-evidence-audit.json` | 5225 | 2026-10-12T20:32:58+02:00 | `b53e222937664fd95d411dd39803c4edf253d4b52f61b3db407afcb698f98cc1` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-20261012-1826/audit.json` | 7495 | 2026-10-12T20:20:36+02:00 | `45a926a7e0bfcb4ad85bc37eedcc5725964b7d3374e6766067fd3994881ce9be` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-20261012-1826/compat-replay/dev-compat-report.json` | 2026 | 2026-10-12T20:20:32+02:00 | `9a08727c6b8a0b306903eeefb81ef755567c9cb5d6186212941df51028f40acd` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-20261012-1826/compat-replay/dev-compat-rows.jsonl` | 97534 | 2026-10-12T20:20:32+02:00 | `103cd4a65c5407896381da1640ab4505464939ae9fab2de822c321f3ac6528c7` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-20261012-1826/compat-replay/dev-frames.json` | 39241 | 2026-10-12T20:20:32+02:00 | `d969255f4f5b4078bcffbd07d19c317c71b7a1561283241dd5f3846e9254bba0` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-20261012-1826/compat-replay/test-compat-report.json` | 1827 | 2026-10-12T20:20:36+02:00 | `95f46be52cbde05e8f6e20f22435cadc07c70939624cbd4ae1a586a059ff1924` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-20261012-1826/compat-replay/test-compat-rows.jsonl` | 121125 | 2026-10-12T20:20:36+02:00 | `1a2a0b837313b05fb4274a6c8595426b23cbff88055f36d8ad0a7fb45fec5088` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-20261012-1826/compat-replay/test-frames.json` | 48602 | 2026-10-12T20:20:36+02:00 | `d248fdb8935aeadc049da0da01b09c4dcd940dbd72924c0b9b2aeea3e5766343` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-final-20261012/audit.json` | 7534 | 2026-10-12T20:22:51+02:00 | `c450b2088e904c9104fcaa6c1a12efddf3c300081b82a629355dbed8fc37107c` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-final-20261012/compat-replay/dev-compat-report.json` | 2026 | 2026-10-12T20:22:47+02:00 | `13ed35ee72b1626fbd95afe9b5733eb0940381fa7b029969a059b95bcb24682d` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-final-20261012/compat-replay/dev-compat-rows.jsonl` | 97534 | 2026-10-12T20:22:47+02:00 | `103cd4a65c5407896381da1640ab4505464939ae9fab2de822c321f3ac6528c7` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-final-20261012/compat-replay/dev-frames.json` | 39241 | 2026-10-12T20:22:47+02:00 | `d969255f4f5b4078bcffbd07d19c317c71b7a1561283241dd5f3846e9254bba0` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-final-20261012/compat-replay/test-compat-report.json` | 1827 | 2026-10-12T20:22:51+02:00 | `176d9ebf72d2a443b42e05b069c71358be5f120b28c5bae5b6352b81f2ec90c4` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-final-20261012/compat-replay/test-compat-rows.jsonl` | 121125 | 2026-10-12T20:22:51+02:00 | `1a2a0b837313b05fb4274a6c8595426b23cbff88055f36d8ad0a7fb45fec5088` |
+| `D:/contextvoice-data/runs/provenance-portability/audit-final-20261012/compat-replay/test-frames.json` | 48602 | 2026-10-12T20:22:51+02:00 | `d248fdb8935aeadc049da0da01b09c4dcd940dbd72924c0b9b2aeea3e5766343` |
+| `D:/contextvoice-data/runs/provenance-portability/controls-fixed-20261012.json` | 3851 | 2026-10-12T20:34:33+02:00 | `3afdb449c67b216d4bc25977c39ac4b2e948bf2f86c63205bc715ecc3bcb596a` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/acceptance.json` | 261 | 2026-10-12T20:36:09+02:00 | `7296e40e5296770e142b26df9df8b8b4706195e8b072f5bacc146cc00808a0e1` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/compat/dev-compat-report.json` | 2026 | 2026-10-12T20:36:06+02:00 | `8484b404d3f516c42cf1faec4b04724c8e2b1f2ef672dc5928ccc9cb31d50e56` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/compat/dev-compat-rows.jsonl` | 97534 | 2026-10-12T20:36:06+02:00 | `103cd4a65c5407896381da1640ab4505464939ae9fab2de822c321f3ac6528c7` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/compat/dev-frames.json` | 39241 | 2026-10-12T20:36:06+02:00 | `d969255f4f5b4078bcffbd07d19c317c71b7a1561283241dd5f3846e9254bba0` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/compat/test-compat-report.json` | 1827 | 2026-10-12T20:36:09+02:00 | `a4bdcbf4b51528a92b3789ca68f65beb7835ba2b9d5d1d4eee0dc2ac000cbc89` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/compat/test-compat-rows.jsonl` | 121125 | 2026-10-12T20:36:09+02:00 | `1a2a0b837313b05fb4274a6c8595426b23cbff88055f36d8ad0a7fb45fec5088` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/compat/test-frames.json` | 48602 | 2026-10-12T20:36:09+02:00 | `d248fdb8935aeadc049da0da01b09c4dcd940dbd72924c0b9b2aeea3e5766343` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/controls.json` | 3851 | 2026-10-12T20:35:36+02:00 | `3afdb449c67b216d4bc25977c39ac4b2e948bf2f86c63205bc715ecc3bcb596a` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/human/outputs.jsonl` | 2862057 | 2026-10-12T20:35:58+02:00 | `ee7ef0658d1c6abd779a49055dd54d303526804c271d4ce85a9cae60a65a0465` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/human/plan.json` | 1535904 | 2026-10-12T20:35:36+02:00 | `53959294bbae34993d04e11c30a7fce7c9280d11567a905fa80684c144877c5c` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/human/READY.json` | 212 | 2026-10-12T20:35:59+02:00 | `9448e6baf6adbe08af1a64a1245111e112a44b8b78dfe438b84674b98c0c6e03` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/human/report.json` | 11451 | 2026-10-12T20:35:59+02:00 | `4f6207156a434e2a114f0d8eabd32212b51ad3e02c589272817f5d4b8d4da08e` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-acceptance-20261012/human/scored.jsonl` | 3197964 | 2026-10-12T20:35:59+02:00 | `a256a5a776802bc1b204a49ebc71f211a0b060866593e5e7db088d9a598450c2` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/acceptance.json` | 261 | 2026-10-12T20:39:37+02:00 | `89a901a0beb2468ecef3746b846415de9b5393971553ea817e42cbe44212e39f` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/compat/dev-compat-report.json` | 2026 | 2026-10-12T20:39:33+02:00 | `e608c6deb481ec9a9511d694621b4a151905d3a7e25aed2648fe245585c9d0f7` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/compat/dev-compat-rows.jsonl` | 97534 | 2026-10-12T20:39:33+02:00 | `103cd4a65c5407896381da1640ab4505464939ae9fab2de822c321f3ac6528c7` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/compat/dev-frames.json` | 39241 | 2026-10-12T20:39:33+02:00 | `d969255f4f5b4078bcffbd07d19c317c71b7a1561283241dd5f3846e9254bba0` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/compat/test-compat-report.json` | 1827 | 2026-10-12T20:39:37+02:00 | `269fa27108514cc3e91b6e73dbc02fefad645bec7e83bb57442026467bb419ca` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/compat/test-compat-rows.jsonl` | 121125 | 2026-10-12T20:39:37+02:00 | `1a2a0b837313b05fb4274a6c8595426b23cbff88055f36d8ad0a7fb45fec5088` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/compat/test-frames.json` | 48602 | 2026-10-12T20:39:37+02:00 | `d248fdb8935aeadc049da0da01b09c4dcd940dbd72924c0b9b2aeea3e5766343` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/controls.json` | 3851 | 2026-10-12T20:39:02+02:00 | `3afdb449c67b216d4bc25977c39ac4b2e948bf2f86c63205bc715ecc3bcb596a` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/human/outputs.jsonl` | 2862021 | 2026-10-12T20:39:25+02:00 | `c6c59c3dd36ca3446cecca407c370b9f59852cf82b97fc5590df27e88c56a7c0` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/human/plan.json` | 1535904 | 2026-10-12T20:39:02+02:00 | `e2e526f89cdaa6230fb0e2179bc4decb8f056faad1cfceb8311372a3777ce54e` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/human/READY.json` | 212 | 2026-10-12T20:39:26+02:00 | `18febd523d3d35122dae954b6f59ba75152f09ec459c0bebc911c2c00a668d66` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/human/report.json` | 11446 | 2026-10-12T20:39:26+02:00 | `a719ac71c183358e0a5fec4a4d3d50a0bcc19cb140394867c53dcf33f17b69d9` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-after-lint-20261012/human/scored.jsonl` | 3197928 | 2026-10-12T20:39:26+02:00 | `36f7b05ca9e88b439b85f8aaf25999d36c31e27650d571c04ee6303d5642a78e` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/acceptance.json` | 261 | 2026-10-12T20:38:33+02:00 | `f72cb4079cb8d0c7eef1656f4fe3bb6370e8304fce32030ef1c45133f582d752` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/compat/dev-compat-report.json` | 2026 | 2026-10-12T20:38:29+02:00 | `7f1bf1b4cd1d9c604197dbe8fc41005fa7c14f08b9d0fdc07935414a96863d2a` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/compat/dev-compat-rows.jsonl` | 97534 | 2026-10-12T20:38:29+02:00 | `103cd4a65c5407896381da1640ab4505464939ae9fab2de822c321f3ac6528c7` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/compat/dev-frames.json` | 39241 | 2026-10-12T20:38:29+02:00 | `d969255f4f5b4078bcffbd07d19c317c71b7a1561283241dd5f3846e9254bba0` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/compat/test-compat-report.json` | 1827 | 2026-10-12T20:38:33+02:00 | `50d4a50db4ac10c85716bbbc56c0f5912e15b97fe6e8a19ff6fcbbd54a3e602b` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/compat/test-compat-rows.jsonl` | 121125 | 2026-10-12T20:38:33+02:00 | `1a2a0b837313b05fb4274a6c8595426b23cbff88055f36d8ad0a7fb45fec5088` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/compat/test-frames.json` | 48602 | 2026-10-12T20:38:33+02:00 | `d248fdb8935aeadc049da0da01b09c4dcd940dbd72924c0b9b2aeea3e5766343` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/controls.json` | 3851 | 2026-10-12T20:38:00+02:00 | `3afdb449c67b216d4bc25977c39ac4b2e948bf2f86c63205bc715ecc3bcb596a` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/human/outputs.jsonl` | 2862020 | 2026-10-12T20:38:21+02:00 | `301631534170f50ba7df77ca0ae53eea40f2ce589cf78f803aae578b3f359e66` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/human/plan.json` | 1535904 | 2026-10-12T20:38:01+02:00 | `b8cd4876656a52df02eaf01eacce6947bc6e33f6888761b6180d695154e72645` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/human/READY.json` | 212 | 2026-10-12T20:38:22+02:00 | `99b0e92f653f30cd2dc1a73eda327a519c39c9041c10526927f4a49e7f817f56` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/human/report.json` | 11448 | 2026-10-12T20:38:22+02:00 | `7d43a4d73771c3c2e1639cd242cd4356f46bb9aa7305c0c850fee2a082fe9769` |
+| `D:/contextvoice-data/runs/provenance-portability/fixed-final-main-20261012/human/scored.jsonl` | 3197927 | 2026-10-12T20:38:22+02:00 | `2bd0dbcf8ffb22811f13270b50abcadf42b313cc927ddea317a0ec906cc5e3f5` |
+| `D:/contextvoice-data/runs/provenance-portability/implementation-human-20261012/outputs.jsonl` | 2861994 | 2026-10-12T20:32:43+02:00 | `5c3d171e7a4cf04345e6bbecb098ba6a2adac0ca76f90c264f268e0254e999c1` |
+| `D:/contextvoice-data/runs/provenance-portability/implementation-human-20261012/plan.json` | 1535904 | 2026-10-12T20:32:17+02:00 | `5f87df5694e8bc258593f162a68dd42a463ff6aa6c5ea797f581c1b1daeb31cb` |
+| `D:/contextvoice-data/runs/provenance-portability/implementation-human-20261012/READY.json` | 212 | 2026-10-12T20:32:44+02:00 | `79dc861cce530d53f7ea071337ba19620cb9909bbd188b24aabfd9d73d43acfa` |
+| `D:/contextvoice-data/runs/provenance-portability/implementation-human-20261012/report.json` | 11450 | 2026-10-12T20:32:44+02:00 | `b6e1420d9fa13965fdab5b30f7304b778a92ab84a08411a46da7036879256b17` |
+| `D:/contextvoice-data/runs/provenance-portability/implementation-human-20261012/scored.jsonl` | 3197901 | 2026-10-12T20:32:44+02:00 | `a2d858845523b3817a7f350741ff2189ac1f0763847ca96a496de043270f02d4` |
+| `D:/contextvoice-data/runs/provenance-portability/verified-20261012/audit.json` | 7534 | 2026-10-12T20:25:32+02:00 | `c450b2088e904c9104fcaa6c1a12efddf3c300081b82a629355dbed8fc37107c` |
+| `D:/contextvoice-data/runs/provenance-portability/verified-20261012/compat-replay/dev-compat-report.json` | 2026 | 2026-10-12T20:25:28+02:00 | `76106177896ef92984cdf659d920d13e159866389aa1039a16dcd7b8bb2ed250` |
+| `D:/contextvoice-data/runs/provenance-portability/verified-20261012/compat-replay/dev-compat-rows.jsonl` | 97534 | 2026-10-12T20:25:28+02:00 | `103cd4a65c5407896381da1640ab4505464939ae9fab2de822c321f3ac6528c7` |
+| `D:/contextvoice-data/runs/provenance-portability/verified-20261012/compat-replay/dev-frames.json` | 39241 | 2026-10-12T20:25:28+02:00 | `d969255f4f5b4078bcffbd07d19c317c71b7a1561283241dd5f3846e9254bba0` |
+| `D:/contextvoice-data/runs/provenance-portability/verified-20261012/compat-replay/test-compat-report.json` | 1827 | 2026-10-12T20:25:32+02:00 | `e190b91dd8ddce146a58cbe93ef94588c98ef4e614ba3c9183ce4d86047f23c1` |
+| `D:/contextvoice-data/runs/provenance-portability/verified-20261012/compat-replay/test-compat-rows.jsonl` | 121125 | 2026-10-12T20:25:32+02:00 | `1a2a0b837313b05fb4274a6c8595426b23cbff88055f36d8ad0a7fb45fec5088` |
+| `D:/contextvoice-data/runs/provenance-portability/verified-20261012/compat-replay/test-frames.json` | 48602 | 2026-10-12T20:25:32+02:00 | `d248fdb8935aeadc049da0da01b09c4dcd940dbd72924c0b9b2aeea3e5766343` |
+| `D:/contextvoice-data/runs/provenance-portability/verified-20261012/historical-source-check.json` | 2958 | 2026-10-12T20:26:06+02:00 | `cee89d22bb54864a427eb515f9b6ef5fef5c206ec696f7f43d1c122bbef1678d` |
 | `D:/runs/baselines-real/first-gpu-batch-complete.json` | 5026 | 2026-10-12T18:19:58+02:00 | `1c351ae3e10dbca557f5ecbd3a53e7d26f526ac8e4251ee67b15311999d779ee` |
 | `D:/runs/baselines-real/progress.md` | 7129 | 2026-10-12T18:19:59+02:00 | `e379a23d00c474e6f9bd11fd81d975f86c4cbace6f89ed6ac4fbc056265dca60` |
 | `D:/runs/noise-ablation/cache-audit.json` | 3171 | 2026-10-12T18:34:45+02:00 | `f25c112086835d5ff2dcb878a6de73a8499b281e2eef951c4186175e03683fdb` |
@@ -1365,6 +1442,7 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/report-draft/arithmetic-audit-1924.json` | 37019 | 2026-10-12T19:24:21+02:00 | `1ddc8186d0f73a86892440b5969d8a7ed7e70b287b79f5fee432dd7c24bc8d4d` |
 | `D:/contextvoice-data/runs/report-draft/holdout-audit-1930.json` | 852 | 2026-10-12T19:30:21+02:00 | `0ac765c38089c69715309222c685a91b95352e13df8f13513f0b67d8c58ab8f4` |
 | `D:/contextvoice-data/runs/report-draft/matched-decoder-audit-2026.json` | 12109 | 2026-10-12T20:25:28+02:00 | `5b49710af88e518ee67a762588272cac107c0e4b49e5fee664cff8f92a56b6ca` |
+| `D:/contextvoice-data/runs/report-draft/matched-decoder-paired-audit-2040.json` | 353 | 2026-10-12T20:40:19+02:00 | `393944c2ad7540dd0ffa48b7b3ebf10625c213de13a5e42cc5912986c4b40ca3` |
 | `D:/contextvoice-data/runs/report-draft/paired-audit-1945.json` | 8138 | 2026-10-12T19:45:44+02:00 | `d6920da417039e85b7823d444e953fe3d7954eba7680ee29ad230c5ab09ac865` |
 | `D:/contextvoice-data/runs/report-draft/paired-audit-1951.json` | 8365 | 2026-10-12T19:52:02+02:00 | `55ede682f432243da253993bb2bdd54ae4db253324aa3a80aca6a1dec6b93a56` |
 | `D:/contextvoice-data/runs/report-draft/parakeet-audit-2022.json` | 73766 | 2026-10-12T20:18:00+02:00 | `d90489d0094afaca874a91327d2ef2ec748aded643cb440d6eb014e2846ca04f` |
