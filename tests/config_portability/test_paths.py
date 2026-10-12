@@ -74,14 +74,12 @@ def test_actual_explicit_env_passed_verbatim(monkeypatch, tmp_path, route):
     assert calls == [(value, {})]  # default load_dotenv override=False preserved
 
 
-def test_actual_default_is_literal_not_relocated_source(monkeypatch, tmp_path):
+def test_actual_default_follows_relocated_source(monkeypatch, tmp_path):
     module = source(tmp_path / "relocated")
     config, calls, _ = execute_config(monkeypatch, module, {})
-    literal = probe.current_literal_root(CONFIG)
-    assert literal is not None
-    assert config["REPO_MAIN"] == Path(literal)
-    assert calls == [(Path(literal) / ".env", {})]
-    assert calls[0][0] != module.parents[2] / ".env"
+    assert probe.current_literal_root(CONFIG) is None
+    assert config["REPO_MAIN"] == module.parents[2]
+    assert calls == [(module.parents[2] / ".env", {})]
 
 
 @pytest.mark.parametrize("layout", ["checkout", "worktree", "wheel"])
@@ -98,7 +96,6 @@ def test_actual_main_worker_and_wheel_explicit_shared_route(monkeypatch, tmp_pat
     assert calls == [(shared, {})]
 
 
-@pytest.mark.xfail(strict=True, reason="lead-owned config still uses a personal literal root")
 @pytest.mark.parametrize("layout", ["checkout", "worktree", "wheel"])
 def test_desired_actual_default_portability(monkeypatch, tmp_path, layout):
     if layout == "worktree":

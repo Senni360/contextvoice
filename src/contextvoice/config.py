@@ -8,7 +8,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-REPO_MAIN = Path(r"C:\Users\senni\contextvoice")  # main checkout; holds the only .env
+from contextvoice.config_paths import default_repo_main
+
+REPO_MAIN = default_repo_main(Path(__file__))
 load_dotenv(os.environ.get("CONTEXTVOICE_ENV", REPO_MAIN / ".env"))
 
 DATA_ROOT = Path(os.environ.get("CONTEXTVOICE_DATA", r"D:\contextvoice-data"))

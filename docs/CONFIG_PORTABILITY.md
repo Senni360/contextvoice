@@ -1,5 +1,12 @@
 # Configuration portability implementation and audit
 
+Lead integration, 20:41 CEST: `config.py` now uses the tested metadata helper.
+Relocated source checkouts choose their own root; standard linked worktrees choose
+their common main checkout; installed wheels choose the working directory.
+Explicit `CONTEXTVOICE_ENV` still takes precedence and D: storage defaults remain.
+The three former expected failures are ordinary acceptance tests after wiring.
+The historical unwired findings and proposal evidence below are retained.
+
 Branch: `w/config-portability`. The packaged metadata helper is implemented in
 `src/contextvoice/config_paths.py`; lead wiring is still pending. Shared `config.py`,
 TEAM, dependency declarations and D: defaults are unchanged. No env file was
