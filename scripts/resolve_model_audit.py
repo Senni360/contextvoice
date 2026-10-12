@@ -6,6 +6,7 @@ import argparse
 import json
 from collections import Counter
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,6 +16,7 @@ from resolve_model_compare import (
     ROOT,
     audit,
     fixed_limits,
+    ledger_rows,
     read_json,
     read_rows,
     requests,
@@ -72,6 +74,18 @@ def target_options(base, prompt, targets):
     ]
 
 
+def plan_precedes_calls(plan, ledger):
+    reserved = [entry["t"] for entry in ledger if entry["status"] == "reserved"]
+    first = min(reserved) if reserved else None
+    if first is not None and datetime.fromisoformat(plan["prepared_at"]).timestamp() >= first:
+        raise ValueError("fixed protocol did not precede paid calls")
+    return {
+        "plan_prepared_at": plan["prepared_at"],
+        "first_reservation_unix_s": first,
+        "plan_precedes_all_paid_calls": True,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--frozen", type=Path, default=FROZEN)
@@ -109,6 +123,9 @@ def main():
             replay_row(row, *cases[row["id"], row["method"]], fixed_limits(freeze))
             counts[row["status"]] += 1
     result = read_json(args.output / "audit.json")
+    result["preregistration"] = plan_precedes_calls(
+        read_json(args.output / "plan.json"), ledger_rows()
+    )
     result["offline_frozen_response_replays"] = sum(counts.values())
     result["replayed_statuses"] = dict(counts)
     result["frozen_target_option_coverage"] = {

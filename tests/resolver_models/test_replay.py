@@ -86,3 +86,11 @@ def test_auth_target_available_despite_short_provider_span():
     assert coverage[0]["offered_at"][0]["option"] == 2
     assert coverage[0]["offered_at"][0]["heard"] == "provider"
     assert evidence.reconstruct([2]) == "Move off AuthProvider into the account module."
+
+
+def test_fixed_protocol_must_precede_first_paid_reservation():
+    plan = {"prepared_at": "2026-10-12T17:02:31+00:00"}
+    ledger = [{"status": "reserved", "t": 1791824563}]
+    assert audit.plan_precedes_calls(plan, ledger)["plan_precedes_all_paid_calls"]
+    with pytest.raises(ValueError, match="did not precede"):
+        audit.plan_precedes_calls({"prepared_at": "2026-10-12T18:00:00+00:00"}, ledger)
