@@ -17,7 +17,7 @@ def update(root: Path) -> str:
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for report in sorted(root.glob("*/report.json")):
-        state = json.loads(report.read_text())["status"]
+        state = json.loads(report.read_text(encoding="utf-8"))["status"]
         for log in sorted(report.parent.glob("*.jsonl")):
             rows = []
             for line in log.read_text(encoding="utf-8").splitlines():

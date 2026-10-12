@@ -41,8 +41,8 @@ def main():
     p.add_argument("--output", type=Path, required=True, help="new D: dataset directory")
     args = p.parse_args()
     full_manifest, pilot_manifest = args.full / "manifest.jsonl", args.pilot / "manifest.jsonl"
-    full = list(map(json.loads, full_manifest.read_text().splitlines()))
-    pilot = list(map(json.loads, pilot_manifest.read_text().splitlines()))
+    full = list(map(json.loads, full_manifest.read_text(encoding="utf-8").splitlines()))
+    pilot = list(map(json.loads, pilot_manifest.read_text(encoding="utf-8").splitlines()))
     selected, excluded = select_holdout(full, pilot)
     raw = ("\n".join(json.dumps(row, ensure_ascii=False) for row in selected) + "\n").encode()
     output = d_path(args.output)

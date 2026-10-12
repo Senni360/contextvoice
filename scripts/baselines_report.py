@@ -84,7 +84,7 @@ def report(root: Path, destination: Path):
     ]
     evidence = []
     for path in sorted(root.glob("*/report.json")):
-        original = json.loads(path.read_text())
+        original = json.loads(path.read_text(encoding="utf-8"))
         manifests = {d["dataset"]: Path(d["manifest"]) for d in original["plan"]["datasets"]}
         for log in sorted(path.parent.glob("*.jsonl")):
             rows = [
@@ -106,7 +106,9 @@ def report(root: Path, destination: Path):
                     r["id"]: r
                     for r in map(
                         json.loads,
-                        (manifests[dataset].parent / "records.jsonl").read_text().splitlines(),
+                        (manifests[dataset].parent / "records.jsonl")
+                        .read_text(encoding="utf-8")
+                        .splitlines(),
                     )
                 }
                 item.update(hear_summaries(rows, sidecar))

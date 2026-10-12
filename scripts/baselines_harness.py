@@ -752,6 +752,7 @@ class ExternalPhoneCache(StageCache):
             "model_file",
             "model_sha256",
             "phones",
+            "cold_first_ms",
         }
         for line in raw.decode("utf-8").splitlines():
             item = strict_json(line)
