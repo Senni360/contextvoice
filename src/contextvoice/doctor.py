@@ -316,6 +316,13 @@ def collect_report(probes: Probes | None = None, *, runtime: bool = True) -> dic
     }.items():
         paths[variable] = Path(probes.environ.get(variable, str(root / default)))
     storage = {name: _path_info(path, probes) for name, path in paths.items()}
+    for name in paths:
+        storage[name]["source"] = (
+            "PROCESS_ENVIRONMENT" if name in probes.environ else "PROJECT_DEFAULT"
+        )
+    storage["data"]["source"] = (
+        "PROCESS_ENVIRONMENT" if "CONTEXTVOICE_DATA" in probes.environ else "PROJECT_DEFAULT"
+    )
     free, error = _attempt(probes.disk_free, root)
     storage["data"].update(free_bytes=free, disk_error_type=error)
     shared = _path_info(Path(SHARED_PYTHON), probes)
@@ -417,6 +424,23 @@ def collect_report(probes: Probes | None = None, *, runtime: bool = True) -> dic
         },
         "issues": issues,
     }
+    if runtime:
+        if report["torch"].get("cuda_available") is False:
+            issues.append(
+                "Torch CUDA is unavailable; choose CPU explicitly or verify the CUDA wheel and driver."
+            )
+        elif report["torch"].get("cuda_available") is None:
+            issues.append(
+                "Torch import/probe failed; inspect package installation before inference."
+            )
+        if "CUDAExecutionProvider" not in report["onnxruntime"]["providers"]:
+            issues.append(
+                "ORT does not advertise CUDA; use CPU explicitly or review the GPU distribution/DLL setup."
+            )
+    if any(models[name]["missing_files"] for name in ("whisper_large_v3_turbo", "parakeet")):
+        issues.append(
+            "Some ASR assets are missing/empty; explicitly run scripts/asr_download.py when needed."
+        )
     return _redact(report, probes.environ)
 
 

@@ -122,6 +122,14 @@ def test_shared_interpreter_case_and_cache_drift():
     assert any("outside D:" in issue for issue in report["issues"])
 
 
+def test_tokenizer_cache_is_a_path_not_a_secret():
+    cache = r"D:\contextvoice-data\tokenizer_cache"
+    probes = fake_probes(environ={"TIKTOKEN_CACHE_DIR": cache})
+    report = doctor.collect_report(probes, runtime=False)
+    assert report["storage"]["TIKTOKEN_CACHE_DIR"]["path"] == cache
+    assert report["storage"]["TIKTOKEN_CACHE_DIR"]["source"] == "PROCESS_ENVIRONMENT"
+
+
 def test_secret_values_and_exception_messages_never_escape(capsys):
     secret = "sk-runtime-doctor-fake-secret"
     environment = {

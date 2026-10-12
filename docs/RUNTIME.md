@@ -139,7 +139,7 @@ The shared venv's Python is **3.12.13**. A real lightweight doctor run observed:
 - onnxruntime CPU distribution **1.31.0** and GPU distribution **1.24.4** overlap. The imported
   runtime is **1.24.4**, advertising TensorRT, CUDA and CPU execution providers, with DLL
   preload available. An earlier metadata snapshot showed GPU **1.31.0** too; shared-environment
-  repair occurred concurrently. These are timestamped observations, not a stable lockfile.
+  metadata changed concurrently. These are timestamped observations, not a stable lockfile.
 - Whisper large-v3-turbo, Parakeet, Kokoro and the default phonetics HF snapshot have the
   checked nonempty files. No model was loaded; auxiliary/external files remain unvalidated.
 - ffmpeg and Ollama executables are on PATH. Their execution, server and Ollama model list
