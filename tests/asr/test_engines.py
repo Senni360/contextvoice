@@ -99,6 +99,21 @@ def test_context_hints_bound_weight_and_dedup():
     assert len(prompt) <= 2000 and len(hotwords) <= 1500
 
 
+def test_whisper_reuses_prefetched_model_without_second_download(audio, tmp_path):
+    local = tmp_path / "large-v3-turbo"
+    local.mkdir()
+    (local / "model.bin").write_bytes(b"offline fake model")
+    called = []
+
+    def factory(model, **kwargs):
+        called.append(model)
+        return WhisperFake()
+
+    engine = WhisperEngine(device="cpu", model_dir=tmp_path, backend_factory=factory)
+    engine.transcribe(audio)
+    assert called == [str(local)]
+
+
 def test_parakeet_real_token_scores_and_inferred_ends(audio):
     fake = ParakeetFake()
     options = {}

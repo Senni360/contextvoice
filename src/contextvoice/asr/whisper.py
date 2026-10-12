@@ -66,6 +66,10 @@ class WhisperEngine(LazyEngine):
         self._backend_factory = backend_factory
 
     def _load_backend(self):
+        model = self.model
+        prefetched = self.model_dir / "large-v3-turbo"
+        if model in {"large-v3-turbo", "turbo"} and (prefetched / "model.bin").is_file():
+            model = str(prefetched)
         factory = self._backend_factory
         if factory is None:
             # On Windows, importing torch loads its bundled CUDA/cuDNN DLLs.
@@ -75,7 +79,7 @@ class WhisperEngine(LazyEngine):
 
             factory = WhisperModel
         return factory(
-            self.model,
+            model,
             device=self.device,
             compute_type=self.compute_type,
             download_root=str(self.model_dir),

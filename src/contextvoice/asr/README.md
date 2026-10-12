@@ -26,6 +26,8 @@ backend_factory=None)`. CPU uses int8; CUDA uses float16. Use `language=None`
 for automatic language detection. `model` accepts faster-whisper names or a
 local CTranslate2 model directory. `model_dir` is the download cache root,
 default `D:\contextvoice-data\models\whisper`.
+The default turbo model automatically reuses the complete local directory
+populated by `asr_download.py`/`asr_smoke.py --download-only`.
 
 Weighted top terms become deduplicated written-form `hotwords` (1500 characters).
 The context summary (500 characters) and terms become `initial_prompt` (2000
@@ -97,7 +99,7 @@ reports separately include cold wall time, warm samples and RTF.
 
 ```powershell
 $env:PYTHONPATH='C:\Users\senni\contextvoice-wt\asr\src'
-& D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/asr -q
+& D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/asr -q -o cache_dir=D:\contextvoice-data\runs\asr\pytest-cache --basetemp=D:\contextvoice-data\runs\asr\pytest-tmp
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/asr_download.py
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/asr_smoke.py --download-only
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/asr_smoke.py --audio D:\contextvoice-data\runs\asr\smoke-source.wav
@@ -117,3 +119,21 @@ lock lifetime, lazy loading, confidence/timestamp conversion and fallbacks.
 Dependencies already declared by the lead: faster-whisper, onnx-asr[gpu,hub],
 onnxruntime-gpu, torch, numpy, python-dotenv, filelock; soundfile and scipy
 (via librosa) support the smoke script. No shared-file changes are needed.
+
+## First implementation validation (2026-10-12)
+
+Offline tests run with the lead's fallback Python 3.12 environment:
+`D:\contextvoice-data\lead-check-venv\Scripts\python.exe` and worktree
+`PYTHONPATH`. Ruff lint and formatting checks pass. No backend packages are
+required for these tests. The implementation was rebased onto main `da50a07`.
+Result: **30 passed in 0.41 seconds**, including GPU lock lifetime and failure
+cleanup tests with fake backends. Pytest cache/temp files were directed to D:.
+
+Real GPU transcription and latency are **not measured**: the initial shared
+CUDA/PyTorch sync was still running when the lead requested immediate handoff.
+No package installation or changes to that sync were made. A generated Windows
+System.Speech clip is available at `D:\contextvoice-data\runs\asr\smoke-source.wav`
+(5.7034 seconds, mono 22050 Hz; the smoke runner resamples to 16000 Hz).
+Reference: "Rename use state in the authentication provider. Then run the unit tests."
+Model downloading was paused for handoff; resume with `scripts/asr_download.py`
+before running `scripts/asr_smoke.py`. Partial files are preserved on D:.
