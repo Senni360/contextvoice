@@ -258,6 +258,21 @@ class Pipeline:
         audio, sample_rate = read_audio(path)
         return self.transcribe(audio, sample_rate, **kwargs)
 
+    def as_evaluator(self) -> Callable:
+        """Adapt eval's `(audio, context)` contract while retaining per-stage timings."""
+        try:
+            from contextvoice.eval import PipelineOutput
+        except ImportError as exc:
+            raise ComponentUnavailable(
+                "Evaluation adapter requires the eval worker package."
+            ) from exc
+
+        def evaluate_audio(audio: np.ndarray, context: ContextBundle) -> Any:
+            result = self.transcribe(audio, ctx=context)
+            return PipelineOutput(result.text, result.timings_ms)
+
+        return evaluate_audio
+
     def transcribe(
         self,
         audio: np.ndarray,

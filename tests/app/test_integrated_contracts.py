@@ -40,3 +40,45 @@ def test_real_collector_and_whisper_contract_without_model_or_network(tmp_path, 
         assert result.rich.base.engine == "whisper"
     finally:
         engine.close()
+
+
+def test_app_adapter_matches_actual_eval_output_contract(pipeline, audio, context):
+    evaluation = pytest.importorskip("contextvoice.eval")
+    output = pipeline.as_evaluator()(audio, context)
+    assert isinstance(output, evaluation.PipelineOutput)
+    assert output.transcript == "rename use state"
+    assert output.stage_latencies_ms["asr"] >= 0
+
+
+def test_real_fusion_and_resolver_with_mocked_local_chat(monkeypatch, asr, audio, context):
+    import sys
+    from types import ModuleType
+
+    from contextvoice import llm, util
+    from contextvoice.app import PipelineOptions, create_pipeline
+
+    pytest.importorskip("contextvoice.fusion")
+    pytest.importorskip("contextvoice.resolve")
+    plugin = ModuleType("integration_asr")
+    plugin.Engine = lambda: asr
+    monkeypatch.setitem(sys.modules, "integration_asr", plugin)
+    calls = []
+
+    def chat(messages, model, **kwargs):
+        assert model == "ollama/qwen2.5:3b"
+        calls.append(kwargs["tag"])
+        return SimpleNamespace(text='{"text":"rename useState now"}')
+
+    from contextlib import nullcontext
+
+    monkeypatch.setattr(llm, "chat", chat)
+    monkeypatch.setattr(util, "gpu_lock", lambda **kwargs: nullcontext())
+    assembled = create_pipeline(PipelineOptions(asr="integration_asr:Engine", resolver="llm"))
+    assembled.use_gpu_lock = False
+    try:
+        result = assembled.transcribe(audio, ctx=context)
+        assert result.rich.plain() == "rename useState"
+        assert result.text == "rename useState now"
+        assert calls == ["resolver"]
+    finally:
+        assembled.close()

@@ -171,6 +171,20 @@ ASR implementation caches CPU backends and releases GPU backends between calls;
 app assembly follows that engine lifetime policy. Close a pipeline between GPU
 experiments to release its remaining model references.
 
+`pipeline.as_evaluator()` adapts the merged eval worker's `(audio, context)`
+callable contract to `PipelineOutput`, carrying selected text and measured stage
+timings. The prepared harness defaults to CPU and 20 records; run model experiments
+only after lead scheduling:
+
+```powershell
+& $python scripts/app_eval.py D:\contextvoice-data\datasets\synth-coding-pilot\manifest.jsonl `
+  --limit 5 --device cpu --asr whisper --run-name app-pilot
+```
+
+Reports go to `D:\contextvoice-data\runs\app\<run-name>` by default. The harness
+preserves eval's per-row error reporting and exits nonzero if any recording failed.
+This prepares real experiments; the app worker has not run real models.
+
 ## Offline verification
 
 ```powershell
