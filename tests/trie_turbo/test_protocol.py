@@ -128,6 +128,27 @@ def test_test_requires_frozen_winner_before_importing_model(monkeypatch, tmp_pat
         run("test")
 
 
+def test_incomplete_negative_controls_prevent_freeze(monkeypatch, tmp_path):
+    import trie_turbo_run as runner
+
+    monkeypatch.setattr(runner, "RUN", tmp_path)
+    monkeypatch.setattr(runner, "FROZEN", tmp_path / "winner.json")
+    protocol_path = tmp_path / "protocol.json"
+    protocol_path.write_text("{}")
+    monkeypatch.setattr(runner, "PROTOCOL", protocol_path)
+    item = row("coding", ["use Foo"] * 4)
+    item["duration_seconds"] = 1
+    for arm in item["arms"].values():
+        arm["latency_ms"] = 1
+    summary = runner.summarize(
+        "dev",
+        {"dev": [{"id": "coding"}], "controls": [{"id": "negative"}]},
+        [{"status": "ok", "result": item}],
+    )
+    assert not summary["complete"]
+    assert not runner.FROZEN.exists()
+
+
 def test_beam_histories_masks_and_completed_phrase_reward():
     trie = PrefixTrieBias([([1, 2, 3], 1)], strength=2)
     logits = np.zeros((2, 10))

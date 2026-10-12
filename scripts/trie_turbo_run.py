@@ -346,4 +346,22 @@ if __name__ == "__main__":
     parser.add_argument("stage", choices=("dev", "test"))
     parser.add_argument("--max-seconds", type=int, default=480)
     args = parser.parse_args()
-    raise SystemExit(run(args.stage, args.max_seconds))
+    try:
+        result_code = run(args.stage, args.max_seconds)
+    except Exception as exc:  # noqa: BLE001 -- preserve launch/load/API failures for the handoff
+        RUN.mkdir(parents=True, exist_ok=True)
+        with (RUN / "launch-failures.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(
+                json.dumps(
+                    {
+                        "stage": args.stage,
+                        "error_type": type(exc).__name__,
+                        "error": str(exc),
+                        "traceback": traceback.format_exc(),
+                        "at": datetime.now(UTC).isoformat(),
+                    }
+                )
+                + "\n"
+            )
+        raise
+    raise SystemExit(result_code)
