@@ -111,3 +111,41 @@ def test_librispeech_term_accuracy_remains_absent():
 def test_invalid_source_word_metadata_rejected(word):
     with pytest.raises(ValueError):
         harness.validate_words(Transcript("bad", [word]), 1)
+
+
+def test_supervisor_finalizer_preserves_all_400_outcomes(tmp_path):
+    import json
+
+    rows = []
+    for dataset, count in harness.COHORTS.items():
+        for index in range(count):
+            rows.append(
+                {
+                    "id": f"{dataset}-{index}",
+                    "dataset": dataset,
+                    "reference": "LCD",
+                    "target_terms": ["LCD"] if dataset == "ami-technical-test" else [],
+                    "context": {"terms": []},
+                    "audio_sha256": "audio",
+                    "context_sha256": "context",
+                }
+            )
+    plan = {
+        "rows": rows,
+        "model_revision": "test-only",
+        "packages": {},
+        "source_hashes": {},
+        "settings": {},
+    }
+    harness.write_json(tmp_path / "plan.json", plan)
+    # No model outputs: every record remains visible, every target stays counted.
+    report = harness.finalize(tmp_path, {"wall_s": 1, "timeout": True})
+    scored = [json.loads(line) for line in (tmp_path / "scored.jsonl").read_text().splitlines()]
+    assert len(scored) == 400
+    assert sum(len(row["variants"]) for row in scored) == 800
+    assert report["datasets"]["ami-technical-test"]["plain"]["target_denominator"] == 160
+    assert report["datasets"]["ami-technical-test"]["plain"]["strict"]["term_acc_full_cohort"] == 0
+    assert (
+        report["datasets"]["librispeech-test-clean"]["plain"]["strict"]["term_acc_full_cohort"]
+        is None
+    )
