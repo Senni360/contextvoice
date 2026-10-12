@@ -45,7 +45,7 @@ def test_selection_is_candidate_only_and_shared_budget(monkeypatch):
     calls = []
     def chat(messages, model, **kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(text='{"choices":[1]}', cost_usd=.001, latency_ms=10, usage={})
+        return SimpleNamespace(text='{"choices":[1],"readings":["project"]}', cost_usd=.001, latency_ms=10, usage={})
     monkeypatch.setattr(controls.llm, "chat", chat)
     out = controls.resolve_choices(controls.lexical_rich("Ask cloud to review.", context()), context(), "openai/test")
     assert out.text == "Ask Claude to review."
@@ -78,3 +78,28 @@ def test_no_ollama_lane():
 def test_hint_cannot_supply_unrelated_term():
     e = controls.lexical_rich("Move the window.", context(), biased="Claude")
     assert not any(c.text == "Claude" for s in e.rich.spans for c in s.candidates)
+
+
+def test_existing_canonical_term_cannot_capture_neighbor():
+    ctx = ContextBundle([Term("Rich", ["rich"])])
+    e = controls.lexical_rich("Use Rich to format output.", ctx)
+    assert e.ranges == []
+
+
+def test_offers_ordinary_spoken_form_for_asr_error():
+    e = controls.lexical_rich("Edit the claws in the agreement.", context())
+    options = {c.text for s in e.rich.spans for c in s.candidates}
+    assert "clause" in options and "Clause" in options
+
+
+def test_spoken_form_does_not_swallow_punctuation():
+    e = controls.lexical_rich("use, state", ContextBundle([Term("useState", ["use state"])]))
+    assert all("use, state" != span.heard for span in e.rich.spans)
+
+
+def test_declared_ordinary_reading_cannot_insert_entity(monkeypatch):
+    monkeypatch.setattr(controls.llm, "chat", lambda *a, **kw: SimpleNamespace(
+        text='{"choices":[1],"readings":["ordinary"]}', cost_usd=.001, latency_ms=10, usage={}))
+    e = controls.lexical_rich("The cloud moved.", context())
+    out = controls.resolve_choices(e, context(), "openai/test")
+    assert out.text == "The cloud moved." and out.guarded_choices == 1

@@ -30,7 +30,20 @@ service providers, geographic state preferences, and literal clicking on a house
 Coding surroundings alone do not turn every ordinary word into a project name.
 Use canonical names when the sentence actually refers to that entity or library.
 Never repair unrelated ASR errors, add words, or infer a new request.
-Return exactly one JSON object {"choices":[integer,...]} in slot order. No other fields or text.
+FIRST classify each slot as ordinary language or a specific project entity from
+the WHOLE utterance. An ordinary mention is not a reference to a component,
+assistant, or library even if its spelling matches a context term. Only choose
+a canonical project term for the project reading. An ordinary reading can use
+an offered ordinary spoken form to fix lexical ASR spelling, or retain option 0.
+Examples: a provider supplying a telephone service is ordinary, not the Provider
+component; a clause in a contract or SQL query is ordinary, not the Clause
+component; state preferences for a geographic display are ordinary, not the
+useState React hook. Describing flavor as rich is ordinary, not the Rich library.
+Asking an assistant cloud to review code can mean Claude; using rich to format
+terminal output can mean the Rich library. Ordinary capitalization is not entity
+evidence. If entity identity lacks semantic support, classify ordinary.
+Return exactly one JSON object {"readings":["ordinary" or "project",...],
+"choices":[integer,...]} in slot order. Indices are zero-based. No other fields.
 """
 
 TOKEN = re.compile(r"\w+(?:['’]\w+)*", re.UNICODE)
@@ -71,11 +84,15 @@ def lexical_rich(base: str, ctx: ContextBundle, *, biased: str | None = None,
     """
     config = config or LexicalConfig()
     tokens = list(TOKEN.finditer(base))
+    protected = [m.span() for term in ctx.terms for m in re.finditer(
+        r"(?<!\w)" + re.escape(term.text) + r"(?!\w)", base)]
     proposals = []
     for first in range(len(tokens)):
         for count in range(1, min(config.max_span_words, len(tokens) - first) + 1):
             start, end = tokens[first].start(), tokens[first + count - 1].end()
             heard = base[start:end]
+            if any(left < end and right > start for left, right in protected):
+                continue
             if any(c not in " \t" for left, right in zip(tokens[first:first+count], tokens[first+1:first+count])
                    for c in base[left.end():right.start()]):
                 continue
@@ -101,18 +118,27 @@ def lexical_rich(base: str, ctx: ContextBundle, *, biased: str | None = None,
     spans, ranges, support = [], [], []
     for _, _, start, end, heard, options in sorted(selected, key=lambda p: p[2]):
         ranked = sorted(options, key=lambda o: (-o[1], o[0].text))[:7]
-        spans.append(Span(heard, 0, 0, [Candidate(heard, 1, "asr"),
-                     *[Candidate(t.text, s, "context", t) for t, s, _ in ranked]]))
+        candidates = [Candidate(heard, 1, "asr")]
+        sources = ["unhinted_asr"]
+        for term, similarity, source in ranked:
+            candidates.append(Candidate(term.text, similarity, "context", term))
+            sources.append(source)
+            for form in term.spoken_forms:
+                if form != term.text and not any(c.text == form for c in candidates):
+                    candidates.append(Candidate(form, similarity, "context"))
+                    sources.append("lexical_ordinary_spoken_form")
+        spans.append(Span(heard, 0, 0, candidates))
         ranges.append((start, end))
-        support.append(["unhinted_asr", *[source for _, _, source in ranked]])
+        support.append(sources)
     return LexicalRich(RichTranscript(spans=spans, base=Transcript(base, engine="saved_tiny.en")), ranges, support)
 
 
 def choice_messages(evidence: LexicalRich, ctx: ContextBundle, limits: Limits) -> list[dict]:
     data = {"unhinted_base": evidence.rich.base.text, "evidence": "lexical_only_no_recognized_phones",
             "slots": [{"heard": s.heard, "range": list(r), "options": [
-                {"text": c.text, "score": c.score, "support": source}
-                for c, source in zip(s.candidates, supports)]}
+                {"index": i, "text": c.text, "score": c.score, "support": source,
+                 "canonical_project_term": c.term is not None}
+                for i, (c, source) in enumerate(zip(s.candidates, supports))]}
                 for s, r, supports in zip(evidence.rich.spans, evidence.ranges, evidence.support)],
             "context": _context(ctx, limits)}
     if len(_json(data)) > limits.input_chars + limits.context_chars:
@@ -129,6 +155,8 @@ class ChoiceResult:
     cost_usd: float = 0
     latency_ms: float | None = None
     usage: dict = field(default_factory=dict)
+    readings: list[str] = field(default_factory=list)
+    guarded_choices: int = 0
 
 
 def resolve_choices(evidence: LexicalRich, ctx: ContextBundle, model: str, *,
@@ -150,9 +178,12 @@ def resolve_choices(evidence: LexicalRich, ctx: ContextBundle, model: str, *,
         return out
     try:
         data = json.loads(result.text)
-        if not isinstance(data, dict) or set(data) != {"choices"}:
+        if not isinstance(data, dict) or set(data) != {"choices", "readings"}:
             return out
         choices = data["choices"]
+        readings = data["readings"]
+        if not isinstance(readings, list) or len(readings) != len(evidence.rich.spans) or any(r not in ("ordinary", "project") for r in readings):
+            return out
         if not isinstance(choices, list) or len(choices) != len(evidence.rich.spans):
             return out
         if any(type(c) is not int or not 0 <= c < len(s.candidates)
@@ -160,8 +191,14 @@ def resolve_choices(evidence: LexicalRich, ctx: ContextBundle, model: str, *,
             return out
     except (ValueError, RecursionError):
         return out
+    # A declared ordinary reading cannot insert a canonical project spelling.
+    # This guard is occurrence-scoped to the model's whole-utterance classification.
+    for i, (span, reading) in enumerate(zip(evidence.rich.spans, readings)):
+        if reading == "ordinary" and span.candidates[choices[i]].term is not None:
+            choices[i] = 0
+            out.guarded_choices += 1
     text = evidence.reconstruct(choices)
     if len(text) > limits.output_chars:
         return out
-    out.text, out.status, out.choices = text, "selected", choices
+    out.text, out.status, out.choices, out.readings = text, "selected", choices, readings
     return out

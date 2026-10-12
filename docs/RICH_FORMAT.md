@@ -45,6 +45,8 @@ messages = build_messages(rich, ctx)  # inspect without calling a model
 
 All inference goes through `contextvoice.llm.chat`, tag `resolver`, temperature
 zero, JSON mode. Secrets and the shared cloud budget are managed by that client.
+`Limits(tag="resolver-controls", budget_usd=2)` can isolate an authorized
+experiment's ledger/cap; the default remains `resolver` with its existing cap.
 The resolver passes a default $2 cumulative `resolver` tag budget to the hardened
 shared client, including conservative reservations for in-flight/uncertain calls.
 Outside this sprint, callers can set `Limits(budget_usd=...)` for their own cap,
@@ -179,3 +181,33 @@ wait for the shared CUDA install. The Ollama adapter and GPU-lock ownership are
 covered offline. No real audio, end-to-end latency, local quality, or GPU memory
 usage was measured here. The shared Ollama client also retains default model
 keep-alive behavior; an idle model may stay resident after the lock is released.
+
+## Posthoc controls experiment
+
+`contextvoice.resolve.controls` is a separate experimental candidate-selection
+adapter. It leaves production `resolve(rich, ctx, model) -> str` behavior and
+fusion's candidate-order acceptance contract intact. Its own `LexicalRich`
+wrapper stores character ranges into the saved unhinted ASR hypothesis; choosing
+option zero retains the original text, including all gaps and punctuation.
+It offers contextual spellings using spoken forms and character similarity,
+optionally with support from a saved project-hinted hypothesis. Sources are
+explicitly lexical/context or hinted-ASR evidence. There are no recognized
+phones, G2P-derived phone evidence, timestamps inferred from text, or acoustic
+confidence estimates in this experiment. Semantic selection cannot certify
+what the waveform contains.
+
+`scripts/resolve_controls.py` runs only the DEV clean split before recording
+`freeze.json` with exact held-out IDs and code/data/config/prompt hashes. Its
+`test` stage refuses changed frozen sources. References and target labels are
+used solely for scoring, after calls; prompt construction has no reference
+argument. Saved calls can be resumed only with identical request hashes. Their
+latency is labeled the original resolver client-call latency, never fresh ASR
+or end-to-end latency. Results and raw evidence live on D:, with the final
+comparison documented in `docs/results/RESOLVER_CONTROLS.md`.
+
+The dataset contains actual generated Kokoro waveforms and actual tiny.en ASR
+hypotheses. It is synthetic speech, not recorded human dictation. The 250 clips
+include noisy siblings, but the available ASR predictions cover only the 125
+distinct clean clips. The held-out comparison concerns 69 clean clips (54
+negatives and 15 positives). Pilot audio/phone caches are unrelated exploratory
+evidence and are not used here; recognized controls phones remain pending.
