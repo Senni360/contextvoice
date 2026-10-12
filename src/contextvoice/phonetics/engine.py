@@ -5,6 +5,7 @@ from __future__ import annotations
 import gc
 import threading
 import time
+import traceback
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -159,35 +160,12 @@ class PhonemeEngine:
             guard = util.gpu_lock(timeout=self.gpu_timeout) if is_cuda else nullcontext()
             with guard:
                 try:
-                    self._model.to(device)
-                    stride = np.prod(self._model.config.conv_stride) / SAMPLE_RATE
-                    vocab = {v: k for k, v in self._tokenizer.get_vocab().items()}
-                    chunk_size = int(self.chunk_seconds * SAMPLE_RATE)
-                    with torch.inference_mode():
-                        for offset in range(0, len(audio), chunk_size):
-                            chunk = audio[offset : offset + chunk_size]
-                            if len(chunk) < 400:
-                                continue
-                            inputs = self._extractor(
-                                chunk, sampling_rate=SAMPLE_RATE, return_tensors="pt"
-                            )
-                            inputs = {k: v.to(device) for k, v in inputs.items()}
-                            output = self._model(**inputs)
-                            logits = output.logits[0].float().cpu().numpy()
-                            seq = decode_ctc(
-                                logits,
-                                vocab,
-                                blank_id=self._model.config.pad_token_id,
-                                frame_stride=float(stride),
-                                duration=len(chunk) / SAMPLE_RATE,
-                                engine=self.name,
-                                special_ids=set(self._tokenizer.all_special_ids),
-                            )
-                            for phone in seq.phones:
-                                phone.start += offset / SAMPLE_RATE
-                                phone.end += offset / SAMPLE_RATE
-                            result.phones.extend(seq.phones)
-                            del inputs, output, logits
+                    result = self._recognize(audio, device, torch)
+                except BaseException as error:
+                    # The helper has unwound, so its locals and backend frames
+                    # can be cleared before model offload/cache cleanup/unlock.
+                    self._clear_failed_tensor_frames(error)
+                    raise
                 finally:
                     if is_cuda:
                         self._model.to("cpu")
@@ -202,6 +180,56 @@ class PhonemeEngine:
                         torch.cuda.empty_cache()
         result.latency_ms = (time.perf_counter() - begun) * 1000
         return result
+
+    def _recognize(self, audio, device, torch):
+        result = PhoneSeq(engine=self.name)
+        self._model.to(device)
+        stride = np.prod(self._model.config.conv_stride) / SAMPLE_RATE
+        vocab = {v: k for k, v in self._tokenizer.get_vocab().items()}
+        chunk_size = int(self.chunk_seconds * SAMPLE_RATE)
+        with torch.inference_mode():
+            for offset in range(0, len(audio), chunk_size):
+                chunk = audio[offset : offset + chunk_size]
+                if len(chunk) < 400:
+                    continue
+                inputs = self._extractor(chunk, sampling_rate=SAMPLE_RATE, return_tensors="pt")
+                inputs = {k: v.to(device) for k, v in inputs.items()}
+                output = self._model(**inputs)
+                logits = output.logits[0].float().cpu().numpy()
+                seq = decode_ctc(
+                    logits,
+                    vocab,
+                    blank_id=self._model.config.pad_token_id,
+                    frame_stride=float(stride),
+                    duration=len(chunk) / SAMPLE_RATE,
+                    engine=self.name,
+                    special_ids=set(self._tokenizer.all_special_ids),
+                )
+                for phone in seq.phones:
+                    phone.start += offset / SAMPLE_RATE
+                    phone.end += offset / SAMPLE_RATE
+                result.phones.extend(seq.phones)
+                del inputs, output, logits
+        return result
+
+    @staticmethod
+    def _clear_failed_tensor_frames(error):
+        pending, seen = [error], set()
+        while pending:
+            failure = pending.pop()
+            if id(failure) in seen:
+                continue
+            seen.add(id(failure))
+            if failure.__traceback__ is not None:
+                stack = "".join(traceback.format_tb(failure.__traceback__))
+                failure.add_note("Phonetics stack before releasing tensor references:\n" + stack)
+                traceback.clear_frames(failure.__traceback__)
+                # Generator closure cells can survive clear_frames on Python 3.12.
+                # Keep stack locations in the note without retaining those frames.
+                failure.__traceback__ = None
+            for chained in (failure.__cause__, failure.__context__):
+                if chained is not None:
+                    pending.append(chained)
 
     def close(self):
         """Release retained CPU model weights. Safe to load again on the next call."""
