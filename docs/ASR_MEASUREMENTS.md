@@ -33,8 +33,11 @@ from its uncommitted diff. The old worktree was inspected read-only.
   Python 3.12 generator closure cells can survive `traceback.clear_frames()`;
   remove backend traceback frames before contextlib copies them on guard exit,
   retaining stack locations as exception notes. Parakeet also drops result locals.
-- Bound combined Whisper prompt/hotwords with the loaded model tokenizer:
-  96 tokens each, leaving room within the 448-position decoder. The previous
+- Bound combined Whisper prompt/hotwords with the loaded model tokenizer.
+  The recovered CPU measurements used 96 tokens per hint. The current policy
+  greedily retains complete weighted identifiers under a combined 192-token
+  budget, reserving eight prefix positions and 248 decoded-speech positions;
+  large hints remove duplicated hotwords from initial_prompt. The previous
   pilot crashed with `No position encodings ... position 448`; it produced no
   completed pilot results and is not counted as a measurement.
 - Smoke and pilot use at most two native CPU inference threads.
@@ -143,6 +146,45 @@ At **17:45 CEST**, the replacement log reports `Downloaded torch` and
 the temporary extraction directory has disappeared, but the shared Torch module
 is not yet present. The read-only readiness runner will begin the GPU smokes
 after sync exits and all required shared package modules exist.
+
+## Complete-term hint budget and native tokenizer verification
+
+Following the baseline owner's positional-448 failures at `max_context_terms=64`,
+the final selector budgets **actual BPE tokens** using the loaded backend tokenizer.
+Small prompt/hotword strings remain unchanged when their combined count fits.
+Large hints use a summary-only prompt capped at 48 tokens, then greedily select
+complete terms in weight order within the remaining combined 192-token budget.
+Oversized identifiers are skipped rather than truncated. Each individual hint
+also remains below faster-whisper's independent 223-token clipping threshold.
+The shared Transcript schema is unchanged. `engine.hint_diagnostics` and the
+smoke/pilot reports expose configured/effective term lists and token counts.
+
+Offline regression covers 64 weighted identifiers, a very long identifier,
+summary pressure, complete-term retention, and preservation of small API strings.
+Final owned shared-environment test run: **61 passed in 0.76 s**; applicable
+independent review plus owned tests: **69 passed, 14 deselected in 1.40 s**.
+
+Real locally cached tokenizer check (no model inference, no network):
+`D:\contextvoice-data\runs\asr-gpu\native-tokenizer-budget.json`.
+All ten pilot contexts fit the budget. Configured/effective terms and combined
+tokens: Click 64/30/192; Express 26/26/126; FastAPI 64/27/191; Flask 64/29/191;
+Pydantic 64/41/192; Pytest 64/33/191; Requests 64/30/192; Rich 64/33/192;
+Vite 64/43/191; Zod 64/44/190. These are token-budget checks, not accuracy scores.
+Earlier Whisper CPU accuracy measurements above used the recovered per-string
+policy; they should not be presented as measurements of the final selection policy.
+
+## Shared CUDA environment repair
+
+Shared sync finished successfully without this worker restarting/killing it.
+Torch **2.11.0+cu128**, `torch.cuda.is_available() == True`. Initial CUDA smoke
+correctly stopped at preflight: installed ORT exposed only Azure/CPU despite
+both `onnxruntime` and `onnxruntime-gpu` **1.31.0** distributions being installed.
+The same-version GPU distribution was reinstalled after sync completion using
+`uv pip install --no-deps --reinstall-package onnxruntime-gpu onnxruntime-gpu==1.31.0`
+against the shared interpreter, with D: cache and copy linking. No new dependency
+or shared source-file change was made. Lead should resolve the dual-distribution
+collision in dependency policy so a future sync cannot overwrite CUDA again.
+The dual-engine CUDA smoke was restarted after repair; its results follow when complete.
 
 ## Reproduction
 

@@ -96,7 +96,7 @@ def test_context_hints_bound_weight_and_dedup():
     assert context_hints(ContextBundle()) == (None, None)
     huge = ContextBundle(terms=[Term("x" * 10000)], summary="s" * 10000)
     prompt, hotwords = context_hints(huge)
-    assert len(prompt) <= 2000 and len(hotwords) <= 1500
+    assert len(prompt) <= 2000 and hotwords is None  # Never cut an oversized identifier.
 
 
 def test_whisper_reuses_prefetched_model_without_second_download(audio, tmp_path):

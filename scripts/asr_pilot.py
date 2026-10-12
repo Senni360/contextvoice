@@ -73,6 +73,7 @@ def main():
                     transcript = engine.transcribe(waveform, bundle)
                     item[condition] = {
                         "transcript": asdict(transcript),
+                        "hint_diagnostics": getattr(engine, "hint_diagnostics", None),
                         "metrics": score_text(
                             record["text"],
                             transcript.text,

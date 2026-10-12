@@ -18,35 +18,75 @@ def context_hints(ctx: ContextBundle | None, max_terms: int = 64) -> tuple[str |
     """Bounded, weighted written terms plus summary; no imperative prompt template."""
     if ctx is None:
         return None, None
-    terms = list(dict.fromkeys(t.text.strip() for t in ctx.top_terms(max_terms) if t.text.strip()))
-    hotwords = ", ".join(terms)[:1500] or None
+    terms = []
+    for text in dict.fromkeys(t.text.strip() for t in ctx.top_terms(max_terms) if t.text.strip()):
+        if len(", ".join([*terms, text])) <= 1500:
+            terms.append(text)
+    hotwords = ", ".join(terms) or None
     summary = " ".join(ctx.summary.split())[:500]
-    prompt = " ".join(x for x in [summary, hotwords] if x)[:2000] or None
+    summary = summary[: min(500, 1999 - len(hotwords or ""))]
+    prompt = " ".join(x for x in [summary, hotwords] if x) or None
     return prompt, hotwords
 
 
-def bounded_hints(tokenizer, prompt, hotwords):
-    """Budget both public hints together, leaving space for decoded speech.
+def budgeted_context_hints(ctx, max_terms, tokenizer):
+    """Keep complete weighted terms within the combined decoder hint budget.
 
-    faster-whisper independently truncates each hint to 223 tokens and then
-    concatenates them. Two full hints overflow the 448-position decoder.
+    Small hints retain their public API strings. Large hints use the summary
+    alone as initial_prompt, avoiding duplication of the hotwords. Reserve
+    eight prefix positions and 248 speech positions in the 448-token decoder.
     """
-    if tokenizer is None:
-        return prompt, hotwords
+    configured = (
+        list(dict.fromkeys(t.text.strip() for t in ctx.top_terms(max_terms) if t.text.strip()))
+        if ctx is not None
+        else []
+    )
+    prompt, hotwords = context_hints(ctx, max_terms)
 
-    def trim(value):
-        if not value:
-            return None
-        ids = tokenizer.encode(" " + value.strip(), add_special_tokens=False).ids
-        if len(ids) <= 96:
-            return value
-        for count in range(96, 0, -1):
-            candidate = tokenizer.decode(ids[:count]).strip()
-            if len(tokenizer.encode(" " + candidate, add_special_tokens=False).ids) <= 96:
-                return candidate or None
-        return None
+    def count(value):
+        return (
+            len(tokenizer.encode(" " + value.strip(), add_special_tokens=False).ids) if value else 0
+        )
 
-    return trim(prompt), trim(hotwords)
+    if tokenizer is not None and count(prompt) + count(hotwords) > 192:
+        summary_words = []
+        for word in ctx.summary.split():
+            candidate = " ".join([*summary_words, word])
+            if len(candidate) > 500 or count(candidate) > 48:
+                break
+            summary_words.append(word)
+        prompt = " ".join(summary_words) or None
+        selected = []
+        for term in configured:
+            candidate = ", ".join([*selected, term])
+            if len(candidate) <= 1500 and count(prompt) + count(candidate) <= 192:
+                selected.append(term)
+        hotwords = ", ".join(selected) or None
+    else:
+        selected = []
+        for term in configured:
+            candidate = ", ".join([*selected, term])
+            if len(candidate) <= 1500:
+                selected.append(term)
+    # Independently cap hotwords below faster-whisper's own 223-token truncation,
+    # so it cannot split a complete identifier selected by our combined budget.
+    diagnostics = {
+        "configured_max_terms": max_terms,
+        "configured_terms": configured,
+        "effective_terms": selected,
+        "configured_count": len(configured),
+        "effective_count": len(selected),
+        "initial_prompt": prompt,
+        "hotwords": hotwords,
+        "initial_prompt_tokens": count(prompt) if tokenizer is not None else None,
+        "hotword_tokens": count(hotwords) if tokenizer is not None else None,
+        "combined_hint_tokens": count(prompt) + count(hotwords) if tokenizer is not None else None,
+        "hint_budget_tokens": 192,
+        "prefix_reserved_tokens": 8,
+        "decode_reserved_tokens": 248,
+        "decoder_positions": 448,
+    }
+    return prompt, hotwords, diagnostics
 
 
 class WhisperEngine(LazyEngine):
@@ -92,6 +132,7 @@ class WhisperEngine(LazyEngine):
         self.max_context_terms = max_context_terms
         self._backend_factory = backend_factory
         self.cpu_threads = cpu_threads
+        self.hint_diagnostics = {}
 
     def _detect_device(self) -> str:
         if self._backend_factory is not None:
@@ -133,23 +174,22 @@ class WhisperEngine(LazyEngine):
         a = validated_audio(audio)
         if not a.size:
             return self._empty()
-        prompt, hotwords = context_hints(ctx, self.max_context_terms)
         with self._call() as start:
             # The helper unwinds before _call clears failed traceback frames.
             # An executing transcribe frame cannot be cleared and can retain
             # backend references on the interpreter's evaluation stack.
             try:
-                return self._transcribe(a, prompt, hotwords, start)
+                return self._transcribe(a, ctx, start)
             except BaseException as error:
                 # Clear before contextlib.__exit__ copies the traceback into
                 # an active frame while throwing it into the guard generator.
                 self._clear_failed_backend_frames(error)
                 raise
 
-    def _transcribe(self, a, prompt, hotwords, start):
+    def _transcribe(self, a, ctx, start):
         self._ensure_backend()
-        prompt, hotwords = bounded_hints(
-            getattr(self._backend, "hf_tokenizer", None), prompt, hotwords
+        prompt, hotwords, self.hint_diagnostics = budgeted_context_hints(
+            ctx, self.max_context_terms, getattr(self._backend, "hf_tokenizer", None)
         )
         segments, _info = self._ensure_backend().transcribe(
             a,

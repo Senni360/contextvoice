@@ -38,9 +38,13 @@ characters). Hints are probabilistic; the adapter never rewrites output to force
 an identifier. Spoken forms/snippets are not used in this first implementation.
 Word confidence is the backend's actual `word.probability`, with its actual
 start/end alignment. It is not a calibrated correctness probability.
-Before inference, the model tokenizer further caps each of prompt/hotwords at
-96 tokens. This keeps their combined decoder prefix below Whisper's 448-position
-window and reserves space for decoded speech. Low-ranked hints may be omitted.
+Before inference, the model tokenizer caps the combined prompt/hotwords at
+192 BPE tokens, reserving eight prefix and 248 decoded-speech positions within
+Whisper's 448-position window. Small hints keep their existing strings. Large
+hints use summary-only initial_prompt (at most 48 tokens), then greedily select
+complete terms in weight order for hotwords. Oversized terms are skipped;
+identifiers are never clipped mid-term. `engine.hint_diagnostics` records
+configured/effective terms and actual token counts; smoke/pilot reports include it.
 
 Public backend call: `WhisperModel.transcribe(audio, language=...,
 beam_size=..., temperature=0.0, initial_prompt=..., hotwords=...,

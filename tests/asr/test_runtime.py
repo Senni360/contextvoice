@@ -173,12 +173,29 @@ def test_auto_cuda_capability_without_torch_resolves_cpu(monkeypatch, engine_cls
 
 
 def test_context_hints_share_decoder_token_budget():
-    from contextvoice.asr.whisper import bounded_hints
+    from contextvoice.asr.whisper import budgeted_context_hints
+    from contextvoice.types import ContextBundle, Term
 
     # Character tokenizer deliberately makes small strings consume many tokens.
     tokenizer = NS(encode=lambda text, **kw: NS(ids=list(text)), decode=lambda ids: "".join(ids))
-    prompt, hotwords = bounded_hints(tokenizer, "summary " * 100, "APIClient, " * 100)
-    assert len(tokenizer.encode(" " + prompt).ids) <= 96
-    assert len(tokenizer.encode(" " + hotwords).ids) <= 96
-    assert prompt.startswith("summary") and hotwords.startswith("APIClient")
-    assert bounded_hints(tokenizer, "React hooks", "useState") == ("React hooks", "useState")
+    terms = [Term("OversizedIdentifier" * 100, weight=100)] + [
+        Term(f"CompleteWeightedIdentifier{i}", weight=64 - i) for i in range(63)
+    ]
+    ctx = ContextBundle(summary="summary " * 100, terms=terms)
+    prompt, hotwords, diag = budgeted_context_hints(ctx, 64, tokenizer)
+    selected = hotwords.split(", ")
+    assert all(term in [t.text for t in terms] for term in selected)
+    assert "OversizedIdentifier" not in hotwords
+    assert selected == [t.text for t in terms[1 : 1 + len(selected)]]
+    assert diag["configured_count"] == 64 and diag["effective_count"] < 64
+    assert diag["combined_hint_tokens"] <= 192
+    assert (
+        diag["combined_hint_tokens"]
+        + diag["prefix_reserved_tokens"]
+        + diag["decode_reserved_tokens"]
+        <= 448
+    )
+    assert prompt.startswith("summary") and "CompleteWeighted" not in prompt
+    small = ContextBundle(summary="React hooks", terms=[Term("useState")])
+    prompt, hotwords, _ = budgeted_context_hints(small, 64, tokenizer)
+    assert (prompt, hotwords) == ("React hooks useState", "useState")

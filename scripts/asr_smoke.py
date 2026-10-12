@@ -261,6 +261,7 @@ def main():
                 "loaded_after_session": engine.loaded,
                 "backend_diagnostics": providers,
                 "effective_device": engine.effective_device,
+                "hint_diagnostics": getattr(engine, "hint_diagnostics", None),
             }
             print(
                 f"{name}: {cold.text!r}; warm median {median_ms:.1f} ms; "
