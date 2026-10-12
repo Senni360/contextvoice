@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 
@@ -33,3 +34,5 @@ def secret(name: str) -> str | None:
 
 
 OPENROUTER_BUDGET_USD = float(os.environ.get("OPENROUTER_BUDGET_USD", "20"))
+if not math.isfinite(OPENROUTER_BUDGET_USD) or OPENROUTER_BUDGET_USD < 0:
+    raise ValueError("OPENROUTER_BUDGET_USD must be finite and nonnegative")

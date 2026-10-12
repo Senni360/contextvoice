@@ -151,8 +151,13 @@ class RichTranscript:
 # ---------------------------------------------------------------- audio helper
 
 
-def as_mono16k(audio: np.ndarray, sr: int) -> np.ndarray:
-    """Convert any float/int array to mono float32 at 16 kHz."""
+def as_mono16k(audio: np.ndarray, sr: int, *, channel_axis: int | None = None) -> np.ndarray:
+    """Convert PCM/float audio to mono float32 at 16 kHz.
+
+    For short channel-first arrays, pass channel_axis=0 explicitly; layout cannot
+    be inferred unambiguously when both dimensions are small. Default is frames
+    by channels, with automatic detection of common long channel-first arrays.
+    """
     if sr <= 0:
         raise ValueError("sample rate must be positive")
     a = np.asarray(audio)
@@ -168,7 +173,10 @@ def as_mono16k(audio: np.ndarray, sr: int) -> np.ndarray:
         raise ValueError("audio must contain real numeric samples")
     if a.ndim == 2:
         # SoundFile uses (samples, channels). Also accept common channel-first arrays.
-        channel_axis = 0 if a.shape[0] <= 8 and a.shape[1] > 8 else 1
+        if channel_axis is None:
+            channel_axis = 0 if a.shape[0] <= 8 and a.shape[1] > 8 else 1
+        if channel_axis not in (0, 1):
+            raise ValueError("channel_axis must be 0 or 1")
         if a.shape[channel_axis] == 0:
             raise ValueError("audio has no channels")
         a = a.mean(axis=channel_axis)

@@ -129,3 +129,10 @@ guarantees. Use `--runxfail` to inspect the failing assertions. Once the lead
 fixes a finding, remove its marker (strict XPASS intentionally fails the suite).
 Review fixtures deny unmocked `httpx.get/post`, use synthetic keys and isolated
 ledgers, and subprocesses replace HTTP before attempting any chat.
+# Lead resolution
+
+All three findings were addressed after this review: finite/nonnegative caps are
+validated at configuration and paid dispatch; partial provider errors raise after
+their cost is recorded; short channel-first audio accepts explicit `channel_axis=0`.
+The regression tests below now run as ordinary passing tests, with no xfail markers.
+

@@ -120,6 +120,8 @@ def chat(
     key = secret("OPENROUTER_API_KEY")
     if not key:
         raise RuntimeError("OPENROUTER_API_KEY missing from .env")
+    if not math.isfinite(OPENROUTER_BUDGET_USD) or OPENROUTER_BUDGET_USD < 0:
+        raise BudgetExceeded("Global budget must be finite and nonnegative")
     body: dict = {
         "model": model,
         "messages": messages,
@@ -172,7 +174,12 @@ def chat(
         _append({**common, "status": "settled", "cost_usd": cost - reserve,
                  "actual_cost_usd": cost, "estimated": reported is None, "usage": usage})
     ms = (time.perf_counter() - t0) * 1000
-    text = data["choices"][0]["message"].get("content") or ""
+    choices = data.get("choices") or []
+    if not choices or choices[0].get("finish_reason") == "error" or choices[0].get("error"):
+        raise RuntimeError("LLM provider failed during generation; partial output discarded")
+    text = choices[0].get("message", {}).get("content") or ""
+    if not isinstance(text, str):
+        raise RuntimeError("LLM provider returned unsupported non-text content")
     return ChatResult(text=text, model=data.get("model", model), cost_usd=cost, latency_ms=ms, usage=usage)
 
 
