@@ -90,7 +90,13 @@ def create_app(
         finally:
             await run_in_threadpool(worker.close)
 
-    app = FastAPI(title="ContextVoice local API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="ContextVoice local API",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+    )
     app.state.pipeline = pipeline
     app.state.worker = worker
 
