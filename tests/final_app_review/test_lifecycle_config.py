@@ -16,9 +16,6 @@ from contextvoice.app.worker import PipelineWorker
 from contextvoice.types import ContextBundle, PhoneSeq, Transcript
 
 
-@pytest.mark.xfail(
-    strict=True, reason="F1: failing owned ASR close prevents owned phonetic cleanup"
-)
 def test_close_attempts_every_owned_engine_when_first_native_close_fails(monkeypatch):
     events = []
 
@@ -70,7 +67,6 @@ def test_close_attempts_every_owned_engine_when_first_native_close_fails(monkeyp
         worker._executor.shutdown(wait=True)
 
 
-@pytest.mark.xfail(strict=True, reason="F2: non-finite max duration is accepted and bypasses cap")
 @pytest.mark.parametrize("seconds", [float("nan"), float("inf")])
 def test_server_duration_config_rejects_non_finite_values(seconds):
     pipeline = Pipeline(
@@ -87,9 +83,6 @@ def test_server_duration_config_rejects_non_finite_values(seconds):
             app.state.worker.close()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="F2: CLI accepts a non-finite recording cap and starts server"
-)
 @pytest.mark.parametrize("seconds", ["nan", "inf"])
 def test_cli_invalid_duration_fails_before_starting_listener(monkeypatch, seconds):
     import uvicorn
@@ -109,7 +102,6 @@ def test_cli_invalid_duration_fails_before_starting_listener(monkeypatch, second
     assert launched == []
 
 
-@pytest.mark.xfail(strict=True, reason="F2: NaN duration admits a 61-second clip")
 def test_nan_config_cannot_silently_admit_audio_beyond_default_cap():
     import io
 

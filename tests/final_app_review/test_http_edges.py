@@ -116,9 +116,6 @@ def test_actual_http_auth_origin_transcription_and_shutdown(live_server, wav_byt
     assert not app.state.worker.residency["session_active"]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="F3: non-ASCII bearer header raises TypeError instead of 401"
-)
 def test_non_ascii_bearer_is_rejected_without_http_server_error(live_server):
     _, state, port = live_server
     status, _, body = wire(port, "/console/", {"Authorization": "Bearer \xff"})

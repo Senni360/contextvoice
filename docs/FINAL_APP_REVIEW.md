@@ -1,5 +1,23 @@
 # Independent final application review
 
+## Round two closure, 2026-10-12
+
+Independent worker `review-final-app-r2` reviewed owner fix `59e896a` and merged
+`w/final-app-review` with a merge commit, preserving both review and fix ancestry.
+All **51 original review cases passed with `--runxfail` in 1.62 s** before any
+markers changed. The seven finding cases therefore have their strict xfail
+markers removed; every original behavioral assertion and fixture is unchanged.
+F1, F2 and F3 below are **closed on the fixed source**. The rest of this report
+is retained as historical reproduction evidence, not the current defect status.
+
+Round two combined evidence: **428 passed, 1 strict xfailed in 9.65 s**. This
+includes the prior 302 application acceptance cases, 50 implementation cases,
+51 original independent final cases, and 26 new independent round two cases.
+The new xfail is a narrow P3 cancellation-precedence edge involving a native
+cleanup `BaseException`; it does not reopen skipped engine cleanup or early
+admission release. See `REVIEW_FINAL_APP_R2.md` for reproduction and limits.
+Real native hardware cleanup, microphone behavior and OS paste remain unmeasured.
+
 2026-10-12; worker `final-app-review`, branch `w/final-app-review`, base
 `64fbba9`. Read `docs/TEAM.md`, `docs/ARCHITECTURE.md`, both prior
 `REVIEW_APP*` reports and `WEB_BRIDGE.md`. `WEB_SECURITY.md` is absent in
