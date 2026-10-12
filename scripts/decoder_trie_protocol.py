@@ -13,8 +13,9 @@ import urllib.request
 from dataclasses import asdict
 from pathlib import Path
 
-from decoder_evaluate import load_context, read_jsonl, summarize
+from decoder_evaluate import load_context, read_jsonl
 
+from contextvoice.decoder.metrics import summarize
 from contextvoice.decoder.whisper_adapter import WhisperLogitsAdapter
 from contextvoice.types import ContextBundle, as_mono16k
 

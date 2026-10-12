@@ -13,10 +13,16 @@ from dataclasses import replace
 from contextvoice.fusion import fuse, fuse_no_phones
 from contextvoice.fusion.config import FusionConfig
 from contextvoice.phonetics import g2p, phone_distance
-from contextvoice.types import Candidate, Phone, PhoneSeq, Transcript, WordHyp
+from contextvoice.types import Candidate, Phone, PhoneSeq, Span, Transcript, WordHyp
 
 from ._chat import DecoderChat, context_payload
-from .spans import ConstrainedSpanDecoder, SpanDecodeResult, _candidate_distance, _observed
+from .spans import (
+    ConstrainedSpanDecoder,
+    SpanDecodeResult,
+    _candidate_distance,
+    _lexical_words,
+    _observed,
+)
 
 
 def parse_transcript(row):
@@ -44,15 +50,15 @@ def parse_acoustic_phones(raw, audio_sha256):
     return PhoneSeq(**{**values, "phones": [Phone(**p) for p in values["phones"]]})
 
 
-def policy(max_distance=0.30, replace_score=0.72, acoustic_gain=0.04):
-    """Predeclared candidate search policy; only the three supplied knobs tune."""
+def policy(max_distance=0.30, replace_score=0.72, acoustic_gain=0.04, coverage=0.05):
+    """Predeclared search policy; four supplied knobs tune exclusively on dev."""
     return FusionConfig(
         exact_mappings=False,
         max_asr_confidence=1.0,
         max_phone_distance=max_distance,
         min_phone_confidence=0.45,
         # CTC nonblank runs are sparse, not continuous alignment.
-        min_phone_coverage=0.05,
+        min_phone_coverage=coverage,
         min_candidate_score=0.50,
         min_replace_score=replace_score,
         min_acoustic_gain=acoustic_gain,
@@ -90,6 +96,14 @@ def candidate_audit(rich):
                 "start": span.start,
                 "end": span.end,
                 "recognized_phones": observed,
+                "phone_union_coverage": sum(
+                    min(span.end, p.end) - max(span.start, p.start)
+                    for p in (rich.phones.phones if rich.phones else [])
+                    if span.start <= (p.start + p.end) / 2 < span.end
+                )
+                / (span.end - span.start)
+                if span.end > span.start
+                else None,
                 "candidates": [
                     {
                         "text": c.text,
@@ -107,6 +121,71 @@ def candidate_audit(rich):
             }
         )
     return result
+
+
+def eligibility_audit(transcript, phones, min_coverage):
+    """Per-word CTC timing/coverage reasons; G2P counts are diagnostics, not phones."""
+    words = _lexical_words(transcript)
+    if words is None:
+        return {"status": "abstained:incomplete_or_invalid_ASR_alignment", "words": []}
+    rows = []
+    for word in words:
+        selected = [
+            p
+            for p in (phones.phones if phones else [])
+            if word.start <= (p.start + p.end) / 2 < word.end
+        ]
+        coverage = (
+            sum(min(word.end, p.end) - max(word.start, p.start) for p in selected)
+            / (word.end - word.start)
+            if word.end > word.start
+            else 0
+        )
+        confidence = sum(p.prob for p in selected) / len(selected) if selected else None
+        observed = _observed(
+            Span(word.text, word.start, word.end), phones, 0.45, min_coverage, min_phones=1
+        )
+        reason = (
+            "eligible"
+            if observed
+            else (
+                "missing_phones"
+                if phones is None
+                else "zero_or_invalid_word_duration"
+                if word.end <= word.start
+                else "no_midpoint_phones"
+                if not selected
+                else "low_phone_confidence"
+                if confidence < 0.45
+                else "low_union_coverage"
+                if coverage < min_coverage
+                else "invalid_phone_chronology_or_intervals"
+            )
+        )
+        try:
+            expected = len(g2p(word.text).split())
+        except Exception:  # noqa: BLE001 -- unavailable G2P never creates acoustic evidence.
+            expected = None
+        rows.append(
+            {
+                "heard": word.text,
+                "start": word.start,
+                "end": word.end,
+                "asr_confidence": word.prob,
+                "recognized_phone_count": len(selected),
+                "phone_union_coverage": coverage,
+                "phone_mean_confidence": confidence,
+                "min_coverage": min_coverage,
+                "reason": reason,
+                "expected_phone_count_from_ASR_G2P_diagnostic": expected,
+                "recognized_to_expected_count": len(selected) / expected if expected else None,
+            }
+        )
+    return {
+        "status": "audited",
+        "words": rows,
+        "note": "CTC spike runs exclude blanks; low coverage does not prove absent speech. Expected counts use ASR G2P, never references.",
+    }
 
 
 def phone_choice(rich, ctx, model, config, **chat_options):

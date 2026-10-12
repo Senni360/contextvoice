@@ -137,3 +137,31 @@ def test_malformed_phone_chronology_cannot_authorize_replacement(kind):
 
 def test_default_coverage_remains_conservative():
     assert decoder().min_phone_coverage == 0.5
+
+
+def test_ctc_coverage_diagnostics_distinguish_sparse_runs_from_missing_speech(monkeypatch):
+    from contextvoice.decoder import experiment
+
+    monkeypatch.setattr(experiment, "g2p", lambda text: "j u z s t eɪ t")
+    source = Transcript("user", [WordHyp("user", 0, 1, 0.2)])
+    sparse = evidence(0.2, 0.3)
+    audit = experiment.eligibility_audit(source, sparse, 0.5)
+    row = audit["words"][0]
+    assert row["reason"] == "low_union_coverage"
+    assert row["recognized_to_expected_count"] == 1
+    assert row["phone_union_coverage"] == pytest.approx(0.1)
+
+
+def test_report_metrics_match_shared_boundary_and_unicode_policy():
+    from contextvoice.decoder.metrics import summarize
+
+    rows = [
+        {
+            "reference": "useState + C++",
+            "target_terms": ["useState"],
+            "context_terms": ["useState"],
+            "output": {"text": "useStateExtra + C++"},
+        }
+    ]
+    result = summarize(rows, "output")
+    assert result["term_hits"] == 0 and result["word_errors"] == 1

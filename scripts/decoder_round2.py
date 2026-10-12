@@ -9,12 +9,13 @@ import time
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from decoder_evaluate import load_context, read_jsonl, summarize
+from decoder_evaluate import load_context, read_jsonl
 
 from contextvoice.decoder._chat import decoder_spent_usd
 from contextvoice.decoder.experiment import (
     acoustic_candidates,
     candidate_audit,
+    eligibility_audit,
     no_phone_candidates,
     no_phone_choice,
     parse_acoustic_phones,
@@ -22,7 +23,9 @@ from contextvoice.decoder.experiment import (
     phone_choice,
     policy,
 )
+from contextvoice.decoder.metrics import summarize
 from contextvoice.decoder.rescore import NBestRescorer
+from contextvoice.decoder.spans import ConstrainedSpanDecoder
 from contextvoice.llm import ChatResult, chat
 from contextvoice.types import ContextBundle, PhoneSeq, Term
 
@@ -186,7 +189,8 @@ def main():
     contexts = [load_context(args.manifest.parent, r.get("context_id", "")) for r in selected]
     grid = (
         [
-            (d, s, g)
+            (d, s, g, c)
+            for c in (0.50, 0.15, 0.05)
             for d in (0.20, 0.30, 0.40)
             for s in (0.60, 0.72, 0.82)
             for g in (0.0, 0.04, 0.10)
@@ -216,6 +220,9 @@ def main():
                 "baseline": stage(transcript.text, transcript.latency_ms),
                 "audio_sha256": record["audio_sha256"],
                 "phone_provenance": provenance,
+                "asr_engine": transcript.engine,
+                "nbest_count": len(transcript.nbest),
+                "default_phone_eligibility": eligibility_audit(transcript, phones, 0.50),
             }
             event_start = len(cached.events)
             nbest = NBestRescorer(args.model, **options).rescore(transcript, ctx)
@@ -273,6 +280,7 @@ def main():
         "context_exact",
         "context_llm",
         "phone_only",
+        "phone_default",
         "phone_llm",
         "phone_llm_terms",
         "phone_llm_summary",
@@ -302,6 +310,18 @@ def main():
             rich.plain(), elapsed, "recognized" if phones else "abstained:missing_phones"
         )
         row["phone_candidates"] = candidate_audit(rich)
+        row["research_phone_eligibility"] = eligibility_audit(
+            transcript, phones, config.min_phone_coverage
+        )
+        default_result = ConstrainedSpanDecoder(args.model, **options).transcribe(
+            transcript, phones, ctx
+        )
+        row["phone_default"] = stage(
+            default_result.rich.plain(),
+            default_result.latency_ms,
+            default_result.status,
+            decisions=default_result.decisions,
+        )
         for name, selection_ctx in (
             ("phone_llm", ctx),
             ("phone_llm_terms", ContextBundle(terms=ctx.terms)),
@@ -370,7 +390,16 @@ def main():
             "coverage": len(rows) / len(selected),
             "phone_policy": asdict(config),
             "nbest_weight": frozen["nbest_weight"],
-            "metrics": "micro case-sensitive substring TermAcc/FA, punctuation-stripped WER; stage timings, not fresh E2E",
+            "code_sha256": {
+                str(p): digest(p)
+                for p in (
+                    Path(__file__),
+                    Path(__file__).parents[1] / "src/contextvoice/decoder/spans.py",
+                    Path(__file__).parents[1] / "src/contextvoice/decoder/experiment.py",
+                    Path(__file__).parents[1] / "src/contextvoice/fusion/matcher.py",
+                )
+            },
+            "metrics": "shared eval.metrics: word-bounded case-sensitive TermAcc/FA; NFKC/lowercase/Unicode-punctuation WER; stage timings, not fresh E2E",
             "recognized_phone_rows": sum(
                 r["phone_provenance"]["status"] == "recognized" for r in rows
             ),
