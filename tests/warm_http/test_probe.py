@@ -253,3 +253,25 @@ def test_summary_preserves_partial_denominators_and_first_use():
     assert value["first_model_use_ms"] == 9000
     assert value["steady_http"]["p95_ms"] == 1000
     assert value["http_plus_precollection"]["p50_ms"] == 5500
+
+
+def test_authorization_accepts_explicit_live_grant_and_rejects_missing(tmp_path):
+    now = datetime.now(UTC)
+    path = tmp_path / "grant.json"
+    with pytest.raises(FileNotFoundError):
+        probe.authorize("whisper", True, 180, path=path, now=now)
+    grant = {
+        "authorized": True,
+        "worker": "warm-http",
+        "engines": ["whisper"],
+        "lifetimes": ["warm"],
+        "max_seconds": 180,
+        "not_before": (now - timedelta(seconds=1)).isoformat(),
+        "expires_at": (now + timedelta(seconds=200)).isoformat(),
+    }
+    path.write_text(json.dumps(grant), encoding="utf-8")
+    assert probe.authorize("whisper", True, 180, path=path, now=now)["sha256"] == probe.digest(path)
+    grant["not_before"] = "2026-10-12T00:00:00"
+    path.write_text(json.dumps(grant), encoding="utf-8")
+    with pytest.raises(ValueError, match="timezone"):
+        probe.authorize("whisper", True, 180, path=path, now=now)

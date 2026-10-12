@@ -18,6 +18,7 @@ import threading
 import time
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +38,62 @@ def write_json(path, value):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding="utf-8")
     temporary.replace(path)
+
+
+def package_versions():
+    result = {}
+    for package in (
+        "numpy",
+        "torch",
+        "faster-whisper",
+        "ctranslate2",
+        "onnx-asr",
+        "onnxruntime-gpu",
+        "onnxruntime",
+        "soundfile",
+        "fastapi",
+        "uvicorn",
+        "httpx",
+    ):
+        try:
+            result[package] = version(package)
+        except PackageNotFoundError:
+            result[package] = None
+    return result
+
+
+def compare_plain_diagnostic(records, engine):
+    path = DATA / "runs/performance-gpu" / f"{engine}-session-pipeline-dev12.json"
+    if not path.is_file():
+        return {"status": "missing_prior_diagnostic"}
+    prior = json.loads(path.read_text(encoding="utf-8"))
+    index = {(row["id"], row["context_mode"]): row for row in prior["records"]}
+    matched = []
+    for row in records:
+        old = index.get((row["id"], row["context_mode"]))
+        if row["status"] != 200 or old is None:
+            continue
+        payload = row["result"]
+        matched.append(
+            {
+                "id": row["id"],
+                "context_mode": row["context_mode"],
+                "same_context": row["context_sha256"] == old["context_sha256"],
+                "same_base_text": payload["rich"]["base"]["text"] == old["text"],
+                "same_final_text": payload["text"] == old["text"],
+            }
+        )
+    return {
+        "scope": "earlier plain session pipeline; not a cold guarded HTTP control",
+        "source": str(path),
+        "source_sha256": digest(path),
+        "matched": len(matched),
+        "expected": 24,
+        "same_context": sum(row["same_context"] for row in matched),
+        "same_base_text": sum(row["same_base_text"] for row in matched),
+        "same_final_text": sum(row["same_final_text"] for row in matched),
+        "rows": matched,
+    }
 
 
 def load_selection(path=SELECTION):
@@ -72,6 +129,8 @@ def authorize(engine, warm, seconds, path=AUTH, now=None):
     now = now or datetime.now(UTC)
     start = datetime.fromisoformat(grant["not_before"])
     end = datetime.fromisoformat(grant["expires_at"])
+    if start.tzinfo is None or end.tzinfo is None:
+        raise ValueError("GPU slot requires timezone-aware timestamps")
     if (
         grant.get("authorized") is not True
         or grant.get("worker") != "warm-http"
@@ -233,6 +292,7 @@ def child(args):
         "authorization": grant,
         "selection_sha256": digest(args.selection),
         "options": options.__dict__,
+        "package_versions": package_versions(),
         "status": "running",
         "records": [],
         "revision": subprocess.check_output(
@@ -250,6 +310,7 @@ def child(args):
     stop_at = started + args.max_seconds - 30
     stop = threading.Event()
     engine_instance = None
+    first_success = False
     write_json(args.output, report)
     try:
         with loopback(api) as (url, server):
@@ -290,7 +351,7 @@ def child(args):
                             entry = {
                                 "id": row["id"],
                                 "context_mode": mode,
-                                "first_model_use": not report["records"],
+                                "first_model_use": not first_success,
                                 "precollect_ms": 0,
                                 "audio_sha256": row["audio_sha256"],
                             }
@@ -320,8 +381,14 @@ def child(args):
                                 wall_ms=(time.perf_counter() - t0) * 1000,
                             )
                             if response.status_code == 200:
+                                first_success = True
                                 payload = response.json()
                                 entry["result"] = payload
+                                entry["context_sha256"] = hashlib.sha256(
+                                    json.dumps(
+                                        payload["context"], sort_keys=True, ensure_ascii=False
+                                    ).encode()
+                                ).hexdigest()
                                 entry["metrics"] = score_text(
                                     row["text"],
                                     payload["text"],
@@ -341,7 +408,12 @@ def child(args):
                             engine_instance = api.state.pipeline.asr.instance
                             write_json(args.output, report)
                     if report["status"] == "running":
-                        report["status"] = "completed"
+                        report["status"] = (
+                            "completed"
+                            if len(report["records"]) == 24
+                            and all(row["status"] == 200 for row in report["records"])
+                            else "failed_requests"
+                        )
             finally:
                 stop.set()
                 watcher.join(2)
@@ -356,6 +428,9 @@ def child(args):
             "adapter_instance_cleared": api.state.pipeline.asr.instance is None,
         }
         report["summary"] = summarize(report["records"])
+        report["plain_diagnostic_comparison"] = compare_plain_diagnostic(
+            report["records"], args.engine
+        )
         report["episode_wall_ms"] = (time.monotonic() - started) * 1000
         write_json(args.output, report)
     return int(report["status"] != "completed")

@@ -65,6 +65,11 @@ admission. A TCP disconnect and an ASGI task cancellation have different
 semantics: an accepted server job can complete successfully and remain resident
 after a socket disconnect; an explicitly cancelled task drains and releases.
 
+Verified 2026-10-12 after rebase onto main `0283414`: 32 combined HTTP/residency
+tests pass in 2.57 seconds, Ruff clean. DEV64 readiness now reports complete
+(created 18:56:32 CEST). Initial total three-minute GPU slot requested; no
+authorization file exists at the time of this checkpoint, so no GPU job ran.
+
 Inherited plain pipeline diagnostic is a separate scope: retained cached
 Whisper p50/p95 377/1035 ms; Parakeet 190/898 ms. Per-clip-release cached pipeline
 p50/p95 2471/4466 and 7183/8529 ms. Its HTTP attempt failed with zero completed
