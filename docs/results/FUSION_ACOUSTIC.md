@@ -106,12 +106,70 @@ an exploratory **zero-acoustic-gain** result, not independent calibration eviden
 
 ## Frozen TEST diagnostic
 
-Awaiting a complete controls TEST marker with the same recognizer identities.
-The runner rejects normalized written/spoken request, audio hash and ID overlap
-with DEV, and requires unchanged frozen implementation and recognizer identities.
+The complete 69-clean marker is
+`runs/baselines-real/controls-test-acoustic-ready.json`; joined ASR/phone cache
+source is `runs/baselines-real/controls-test-gpu69-acoustics/coding-controls-project--acoustics.jsonl`.
+The exporter records actual acoustic caches without running the earlier unsafe
+fusion. `fusion_acoustic_cohort.py --phase controls-test` adapts this source schema
+while verifying the original v3 frozen core implementation and producer identity
+exactly; the original controls runner/modules remain unchanged.
+Report: `runs/fusion-acoustic/controls-test-frozen-v3.json`.
+All three methods yield **9/15 targets, 0 false terms, 0/54 negative insertions,
+14/468 word errors (2.99% WER)**. **Zero acoustic and zero formatting changes**.
+Normalized written/spoken request, audio hash and ID overlap with DEV were rejected;
+this source passed those checks and unchanged producer/core identity checks.
 Previously exposed controls TEST and pilot examples remain diagnostics, **not
 blind held-out evaluations**. Synthetic voices/templates/context and repeated
 families limit generalization; clean/noisy pairs are correlated requests.
+
+## Separate coding DEV protocol
+
+The original controls freeze remains independent. A new nonpilot coding cohort is
+indexed by `runs/baselines-real/coding-dev64-acoustic-ready.json`; its immutable
+selection `runs/baselines-real/coding-dev64/synth-coding/cohort-policy.json` uses
+**seed 42**, round-robin context/speaker buckets and SHA256(seed,id) order within
+buckets, spanning **7 repos and 8 voices**. This worker checks all 30 pilot written
+OR spoken request hashes, including rows originally labelled TEST; pilot itself
+is never replayed or used for threshold selection in this follow-up.
+
+`scripts/fusion_acoustic_cohort.py` compares ASR, guarded no-phone aliases and phone
+fusion using each recording's identical context/vocabulary. All original **46
+controls DEV negatives** constrain selection: no additional false terms, negative
+insertions or word errors relative to either their ASR or no-phone control. Among
+passing trials, the same 80-setting acoustic-only grid maximizes recovered target
+hits minus twice additional false terms versus aliases, then minimizes WER; strict
+defaults win ties. Per-cohort producer identities remain explicit; no independent
+sample count is inferred from overlapping voices/templates.
+
+The coding report separates acoustic target gain from no-phone format restoration,
+and provides conditional TermAcc for exactly the target vocabulary available in
+the matched context. TEST requires the new coding DEV freeze, identical producer,
+identical context mode/vocabulary and no DEV/pilot request, ID or audio overlap.
+Separate coding freeze: `runs/fusion-acoustic/frozen-coding-dev-v1.json`,
+**2026-10-12 17:02:56.251616 UTC**, before the new full coding TEST phone run.
+SHA-256 `e8edf8d1f9d1c3f4fecc8d3fcb6f0856e3b8085b5e83da4b0b4a82e91a7732e8`.
+Report: `runs/fusion-acoustic/coding-dev64-constrained-v1.json`.
+All **80 configurations tie**, with trial 0/original strict defaults retained.
+All trials pass the original negative constraints; threshold sensitivity remains
+unobserved.
+
+The **64 unique coding requests** contain 115 targets. ASR yields **23/115 hits,
+5 false terms, 250/599 word errors (41.74%)**. No-phone aliases and phone fusion
+both yield **74/115 hits, 7 false terms, 178/599 word errors (29.72%)**.
+All 115 targets are in the matched vocabulary, so conditional results have the
+same denominator. The **51 additional hits are format restoration**;
+**zero acoustic target gain, accepted acoustic spans or phone-only transcript
+changes**. The two additional false terms from formatting are retained in results.
+The original 46 negative controls yield **0 false terms, 0/46 insertions,
+6/322 word errors (1.86%)** under all methods. These cohorts are reported separately.
+
+Coding local evidence supports 2 windows in 2 clips at coverage 0.50, 0 at 0.75,
+23 in 15 clips at 0.30, 101 in 35 clips at 0.15 and 133 in 42 clips at 0.05.
+Increased evidence eligibility again does not imply actual corrections. Contexts
+are synthetic benchmark stand-ins with complete target vocabulary; this matched
+ablation does not establish performance with incomplete production contexts.
+The 171-clip coding TEST run is gated on this separate freeze and remains pending;
+no full coding TEST result is yet claimed.
 
 ## Reproduction and validation
 
@@ -127,7 +185,17 @@ python scripts/fusion_acoustic.py --phase dev `
   --output D:/contextvoice-data/runs/fusion-acoustic/controls-dev-reproduction.json
 ```
 
-Offline scoped validation: **139 passed** with shared Python and worktree imports;
+For the separate coding protocol, use `scripts/fusion_acoustic_cohort.py --phase dev`
+with `--ready .../baselines-real/coding-dev64-acoustic-ready.json`,
+`--controls-ready .../baselines-real/controls-dev-acoustic-ready.json`,
+`--controls-frozen .../fusion-acoustic/frozen-dev-v3.json`,
+`--exclude-pilot-manifest D:/contextvoice-data/datasets/synth-coding-pilot/manifest.jsonl`
+and new `--frozen`/`--output` paths under `D:/contextvoice-data/runs/fusion-acoustic/`.
+For coding TEST use `--phase test`, its completed 171-row marker and the coding
+freeze. `--phase controls-test` uses the original controls freeze, preserving its
+independent diagnostic rather than the coding configuration.
+
+Offline scoped validation: **145 passed** with shared Python and worktree imports;
 Ruff check/format passes. New tests cover immutable semantic fields, exact cache
 coverage, digest tampering, independent unhinted cache contracts, DEV-only
 selection/objective, overlap rejection, native sparse CTC timing, heard-first
