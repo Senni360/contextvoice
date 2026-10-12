@@ -66,3 +66,22 @@
   source/builder/proposal failures retained. Active: large paired baseline runs,
   decoder real experiments, acoustic/app reviews, pronunciation diagnostics,
   performance protocol, paired scorer fixes and noise robustness. Cutoffs unchanged.
+
+- 18:46 CEST: Real-phone ONNX/CUDA evidence, frozen conservative fusion, runtime
+  doctor, app hints-OFF/annotations, pronunciation opt-in and real decoder round 2
+  merged and pushed. Decoder integration suite: 848 passed before later additions.
+  Pronunciation DEV enrichment changes no target ranks or saved ASR outputs;
+  default remains OFF. Acoustic failure tensor-lifetime/probability fixes merged;
+  production-context and paired-scoring integrations undergoing final checks.
+  Real controls DEV56 (10 positives/46 negatives) now has independent timed ASR
+  and phones: all 80 guarded acoustic settings tie at 3/10 hits, zero false terms,
+  WER 11/387; strict defaults retained, no demonstrated acoustic gain. Tiny pilot
+  phone+LLM test 3/10 terms versus lexical+LLM 4/10; synthetic/exposed limitations
+  retained. Actual GPU app per-clip release misses latency target: Whisper cached
+  p50/p95 2471/4466 ms on 12 DEV clips; HTTP/resident cohorts face lock contention.
+  Explicit warm interactive model lifetime is being implemented with owner-thread
+  cleanup; no performance claim until measured. Active: baselines, fusion acoustic,
+  decoder controls, performance GPU, decoder review, runtime install audit, error
+  analysis, model residency and actual BPE transport audit. Main safety/clipboard
+  fixes and independent reviews queued. Authoritative spent_usd(): $0.384785635.
+  No founder voice recordings found. Build continues to 21:20; report due 21:40.
