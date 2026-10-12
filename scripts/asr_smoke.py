@@ -8,6 +8,7 @@ import math
 import statistics
 import time
 from dataclasses import asdict
+from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -76,6 +77,42 @@ def make_engine(name: str, device: str, whisper_model: str = "large-v3-turbo"):
     return ParakeetEngine(device=device, lock_timeout=120, cpu_threads=2)
 
 
+def write_gpu_completion(report: dict, path: Path):
+    """Publish the shared gate only after both genuine five-second CUDA smokes."""
+    if report.get("status") != "success" or report.get("device") != "cuda":
+        raise ValueError("GPU completion requires a successful CUDA report")
+    if report.get("duration_s") != 5.0 or set(report["engines"]) != {"whisper", "parakeet"}:
+        raise ValueError("GPU completion requires both engines on five seconds of audio")
+    preflight = report.get("cuda_preflight", {})
+    if not preflight.get("torch_cuda_available") or "CUDAExecutionProvider" not in preflight.get(
+        "ort_available_providers", []
+    ):
+        raise ValueError("GPU completion requires Torch CUDA and ORT CUDA preflight")
+    for name, result in report["engines"].items():
+        if result.get("effective_device") != "cuda" or result.get("loaded_after_session"):
+            raise ValueError(f"{name} did not complete and release its CUDA session")
+        if not result.get("cold", {}).get("text") or not result.get("warm_no_context", {}).get(
+            "text"
+        ):
+            raise ValueError(f"{name} did not return real speech text")
+        samples = result.get("warm_latency_ms", [])
+        if not samples or not all(math.isfinite(sample) and sample > 0 for sample in samples):
+            raise ValueError(f"{name} has no valid measured warm samples")
+        diagnostics = result.get("backend_diagnostics", {})
+        if name == "whisper":
+            if diagnostics.get("device") != "cuda":
+                raise ValueError("Whisper did not use CUDA")
+        elif not diagnostics or any(
+            not providers or providers[0] != "CUDAExecutionProvider"
+            for providers in diagnostics.values()
+        ):
+            raise ValueError("Parakeet did not use CUDA as its primary model provider")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
 def download(engines: list[str]):
     """Downloads only; no GPU models are created and no GPU lock is needed."""
     from huggingface_hub import snapshot_download
@@ -122,6 +159,9 @@ def main():
     parser.add_argument("--context", type=Path, help="ContextBundle JSON; default React terms")
     parser.add_argument("--download-only", action="store_true")
     parser.add_argument("--output", type=Path, default=RUNS_DIR / "asr" / "smoke.json")
+    parser.add_argument(
+        "--gpu-complete", type=Path, help="Publish shared GPU gate after both smokes"
+    )
     args = parser.parse_args()
     if args.download_only:
         download(args.engines)
@@ -130,6 +170,15 @@ def main():
         parser.error("--runs must be positive")
     if args.clip_seconds is not None and args.clip_seconds <= 0:
         parser.error("--clip-seconds must be positive")
+    if args.gpu_complete and (
+        args.device != "cuda"
+        or set(args.engines) != {"whisper", "parakeet"}
+        or args.clip_seconds != 5
+        or args.gpu_complete.resolve() == args.output.resolve()
+    ):
+        parser.error(
+            "--gpu-complete needs CUDA, both engines, --clip-seconds 5 and a separate output"
+        )
     from contextvoice.types import ContextBundle, Term
 
     waveform = read_audio(args.audio, args.clip_seconds)
@@ -149,8 +198,26 @@ def main():
         "versions": package_versions(),
         "whisper_model": args.whisper_model,
         "context": asdict(ctx),
+        "status": "running",
+        "cpu_threads": 2,
         "engines": {},
     }
+    if args.device == "cuda":
+        import onnxruntime as ort
+        import torch
+
+        report["cuda_preflight"] = {
+            "torch_version": torch.__version__,
+            "torch_cuda_available": torch.cuda.is_available(),
+            "ort_available_providers": ort.get_available_providers(),
+        }
+        if not report["cuda_preflight"]["torch_cuda_available"] or (
+            "CUDAExecutionProvider" not in report["cuda_preflight"]["ort_available_providers"]
+        ):
+            report["status"] = "preflight_failed"
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+            raise SystemExit("CUDA preflight failed; no completion marker published")
     failed = False
     for name in args.engines:
         engine = None
@@ -193,6 +260,7 @@ def main():
                 "hinted": asdict(hinted),
                 "loaded_after_session": engine.loaded,
                 "backend_diagnostics": providers,
+                "effective_device": engine.effective_device,
             }
             print(
                 f"{name}: {cold.text!r}; warm median {median_ms:.1f} ms; "
@@ -208,9 +276,15 @@ def main():
                 engine.close()
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    report["status"] = "failed" if failed else "success"
+    report["completed_at"] = datetime.now(UTC).isoformat()
+    args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"Report: {args.output}", flush=True)
     if failed:
         raise SystemExit(1)
+    if args.gpu_complete:
+        write_gpu_completion(report, args.gpu_complete)
+        print(f"GPU completion: {args.gpu_complete}", flush=True)
 
 
 if __name__ == "__main__":

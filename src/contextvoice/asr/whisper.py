@@ -37,12 +37,12 @@ def bounded_hints(tokenizer, prompt, hotwords):
     def trim(value):
         if not value:
             return None
-        ids = tokenizer.encode(" " + value.strip()).ids
+        ids = tokenizer.encode(" " + value.strip(), add_special_tokens=False).ids
         if len(ids) <= 96:
             return value
         for count in range(96, 0, -1):
             candidate = tokenizer.decode(ids[:count]).strip()
-            if len(tokenizer.encode(" " + candidate).ids) <= 96:
+            if len(tokenizer.encode(" " + candidate, add_special_tokens=False).ids) <= 96:
                 return candidate or None
         return None
 

@@ -40,15 +40,18 @@ def test_auto_cpu_without_torch_or_gpu_guard(monkeypatch, engine_cls, tmp_path):
 
     monkeypatch.setitem(sys.modules, "faster_whisper", NS(WhisperModel=whisper_factory))
     monkeypatch.setitem(sys.modules, "onnx_asr", NS(load_model=parakeet_factory))
-    engine = engine_cls(device="auto", model_dir=tmp_path)
+    engine = engine_cls(device="auto", model_dir=tmp_path, cpu_threads=2)
     assert engine._effective_device is None
     for _ in range(2):
         engine.transcribe(np.zeros(16, np.float32))
     assert engine.effective_device == "cpu" and engine.loaded and len(calls) == 1
     if engine_cls is WhisperEngine:
         assert calls[0]["device"] == "cpu" and calls[0]["compute_type"] == "int8"
+        assert calls[0]["cpu_threads"] == 2
     else:
         assert calls[0]["providers"] == ["CPUExecutionProvider"]
+        assert calls[0]["sess_options"].intra_op_num_threads == 2
+        assert calls[0]["sess_options"].inter_op_num_threads == 1
     engine.close()
     assert not engine.loaded
 
@@ -158,7 +161,7 @@ def test_context_hints_share_decoder_token_budget():
     from contextvoice.asr.whisper import bounded_hints
 
     # Character tokenizer deliberately makes small strings consume many tokens.
-    tokenizer = NS(encode=lambda text: NS(ids=list(text)), decode=lambda ids: "".join(ids))
+    tokenizer = NS(encode=lambda text, **kw: NS(ids=list(text)), decode=lambda ids: "".join(ids))
     prompt, hotwords = bounded_hints(tokenizer, "summary " * 100, "APIClient, " * 100)
     assert len(tokenizer.encode(" " + prompt).ids) <= 96
     assert len(tokenizer.encode(" " + hotwords).ids) <= 96

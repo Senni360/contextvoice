@@ -44,6 +44,43 @@ tests plus eight applicable independent review checks, run with `--runxfail`).
 Other component review tests were excluded. Ruff lint and format checks pass.
 Review files were not modified.
 
+## New CPU measurements
+
+All new real inference uses explicit native thread limits of two, with the
+fallback Python 3.12 environment. These runs overlap other CPU/disk work;
+latencies are development-machine observations under uncontrolled contention.
+
+Parakeet TDT 0.6B v3, same first 5.000 s clip:
+`D:\contextvoice-data\runs\asr-gpu\cpu-parakeet-5s-retry.json`.
+Actual encoder and decoder providers are both CPUExecutionProvider.
+Cold adapter latency: 87,252.37 ms; cold wall: 87,252.62 ms.
+Three warm samples: 1,168.21 / 990.91 / 1,159.26 ms; median: **1,159.26 ms**,
+RTF **0.2319**. Text: `Rename Use State in the authentication provider.
+Then run the unit tests.` Context is unsupported and produces its documented
+warning. Model was released at session exit.
+
+Whisper paired pilot: first two manifest records `synth-zod-0000` and
+`synth-zod-0001`, total 14.3787 s, five target identifiers. Snapshot of the
+selected manifest records is embedded in
+`D:\contextvoice-data\runs\asr-gpu\cpu-whisper-pilot-retry.json`.
+Actual CPU/int8_float32; model load: 60,042.35 ms; one unmeasured warm-up.
+
+- No context: **1/5** target hits, WER **0.2857**, TermFA/utterance **0**;
+  inference 53.6912 s, aggregate RTF **3.7341**.
+- Hints: **5/5** target hits, WER **0.0000**, TermFA/utterance **0**;
+  inference 67.2430 s, aggregate RTF **4.6766**.
+- Record 0000 (8.192 s): 34,918.40 ms plain / 35,251.05 ms hinted.
+- Record 0001 (6.1867 s): 18,772.84 ms plain / 31,991.93 ms hinted.
+
+Plain used `Z4 schema`, `infer input`, `infer output`, and `compile child`;
+hints recovered `z4Schema`, `InferInput`, `InferOutput`, and `compileChild`.
+Both conditions recovered `index.ts`. These two selected synthetic utterances
+are a functional pilot, not evidence of representative accuracy improvement.
+
+The GPU completion gate has independent offline tests that reject CPU,
+incomplete, failed, fallback, empty-text, missing-warm-sample and unreleased
+results. Latest owned test run: **53 passed in 1.59 s**.
+
 ## GPU lane status at 17:31 CEST
 
 Both downloads are complete and their recorded file sizes are available under
@@ -67,7 +104,8 @@ to two, `HF_HUB_OFFLINE=1`, `UV_CACHE_DIR=D:\contextvoice-data\venv-cache`,
 
 ```powershell
 & D:\contextvoice-data\lead-check-venv\Scripts\python.exe scripts/asr_pilot.py --limit 2 --output D:\contextvoice-data\runs\asr-gpu\cpu-whisper-pilot-retry.json
-& D:\contextvoice-data\venv\Scripts\python.exe scripts/asr_smoke.py --device cuda --clip-seconds 5 --output D:\contextvoice-data\runs\asr-gpu\gpu-smoke.json
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/asr_smoke.py --device cuda --clip-seconds 5 --output D:\contextvoice-data\runs\asr-gpu\gpu-smoke-retry.json --gpu-complete D:\contextvoice-data\runs\asr-gpu\gpu-complete.json
+& D:\contextvoice-data\lead-check-venv\Scripts\python.exe scripts/asr_gpu_retry.py --wait-seconds 1200
 ```
 
 Warm inference runs inside `engine.session()`, which holds `util.gpu_lock()`

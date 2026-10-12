@@ -57,7 +57,7 @@ Constructor: `ParakeetEngine(model="nemo-parakeet-tdt-0.6b-v3", *,
 device="cuda", quantization=None, model_dir=None, chunk_seconds=20.0,
 lock_timeout=-1, backend_factory=None)`. Default local model directory:
 `D:\contextvoice-data\models\parakeet`. `device="cpu"` explicitly selects
-CPU; `device="auto"` lets ORT choose. CUDA requires onnxruntime-gpu. CUDA
+CPU; `device="auto"` resolves available CUDA hardware/providers. CUDA requires onnxruntime-gpu. CUDA
 provider availability is checked, but ORT itself may fall back on provider
 initialization errors; inspect ORT logs before claiming GPU measurements.
 Auto now resolves CPU/CUDA before loading and supplies explicit providers.
@@ -127,6 +127,13 @@ command processes engines sequentially, reports three warm runs, and compares
 one contextual call. Use `--engines whisper`/`parakeet` or `--device cpu`.
 All unit tests inject fake backends, need no GPU/network/model files, and verify
 lock lifetime, lazy loading, confidence/timestamp conversion and fallbacks.
+`asr_smoke.py --device cuda --clip-seconds 5 --gpu-complete <D: marker path>`
+publishes the completion marker atomically only after both engines return real
+speech, CUDA preflight and backend diagnostics pass, and models are released.
+Keep `--output` separate: it contains partial/failure diagnostics while running.
+`asr_gpu_retry.py --wait-seconds 1200` watches both sync logs and package presence,
+waits for active UV sync processes to finish, then launches that gated smoke.
+It only reads installation state and performs no installation or model download.
 
 Dependencies already declared by the lead: faster-whisper, onnx-asr[gpu,hub],
 onnxruntime-gpu, torch, numpy, python-dotenv, filelock; soundfile and scipy
