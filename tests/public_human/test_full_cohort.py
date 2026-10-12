@@ -18,6 +18,12 @@ harness = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = harness
 spec.loader.exec_module(harness)
 
+audit_spec = importlib.util.spec_from_file_location(
+    "public_human_audit", Path(__file__).resolve().parents[2] / "scripts/public_human_audit.py"
+)
+audit = importlib.util.module_from_spec(audit_spec)
+audit_spec.loader.exec_module(audit)
+
 
 def test_reference_withheld_from_asr(monkeypatch):
     assert not {"reference", "text", "target_terms", "spoken"} & {
@@ -149,3 +155,51 @@ def test_supervisor_finalizer_preserves_all_400_outcomes(tmp_path):
         report["datasets"]["librispeech-test-clean"]["plain"]["strict"]["term_acc_full_cohort"]
         is None
     )
+
+
+def cache_fixture():
+    from dataclasses import asdict
+
+    identity = {"device": "cpu", "cpu_threads": 2}
+    payload = asdict(Transcript("pègre", [WordHyp("pègre", 0, 1, 0.9)]))
+    key_inputs = {
+        "schema": 1,
+        "stage": "asr",
+        "identity": identity,
+        "audio_sha256": "audio",
+        "audio_contract": "mono_float32_16000",
+        "context": None,
+    }
+    entry = {"key": audit.producer_digest(key_inputs), "audio_sha256": "audio"}
+    cache = {
+        "schema": 1,
+        "key_inputs": key_inputs,
+        "result": payload,
+        "payload_sha256": audit.producer_digest(payload),
+    }
+    return entry, cache, identity
+
+
+def test_utf8_payload_accepted_without_normalizing_source(tmp_path):
+    import json
+
+    entry, cache, identity = cache_fixture()
+    path = tmp_path / "cache.json"
+    path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+    parsed = json.loads(path.read_text(encoding="utf-8"))
+    assert audit.verify_payload(entry, parsed, identity, "audio").text == "pègre"
+
+
+@pytest.mark.parametrize("tamper", ["payload", "audio", "context", "identity"])
+def test_cache_replay_rejects_mismatched_identity_or_payload(tamper):
+    entry, cache, identity = cache_fixture()
+    if tamper == "payload":
+        cache["result"]["text"] = "a different prediction"
+    elif tamper == "audio":
+        entry["audio_sha256"] = "another clip"
+    elif tamper == "context":
+        cache["key_inputs"]["context"] = {"summary": "unapproved hint"}
+    else:
+        cache["key_inputs"]["identity"] = {"device": "cuda", "cpu_threads": 2}
+    with pytest.raises(ValueError):
+        audit.verify_payload(entry, cache, identity, "audio")
