@@ -24,7 +24,9 @@ single per-variant output JSONL. Multiple reports produce matched-parent
 between-report deltas for HearInContext. A running harness can be inspected via
 its flushed per-variant JSONL; incomplete groups require `--allow-unpaired`.
 CLI output must be on D: and must not already exist. Seed defaults to 42 and
-bootstrap draws to 5000. Inputs and dataset files are read-only.
+bootstrap draws to 5000. Inputs and dataset files are read-only. Evaluation
+manifest-hash agreement is recorded when present (a subset manifest may differ);
+references, targets and IDs are always checked. Audio content is not reverified.
 
 ## Case policy and distinct metrics
 
@@ -122,5 +124,6 @@ parent bootstrap extremes, duplicate/unknown IDs, source imbalance, altered
 references/targets, and malformed JSON. Any generated reference/lowercase output
 demonstration must use `--scripted`, which labels the artifact
 `SCRIPTED_TEST_ARTIFACT_NOT_ASR`. Its perfect lexical recall is a scorer test,
-never an ASR performance claim. Real results belong in `docs/results/PAIRED*.md`
+never an ASR performance claim. Marked scripted input is rejected without that
+flag. Real results belong in `docs/results/PAIRED*.md`
 only after an actual output report exists.

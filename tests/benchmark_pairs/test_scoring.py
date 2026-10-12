@@ -200,3 +200,27 @@ def test_strict_json_rejects_duplicate_keys_and_nonfinite():
         scorer.strict_json('{"id": "first", "id": "second"}')
     with pytest.raises(ValueError, match="nonfinite"):
         scorer.strict_json('{"latency": NaN}')
+    with pytest.raises(ValueError, match="nonfinite"):
+        scorer.strict_json('{"latency": 1e999}')
+
+
+def test_scripted_marker_requires_explicit_label(tmp_path):
+    dataset, _, rows = hear_fixture(tmp_path)
+    for row in rows:
+        row["measurement"] = "SCRIPTED_TEST_ARTIFACT_NOT_ASR"
+    path = tmp_path / "scripted-marked.jsonl"
+    write_jsonl(path, rows)
+    with pytest.raises(ValueError, match="requires --scripted"):
+        scorer.build_report(dataset, [path], benchmark="hearincontext", draws=20)
+    result = scorer.build_report(dataset, [path], benchmark="hearincontext", draws=20,
+                                 scripted=True)
+    assert result["measurement"] == "SCRIPTED_TEST_ARTIFACT_NOT_ASR"
+
+
+@pytest.mark.parametrize("latency", [-1, True, "10", float("inf")])
+def test_invalid_latency_is_not_reported_as_measurement(tmp_path, latency):
+    dataset, _, rows = hear_fixture(tmp_path)
+    rows[0]["stage_latencies_ms"]["asr"] = latency
+    source, _ = scorer.load_dataset(dataset, "hearincontext")
+    with pytest.raises((ValueError, TypeError), match="latency must be"):
+        scorer.join_output(source, rows, "hearincontext")

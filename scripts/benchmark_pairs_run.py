@@ -30,7 +30,14 @@ def strict_json(text):
     def constant(value):
         raise ValueError(f"nonfinite JSON: {value}")
 
-    return json.loads(text, object_pairs_hook=pairs, parse_constant=constant)
+    def floating(value):
+        parsed = float(value)
+        if not math.isfinite(parsed):
+            raise ValueError(f"nonfinite JSON: {value}")
+        return parsed
+
+    return json.loads(text, object_pairs_hook=pairs, parse_constant=constant,
+                      parse_float=floating)
 
 
 def read_jsonl(path):
@@ -72,7 +79,12 @@ def load_dataset(path, benchmark):
         item = {"id": key, "reference": record["text"],
                 "targets": list(dict.fromkeys(record["target_terms"])),
                 "audio": record["audio"]}
+        for target in item["targets"]:
+            if not contains_term(item["reference"], target):
+                raise ValueError("strict written target missing from source reference")
         if benchmark == "hearincontext":
+            if labels.get("reference_text", item["reference"]) != item["reference"]:
+                raise ValueError("sidecar reference differs from manifest")
             item.update(parent=labels["parent_id"], condition=labels["condition"],
                         branch=labels["branch_word"], voice=labels["tts_gender"],
                         candidates=labels["all_group_candidates"])
@@ -86,6 +98,8 @@ def load_dataset(path, benchmark):
                 raise ValueError("branch missing from reference under lexical case policy")
             groups[item["parent"]].append(item)
         else:
+            if labels.get("text", item["reference"]) != item["reference"]:
+                raise ValueError("AMI sidecar reference differs from manifest")
             item.update(meeting=labels["meeting_id"], speaker=labels["speaker_id"])
             context_id = record.get("context_id")
             if context_id:
@@ -108,6 +122,9 @@ def load_dataset(path, benchmark):
                             and r["voice"] == voice]
                 if len({r["audio"] for r in matching}) != 1:
                     raise ValueError(f"audio differs between conditions in parent {parent}")
+            for voice in voices:
+                if len({r["audio"] for r in items if r["voice"] == voice}) != 1:
+                    raise ValueError(f"contradictory branches must share audio in parent {parent}")
     return rows, {"directory": str(path), "manifest_sha256": sha256(manifest_path),
                   "sidecar_sha256": sha256(sidecar_path), "records": len(rows),
                   "unique_audio": len({r["audio"] for r in rows.values()}),
@@ -120,7 +137,8 @@ def load_reports(paths, dataset):
     reports = []
     for path in map(Path, paths):
         if path.suffix.lower() == ".jsonl":
-            reports.append((str(path.resolve()), read_jsonl(path), {"kind": "output_jsonl"}))
+            reports.append((str(path.resolve()), read_jsonl(path), {
+                "kind": "output_jsonl", "completion": "unknown; coverage inferred from IDs"}))
             continue
         report = strict_json(path.read_text(encoding="utf-8"))
         if report.get("kind") == "evaluation":
@@ -168,6 +186,10 @@ def join_output(source, output, benchmark):
                     stage_latencies_ms=row.get("stage_latencies_ms", {}),
                     fresh_end_to_end_ms=row.get("fresh_end_to_end_ms"),
                     cache_replay=row.get("cache_replay", False))
+        for value in item["stage_latencies_ms"].values():
+            validate_latency(value)
+        if item["fresh_end_to_end_ms"] is not None:
+            validate_latency(item["fresh_end_to_end_ms"])
         item.update(branch_hit=None, competing_branch_error=None, exclusive_branch_correct=None,
                     lexical_target_hits=None, strict_metrics=None)
         if item["status"] == "ok":
@@ -188,6 +210,13 @@ def join_output(source, output, benchmark):
                                                         and not item["competing_branch_error"])
         joined.append(item)
     return joined
+
+
+def validate_latency(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError("latency must be a finite nonnegative number")
+    if not math.isfinite(value) or value < 0:
+        raise ValueError("latency must be a finite nonnegative number")
 
 
 def ratio(numerator, denominator):
@@ -324,6 +353,12 @@ def build_report(dataset, reports, *, benchmark, allow_unpaired=False, seed=42, 
               "reports": [], "between_report_pairs": []}
     internals = []
     for name, raw, metadata in loaded:
+        if not scripted and any(r.get("measurement") == "SCRIPTED_TEST_ARTIFACT_NOT_ASR"
+                                for r in raw):
+            raise ValueError("scripted output requires --scripted; cannot label it ASR")
+        report_hash = metadata.get("manifest_sha256")
+        metadata["manifest_hash_matches_scoring_source"] = (
+            report_hash == inventory["manifest_sha256"] if report_hash else None)
         rows = join_output(source, raw, benchmark)
         entry = {"name": name, "source": metadata,
                  "input_sha256": sha256(name.split("::")[0]),
