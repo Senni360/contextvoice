@@ -181,8 +181,42 @@ Coding local evidence supports 2 windows in 2 clips at coverage 0.50, 0 at 0.75,
 Increased evidence eligibility again does not imply actual corrections. Contexts
 are synthetic benchmark stand-ins with complete target vocabulary; this matched
 ablation does not establish performance with incomplete production contexts.
-The 171-clip coding TEST run is gated on this separate freeze and remains pending;
-no full coding TEST result is yet claimed.
+## Frozen coding TEST: 171 unseen-repository clips
+
+Complete source marker: `runs/baselines-real/coding-heldout171-acoustic-ready.json`.
+Report: `runs/fusion-acoustic/coding-heldout171-frozen-v2.json`, bound to the v2
+catalog release SHA above. **171 unique requests**, eight synthetic voices, three
+repositories absent from DEV: `repo-click`, `repo-pytest`, `repo-rich`.
+All **234 targets** are present in each matched context; conditional TermAcc
+therefore has the same denominator as ordinary target accuracy.
+
+ASR: **22/234 hits (9.40%), 8 false terms, 815/1603 word errors (50.84%)**.
+No-phone aliases and frozen phone fusion: **129/234 hits (55.13%), 18 false terms,
+636/1603 word errors (39.68%)**. All **107 additional target hits are format
+restoration**, with 95 changed utterances relative to ASR; the false-term count
+increases by 10. There are **zero acoustic target recoveries, accepted acoustic
+spans or phone-only transcript changes**. TEST performs no grid selection; its
+`trials_dev_only` is empty and strict defaults remain frozen.
+
+All actual audio/cache hashes, pinned ASR/phone producer identities, original
+context-catalog hashes and DEV/ALL30-pilot ID/audio/normalized written-OR-spoken
+overlap checks passed. Earliest/latest recognized-phone creation timestamps are
+**17:13:55.801899 / 17:24:52.695105 UTC**, both after the numeric freeze at 17:02:56
+and catalog release at 17:11:39. No settings changed following TEST results.
+
+All 171 coding TEST clips are positive; negative insertion rate is **unmeasurable
+on this cohort**. The separately reported exposed controls TEST diagnostic retains
+0/54 negative insertions and must not be pooled as additional independent coding
+holdout samples. At selected coverage 0.50 only one coding TEST window passes local
+evidence gates. The predeclared 0.15 diagnostic coverage probe supports 491 windows
+in 127 clips; that describes eligibility, not measured corrections at 0.15.
+
+False-term examples include generic `test_function`, `Test`, `test_three` and
+already false ASR `JSON`/`Console`. The finite semantic guard does not eliminate
+every generic code-shaped ambiguity. These synthetic stand-in contexts and eight
+reused TTS voices do not establish accuracy or insertion safety on human speech or
+incomplete production contexts. The experiment supports **zero observed acoustic
+increment**, not a calibrated acoustic-recovery claim.
 
 ## Reproduction and validation
 
