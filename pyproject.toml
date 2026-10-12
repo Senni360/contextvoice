@@ -33,6 +33,9 @@ dependencies = [
   "typer",
 ]
 
+[project.optional-dependencies]
+research = ["openai-whisper"]
+
 [dependency-groups]
 dev = ["pytest", "ruff"]
 
