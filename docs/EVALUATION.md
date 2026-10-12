@@ -233,3 +233,41 @@ Runtime dependencies come from the existing scaffold: numpy, soundfile, librosa
 (resampling only), and shared config/util dependencies. No dependency declarations
 or shared contracts were changed. The CPU fallback environment needed librosa;
 it was installed there under the approved D: cache, without torch or GPU packages.
+
+### Hardening validation (2026-10-12)
+
+After rebasing onto main `3bc75c3`, CPU checks passed **152 tests and 54 subtests**
+across `tests/eval`, `tests/baselines`, and `tests/app` in **21.72 s**, with no
+skips or failures. The eval directory alone has **64 tests and 54 subtests**;
+29 new adversarial cases cover safe immutable requests, forged counts/ratios,
+unknown status, invalid timings, complete/legacy TermFA validation, policy
+compatibility, content identity, pooling overlap, labelled controls, and actual
+baseline fresh/cache row interoperability. Ruff and `git diff --check` passed.
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+$env:PYTHONPYCACHEPREFIX = 'D:\contextvoice-data\cache\eval-hardening-pycache'
+$env:NUMBA_CACHE_DIR = 'D:\contextvoice-data\cache\eval-hardening-numba'
+$env:HF_HUB_OFFLINE = '1'
+$env:TRANSFORMERS_OFFLINE = '1'
+& 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe' -m pytest tests/eval tests/baselines tests/app -q --basetemp=D:/contextvoice-data/cache/eval-hardening-final -o cache_dir=D:/contextvoice-data/cache/eval-hardening-pytest --junitxml=D:/contextvoice-data/runs/eval-hardening/pytest-final.xml
+```
+
+The actual hardened CLI run used `--context-policy strict`, `--execution-mode
+scripted`, `--benchmark-eligibility fixture`, `--cache-mode fresh`, and
+`--startup-mode cold`. It wrote
+`D:/contextvoice-data/runs/eval-hardening/20261012T153555302587Z-hardened-scripted-fixture-1bdb4000/report.json`
+and Markdown: **3 attempted, 3 successful, 0 errors**, TermAcc **0.6667**, TermFA
+**0.3333**, WER **0.1250**, **0.75 s** silent audio. Total mean callback/preparation/
+scoring wall time was **71.8965 ms/utterance**, total duration-weighted RTF
+**0.287586**. This includes first-process audio imports and file hashing, but no
+model construction or model execution. Real speech quality, model/stage/GPU
+latency, and startup E2E remain unmeasured. New dependencies **none**; spend **$0**;
+model calls **0**, GPU jobs **0**, network requests **0**.
+
+The independent review files remain read-only and unmerged here. When integrating
+them, their reference-copy oracle must be replaced with explicit scripted outputs
+for valid metric tests; reference-leak characterization should assert pipeline
+failure. Remove fixed strict xfails and update old provenance-loss assertions.
+Intentional context-mismatch tests must opt into labelled diagnostic mode. This
+implementation deliberately provides no reference-aware inference mode.
