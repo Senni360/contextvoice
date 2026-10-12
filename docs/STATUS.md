@@ -122,3 +122,22 @@
   benchmark, browser security review, offline GPU-lock test isolation. Browser
   API bridge integrated; tests ongoing. Authoritative spent_usd(): $1.165871411
   (includes reservations); no new manual microphone/paste acceptance evidence.
+
+- 20:36 CEST: All inference workers have finished and native processes exited.
+  Main pushed through d91891e with baseline full inventories and matched decoder;
+  latest full offline suite 1717 passed, three Windows privilege skips. Completed
+  human400, resolver model/compatibility, warm HTTP partial, wheel audit, visuals,
+  and early report draft are integrated. Console fixes and independent closure
+  are integrated: 35 Node assertions, 74 final desktop/mobile browser assertions,
+  synthetic streams/contexts all closed; manual hardware remains unmeasured.
+  Matched research171: aliases 129/234 targets, FA18, WER636/1603; no-phone LLM
+  140/234, FA32, WER602/1603; phone LLM136/234, FA20, WER620/1603. Phone guidance
+  reduces total FA by12 (13 removed, one new), loses four targets and worsens WER
+  versus its matched ablation. Deterministic fusion still has zero phone gain.
+  Final Turbo trie attempt: native crash before any DEV rows; bounded CUDA sanity
+  passed, loader memory preflight rejected; no winner or TEST, no efficacy claim.
+  Physical GPU lock confirmed free and pause released. Public Whisper32 remains
+  interrupted partial; verified Parakeet400 stays headline. Authoritative global
+  spent_usd at20:31 $2.25649741444. Active work: report reconciliation/review,
+  app fix review, auditor portability fixes, branch/privacy closure. Final runtime
+  repair waits for all target users to stop. Build cutoff21:20/report21:40 unchanged.
