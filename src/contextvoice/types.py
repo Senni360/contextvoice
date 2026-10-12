@@ -153,14 +153,30 @@ class RichTranscript:
 
 def as_mono16k(audio: np.ndarray, sr: int) -> np.ndarray:
     """Convert any float/int array to mono float32 at 16 kHz."""
+    if sr <= 0:
+        raise ValueError("sample rate must be positive")
     a = np.asarray(audio)
-    if a.ndim == 2:
-        a = a.mean(axis=1 if a.shape[1] < a.shape[0] else 0)
+    if a.ndim not in (1, 2):
+        raise ValueError("audio must be mono or a two-dimensional channel array")
     if a.dtype.kind == "i":
-        a = a.astype(np.float32) / np.iinfo(a.dtype).max
+        # Scale before channel averaging, which otherwise loses the PCM dtype.
+        a = a.astype(np.float32) / float(2 ** (a.dtype.itemsize * 8 - 1))
+    elif a.dtype.kind == "u":
+        midpoint = float(2 ** (a.dtype.itemsize * 8 - 1))
+        a = (a.astype(np.float32) - midpoint) / midpoint
+    elif a.dtype.kind != "f":
+        raise ValueError("audio must contain real numeric samples")
+    if a.ndim == 2:
+        # SoundFile uses (samples, channels). Also accept common channel-first arrays.
+        channel_axis = 0 if a.shape[0] <= 8 and a.shape[1] > 8 else 1
+        if a.shape[channel_axis] == 0:
+            raise ValueError("audio has no channels")
+        a = a.mean(axis=channel_axis)
     a = a.astype(np.float32)
-    if sr != SAMPLE_RATE:
+    if not np.isfinite(a).all():
+        raise ValueError("audio contains non-finite samples")
+    if sr != SAMPLE_RATE and a.size:
         import librosa
 
         a = librosa.resample(a, orig_sr=sr, target_sr=SAMPLE_RATE)
-    return a
+    return np.ascontiguousarray(a, dtype=np.float32)

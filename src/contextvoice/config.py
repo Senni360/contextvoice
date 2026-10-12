@@ -19,6 +19,9 @@ LOCKS_DIR = DATA_ROOT / "locks"
 # Keep every model download on D:
 os.environ.setdefault("HF_HOME", str(DATA_ROOT / "hf_cache"))
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+os.environ.setdefault("TORCH_HOME", str(DATA_ROOT / "torch_cache"))
+os.environ.setdefault("XDG_CACHE_HOME", str(DATA_ROOT / "cache"))
+os.environ.setdefault("NUMBA_CACHE_DIR", str(DATA_ROOT / "numba_cache"))
 
 for _d in (MODELS_DIR, DATASETS_DIR, RUNS_DIR, LOCKS_DIR):
     _d.mkdir(parents=True, exist_ok=True)

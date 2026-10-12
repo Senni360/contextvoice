@@ -1,0 +1,72 @@
+[
+  {
+    "name": "asr",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-asr-wave1-20261012-v1",
+    "branch": "w/asr",
+    "status": "running",
+    "cap": 0
+  },
+  {
+    "name": "phonetics",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-phonetics-wave1-20261012-v1",
+    "branch": "w/phonetics",
+    "status": "running",
+    "cap": 0
+  },
+  {
+    "name": "context",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-context-wave1-20261012-v1",
+    "branch": "w/context",
+    "status": "running",
+    "cap": 0
+  },
+  {
+    "name": "data-public",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-data-public-wave1-20261012-v1",
+    "branch": "w/data-public",
+    "status": "running",
+    "cap": 0
+  },
+  {
+    "name": "data-synth",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-data-synth-wave1-20261012-v1",
+    "branch": "w/data-synth",
+    "status": "running",
+    "cap": 5
+  },
+  {
+    "name": "eval",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-eval-wave1-20261012-v1",
+    "branch": "w/eval",
+    "status": "running",
+    "cap": 0
+  },
+  {
+    "name": "resolver",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-resolver-wave1-20261012-v1",
+    "branch": "w/resolver",
+    "status": "running",
+    "cap": 2
+  },
+  {
+    "name": "app",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-app-wave1-20261012-v1",
+    "branch": "w/app",
+    "status": "running",
+    "cap": 0
+  },
+  {
+    "name": "decoder",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-decoder-wave1-20261012-v1",
+    "branch": "w/decoder",
+    "status": "running",
+    "cap": 4
+  },
+  {
+    "name": "fusion",
+    "taskId": "node:delegated-task:command%3Amcp%3A356a35ec-678a-49b0-a6fd-229926a46fb2%3Adelegate-task%3Acv-fusion-wave2-20261012-v1",
+    "branch": "w/fusion",
+    "cap": 0,
+    "status": "running"
+  }
+]

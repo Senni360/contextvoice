@@ -57,3 +57,10 @@ explicit = true
 
 [tool.ruff]
 line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "gpu: requires a GPU and downloaded acoustic models",
+  "network: requires external network services or downloads",
+]
