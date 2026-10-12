@@ -1,9 +1,9 @@
 # Independent web security review
 
 2026-10-12; `w/review-web-security`. Read TEAM/ARCHITECTURE/WEB_BRIDGE,
-bridge source/tests fully. Initial base `1da0567`; validation after rebase onto
-integrated bridge `239bae4`. Only this report and `tests/web_security_review/`
-changed. Production, shared files and UI checkout remained read-only.
+bridge source/tests fully. Initial base `1da0567`; validated integrated bridge
+`239bae4`; final rebase `be60d7f` changes no reviewed source/tests. Only this report
+and `tests/web_security_review/` changed. Production/shared/UI files remained read-only.
 
 ## Ranked finding / owner request
 
