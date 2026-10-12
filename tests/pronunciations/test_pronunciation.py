@@ -115,6 +115,7 @@ def test_caps_and_unsafe_inputs():
     ctx = ContextBundle([Term("pytest_JSON_SQL_JSON_SQL_JSON_SQL")])
     enriched = enrich_context(ctx, options=EnrichmentOptions(max_added_forms=3))
     assert len(enriched.terms[0].spoken_forms) <= 3
+    assert enrich_context(enriched, options=EnrichmentOptions(max_added_forms=3)) == enriched
     assert enrich_context(ctx, options=EnrichmentOptions(max_added_forms=0)) == ctx
     assert enrich_context(ctx, options=EnrichmentOptions(max_term_chars=2)) == ctx
     for text in ("pytest + SQL", "pytest\nconfigure", "pytest@SQL", "pytest😀"):

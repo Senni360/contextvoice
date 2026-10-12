@@ -47,7 +47,7 @@ Primary project docs establish spelling and usage:
   [SQLAlchemy](https://docs.sqlalchemy.org/), [TensorFlow](https://www.tensorflow.org/),
   [scikit-learn](https://scikit-learn.org/stable/), and
   [pnpm](https://pnpm.io/) establish the remaining literal coding names.
-- [Vite's guide](https://vite.dev/guide/) explicitly gives `/vit/`, like “veet”.
+- [Vite's guide](https://vite.dev/guide/) explicitly gives `/viːt/`, like “veet”.
 
 Letter-by-letter forms and `py`/`pie`, `num pie`, `sigh pie`, and `sequel`
 are hand-authored common literal reading candidates. Except for Vite, the linked
@@ -82,6 +82,47 @@ $env:PYTHONDONTWRITEBYTECODE = '1'
 & D:/contextvoice-data/venv/Scripts/python.exe -m pytest tests/pronunciations -q -p no:cacheprovider --basetemp=D:/contextvoice-data/runs/pronunciations/pytest
 ```
 
-Initial result: 39 tests pass without network/GPU. Real phone/ASR diagnostic results
-will be recorded separately under `D:/contextvoice-data/runs/pronunciations`.
-No new dependencies, no model inference, no spend.
+Run saved-data diagnostics with the shared Python and this worktree's `PYTHONPATH`:
+
+```powershell
+& D:/contextvoice-data/venv/Scripts/python.exe scripts/pronunciation_diagnostics.py
+& D:/contextvoice-data/venv/Scripts/python.exe scripts/pronunciation_diagnostics.py --contexts D:/contextvoice-data/runs/context-ablation/production-snapshot/contexts --output D:/contextvoice-data/runs/pronunciations/production-dev
+```
+
+Results on 2026-10-12: **47 offline tests pass**. Ruff check/format pass. Coverage,
+ranking examples, saved ASR replay, and summary JSON are under
+`D:/contextvoice-data/runs/pronunciations/{pilot-dev,production-dev}`. No new
+dependencies, no model inference, no spend.
+
+The replay verifies the encoded-WAV SHA-256 binding for all **30** actual saved
+recognized-phone rows. They come from the CPU ONNX recognizer
+`iwillsolvehardestproblem/wav2vec2-xlsr-53-espeak-cv-ft-onnx`, revision
+`1bc86aec48933fdced56df9e16bc132152d208e8`, running on Kokoro synthetic audio.
+Only **21 DEV** utterances are ranked; **9 test** utterances are excluded. All
+three pytest audio examples are test rows, so the `pie test configure` task-brief
+example is validated as a unit regression, not a saved-audio improvement claim.
+No reference IPA, reference audio labels, or G2P of utterance labels is used.
+
+Frozen pilot contexts: **53/926** terms gain **82** forms; all **39/39** DEV target
+occurrences remain retained. **0/39** target distances/ranks improve. For example,
+`read_item` remains rank 1, distance 0.0857, and `MyModel` remains rank 4, distance
+0.2179. Saved Whisper/Parakeet DEV base transcripts contain 58 missed target
+occurrences across 42 rows. Exact-alias replay returns **60/78** target hits both
+before and after enrichment, with **0/42** changed outputs. This is saved-row
+postprocessing, not a new ASR run or phonetic fusion quality evaluation.
+
+The newer production context snapshot enriches **157/5000** terms with **237**
+forms. It retains only **20/39** pilot DEV target occurrences, both before and
+after enrichment. Saved alias replay yields **28/78** hits in both versions and
+again zero changed outputs/rank improvements. Snapshot retention differs from
+the older pilot contexts; enrichment cannot recover absent identifiers. These
+numbers must not be presented as a paired ASR or collector quality comparison.
+
+Whole-utterance substring ranks favor short terms and are exploratory retrieval
+diagnostics, not timestamped span correctness. Similarity is not confidence.
+**Phoneme quality is unmeasured** without independent phone labels. **ASR quality
+is not remeasured**; only actual saved DEV rows are replayed. Human speech,
+held-out gains, ambiguous short-form precision, and end-to-end latency remain
+unmeasured. The current pilot DEV targets rarely exercise the new pronunciation
+families; broader coverage needs newly assigned DEV audio, especially pytest,
+PyTorch, Pydantic, JSON/SQL, and explicit acronym readings.
