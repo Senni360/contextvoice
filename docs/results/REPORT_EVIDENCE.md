@@ -1,0 +1,420 @@
+# Report evidence inventory
+
+Captured **2026-10-12T19:02:16+02:00**. Active sprint; snapshots can change.
+
+Authoritative shared `contextvoice.llm.spent_usd()` = **$0.38478564** (charges plus unresolved reservations); report worker $0.
+
+Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-early.json`.
+Snapshot SHA256: `5fe70ceda75be0e1ba3dde2e7442916f57b5525a4c2e751178e878ed5c51161f`. This is a local inventory, not independent execution certification.
+
+## Baseline measurements
+
+Every available measured dataset/variant is retained, including partial runs and failures. Rows from different revisions/backends must not be pooled. Hits/count uses successful target occurrences; attempted target count retains failed targets. WER is micro word errors/reference words. FA is total distinct false context terms per utterance, including inherited ASR terms; old rows without full context snapshots cannot prove FA completeness. F = fresh pipeline wall; R = current cached/mixed replay wall. Historical ASR/phone times stay in JSON and are not fresh latency. Milliseconds p50/p95 with actual sample count; no stage medians are summed.
+
+| Run / dataset / variant | State | Success/attempt; failed | Terms; attempted targets | FA count / per utterance | Micro WER | F p50/p95; n | R p50/p95; n |
+|---|---|---:|---:|---:|---:|---|---|
+| coding-dev64-gpu-acoustics / synth-coding / acoustics | complete | 64/64; 0 | 23/115; 115 | 5 / 0.0781 | 250/599 | unmeasured/unmeasured; n=0 | 688.37/2805.60; n=64 |
+| controls-dev-first-gpu16 / coding-controls-project / plain | complete | 16/16; 0 | 1/1; 1 | 0 / 0.0000 | 1/113 | 340.80/869.81; n=16 | unmeasured/unmeasured; n=0 |
+| controls-dev-first-gpu16 / coding-controls-project / fusion | complete | 16/16; 0 | 1/1; 1 | 15 / 0.9375 | 14/113 | unmeasured/unmeasured; n=0 | 681.80/4494.32; n=16 |
+| controls-dev-gpu56 / coding-controls-project / plain | complete | 56/56; 0 | 3/10; 10 | 0 / 0.0000 | 11/387 | 347.90/1130.24; n=56 | unmeasured/unmeasured; n=0 |
+| controls-dev-gpu56 / coding-controls-project / aliases | complete | 56/56; 0 | 10/10; 10 | 46 / 0.8214 | 40/387 | unmeasured/unmeasured; n=0 | 26.49/35.36; n=56 |
+| controls-dev-gpu56 / coding-controls-project / fusion | complete | 56/56; 0 | 10/10; 10 | 46 / 0.8214 | 40/387 | unmeasured/unmeasured; n=0 | 650.88/2827.91; n=56 |
+| controls-dev-no-exact-phonetic / coding-controls-project / fusion | complete | 56/56; 0 | 3/10; 10 | 0 / 0.0000 | 11/387 | unmeasured/unmeasured; n=0 | 45.19/57.23; n=56 |
+| controls-test-gpu69-acoustics / coding-controls-project / acoustics | complete | 69/69; 0 | 9/15; 15 | 0 / 0.0000 | 14/468 | 1076.14/3397.36; n=69 | unmeasured/unmeasured; n=0 |
+| hear-parakeet-cpu / hearincontext-english / plain | complete | 320/320; 0 | 32/66; 66 | 0 / 0.0000 | 180/2128 | 509.83/730.92; n=40 | 21.76/525.61; n=320 |
+| hear-parakeet-cpu / hearincontext-english / aliases | complete | 320/320; 0 | 36/66; 66 | 0 / 0.0000 | 180/2128 | unmeasured/unmeasured; n=0 | 20.25/29.03; n=320 |
+| paired-dev-whisper-gpu-asr / synth-coding / plain | interrupted | 420/420; 0 | 122/741; 741 | 25 / 0.0595 | 1616/4023 | 389.71/765.78; n=420 | unmeasured/unmeasured; n=0 |
+| paired-dev-whisper-gpu-asr / synth-coding / hints | interrupted | 420/420; 0 | 216/741; 741 | 23 / 0.0548 | 1389/4023 | 396.77/666.77; n=420 | unmeasured/unmeasured; n=0 |
+| paired-dev-whisper-gpu-asr / synth-coding-production / plain | interrupted | 420/420; 0 | 122/741; 741 | 217 / 0.5167 | 1616/4023 | unmeasured/unmeasured; n=0 | 40.35/188.66; n=420 |
+| pilot-cpu-dev / synth-coding-pilot / plain | interrupted | 21/21; 0 | 9/39; 39 | 3 / 0.1429 | 60/248 | 22354.87/35150.78; n=21 | unmeasured/unmeasured; n=0 |
+| pilot-cpu-dev-aliases / synth-coding-pilot / aliases | complete | 21/21; 0 | 27/39; 39 | 6 / 0.2857 | 30/248 | unmeasured/unmeasured; n=0 | 125.72/214.62; n=21 |
+| pilot-cpu-hints16-dev / synth-coding-pilot / hints | complete | 21/21; 0 | 21/39; 39 | 1 / 0.0476 | 37/248 | 18233.69/30099.85; n=21 | unmeasured/unmeasured; n=0 |
+| pilot-cpu-hints16-smoke-test / synth-coding-pilot / hints | complete | 9/9; 0 | 0/10; 10 | 0 / 0.0000 | 36/96 | 17326.95/53716.92; n=9 | unmeasured/unmeasured; n=0 |
+| pilot-cpu-smoke-test / synth-coding-pilot / plain | complete | 9/9; 0 | 0/10; 10 | 0 / 0.0000 | 36/96 | 17222.73/36362.41; n=9 | unmeasured/unmeasured; n=0 |
+| pilot-cpu-smoke-test / synth-coding-pilot / aliases | complete | 9/9; 0 | 5/10; 10 | 4 / 0.4444 | 26/96 | unmeasured/unmeasured; n=0 | 121.05/770.04; n=9 |
+| pilot-cpu-uncached-fusion3-pinned / synth-coding-pilot / fusion | complete | 3/3; 0 | 3/4; 4 | 1 / 0.3333 | 7/37 | 14860.12/26334.01; n=3 | unmeasured/unmeasured; n=0 |
+| pilot-cpu-uncached-latency3 / synth-coding-pilot / plain | complete_with_errors | 3/3; 0 | 0/4; 4 | 1 / 0.3333 | 11/37 | 14251.39/19023.64; n=3 | unmeasured/unmeasured; n=0 |
+| pilot-cpu-uncached-latency3 / synth-coding-pilot / hints | complete_with_errors | 3/3; 0 | 1/4; 4 | 0 / 0.0000 | 10/37 | 13957.07/17187.52; n=3 | unmeasured/unmeasured; n=0 |
+| pilot-cpu-uncached-latency3 / synth-coding-pilot / aliases | complete_with_errors | 3/3; 0 | 3/4; 4 | 1 / 0.3333 | 7/37 | 13252.59/13947.77; n=3 | unmeasured/unmeasured; n=0 |
+| pilot-cpu-uncached-latency3 / synth-coding-pilot / fusion | complete_with_errors | 0/3; 3 | N/A (0 targets); 4 | 0 / unmeasured | 0/0 | unmeasured/unmeasured; n=0 | unmeasured/unmeasured; n=0 |
+| pilot-parakeet-cpu-dev / synth-coding-pilot / plain | complete | 21/21; 0 | 11/39; 39 | 0 / 0.0000 | 61/248 | 870.59/1268.23; n=21 | unmeasured/unmeasured; n=0 |
+| pilot-parakeet-cpu-dev / synth-coding-pilot / aliases | complete | 21/21; 0 | 33/39; 39 | 3 / 0.1429 | 27/248 | unmeasured/unmeasured; n=0 | 36.31/43.52; n=21 |
+| pilot-parakeet-cpu-smoke-test / synth-coding-pilot / plain | complete | 9/9; 0 | 0/10; 10 | 0 / 0.0000 | 38/96 | 851.14/5906.00; n=9 | unmeasured/unmeasured; n=0 |
+| pilot-parakeet-cpu-smoke-test / synth-coding-pilot / aliases | complete | 9/9; 0 | 5/10; 10 | 5 / 0.5556 | 28/96 | unmeasured/unmeasured; n=0 | 34.30/40.37; n=9 |
+| pilot-parakeet-phones-replay-v2-dev / synth-coding-pilot / fusion | complete | 21/21; 0 | 33/39; 39 | 3 / 0.1429 | 27/248 | unmeasured/unmeasured; n=0 | 48.52/57.10; n=21 |
+| pilot-parakeet-phones-replay-v2-test / synth-coding-pilot / fusion | complete | 9/9; 0 | 5/10; 10 | 5 / 0.5556 | 28/96 | unmeasured/unmeasured; n=0 | 45.69/63.72; n=9 |
+| pilot-trie-cpu-dev / synth-coding-pilot / decoder_trie_plain | complete | 21/21; 0 | 12/39; 39 | 0 / 0.0000 | 65/248 | 914.69/1374.75; n=21 | unmeasured/unmeasured; n=0 |
+| pilot-trie-cpu-dev / synth-coding-pilot / decoder_trie | complete | 21/21; 0 | 13/39; 39 | 0 / 0.0000 | 58/248 | 1299.54/1720.16; n=21 | unmeasured/unmeasured; n=0 |
+| pilot-trie-cpu-smoke-test / synth-coding-pilot / decoder_trie_plain | complete | 9/9; 0 | 0/10; 10 | 1 / 0.1111 | 41/96 | 968.00/2791.36; n=9 | unmeasured/unmeasured; n=0 |
+| pilot-trie-cpu-smoke-test / synth-coding-pilot / decoder_trie | complete | 9/9; 0 | 0/10; 10 | 2 / 0.2222 | 40/96 | 1236.80/1707.40; n=9 | unmeasured/unmeasured; n=0 |
+| pilot-whisper-hints-cumulative-dev / synth-coding-pilot / aliases | complete | 21/21; 0 | 30/39; 39 | 4 / 0.1905 | 24/248 | unmeasured/unmeasured; n=0 | 49.49/61.21; n=21 |
+| pilot-whisper-hints-cumulative-dev / synth-coding-pilot / fusion | complete | 21/21; 0 | 30/39; 39 | 4 / 0.1905 | 24/248 | unmeasured/unmeasured; n=0 | 39.38/45.46; n=21 |
+| pilot-whisper-hints-cumulative-test / synth-coding-pilot / aliases | complete | 9/9; 0 | 5/10; 10 | 4 / 0.4444 | 26/96 | unmeasured/unmeasured; n=0 | 43.89/64.92; n=9 |
+| pilot-whisper-hints-cumulative-test / synth-coding-pilot / fusion | complete | 9/9; 0 | 5/10; 10 | 4 / 0.4444 | 26/96 | unmeasured/unmeasured; n=0 | 42.89/54.29; n=9 |
+| pilot-whisper-phones-replay-v2-dev / synth-coding-pilot / fusion | complete | 21/21; 0 | 27/39; 39 | 6 / 0.2857 | 30/248 | unmeasured/unmeasured; n=0 | 64.89/150.17; n=21 |
+| pilot-whisper-phones-replay-v2-test / synth-coding-pilot / fusion | complete | 9/9; 0 | 5/10; 10 | 4 / 0.4444 | 26/96 | unmeasured/unmeasured; n=0 | 52.39/76.16; n=9 |
+| public12-parakeet-cpu / librispeech-test-clean / plain | complete | 12/12; 0 | N/A (0 targets); 0 | 0 / 0.0000 | 7/387 | 1383.91/5482.63; n=12 | unmeasured/unmeasured; n=0 |
+| public12-parakeet-cpu / librispeech-test-clean / aliases | complete | 12/12; 0 | N/A (0 targets); 0 | 0 / 0.0000 | 7/387 | unmeasured/unmeasured; n=0 | 31.32/36.24; n=12 |
+| public12-parakeet-cpu / ami-technical-test / plain | complete | 12/12; 0 | 0/15; 15 | 0 / 0.0000 | 8/185 | 629.34/986.63; n=12 | unmeasured/unmeasured; n=0 |
+| public12-parakeet-cpu / ami-technical-test / aliases | complete | 12/12; 0 | 15/15; 15 | 0 / 0.0000 | 8/185 | unmeasured/unmeasured; n=0 | 29.81/35.43; n=12 |
+| public12-parakeet-cpu / contextasr-english / plain | complete | 12/12; 0 | 34/86; 86 | 0 / 0.0000 | 208/1317 | 5614.55/6684.28; n=12 | unmeasured/unmeasured; n=0 |
+| public12-parakeet-cpu / contextasr-english / aliases | complete | 12/12; 0 | 38/86; 86 | 0 / 0.0000 | 208/1317 | unmeasured/unmeasured; n=0 | 49.07/63.01; n=12 |
+
+## Artifact fingerprints
+
+Missing result directories and empty directories establish no measurement. Cache/test artifacts are excluded from this compact index; producer reports preserve their original provenance. Historical `D:/runs` files remain separately named and are not promoted over newer source reports.
+
+| Artifact | Bytes | Modified | SHA256 |
+|---|---:|---|---|
+| `D:/contextvoice-data/runs/baselines-real/acoustic-producer-compatibility.json` | 4429 | 2026-10-12T19:01:51+02:00 | `4b3b33bc41f18fa7cebc95d0ae7badc1a4acff4170ac9a4254bea476007aff53` |
+| `D:/contextvoice-data/runs/baselines-real/baseline-paused.json` | 228 | 2026-10-12T18:46:56+02:00 | `90031f6acf770d9e28b7a64e4e427334a9ca5950fedb0452a863096d5a082fad` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev4-producer-compatibility/report.json` | 5253 | 2026-10-12T19:00:34+02:00 | `fb16978f4e23a94918685ed94ecaa0c59ca0d0ba3e4d16274e58c9ac2eb30f4e` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev4-producer-compatibility/synth-coding--acoustics.jsonl` | 0 | 2026-10-12T19:00:34+02:00 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/audit.json` | 1917 | 2026-10-12T18:51:25+02:00 | `8a7a6cbf26f53c5bd04961174cc7aa30606de405b7069da0248f51f0ea724583` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/bindings.jsonl` | 288240 | 2026-10-12T18:51:25+02:00 | `31cae0519e0a8bba449ed26488792941adb69b9407450c00dd17e37f80ac8002` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/build.json` | 1617 | 2026-10-12T18:51:25+02:00 | `abfd6d2d1dacad6891cc3d19d577caeb7144bcbd36743ebeb85251cb907da45c` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/cohort-policy.json` | 3256 | 2026-10-12T18:51:25+02:00 | `ac53edafe4fac0feaa840f9bc44eff0ff0cb0b7e7b4cffe7b1959149e89c2613` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/fingerprints.json` | 127779 | 2026-10-12T18:51:25+02:00 | `96f32e7a1aa1e351bf9136f19240f96f3aa408675fe138e8312f10e4a859568d` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/freeze.json` | 8314 | 2026-10-12T18:51:25+02:00 | `db53e38d4a5e16f089446bb24587117057e2125443858e81e05b8eca4df66d0b` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/manifest.jsonl` | 23809 | 2026-10-12T18:51:23+02:00 | `e9b43fd8056a02f9f9d813804cdd2f90b5cd76924a7f068434fbcb6890c2c68f` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/provenance.json` | 5185 | 2026-10-12T18:51:25+02:00 | `606d302eb437d8570ff67fd67d61d3351841a32a18d92fa8abacf73e8c42bd37` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64-acoustic-ready.json` | 112611 | 2026-10-12T18:56:32+02:00 | `45f58751ebb3db2a5e556ab383bcd069eeec4c1a4d87335f75975295135c09b2` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64-gpu-acoustics/report.json` | 16814 | 2026-10-12T18:56:01+02:00 | `13876cabf061f3d0db1bdc6396fdbd80433c3e224415b2d1d0f99ae861947fd8` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev64-gpu-acoustics/synth-coding--acoustics.jsonl` | 314585 | 2026-10-12T18:56:00+02:00 | `d80852310ef665b9d046f8f661dfedc20f8411f63529679c632c9baa6c7afaf0` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-acoustic-ready.json` | 15291 | 2026-10-12T18:26:24+02:00 | `1b513eabad2a51ce89668a1df95d2dcad5f78047d6cf2326c1abf17e5c336959` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-clean/coding-controls-project/context_catalog.json` | 6678 | 2026-10-12T18:16:31+02:00 | `3efe513cd512c1bf15420a350917f77540bbada2537790d2360f0ecba5bc7815` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-clean/coding-controls-project/freeze.json` | 7539 | 2026-10-12T18:16:31+02:00 | `1eea361a3483a4d4950c75e095b7f44eff8d7765bbb6f8e2cb6a91d9936d955e` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-clean/coding-controls-project/manifest.jsonl` | 17582 | 2026-10-12T18:16:29+02:00 | `fd84d91431d69ddd3e0e3bac8f7aabf6f30e78194095d2d2556a72ff7dff4465` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-clean/coding-controls-project/metadata.jsonl` | 145580 | 2026-10-12T18:16:31+02:00 | `96dfc2c1159f71a1b7f68454ff115f2bc384405b0dce1617269f508d8ba1dcdc` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-clean/coding-controls-project/provenance.json` | 2559 | 2026-10-12T18:16:31+02:00 | `b62b50c189b3efed35eaa054cd144b1576f2bbe6104762b00ad220601d80e0d7` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-clean/coding-controls-project/summary.json` | 701 | 2026-10-12T18:16:31+02:00 | `2e4cffc1b07870d2936a1e0b37df1b5415d686eaa08a6d77d13c2cd16384a313` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-completion.json` | 29473 | 2026-10-12T18:37:45+02:00 | `d3bfff1ddc3124ea01a3269411ae9c683c60fbe26551eb5f3f1a2101d696ea65` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-first-gpu16/coding-controls-project--fusion.jsonl` | 50291 | 2026-10-12T18:18:22+02:00 | `3087510c5ac270b50a5578602eec47a47da21dbf8459f7083902deb4b8fd58f4` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-first-gpu16/coding-controls-project--plain.jsonl` | 44459 | 2026-10-12T18:17:58+02:00 | `3d572e86937f3a455e87f0df4cf67ca7f6f0c38b8dfaa9069833de8ec558603a` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-first-gpu16/report.json` | 20653 | 2026-10-12T18:18:22+02:00 | `beba4492641a01b3f13fd8d038f71255df71b69dd10ccfade6bdf326a8197101` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-gpu56/coding-controls-project--aliases.jsonl` | 155059 | 2026-10-12T18:24:42+02:00 | `9c30fa172d66ea11d0f7e57f9665c5371de1a0f878da7b175f0248062058f61c` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-gpu56/coding-controls-project--fusion.jsonl` | 174728 | 2026-10-12T18:25:32+02:00 | `c919788f6a480f47d870f43624b92e0872ba7ea2e0c05af8a1908ab45f8d845d` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-gpu56/coding-controls-project--plain.jsonl` | 154525 | 2026-10-12T18:24:32+02:00 | `11a48f4660f9a1ca9294aa43fb9f9b6755a5378774859841e62735d855b9b327` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-gpu56/report.json` | 37252 | 2026-10-12T18:25:32+02:00 | `1e185f1986e869cc3d220d8b6093f24f69b59c371d5faf8174d381bb36648d1b` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-no-exact-phonetic/coding-controls-project--fusion.jsonl` | 173742 | 2026-10-12T18:29:13+02:00 | `0cd20182c73b1f37428597c80e144065887bc79395da0e1536115b4bc09443c9` |
+| `D:/contextvoice-data/runs/baselines-real/controls-dev-no-exact-phonetic/report.json` | 14223 | 2026-10-12T18:29:13+02:00 | `6077e83835cc6a969893052c1a06cf438fe926abc07791b6d2424ccbd0bece3e` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-acoustic-ready.json` | 128819 | 2026-10-12T18:55:09+02:00 | `50069e582da97616b3e7a1c8061a9bfe3ba3a6cc4fb1b51eb60e2fab861b61ac` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-clean/coding-controls-project/context_catalog.json` | 6678 | 2026-10-12T18:49:24+02:00 | `3efe513cd512c1bf15420a350917f77540bbada2537790d2360f0ecba5bc7815` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-clean/coding-controls-project/freeze.json` | 9103 | 2026-10-12T18:49:24+02:00 | `4b79c2af68354250c0ac8794b28d4262c60c28016f5eaae29159ba7dc6ec6a27` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-clean/coding-controls-project/manifest.jsonl` | 22103 | 2026-10-12T18:49:23+02:00 | `bb9228a1524cac432797fda3128b994d6a536dd12c84d32021431bf1e46867c2` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-clean/coding-controls-project/metadata.jsonl` | 145580 | 2026-10-12T18:49:23+02:00 | `96dfc2c1159f71a1b7f68454ff115f2bc384405b0dce1617269f508d8ba1dcdc` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-clean/coding-controls-project/provenance.json` | 2559 | 2026-10-12T18:49:23+02:00 | `b62b50c189b3efed35eaa054cd144b1576f2bbe6104762b00ad220601d80e0d7` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-clean/coding-controls-project/summary.json` | 701 | 2026-10-12T18:49:23+02:00 | `2e4cffc1b07870d2936a1e0b37df1b5415d686eaa08a6d77d13c2cd16384a313` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-completion.json` | 128819 | 2026-10-12T18:55:09+02:00 | `50069e582da97616b3e7a1c8061a9bfe3ba3a6cc4fb1b51eb60e2fab861b61ac` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-frozen/coding-controls-project/context_catalog.json` | 6678 | 2026-10-12T18:37:46+02:00 | `3efe513cd512c1bf15420a350917f77540bbada2537790d2360f0ecba5bc7815` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-frozen/coding-controls-project/freeze.json` | 17231 | 2026-10-12T18:37:46+02:00 | `ff0afc2dac7975241d07eeea0bda1a99f240259f18a96e10f97a889fc8c084a8` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-frozen/coding-controls-project/manifest.jsonl` | 44206 | 2026-10-12T18:37:45+02:00 | `a81b90f8993f8a7c3a5d0c8194a36e40cc473458b11eb37e0cccd2c9f4882872` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-frozen/coding-controls-project/metadata.jsonl` | 145580 | 2026-10-12T18:37:46+02:00 | `96dfc2c1159f71a1b7f68454ff115f2bc384405b0dce1617269f508d8ba1dcdc` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-frozen/coding-controls-project/provenance.json` | 2559 | 2026-10-12T18:37:46+02:00 | `b62b50c189b3efed35eaa054cd144b1576f2bbe6104762b00ad220601d80e0d7` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-frozen/coding-controls-project/summary.json` | 701 | 2026-10-12T18:37:46+02:00 | `2e4cffc1b07870d2936a1e0b37df1b5415d686eaa08a6d77d13c2cd16384a313` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-gpu69-acoustics/coding-controls-project--acoustics.jsonl` | 215747 | 2026-10-12T18:54:07+02:00 | `5be429598722845f78c6cffe533897ca701976c617a7faec9c16931f661e02b2` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-gpu69-acoustics/report.json` | 20076 | 2026-10-12T18:54:08+02:00 | `0d439f4cf316abe2835dd2dfe1599964b47691f80677f516c1968dfee11ac67c` |
+| `D:/contextvoice-data/runs/baselines-real/controls-test-producer-protocol.json` | 4960 | 2026-10-12T18:49:24+02:00 | `d2363dd84fe30a7c02bb989b7339cab76508ca5508a990c3177b134142946065` |
+| `D:/contextvoice-data/runs/baselines-real/dev-settings.json` | 1881 | 2026-10-12T17:59:14+02:00 | `642984698360fa9197a7a90cde1896b813c5b0d1e8af6a4d5038164d17e6c1b1` |
+| `D:/contextvoice-data/runs/baselines-real/first-gpu-batch-complete.json` | 5026 | 2026-10-12T18:19:58+02:00 | `1c351ae3e10dbca557f5ecbd3a53e7d26f526ac8e4251ee67b15311999d779ee` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-homophones/context_catalog.json` | 6678 | 2026-10-12T17:33:25+02:00 | `3efe513cd512c1bf15420a350917f77540bbada2537790d2360f0ecba5bc7815` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-homophones/freeze.json` | 30360 | 2026-10-12T17:33:26+02:00 | `28dd05cb30146798edb1c189e1e298fb5d434ca192dcbbed2d11a20156578cf3` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-homophones/manifest.jsonl` | 80120 | 2026-10-12T17:33:24+02:00 | `6fdb7ddd2805b99bdf12419d7192edf0f8731f0318696afddac6ebd89976e7f2` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-homophones/metadata.jsonl` | 145580 | 2026-10-12T17:33:25+02:00 | `96dfc2c1159f71a1b7f68454ff115f2bc384405b0dce1617269f508d8ba1dcdc` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-homophones/provenance.json` | 2559 | 2026-10-12T17:33:25+02:00 | `b62b50c189b3efed35eaa054cd144b1576f2bbe6104762b00ad220601d80e0d7` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-homophones/summary.json` | 701 | 2026-10-12T17:33:25+02:00 | `2e4cffc1b07870d2936a1e0b37df1b5415d686eaa08a6d77d13c2cd16384a313` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-none/context_catalog.json` | 6678 | 2026-10-12T17:33:20+02:00 | `3efe513cd512c1bf15420a350917f77540bbada2537790d2360f0ecba5bc7815` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-none/freeze.json` | 30354 | 2026-10-12T17:33:21+02:00 | `faba918bdebfe0ba1d4788db80a3917db818abdfb7d79b090ddb2d41d8f41edb` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-none/manifest.jsonl` | 78620 | 2026-10-12T17:33:13+02:00 | `6b15938337c167328972674e1c54fbb985e7c8ceb351a66b6530f04c1d6bb189` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-none/metadata.jsonl` | 145580 | 2026-10-12T17:33:20+02:00 | `96dfc2c1159f71a1b7f68454ff115f2bc384405b0dce1617269f508d8ba1dcdc` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-none/provenance.json` | 2559 | 2026-10-12T17:33:20+02:00 | `b62b50c189b3efed35eaa054cd144b1576f2bbe6104762b00ad220601d80e0d7` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-none/summary.json` | 701 | 2026-10-12T17:33:20+02:00 | `2e4cffc1b07870d2936a1e0b37df1b5415d686eaa08a6d77d13c2cd16384a313` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-project/context_catalog.json` | 6678 | 2026-10-12T17:33:23+02:00 | `3efe513cd512c1bf15420a350917f77540bbada2537790d2360f0ecba5bc7815` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-project/freeze.json` | 30357 | 2026-10-12T17:33:24+02:00 | `42514d3203a1e71b6c26dc713bf774b199499361bb79ff280ec83a60d3afa9bc` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-project/manifest.jsonl` | 79370 | 2026-10-12T17:33:22+02:00 | `a7a193cf8158970339c98c29e48a2d3717ac91ba5a460024bf800c9c2ab25a25` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-project/metadata.jsonl` | 145580 | 2026-10-12T17:33:23+02:00 | `96dfc2c1159f71a1b7f68454ff115f2bc384405b0dce1617269f508d8ba1dcdc` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-project/provenance.json` | 2559 | 2026-10-12T17:33:23+02:00 | `b62b50c189b3efed35eaa054cd144b1576f2bbe6104762b00ad220601d80e0d7` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-project/summary.json` | 701 | 2026-10-12T17:33:23+02:00 | `2e4cffc1b07870d2936a1e0b37df1b5415d686eaa08a6d77d13c2cd16384a313` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-unrelated/context_catalog.json` | 6678 | 2026-10-12T17:33:22+02:00 | `3efe513cd512c1bf15420a350917f77540bbada2537790d2360f0ecba5bc7815` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-unrelated/freeze.json` | 30359 | 2026-10-12T17:33:22+02:00 | `199e941b431b9c659bb17a92e905ad96d021032138f6edbf07398b877658843b` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-unrelated/manifest.jsonl` | 79870 | 2026-10-12T17:33:21+02:00 | `2784cf269f1a093bcb4a2d9582e53d64ba2f8fd95298c82b388f20ef52881a82` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-unrelated/metadata.jsonl` | 145580 | 2026-10-12T17:33:21+02:00 | `96dfc2c1159f71a1b7f68454ff115f2bc384405b0dce1617269f508d8ba1dcdc` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-unrelated/provenance.json` | 2559 | 2026-10-12T17:33:21+02:00 | `b62b50c189b3efed35eaa054cd144b1576f2bbe6104762b00ad220601d80e0d7` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-controls/coding-controls-unrelated/summary.json` | 701 | 2026-10-12T17:33:22+02:00 | `2e4cffc1b07870d2936a1e0b37df1b5415d686eaa08a6d77d13c2cd16384a313` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-production/synth-coding-production/bindings.jsonl` | 330840 | 2026-10-12T18:16:33+02:00 | `d2e39541e9832c4f5261680a5c9cdd2cd705bed426c5fc1a58502d3408a2d1d5` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-production/synth-coding-production/experiment-policy.json` | 5940 | 2026-10-12T18:16:33+02:00 | `ef6e379b307ce7e7928520d8fd635b64fed00cfe9d2912c834fe2bddb03f46be` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-production/synth-coding-production/fingerprints.json` | 63778 | 2026-10-12T18:16:33+02:00 | `6cf61e94f3b7c77b4f1a8d129ed0108f64fb62d064d78fc8c6c8d40acd70ebc3` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-production/synth-coding-production/freeze.json` | 64199 | 2026-10-12T18:16:34+02:00 | `ec91d000c191233c5798393e0860d0b85a028f75b5b31622d257c181b36d4318` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-production/synth-coding-production/hint-transport.json` | 48400 | 2026-10-12T18:16:33+02:00 | `4890584e51086667b54ecebcdd3c2b1926f0f2815e11083aeb469ffd2d7ceec5` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-production/synth-coding-production/manifest.jsonl` | 225644 | 2026-10-12T18:16:31+02:00 | `20513913139e37001bd2be92efa020168636ba518ca1e3431f187dbca641460d` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-production/synth-coding-production/provenance.json` | 5962 | 2026-10-12T18:16:32+02:00 | `303ccc3dcbf4fb9173038a398cd08ed121e82eb28c328cfbd4ff8d29dad1d39c` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/ami-technical-test/freeze.json` | 21298 | 2026-10-12T17:16:55+02:00 | `f3b7609d85bdeb24afd86e9c99c1c4ed3d87da2b2177e20571a3dafcd6a5722b` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/ami-technical-test/manifest.jsonl` | 61205 | 2026-10-12T17:16:54+02:00 | `3eee0c99747dd4c42e342884fd16daa78164b532a279e0c4d586a381b5187f04` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/ami-technical-test/provenance.json` | 1588 | 2026-10-12T17:16:54+02:00 | `7dcf02aecadf61ca4e93872b6eb4bc14db5ac22682293ac65105cdd4c0c29b28` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/ami-technical-test/records.jsonl` | 80067 | 2026-10-12T17:16:54+02:00 | `e27bf47bff4e8e54e2ed610fe442ca217533dc892600154249d5961244ef0138` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/contextasr-english/freeze.json` | 27913 | 2026-10-12T17:16:58+02:00 | `83a27bde0347c35f02831879ba4d18ce6b0da3595dd53b1e1d0233d9fa2f40da` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/contextasr-english/manifest.jsonl` | 127427 | 2026-10-12T17:16:55+02:00 | `d6c86e039d6329cd8cc735421f48daee332c26e0e36bcbf3be569eb479b066fc` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/contextasr-english/provenance.json` | 1404 | 2026-10-12T17:16:57+02:00 | `866b8d5f13d27f0100eef52525e249db5f805ce557d03dfca9228b81d0f4212c` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/contextasr-english/records.jsonl` | 135721 | 2026-10-12T17:16:57+02:00 | `2220c041569692ad9fc2fefc8449c4b281fe86aaa42e9a18b9bb8ad640c54f72` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/hearincontext-english/freeze.json` | 49596 | 2026-10-12T17:17:02+02:00 | `818e973732fe44c49f26cfd2043b3318659f1bf185037d2a9541d815caca14d4` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/hearincontext-english/manifest.jsonl` | 111054 | 2026-10-12T17:16:58+02:00 | `130680d36cd9d26c43e2f0ff51528ef65a9d67b79ea496e837661ab2300b98df` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/hearincontext-english/provenance.json` | 1390 | 2026-10-12T17:17:00+02:00 | `6fb4398d6c59835ae88733484e8fd82e4ebe954c8654c4c7b3d3a73d6b7ef8e4` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/hearincontext-english/records.jsonl` | 796556 | 2026-10-12T17:17:00+02:00 | `e8ab4758dba0a1b41f2742e4d4a0759cee3d1e76e1209763acd68c350ee3832c` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/librispeech-test-clean/freeze.json` | 26596 | 2026-10-12T17:16:54+02:00 | `96f1d2dc1d1e9d1cb8da341b9cedb2ac21f1d5547ea8044d077e2042620f891e` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/librispeech-test-clean/manifest.jsonl` | 82338 | 2026-10-12T17:16:51+02:00 | `b8a371f65b832a65b06ffec63ca36dc8b90aa250e8eb0ec50a893d77ca25112a` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/librispeech-test-clean/provenance.json` | 1009 | 2026-10-12T17:16:53+02:00 | `3db1807cb96ae23ed260bd7c47f302bbd2ca1ecdd35d47c6ab8b04c841282ed9` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/librispeech-test-clean/records.jsonl` | 47810 | 2026-10-12T17:16:53+02:00 | `ac6fc7c86e9bb732ff74856a54d131a628aee3c3e0ac5858594c3752ef911fd4` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/synth-coding/build.json` | 1617 | 2026-10-12T17:16:51+02:00 | `abfd6d2d1dacad6891cc3d19d577caeb7144bcbd36743ebeb85251cb907da45c` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/synth-coding/freeze.json` | 26654 | 2026-10-12T17:16:51+02:00 | `9582699d133f761ae363ceb826ba74c2ed820af86b07d3eea56078816cc6b2f5` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/synth-coding/manifest.jsonl` | 93104 | 2026-10-12T17:16:43+02:00 | `a28bee83eefc5d36718e872642f88d5bdf4c411bd0591bf4d023ee8061b2d248` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/synth-coding/provenance.json` | 5185 | 2026-10-12T17:16:50+02:00 | `606d302eb437d8570ff67fd67d61d3351841a32a18d92fa8abacf73e8c42bd37` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/synth-coding-pilot/audit.json` | 1367 | 2026-10-12T17:16:43+02:00 | `e386774129b5e8fb82d2ae9c11da2ad8a44aafd5009dcdfbc77b6121f5ad93ae` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/synth-coding-pilot/build.json` | 1592 | 2026-10-12T17:16:43+02:00 | `252564a5286d78c8149d3877b15d8197ed613812181a06ddf750e8352fee7df1` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/synth-coding-pilot/freeze.json` | 4778 | 2026-10-12T17:16:43+02:00 | `ef8064526204e9cb1f7d147654e5cc1669e5f571b3109d2246e7e3e7a9da38f3` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/synth-coding-pilot/manifest.jsonl` | 11844 | 2026-10-12T17:16:42+02:00 | `00ee2a04558eefa00f2b302ffe927c637c856212315aa91e10143e935345b0f0` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave1/synth-coding-pilot/provenance.json` | 5185 | 2026-10-12T17:16:43+02:00 | `606d302eb437d8570ff67fd67d61d3351841a32a18d92fa8abacf73e8c42bd37` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/audit.json` | 1917 | 2026-10-12T17:38:33+02:00 | `8a7a6cbf26f53c5bd04961174cc7aa30606de405b7069da0248f51f0ea724583` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/bindings.jsonl` | 288240 | 2026-10-12T17:38:33+02:00 | `31cae0519e0a8bba449ed26488792941adb69b9407450c00dd17e37f80ac8002` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/build.json` | 1617 | 2026-10-12T17:38:33+02:00 | `abfd6d2d1dacad6891cc3d19d577caeb7144bcbd36743ebeb85251cb907da45c` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/fingerprints.json` | 127779 | 2026-10-12T17:38:33+02:00 | `96f32e7a1aa1e351bf9136f19240f96f3aa408675fe138e8312f10e4a859568d` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/freeze.json` | 64167 | 2026-10-12T17:38:35+02:00 | `f3ed0778fe5bb67e2b2740cbdf0afb9ef0468f208d03a8d45d22ad880c94754e` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/manifest.jsonl` | 225644 | 2026-10-12T17:38:31+02:00 | `20513913139e37001bd2be92efa020168636ba518ca1e3431f187dbca641460d` |
+| `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/provenance.json` | 5185 | 2026-10-12T17:38:33+02:00 | `606d302eb437d8570ff67fd67d61d3351841a32a18d92fa8abacf73e8c42bd37` |
+| `D:/contextvoice-data/runs/baselines-real/hear-parakeet-cpu/companion-paired.json` | 1145067 | 2026-10-12T17:57:36+02:00 | `aba3dfa09a66fab1fe5e55177a9a6e2c9717c8ff2f1bbaead2e0d3954a511309` |
+| `D:/contextvoice-data/runs/baselines-real/hear-parakeet-cpu/hearincontext-english--aliases.jsonl` | 818423 | 2026-10-12T17:51:16+02:00 | `1f587e3ea0329ff5eacbaadfd29b93875c2fedc1e10dc496ede2aefa499eade8` |
+| `D:/contextvoice-data/runs/baselines-real/hear-parakeet-cpu/hearincontext-english--plain.jsonl` | 809499 | 2026-10-12T17:51:08+02:00 | `c3ab65a3a37ecfa2cfc496dbe6c3828afebe0799c8dc6f6f6434806875cd3493` |
+| `D:/contextvoice-data/runs/baselines-real/hear-parakeet-cpu/report.json` | 36668 | 2026-10-12T17:51:16+02:00 | `013e530b2b7d101511169cf693abcc15e08b0892861aeaeb7b168da09682db53` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-production/synth-coding-production/bindings.jsonl` | 330840 | 2026-10-12T18:16:35+02:00 | `d2e39541e9832c4f5261680a5c9cdd2cd705bed426c5fc1a58502d3408a2d1d5` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-production/synth-coding-production/experiment-policy.json` | 5940 | 2026-10-12T18:16:35+02:00 | `ef6e379b307ce7e7928520d8fd635b64fed00cfe9d2912c834fe2bddb03f46be` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-production/synth-coding-production/fingerprints.json` | 63778 | 2026-10-12T18:16:35+02:00 | `6cf61e94f3b7c77b4f1a8d129ed0108f64fb62d064d78fc8c6c8d40acd70ebc3` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-production/synth-coding-production/freeze.json` | 18892 | 2026-10-12T18:16:35+02:00 | `350215ca233c32934675b3ce01d1e07c8854b1e6f1f6dc9677c4978af4422324` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-production/synth-coding-production/hint-transport.json` | 48400 | 2026-10-12T18:16:35+02:00 | `4890584e51086667b54ecebcdd3c2b1926f0f2815e11083aeb469ffd2d7ceec5` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-production/synth-coding-production/manifest.jsonl` | 63083 | 2026-10-12T18:16:34+02:00 | `ac84d9467c7ae71fb910a1d6f446bd7c0a46e7d4c74eb3f8bbf2fac4068ecfc1` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-production/synth-coding-production/provenance.json` | 5962 | 2026-10-12T18:16:35+02:00 | `303ccc3dcbf4fb9173038a398cd08ed121e82eb28c328cfbd4ff8d29dad1d39c` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/audit.json` | 1917 | 2026-10-12T17:38:36+02:00 | `8a7a6cbf26f53c5bd04961174cc7aa30606de405b7069da0248f51f0ea724583` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/bindings.jsonl` | 288240 | 2026-10-12T17:38:36+02:00 | `31cae0519e0a8bba449ed26488792941adb69b9407450c00dd17e37f80ac8002` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/build.json` | 1617 | 2026-10-12T17:38:36+02:00 | `abfd6d2d1dacad6891cc3d19d577caeb7144bcbd36743ebeb85251cb907da45c` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/fingerprints.json` | 127779 | 2026-10-12T17:38:36+02:00 | `96f32e7a1aa1e351bf9136f19240f96f3aa408675fe138e8312f10e4a859568d` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/freeze.json` | 18860 | 2026-10-12T17:38:36+02:00 | `50efdddb6e8fd7ba79f3c3954a4c3b4faed337acbd73f5bb46655e98a8ab8020` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/holdout-policy.json` | 5148 | 2026-10-12T17:38:36+02:00 | `5855d9362843786e207f596746aa2eb1b27c6f0be0e0d7cc5d8d9728f33559b4` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/manifest.jsonl` | 63083 | 2026-10-12T17:38:35+02:00 | `ac84d9467c7ae71fb910a1d6f446bd7c0a46e7d4c74eb3f8bbf2fac4068ecfc1` |
+| `D:/contextvoice-data/runs/baselines-real/holdout-wave2/synth-coding/provenance.json` | 5185 | 2026-10-12T17:38:36+02:00 | `606d302eb437d8570ff67fd67d61d3351841a32a18d92fa8abacf73e8c42bd37` |
+| `D:/contextvoice-data/runs/baselines-real/notes.md` | 3275 | 2026-10-12T18:56:07+02:00 | `23eaccf79438fb4fbe35e8d8f5b75a245262ff6bf94eec4dec3bb68f3563407e` |
+| `D:/contextvoice-data/runs/baselines-real/paired-context-coverage.json` | 728 | 2026-10-12T18:19:09+02:00 | `c9248d847cc0636862c36d2caa2e7bff81e43a6015c7bc9f6840e2d535749bf3` |
+| `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-gpu-asr/report.json` | 116904 | 2026-10-12T18:46:56+02:00 | `552043a2c2c43dbdaa6c0ec3b8c6e0804e83c58557c5c05fced0a49d01555314` |
+| `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-gpu-asr/synth-coding--hints.jsonl` | 1929463 | 2026-10-12T18:37:25+02:00 | `119da4b4497ffd308375859a1644353a2f1a11512f72ac300f7b8e9e94e2ffdc` |
+| `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-gpu-asr/synth-coding--plain.jsonl` | 1950747 | 2026-10-12T18:32:54+02:00 | `58f8f70ed2e92b70a92d798d5ed246d088701e1513916bb4a3b3feb2b189ae11` |
+| `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-gpu-asr/synth-coding-production--hints.jsonl` | 1488194 | 2026-10-12T18:46:25+02:00 | `d773dff2d7d17fb018d3a7cd0aa30ab75905a410ccac45c774e6b7ee4b2ff291` |
+| `D:/contextvoice-data/runs/baselines-real/paired-dev-whisper-gpu-asr/synth-coding-production--plain.jsonl` | 4864310 | 2026-10-12T18:44:46+02:00 | `4f3bdf03c59d0923accaa26601cf23ad4e2217238d411ca6513d93f6f9c67b7c` |
+| `D:/contextvoice-data/runs/baselines-real/pause-performance-extension/lock-held.json` | 142 | 2026-10-12T18:46:25+02:00 | `ce54f8b3e5c10a8862b13f3805c20fd872ef61bdbfedb2a5203392fadf935302` |
+| `D:/contextvoice-data/runs/baselines-real/pause-performance-extension/release.json` | 51 | 2026-10-12T18:46:56+02:00 | `c2ff2c0c464590b3ff1c3c9060406d8e7b213f1438f76f377dc8f48199452c91` |
+| `D:/contextvoice-data/runs/baselines-real/pause-performance-extension/released.json` | 59 | 2026-10-12T18:46:56+02:00 | `45889ed0c179039c843344633199375e5a5f7a0093ef16668f86a7f876d3a949` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-dev/report.json` | 9074 | 2026-10-12T17:28:40+02:00 | `d010db0f94f14ee16874381b704f2083f814a6e839da154a71854c4ad7d4688d` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-dev/synth-coding-pilot--hints.jsonl` | 9451 | 2026-10-12T17:27:55+02:00 | `ad30a2c94862df33b8b2b19e72081cb6a2262899e4cfef44d9597813bf3d09e9` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-dev/synth-coding-pilot--plain.jsonl` | 70735 | 2026-10-12T17:25:59+02:00 | `f2e3702b3c650849f0bec0de68fde1f34a1b6496f7d892db6177fbc1bed0b40d` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-dev-aliases/report.json` | 8798 | 2026-10-12T17:26:46+02:00 | `920b90093d89563a5827a56fdc32448eaa8f8876e48bb5398672d31a87a624a7` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-dev-aliases/synth-coding-pilot--aliases.jsonl` | 70632 | 2026-10-12T17:26:46+02:00 | `6efe89271c92c4d0a5754c38f4198eeb944ce9846ca24bac1d3c259290d3a07d` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-hints16-dev/report.json` | 8969 | 2026-10-12T17:40:29+02:00 | `d6a1ccd220dae7bcf238c95fa328acadda941afa4b16d54553daf2fdc87a154c` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-hints16-dev/synth-coding-pilot--hints.jsonl` | 69058 | 2026-10-12T17:40:28+02:00 | `77ce3b7db290e4bcf5f6fa6e60053d16f77e383ce488a6561edcde56755bba60` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-hints16-smoke-test/report.json` | 8548 | 2026-10-12T17:44:07+02:00 | `2f7d2ba60d0d00843975ad637f5a0e20425e65782b6780185c67e59e8330e9d8` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-hints16-smoke-test/synth-coding-pilot--hints.jsonl` | 29882 | 2026-10-12T17:44:06+02:00 | `5bc5c99494c556185fb51bda86d33c6e3371a62b2cb2a93e50a3d3d1df605262` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-smoke-test/report.json` | 12132 | 2026-10-12T17:32:51+02:00 | `60c976fc91bf8537906bc644190917a12d3057ad00de28a774c92821839a1948` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-smoke-test/synth-coding-pilot--aliases.jsonl` | 29927 | 2026-10-12T17:32:51+02:00 | `7d7d6fd96d8ce0a5f56d4d0a4061e231905ade60378b5fe17b5846f8bf851988` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-cpu-smoke-test/synth-coding-pilot--plain.jsonl` | 29860 | 2026-10-12T17:32:48+02:00 | `e19e3b3b3a9e5980a61b446e536b3cccecd55790af5a08c9784739904f34f10d` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-cpu-dev/report.json` | 16611 | 2026-10-12T17:50:05+02:00 | `5c1b12ba11bdec915f81d70e180e9d73950fee849cabfb7f58ec3cfa314614b9` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-cpu-dev/synth-coding-pilot--aliases.jsonl` | 70470 | 2026-10-12T17:50:05+02:00 | `6b875a5ccdda18ceceb6ea3d007d22c1b3e37a1352d84b993e6b7d62d78e42bf` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-cpu-dev/synth-coding-pilot--plain.jsonl` | 70543 | 2026-10-12T17:50:04+02:00 | `0cd63afea9ed9581554cbc21970adfd724fae55dda3eaac9b61cee5f54753474` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-cpu-smoke-test/report.json` | 16399 | 2026-10-12T17:50:22+02:00 | `d1849e4d907df926517ea803f25a62709a6092a98ce650313de059690443f2ba` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-cpu-smoke-test/synth-coding-pilot--aliases.jsonl` | 29979 | 2026-10-12T17:50:22+02:00 | `16a0a9b6e2d34ef88ed75f644c2236746a1f587bf83e984af0d8cf23d72d83b5` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-cpu-smoke-test/synth-coding-pilot--plain.jsonl` | 29920 | 2026-10-12T17:50:21+02:00 | `f363faa5cac68662b7c7c4e1111c963b5b0f78293e38c6c01895bfed4152316a` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-phones-replay-dev/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T17:55:40+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-phones-replay-test/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T17:55:41+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-phones-replay-v2-dev/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T17:57:31+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-phones-replay-v2-dev/report.json` | 12089 | 2026-10-12T17:57:33+02:00 | `ae98e34af75622f110b024b52c3104f16a231af0cc69073853f63af7bfda8ae8` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-phones-replay-v2-dev/synth-coding-pilot--fusion.jsonl` | 97508 | 2026-10-12T17:57:33+02:00 | `23ce09a0fb92140463a96ce504e995f09577fa0dc268add467b61c2366b15ea2` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-phones-replay-v2-test/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T17:57:33+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-phones-replay-v2-test/report.json` | 11640 | 2026-10-12T17:57:34+02:00 | `f4bd89b4acb2964cb95aecd592cc288de77c17ab9ff032d0fd8366cac9411f9f` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-parakeet-phones-replay-v2-test/synth-coding-pilot--fusion.jsonl` | 41571 | 2026-10-12T17:57:34+02:00 | `07ade26c5fdf6fcfbff8e46381ba32c9f21351892f4db00bf307e9935489f2bd` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-trie-cpu-dev/report.json` | 16978 | 2026-10-12T18:00:53+02:00 | `cab9d60069702f419071ee515f13f991775bbcb02331d7cd1f8a14814a5af7f3` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-trie-cpu-dev/synth-coding-pilot--decoder_trie.jsonl` | 55128 | 2026-10-12T18:00:53+02:00 | `2093e127f649edf058043a01b2884dc321a0dd433b2ace79e48e80e2a27639d1` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-trie-cpu-dev/synth-coding-pilot--decoder_trie_plain.jsonl` | 55400 | 2026-10-12T18:00:26+02:00 | `f31e0175503b875a15f4160011a762355c2280fa0d62995261c1ddbe93e37a71` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-trie-cpu-smoke-test/report.json` | 16529 | 2026-10-12T18:01:18+02:00 | `607e3c4756ee58ee295e653751147e213995ba81decbfa5dbcdfec976c045cbd` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-trie-cpu-smoke-test/synth-coding-pilot--decoder_trie.jsonl` | 23529 | 2026-10-12T18:01:18+02:00 | `41f870d9a897e6d3a2d873e5a2e78169d52d60f73191b732285fb6c81e07388e` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-trie-cpu-smoke-test/synth-coding-pilot--decoder_trie_plain.jsonl` | 23572 | 2026-10-12T18:01:06+02:00 | `633a2e15d7622dab915af45e9bedb79ed83db7f4f3e397432a84859d03baa529` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-hints-cumulative-dev/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T18:08:16+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-hints-cumulative-dev/report.json` | 18054 | 2026-10-12T18:08:18+02:00 | `34aedbf0d357d65d9fd8c9eb083cf6c6203269a4649db92751de00acc9f1d6e4` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-hints-cumulative-dev/synth-coding-pilot--aliases.jsonl` | 69025 | 2026-10-12T18:08:17+02:00 | `2af89637f71896b27020bebe293586ae9d41641bebfc6d5a8bd4ff5d996101c8` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-hints-cumulative-dev/synth-coding-pilot--fusion.jsonl` | 96063 | 2026-10-12T18:08:18+02:00 | `948be51c0b46bc9b089175259607cf381cefb7f5876cb0068ea73bea8f777ccc` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-hints-cumulative-test/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T18:08:19+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-hints-cumulative-test/report.json` | 17555 | 2026-10-12T18:08:20+02:00 | `4f93b0123f9467561a34813c6237e7a19d29d0ec7f0d4619b99853a05a8cc2c0` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-hints-cumulative-test/synth-coding-pilot--aliases.jsonl` | 29899 | 2026-10-12T18:08:19+02:00 | `b72ef65535414daa26849e5052014ba863f24e82ab4365504ebc4b7696808493` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-hints-cumulative-test/synth-coding-pilot--fusion.jsonl` | 41487 | 2026-10-12T18:08:20+02:00 | `8cd2ebc8a429fbcb9454fe42cfe0029fc00ae679969af69602734fe060c1388a` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-dev/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T17:55:39+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-test/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T17:55:40+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-dev/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T17:57:28+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-dev/report.json` | 12155 | 2026-10-12T17:57:30+02:00 | `ab21b5dad8f1fc5e95390140ac8bf25df55d46f60b041f761e46651985c32360` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-dev/synth-coding-pilot--fusion.jsonl` | 97669 | 2026-10-12T17:57:30+02:00 | `b83e560bbaebc230aba03107b61c34a3a56a0435e06a130ed41db4882e10400d` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-test/artifacts/external-phones.jsonl` | 185710 | 2026-10-12T17:57:30+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-test/report.json` | 11698 | 2026-10-12T17:57:31+02:00 | `7568be58346fcbd8258ff3284c416f4616e2d631eb73d8013891b54428c08aaf` |
+| `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-test/synth-coding-pilot--fusion.jsonl` | 41516 | 2026-10-12T17:57:31+02:00 | `e6f48c92e01f39dcb369b79e2f57ffc4eb0b583c898abe17c36b2df2f2edd20a` |
+| `D:/contextvoice-data/runs/baselines-real/progress.md` | 10560 | 2026-10-12T19:00:47+02:00 | `061c936db46c2d6eafe75f1f665887bfd6e33ca9287f214fefbe67dd098c44f5` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/librispeech-test-clean--plain.jsonl` | 429163 | 2026-10-12T19:02:16+02:00 | `7300ac946706f2fb428bcc2f15ee8bbc43974f532a33c3f30d7422a48b1d61f6` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/report.json` | 49199 | 2026-10-12T18:59:34+02:00 | `dfb006c3e15dc904b4319be23f9989cc02527bd127028bf529b1faa4e772dfae` |
+| `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/ami-technical-test--aliases.jsonl` | 41612 | 2026-10-12T17:52:04+02:00 | `f7b39b68d223bc702dd78aa6d697c0e13b5b7a31d912284837425c020b250738` |
+| `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/ami-technical-test--plain.jsonl` | 41623 | 2026-10-12T17:52:03+02:00 | `297420a45e10c3d0dcc863b4ab8388efa42369d24f7898344d7d54ec9c3f6dca` |
+| `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/companion-ami.json` | 103259 | 2026-10-12T17:57:36+02:00 | `487d5ba56a018b05e592e882b476b23e5fd1e76cf032ba9a6e6259bd42a6b165` |
+| `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/contextasr-english--aliases.jsonl` | 170454 | 2026-10-12T17:53:12+02:00 | `e191559037fc128b9c64c0a2e589c6a954fb3e4db7a6b27f5a21c633ea967c4e` |
+| `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/contextasr-english--plain.jsonl` | 170452 | 2026-10-12T17:53:11+02:00 | `91cacc630ac076f96683cb5395699dc10bea2c05e30bc9362052f78d9461577b` |
+| `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/librispeech-test-clean--aliases.jsonl` | 64899 | 2026-10-12T17:51:56+02:00 | `e76aee30f76398c0c800984e56f40e4789e5e768bffddba6640e855d3fc40749` |
+| `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/librispeech-test-clean--plain.jsonl` | 64940 | 2026-10-12T17:51:55+02:00 | `1422d564e18bc909a55c0cc7707cd2a4513af1473b3bcf4bb15e2b8541969093` |
+| `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/report.json` | 41555 | 2026-10-12T17:53:13+02:00 | `3fdf325a092dc6a57f8af3175f5532a024e43e7e11dcd6f95bd68df026a64c26` |
+| `D:/contextvoice-data/runs/baselines-real/results-summary.json` | 315721 | 2026-10-12T18:43:47+02:00 | `1687d4053dbfd8578641f0fb3120cf42af525ee46121f4e8df1df6012aebce80` |
+| `D:/contextvoice-data/runs/fusion-acoustic/controls-dev-v1.json` | 547802 | 2026-10-12T18:38:31+02:00 | `561ada89015c1a520aebb9562f20ae6af60441a6533790e7a50a75290fc2b9ba` |
+| `D:/contextvoice-data/runs/fusion-acoustic/controls-dev-v2.json` | 1125584 | 2026-10-12T18:42:26+02:00 | `9936321d5188318b02e038c94de7a8a02120cf2080828e2b80955cdaa76768b2` |
+| `D:/contextvoice-data/runs/fusion-acoustic/controls-dev-v3.json` | 1125584 | 2026-10-12T18:46:32+02:00 | `92bdc804784c39f21c59662839d25004bc3002c5f9e1d1564754a63a9aaeb19b` |
+| `D:/contextvoice-data/runs/fusion-acoustic/controls-test-frozen-v3.json` | 172965 | 2026-10-12T18:59:35+02:00 | `475062be071dda0f468ad4ad706afb087a98b3afd23147608a3a0834ce2488da` |
+| `D:/contextvoice-data/runs/fusion-acoustic/dev-coverage-suggestions.json` | 309296 | 2026-10-12T18:43:56+02:00 | `b458275606239c4d21203bd40e11e48deb722cf0ee740bc69984f7311340cdca` |
+| `D:/contextvoice-data/runs/fusion-acoustic/frozen-dev-v1.json` | 16145 | 2026-10-12T18:38:31+02:00 | `4286cf884fd47b86b268cef7bee2067a1d39d78070e6050a8de5e71207456f88` |
+| `D:/contextvoice-data/runs/fusion-acoustic/frozen-dev-v2.json` | 17258 | 2026-10-12T18:42:26+02:00 | `66b1cd250d1f037fa7050da8a7488976f5946d000ad89e3ccd350ccebbe79943` |
+| `D:/contextvoice-data/runs/fusion-acoustic/frozen-dev-v3.json` | 17230 | 2026-10-12T18:46:32+02:00 | `7fadf5c98262ea1aef87524b475bf5256cf4373fb114922a639d7c350b6e6d77` |
+| `D:/contextvoice-data/runs/fusion-calibration/controls-dev-v2.json` | 72738 | 2026-10-12T17:48:42+02:00 | `bb1c277ffe5497d5ed608d80ecb42043d3274ed979324842fd04de96ba263610` |
+| `D:/contextvoice-data/runs/fusion-calibration/controls-dev-v2.source-0.jsonl` | 61385 | 2026-10-12T17:48:42+02:00 | `c20d6314b42ea1cba73d9044152482391f6ce1d40d669d0dab369774ed0e8956` |
+| `D:/contextvoice-data/runs/fusion-calibration/controls-dev.json` | 71895 | 2026-10-12T17:47:43+02:00 | `9a5581d9604262fd144dbf981a204b74f87cca50cdd01b478b3d366e12972eed` |
+| `D:/contextvoice-data/runs/fusion-calibration/controls-dev.source-0.jsonl` | 61385 | 2026-10-12T17:47:42+02:00 | `c20d6314b42ea1cba73d9044152482391f6ce1d40d669d0dab369774ed0e8956` |
+| `D:/contextvoice-data/runs/fusion-calibration/controls-test-frozen.json` | 76526 | 2026-10-12T17:49:23+02:00 | `887052c06301cd93e54e1944bca20d3ef7cf4e74574daaa2306582691e63f3a8` |
+| `D:/contextvoice-data/runs/fusion-calibration/controls-test-frozen.source-0.jsonl` | 61385 | 2026-10-12T17:49:22+02:00 | `c20d6314b42ea1cba73d9044152482391f6ce1d40d669d0dab369774ed0e8956` |
+| `D:/contextvoice-data/runs/fusion-calibration/frozen-dev-v2.json` | 8316 | 2026-10-12T17:48:42+02:00 | `184b8718b24e6f10bcc855c4cdb24f7a7ab40bef337087858b7e900af4cbf792` |
+| `D:/contextvoice-data/runs/fusion-calibration/frozen-dev.json` | 8292 | 2026-10-12T17:47:43+02:00 | `6256a914d7233457388e1a5ba79fbc1537f9709f638ef9f0e395d314997dd636` |
+| `D:/contextvoice-data/runs/fusion-calibration/paired-test-frozen.json` | 78834 | 2026-10-12T17:50:37+02:00 | `ab09b8ad961c34defbf7a1e9e9259fa1595ed3840042bf5ca1a38f16d151f178` |
+| `D:/contextvoice-data/runs/fusion-calibration/paired-test-frozen.source-0.jsonl` | 58980 | 2026-10-12T17:50:37+02:00 | `bd95e02de72a3dc43107decf37d8b2b9be9cbc158e0479d7626a622ac1720066` |
+| `D:/contextvoice-data/runs/fusion-calibration/pilot-phones-frozen-ablation.json` | 140148 | 2026-10-12T17:50:38+02:00 | `0e6f5a342261982629499ea80229545614fa7c0247ff5004bd3a5a90fcef9468` |
+| `D:/contextvoice-data/runs/fusion-calibration/pilot-phones-frozen-ablation.source-0.jsonl` | 71197 | 2026-10-12T17:50:37+02:00 | `42ddb8a7bf4243c680da1587ccab510514a426293a85cd9a8cf68a5e1da6ac81` |
+| `D:/contextvoice-data/runs/fusion-calibration/pilot-phones-frozen.json` | 59005 | 2026-10-12T17:49:45+02:00 | `ca7274551770231ae2e47b77ac6f37bc51a79b41d1b2188b2b56684f31e44377` |
+| `D:/contextvoice-data/runs/fusion-calibration/pilot-phones-frozen.source-0.jsonl` | 71197 | 2026-10-12T17:49:45+02:00 | `42ddb8a7bf4243c680da1587ccab510514a426293a85cd9a8cf68a5e1da6ac81` |
+| `D:/contextvoice-data/runs/fusion-calibration/review40-frozen.json` | 61622 | 2026-10-12T17:49:33+02:00 | `7f491b25085a64b9be2669f3e707ead4f4ff3fd2608529c9d28bd8e761ae8dea` |
+| `D:/contextvoice-data/runs/fusion-calibration/review40-frozen.source-0.jsonl` | 58980 | 2026-10-12T17:49:25+02:00 | `bd95e02de72a3dc43107decf37d8b2b9be9cbc158e0479d7626a622ac1720066` |
+| `D:/contextvoice-data/runs/decoder-real/app-controls-test.json` | 89720 | 2026-10-12T18:07:30+02:00 | `7b0f608c771bd24613fab34fe695d2f522a28be12d3f2fe31088e7e686416665` |
+| `D:/contextvoice-data/runs/decoder-real/app-pilot-test.json` | 480166 | 2026-10-12T17:59:47+02:00 | `40b77882b6ac70b26176afd507e1af7078a66afd1c340b9a5206f63468a40b2c` |
+| `D:/contextvoice-data/runs/decoder-real/context-frozen.json` | 14531 | 2026-10-12T17:31:22+02:00 | `063f15da190bf336ee396ec43a91fa100daf93f69d3e66c3a27e764155a9711e` |
+| `D:/contextvoice-data/runs/decoder-real/context-replay-summary.log` | 4281 | 2026-10-12T18:11:30+02:00 | `6e68bf2251ea9bb1e776023ef8106037158881a3ee577164df3c04b1bd93f481` |
+| `D:/contextvoice-data/runs/decoder-real/controls-context-test-canonical.json` | 2460045 | 2026-10-12T18:03:50+02:00 | `a369d5c553ba82d1de604df821df102c0f1c0054787b65a379e6acf10f54c4ca` |
+| `D:/contextvoice-data/runs/decoder-real/controls-context-test-final.json` | 2867864 | 2026-10-12T18:06:50+02:00 | `9ec2b990698bbcdc95d4a9024daa8c1d14ee31da1c02a37121554405763e8b49` |
+| `D:/contextvoice-data/runs/decoder-real/controls-context-test.json` | 196747 | 2026-10-12T17:36:38+02:00 | `7ea66f1c4d229530a35b5cc7239b3db2914e9ee15f70b0921eeb95185c4d8ba7` |
+| `D:/contextvoice-data/runs/decoder-real/controls-four-contexts-test.json` | 447630 | 2026-10-12T18:11:30+02:00 | `1f9c097093f4462d028a509a1a87905cdd488768ff4c42e9f7f9987aa52cbc63` |
+| `D:/contextvoice-data/runs/decoder-real/controls-nbest.jsonl` | 372662 | 2026-10-12T17:50:56+02:00 | `23a3d05f6c93f6e617d80018db74b671edde201903d2f70f60a88d2c33bb2e86` |
+| `D:/contextvoice-data/runs/decoder-real/controls-phone-dev-canonical.json` | 116652 | 2026-10-12T17:56:19+02:00 | `763e5758188c8e1881a5892b30e314a7548b689e45e29fc8487a9fbe42df9e59` |
+| `D:/contextvoice-data/runs/decoder-real/controls-phone-subset/manifest.jsonl` | 4270 | 2026-10-12T17:54:01+02:00 | `824b1c29f6333813a61e7749c06e795ecda587db628b9f5b2be2cd964dfcf208` |
+| `D:/contextvoice-data/runs/decoder-real/controls-phone-subset/selection.json` | 191 | 2026-10-12T17:54:01+02:00 | `c1874f694bcd0aa3ff47258cccbb0f663d9aff298a82f0d022c3b82afbec1bf5` |
+| `D:/contextvoice-data/runs/decoder-real/controls-phone-test-canonical.json` | 117954 | 2026-10-12T17:56:20+02:00 | `700a539657679e392dac57130ddbafb06ccd0b0e18f60950be815234b68b360a` |
+| `D:/contextvoice-data/runs/decoder-real/final-dev-replay.log` | 9339 | 2026-10-12T18:16:33+02:00 | `aae39a23ae34f673bf14c8a55f91b27d4146254e6c581e60009cf4403821ef35` |
+| `D:/contextvoice-data/runs/decoder-real/final-test-replay.log` | 7724 | 2026-10-12T18:16:39+02:00 | `c23b3a7d07b20110765f10abd9a3b8b1b16ea081e1c1d07ba45ed0aca94a27bf` |
+| `D:/contextvoice-data/runs/decoder-real/install-whisper.log` | 310 | 2026-10-12T17:51:31+02:00 | `11b9f47a72dc5c05a9c59c14c8b4384b0ee74baaa0eb214fe51562c2423b23ce` |
+| `D:/contextvoice-data/runs/decoder-real/phone-frozen-canonical.json` | 41871 | 2026-10-12T17:54:11+02:00 | `e0342011d2de36b446b6bad87eee1e22e06dd0ee8a6947d125c99b28ba6dc9a1` |
+| `D:/contextvoice-data/runs/decoder-real/phone-frozen-initial.json` | 14786 | 2026-10-12T17:38:46+02:00 | `ac57fc446e5b587a93cbf12aac964b1d44d35daf09eace0d50f910369871e930` |
+| `D:/contextvoice-data/runs/decoder-real/phone-frozen.json` | 14784 | 2026-10-12T17:43:32+02:00 | `7cd3a2c5d3a291d7b57b9704f5a2471adbc446a9fcfd459d045ff8fd5fd0934a` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-context-dev-corrected.json` | 364247 | 2026-10-12T17:34:55+02:00 | `7c302cf86a935a4aa2b5334939e14472c37a622259c7117926c0b43de39b23dc` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-context-dev.json` | 268915 | 2026-10-12T17:32:24+02:00 | `21e6e1aba36800f066aba3b9997aa1c2668a3288f8249674dc6888dfa0f5fc3b` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-context-test.json` | 159222 | 2026-10-12T17:35:30+02:00 | `e78b8e56eca1a137ca34ba932f4e8f901e99711f5bf43a3722eefa710fcc5c7a` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-nbest.jsonl` | 71197 | 2026-10-12T17:25:02+02:00 | `42ddb8a7bf4243c680da1587ccab510514a426293a85cd9a8cf68a5e1da6ac81` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-phone-dev-canonical.json` | 733756 | 2026-10-12T17:54:49+02:00 | `c4f96eade95acdd744708d079e68bb12b84be99e8c97f286770f85e5ae1bc982` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-phone-dev-final.json` | 807475 | 2026-10-12T18:16:33+02:00 | `2f7520bd9ecc853260e71a6b37cac1e45bc0b6d8505d5107bb1de65832fc0cb9` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-phone-dev-initial.json` | 443325 | 2026-10-12T17:41:04+02:00 | `f228bacf9e9af640a43fea75beb44df57edec212c27b8d55da47f6ee2cb78fcc` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-phone-dev.json` | 443881 | 2026-10-12T17:43:40+02:00 | `71bd1d8eb7c62040c3e65fb424b1972ba7e79ac5a7500d2d152ca05e69bed594` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-phone-test-canonical.json` | 318055 | 2026-10-12T17:55:11+02:00 | `094c794e465611cc7ff95768fc24c7d4c5fd0d2f68ef215b59806fc6ca13972a` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-phone-test-final.json` | 350838 | 2026-10-12T18:16:39+02:00 | `e5894cb578dc2336916814c52e9a5dc4b4e82ffdc4cff3ea25831efb3009e957` |
+| `D:/contextvoice-data/runs/decoder-real/pilot-phone-test.json` | 198062 | 2026-10-12T17:45:27+02:00 | `4b8084a1c580d1bd8d51ff23c8a10ee720affee52444a7af6eb896c5cf00e64c` |
+| `D:/contextvoice-data/runs/decoder-real/trie-dev.json` | 169463 | 2026-10-12T17:55:15+02:00 | `fd29ec6dee0b33e17cdf50e6679f8c12fcf5d5ec94c2d3e39de78737bd360d8c` |
+| `D:/contextvoice-data/runs/decoder-real/trie-frozen.json` | 814 | 2026-10-12T17:55:15+02:00 | `fff8c3f357c972e5cebb755714586749d12439e600bd1c83cc77d2353051dda8` |
+| `D:/contextvoice-data/runs/decoder-real/trie-test.json` | 57898 | 2026-10-12T17:55:46+02:00 | `4190303f4dae66383b9286edb8f0e8b95be14234c4ed01f56769b574b2e20d12` |
+| `D:/contextvoice-data/runs/decoder-controls/coding-dev64-pairs.audit.json` | 617 | 2026-10-12T18:59:25+02:00 | `e46826f9c3a1f7fdde2a630be45927c0ae8465af277fddc6768e47e54da99f53` |
+| `D:/contextvoice-data/runs/decoder-controls/coding-dev64-pairs.jsonl` | 488597 | 2026-10-12T18:59:25+02:00 | `34b819c138b6be4d64e61ae245c0d913c271d26c7fa3a0e312b62a46d9ff3d2e` |
+| `D:/contextvoice-data/runs/decoder-controls/coding-dev64-r8-r9-llm-app.json` | 5808342 | 2026-10-12T18:59:28+02:00 | `16f1b87be16adfe8de609467a08161cfffc338a687371fb04eb537afe4d82a03` |
+| `D:/contextvoice-data/runs/decoder-controls/coding-dev64-score.log` | 14118 | 2026-10-12T18:59:30+02:00 | `0154ec35f331cd69aa5e76f0e4000339b1fdb29145262990875c5f88a87ec2ab` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-dev-deterministic.json` | 1412380 | 2026-10-12T18:40:21+02:00 | `93403e4d2213bf3caf9038a072432ff78b5db9afdeef8c2e079f1e14c71b52d1` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-dev-frozen-r8-r9-ready.json` | 1764 | 2026-10-12T18:57:21+02:00 | `a25199a73c437967d82467d022b099c692cace0836af7886db2ac173bbe9b288` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-dev-frozen-ready.json` | 4945 | 2026-10-12T18:44:58+02:00 | `f9171845204aa9346246557575d7026fa093cee8723bd11e07dafb900b8ff5f3` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-dev-llm-app.json` | 1447542 | 2026-10-12T18:43:50+02:00 | `707825e3abfeb75168a2dbd6cb0c6c2305dd934c1778eed4d86d96dfa2ac0d7c` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-dev-pairs.audit.json` | 634 | 2026-10-12T18:34:56+02:00 | `2bc63653a0875f806d84a3508ca219445fe67c77d1860837e70d68624825093a` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-dev-pairs.jsonl` | 290274 | 2026-10-12T18:34:56+02:00 | `89415b6ec2cf043a9658d00266b2e9c83f78d001728ad93a7c56bc7ffdd342fb` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-dev-r8-r9-llm-app.json` | 1451892 | 2026-10-12T18:56:46+02:00 | `183719622bf9a23dd05c29eb20276853a5ba12a748e33efd1b28e8c6d57d04fd` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-frozen-r8-r9.json` | 82726 | 2026-10-12T18:56:45+02:00 | `6ab66c009aa62881b3c8d121e2e547f74dd8eebe306e09b410005ccceffebcf2` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-frozen.json` | 82401 | 2026-10-12T18:40:21+02:00 | `c963355900b6346af4f159c252bb9572432eff699d8685a875606c865aed77f8` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-test-pairs.audit.json` | 650 | 2026-10-12T18:58:26+02:00 | `15807aeeb97075a3e5cb27a7516a8ff61ff32f183b4f1d7dd6cffbb4de43ae0f` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-test-pairs.jsonl` | 367411 | 2026-10-12T18:58:26+02:00 | `968ab5370e3d681fe5b0c81ac21831dda2e7383ba638ad594dc291018964264b` |
+| `D:/contextvoice-data/runs/decoder-controls/controls-test-r8-r9-llm-app.json` | 1791010 | 2026-10-12T18:58:28+02:00 | `c31387ab17f67fe9ba69204453e41cc9fdbd5e9afbc6d3602b68e3e706dd9392` |
+| `D:/contextvoice-data/runs/decoder-controls/dev-llm-app-v2.log` | 14411 | 2026-10-12T18:43:50+02:00 | `3f7b75f14df9f4bc07d86b8819f8ef1d717fcc061570c18487310fccd36b459b` |
+| `D:/contextvoice-data/runs/decoder-controls/dev-llm-app.log` | 0 | 2026-10-12T18:41:33+02:00 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `D:/contextvoice-data/runs/decoder-controls/dev-r8-r9-rebind.log` | 14415 | 2026-10-12T18:56:46+02:00 | `d8339b917af8f6b899a4a42fe9329abf09f3b2989dc6384d6a2323b7b75f3f43` |
+| `D:/contextvoice-data/runs/decoder-controls/full-coding-cache-inventory-after-handoff.json` | 178609 | 2026-10-12T19:01:47+02:00 | `403694c777f23ba672cf346536d67e02f13250ba59d582e0eacdd4312b0375bf` |
+| `D:/contextvoice-data/runs/decoder-controls/full-coding-cache-inventory.json` | 171181 | 2026-10-12T18:44:28+02:00 | `6f9736354f6149daf205ce7b57f364449d6c4dfa98a2020f7d4cd374b8e5ae9d` |
+| `D:/contextvoice-data/runs/decoder-controls/test-r8-r9-score.log` | 15255 | 2026-10-12T18:58:28+02:00 | `5b475d7b69f97334db5dab05f39c466e1c49660e9f1b2a5c42eac0604ea912a9` |
+| `D:/contextvoice-data/runs/decoder-controls/tune-v2.log` | 14503 | 2026-10-12T18:40:21+02:00 | `dd6bef5df9561aa4941564e000b4cd06c45bc7aee624f89081a0d78709826655` |
+| `D:/contextvoice-data/runs/decoder-controls/tune.log` | 0 | 2026-10-12T18:39:31+02:00 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `D:/contextvoice-data/runs/resolver-controls/audit.json` | 3851 | 2026-10-12T17:55:46+02:00 | `3afdb449c67b216d4bc25977c39ac4b2e948bf2f86c63205bc715ecc3bcb596a` |
+| `D:/contextvoice-data/runs/resolver-controls/config.json` | 377 | 2026-10-12T17:38:25+02:00 | `03a654a27546c5df64ae5c346ed341e7e00754d91bf0136131515209791b3ca0` |
+| `D:/contextvoice-data/runs/resolver-controls/dev-report.json` | 9415 | 2026-10-12T17:42:19+02:00 | `932db73dcb0a87988c25d96ccbb3843f776754470a9b18dc593b900b6fa0cbe1` |
+| `D:/contextvoice-data/runs/resolver-controls/dev-rows.jsonl` | 402174 | 2026-10-12T17:42:19+02:00 | `88bf7eed9cd96e8d5ff8cd31ce71e83a6066e98d5bad5a80252465d551949437` |
+| `D:/contextvoice-data/runs/resolver-controls/progress.md` | 2721 | 2026-10-12T17:58:28+02:00 | `6067cf922b16a13b8d2de9b673b6264d4d4d2a439801fbe769918cbb5e091931` |
+| `D:/contextvoice-data/runs/resolver-controls/v2/config.json` | 377 | 2026-10-12T17:43:42+02:00 | `03a654a27546c5df64ae5c346ed341e7e00754d91bf0136131515209791b3ca0` |
+| `D:/contextvoice-data/runs/resolver-controls/v2/dev-report.json` | 9707 | 2026-10-12T17:47:47+02:00 | `fa7f8bf5010e10bbaf5907e7cd5726a7bc1dee3d0907f291de880231f9c05522` |
+| `D:/contextvoice-data/runs/resolver-controls/v2/dev-rows.jsonl` | 424287 | 2026-10-12T17:47:47+02:00 | `70a03b0e986b2a88e642c930761b784cf99ed5d78175acbeec26800d9518f860` |
+| `D:/contextvoice-data/runs/resolver-controls/v2/progress.md` | 339 | 2026-10-12T17:47:47+02:00 | `688b9d3a8a33ed08e9c0c4f3afc54369e8aa168262a911cba1bb7835a4b0be26` |
+| `D:/contextvoice-data/runs/resolver-controls/v3/config.json` | 564 | 2026-10-12T17:48:59+02:00 | `49c8dbae396f4208f69cda15ee25574bc8b7407504bde0f9ea1270d9770a78c8` |
+| `D:/contextvoice-data/runs/resolver-controls/v3/dev-report.json` | 9855 | 2026-10-12T17:51:27+02:00 | `1c9a6aa2798c2c5381f119da8641b1c796cc4e4e41f45048ff1776dc6e4a1502` |
+| `D:/contextvoice-data/runs/resolver-controls/v3/dev-rows.jsonl` | 428885 | 2026-10-12T17:51:27+02:00 | `f5ef45b62810531ce56a8ce9e10f7a3aed1191c90f8d264095bfa06f2de91b86` |
+| `D:/contextvoice-data/runs/resolver-controls/v3/freeze.json` | 5744 | 2026-10-12T17:51:38+02:00 | `f906a31af1798f55981c99c3db00695b4e0754528d00e9d5b023327a9c802317` |
+| `D:/contextvoice-data/runs/resolver-controls/v3/progress.md` | 474 | 2026-10-12T17:58:28+02:00 | `efd7b660ebf81acca850ee005ba9b4b5f572130a2f5ec9ccc1e8af37aa9072f6` |
+| `D:/contextvoice-data/runs/resolver-controls/v3/test-report.json` | 10400 | 2026-10-12T17:54:08+02:00 | `ed289faa92bc262ca2fc54347167dfd050fb05667d34575a417a096bbfd55527` |
+| `D:/contextvoice-data/runs/resolver-controls/v3/test-rows.jsonl` | 542757 | 2026-10-12T17:54:08+02:00 | `c4d58a14d70f309a50a87b93ea72d304013a064ddf87ab0e79ee8384ca56dbb7` |
+| `D:/contextvoice-data/runs/runtime-install/cpu-first_gpu-last.json` | 2338 | 2026-10-12T18:43:42+02:00 | `454a03f05453bc7a65b54cea9d9519ab13f717f10b14588e76885745dd207169` |
+| `D:/contextvoice-data/runs/runtime-install/final-audit.log` | 2498 | 2026-10-12T18:51:35+02:00 | `587ec0c7d9318e9fc52770a3713c729b04c450d0ef554bf011a4586e2304d0b8` |
+| `D:/contextvoice-data/runs/runtime-install/gpu-first_cpu-last.json` | 2258 | 2026-10-12T18:43:56+02:00 | `e928ed3511f6f7f4cdbf1016427e690e4d512be253bd11d79306c53b0f07c755` |
+| `D:/contextvoice-data/runs/runtime-install/repair.log` | 3056 | 2026-10-12T18:46:33+02:00 | `372fd4c8cf5942bc7f51e60390be59929e7fbd692e8ac0f0a084021aa710da28` |
+| `D:/contextvoice-data/runs/performance-gpu/dev-selection.json` | 9011 | 2026-10-12T18:15:13+02:00 | `6a26b072757ebb0ffe4fb18abd93ed3e80279bcce7c42dabc9fc06828b29d124` |
+| `D:/contextvoice-data/runs/performance-gpu/gpu-authorized.json` | 180 | 2026-10-12T18:35:02+02:00 | `7e835dbda6277e01f93178ab908e0e16546b17fb9214fa057c9bdf7a3e0e2321` |
+| `D:/contextvoice-data/runs/performance-gpu/gpu-complete.json` | 2363 | 2026-10-12T18:48:37+02:00 | `36defd37eac797fe9ccc80aa20ce39c9386defe98cdfada9948ed5528cf3301f` |
+| `D:/contextvoice-data/runs/performance-gpu/gpu-started.json` | 799 | 2026-10-12T18:37:25+02:00 | `af2adeaf02a95ae526c51cfef75daace19259fe62ca3812ca7856d861a7a36f3` |
+| `D:/contextvoice-data/runs/performance-gpu/parakeet-app-pipeline-dev12.json` | 195441 | 2026-10-12T18:43:36+02:00 | `7d39899fc9b3e2de0ed43da223d8dc835e8d3d4f362d374b6306a4cc071c2e16` |
+| `D:/contextvoice-data/runs/performance-gpu/parakeet-session-pipeline-dev12.json` | 93185 | 2026-10-12T18:48:37+02:00 | `844c173b889f01bddb923d480f6425d74cdc9ae729a2b4fef95af0c32f59be08` |
+| `D:/contextvoice-data/runs/performance-gpu/resident-extension-authorized.json` | 368 | 2026-10-12T18:44:59+02:00 | `5250b078a734d355a7e8ae242c67d65c87be264d1a881eff36981616869039c2` |
+| `D:/contextvoice-data/runs/performance-gpu/resident-extension-started.json` | 455 | 2026-10-12T18:46:48+02:00 | `bbf293426093268c10a54e9b2d3234a8307d5f9fbd8161a127f0257757812a5b` |
+| `D:/contextvoice-data/runs/performance-gpu/summary-stdout.json` | 37961 | 2026-10-12T18:48:59+02:00 | `fa80ed3b937109181a7c771ddfcc40b17493efd1794db16c2778b8ca08147547` |
+| `D:/contextvoice-data/runs/performance-gpu/summary.json` | 37959 | 2026-10-12T18:48:59+02:00 | `296f50ae8a395c9749ce8dcc39408060d2c49de8ad57785d8735c82ce97c5514` |
+| `D:/contextvoice-data/runs/performance-gpu/whisper-app-http-dev12.json` | 81797 | 2026-10-12T18:44:29+02:00 | `7b0afcf9fe0c0617361fa802ae3befdf55d38cfd8add3d66d7e6172b126da3e2` |
+| `D:/contextvoice-data/runs/performance-gpu/whisper-app-pipeline-dev12.json` | 195418 | 2026-10-12T18:39:16+02:00 | `fcba1ed66c6da60f056152e12d6b91a4bf010bd543d6988fce6a55f476118a9f` |
+| `D:/contextvoice-data/runs/performance-gpu/whisper-session-pipeline-dev12.json` | 117889 | 2026-10-12T18:47:45+02:00 | `d1722d6c409763007d81ec2fb6b7e63adb813fe0ddc6488ace113b7b2279537c` |
+| `D:/contextvoice-data/runs/warm-http/prepared.json` | 244 | 2026-10-12T18:59:55+02:00 | `6ed12ea32c487df31606f175b8aa9d22aa8ce8838d4f6b6e08870ba105df0f89` |
+| `D:/runs/baselines-real/first-gpu-batch-complete.json` | 5026 | 2026-10-12T18:19:58+02:00 | `1c351ae3e10dbca557f5ecbd3a53e7d26f526ac8e4251ee67b15311999d779ee` |
+| `D:/runs/baselines-real/progress.md` | 7129 | 2026-10-12T18:19:59+02:00 | `e379a23d00c474e6f9bd11fd81d975f86c4cbace6f89ed6ac4fbc056265dca60` |
+| `D:/runs/noise-ablation/cache-audit.json` | 3171 | 2026-10-12T18:34:45+02:00 | `f25c112086835d5ff2dcb878a6de73a8499b281e2eef951c4186175e03683fdb` |
+| `D:/runs/noise-ablation/dev-acoustic-scan.json` | 53129 | 2026-10-12T18:33:30+02:00 | `b4f12e4f5e6ff98f5c23cf6f3aea5a545638b46b58791e7d8551cc485ed9615f` |
+| `D:/runs/noise-ablation/parakeet-cpu-replay/report.json` | 313150 | 2026-10-12T18:33:28+02:00 | `2ced6ce91adfe3248567c09bee82829e4a1c26feaf25a9b5595db14acd40a9eb` |
+| `D:/runs/noise-ablation/parakeet-cpu-replay/rows.jsonl` | 878103 | 2026-10-12T18:33:28+02:00 | `53eac5b82cc16853fe83350fa25a48989d5e08ef85762b30b3074c44c4026c6f` |
+| `D:/runs/noise-ablation/phone-stream-diagnostic.json` | 2659 | 2026-10-12T18:28:47+02:00 | `cda502a7f79e4c6bcc487c6c0f49b5aa0b2c6422dcd1bfd9195c61ced0ab34dd` |
+| `D:/runs/noise-ablation/progress.md` | 2344 | 2026-10-12T18:34:44+02:00 | `f57903ab63c6d276f126a535df6cab3284dbd6a0c075011f9ce0b495e2f44207` |
+| `D:/runs/noise-ablation/whisper-cpu-replay/report.json` | 53950 | 2026-10-12T18:33:29+02:00 | `02c0c14cfeba5b1b7989f9e930b99a4b6a3389a67826ceed096a5881ffaf49b3` |
+| `D:/runs/noise-ablation/whisper-cpu-replay/rows.jsonl` | 372968 | 2026-10-12T18:33:29+02:00 | `352ff9c2c0c5cc0762c3010d66ba226d68341cc9451c97980dda6c13710cce03` |
+| `D:/runs/performance-release/delivery.json` | 316 | 2026-10-12T18:28:31+02:00 | `fc583a590b513c238c8587ea0e0efa8e7ecea5ba332e5087210acebed0039f2d` |
+| `D:/runs/performance-release/dev-selection.json` | 9011 | 2026-10-12T18:15:13+02:00 | `6a26b072757ebb0ffe4fb18abd93ed3e80279bcce7c42dabc9fc06828b29d124` |
+| `D:/runs/performance-release/progress.md` | 6796 | 2026-10-12T18:28:31+02:00 | `c1792e036fe70af42f2becd057602501c55adcdc2f6ff72f3d5de00c499f8b37` |
+| `D:/runs/performance-release/tiny-cli-smoke.json` | 3204 | 2026-10-12T18:18:50+02:00 | `80b718f57df107d7ac6851894bbfb57c355d54809d33ab5c3be42a955a9993f1` |
+| `D:/runs/performance-release/tiny-final-http-check.json` | 70330 | 2026-10-12T18:25:25+02:00 | `8979fc8d090abdfc1de12f01e31b5f3fd9ff2f7cc0687e1d66ac76862e43ea6c` |
+| `D:/runs/performance-release/tiny-http-smoke.json` | 246920 | 2026-10-12T18:21:22+02:00 | `9a5d44f619dc3d49bccd68876d4242df5ee11bba8b21233a2f560082a7b96f87` |
+| `D:/runs/performance-release/tiny-native-lifecycle.json` | 637 | 2026-10-12T18:20:28+02:00 | `258865422cd435c4dce846bd83a0dee9a0d78a8772a1f2cbbb20672d04173265` |
+| `D:/runs/performance-release/tiny-pipeline-session-dev12.json` | 367774 | 2026-10-12T18:24:10+02:00 | `148da2f705ffd446d067157cf89695f406e1391a143f8df8e31d46698beb1d8f` |
+| `D:/runs/performance-release/tiny-pipeline-smoke.json` | 332992 | 2026-10-12T18:19:36+02:00 | `6f4dc889e4a5ef56dd036a0060bbacfb31a83eea5134edfebe39bcc630bf59f3` |
+| `D:/runs/phonetics-real/acoustic-cpu-ready.json` | 2905 | 2026-10-12T17:50:54+02:00 | `df80b22c33f118940e5f9c77fa11491ab6d3fae36783f1704630496875930ea3` |
+| `D:/runs/phonetics-real/controls-phones.index.json` | 1707 | 2026-10-12T17:50:54+02:00 | `2156233e762191e9ac93b62396f98279674a584404736601532731c43b3fa94a` |
+| `D:/runs/phonetics-real/controls-phones.jsonl` | 40446 | 2026-10-12T17:50:54+02:00 | `d67dbae239916bf859ed9d894fe7199e999110da63d8d2594cb49c9d40ef3657` |
+| `D:/runs/phonetics-real/gpu-complete.json` | 770 | 2026-10-12T18:11:04+02:00 | `1820113358fa7a123d3e0fff9048a68320f54b5b13eceadc11c7bdb23efe8b5f` |
+| `D:/runs/phonetics-real/pilot-phones.index.json` | 3375 | 2026-10-12T17:50:51+02:00 | `90d3e74bee6f5b466dd20c7b93f77310ef7a0e0925453ae113fa2813dc954780` |
+| `D:/runs/phonetics-real/pilot-phones.jsonl` | 185710 | 2026-10-12T17:50:51+02:00 | `98222d4e4e34a1c91fff9af27176f58dbdcd6c2d2d0e20248c7194a097131232` |
+| `D:/runs/phonetics-real/progress.md` | 2534 | 2026-10-12T18:13:22+02:00 | `51b258d06df421de8b4bab4da45247596762104d7fdfaf4c04e68c34503c9be3` |
+| `D:/runs/pronunciations/pilot-dev/candidate-coverage.json` | 16460 | 2026-10-12T18:21:47+02:00 | `28508c4aa40e651d636eac6695b1a4764a5a6f7e4f73e9b5c34b36c9e033d822` |
+| `D:/runs/pronunciations/pilot-dev/ranking-examples.jsonl` | 87072 | 2026-10-12T18:21:49+02:00 | `1547871f8f9b3a990c54ed6283e018ce3de461f24f39c260166dcae7049941fe` |
+| `D:/runs/pronunciations/pilot-dev/saved-asr-replay.json` | 129995 | 2026-10-12T18:21:49+02:00 | `68ec7eb6e750dc1d2e010c57360b974e972ba57f712dad6d3e59dfd0121692d7` |
+| `D:/runs/pronunciations/pilot-dev/summary.json` | 1897 | 2026-10-12T18:21:49+02:00 | `31ef78f0b661ab0ff60276096e8d93c58b7e571e96c4c446fba0904e48d8541b` |
+| `D:/runs/pronunciations/production-dev/candidate-coverage.json` | 42785 | 2026-10-12T18:21:50+02:00 | `14760c816101db18d000c7153a01c11b7fabb6ba9248a599ee5c8a2bc7131042` |
+| `D:/runs/pronunciations/production-dev/ranking-examples.jsonl` | 77495 | 2026-10-12T18:21:57+02:00 | `129aecee3ab9bacc488ba9be54fcbc240795e4fa4a90e806ace5f91baa29af45` |
+| `D:/runs/pronunciations/production-dev/saved-asr-replay.json` | 130067 | 2026-10-12T18:21:58+02:00 | `c930212741ad2544c4ee0b286c988388b1e6cb6ebdff4e2bbe51f456d9f13812` |
+| `D:/runs/pronunciations/production-dev/summary.json` | 1889 | 2026-10-12T18:21:58+02:00 | `97d93c8e41c131e0d743837eaf2450f898d34b971fd6d3f3b67f862d99a3feeb` |
