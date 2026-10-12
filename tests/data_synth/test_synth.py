@@ -80,6 +80,16 @@ def test_audio_seeded_mono16k_and_no_clipping(index):
     assert np.array_equal(original, np.sin(np.arange(24000) * .05).astype(np.float32))
 
 
+def test_each_voice_gets_every_condition():
+    from collections import defaultdict
+    conditions = defaultdict(set)
+    for index in range(32):
+        settings = recipe(index, 4)
+        conditions[settings["voice"]].add(settings["mode"])
+    assert len(conditions) == 8
+    assert all(len(modes) == 4 for modes in conditions.values())
+
+
 def test_llm_adapter_rejects_bad_rows_and_uses_tag(monkeypatch, context):
     import contextvoice.llm as llm
     calls = []

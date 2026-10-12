@@ -125,7 +125,12 @@ def build_dataset(root: Path, dataset: Path, *, per_repo: int = 60, seed: int = 
               "tts_assets": assets["tts"], "format_version": 1}
     with FileLock(str(dataset / "build.lock"), timeout=0):
         config_path = dataset / "build.json"
-        if config_path.exists() and json.loads(config_path.read_text(encoding="utf-8")) != config:
+        saved_config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else None
+        # Early pilot used v1; retain its recipe on resume, use independent conditions for new builds.
+        config["recipe_version"] = saved_config.get("recipe_version", 1) if saved_config else 2
+        if saved_config is not None:
+            saved_config.setdefault("recipe_version", 1)
+        if saved_config is not None and saved_config != config:
             raise ValueError("Dataset configuration changed; use a new output directory")
         json_write(config_path, config)
         json_write(dataset / "provenance.json", assets)
@@ -183,7 +188,8 @@ def build_dataset(root: Path, dataset: Path, *, per_repo: int = 60, seed: int = 
                             raise ValueError(f"Missing completed audio: {utterance_id}")
                         continue
                     normalized = normalize_request(request, context)
-                    settings = recipe(repo_index * per_repo + local_index, seed)
+                    settings = recipe(repo_index * per_repo + local_index, seed,
+                                      version=config["recipe_version"])
                     samples, sr = tts.create(normalized["spoken"], settings["voice"], settings["speed"])
                     audio = augment(samples, sr, settings)
                     audio_path = dataset / "audio" / f"{utterance_id}.wav"

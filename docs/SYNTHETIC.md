@@ -81,6 +81,9 @@ Resampling uses scipy polyphase filtering; augmentation has per-clip fixed seeds
 Audio peak is limited to 0.95. Sidecars record settings, duration, generation model,
 and actual WAV SHA256. Model/voice bytes and repo commit hashes are recorded.
 `runtime.json` records Python, platform, and inference/audio package versions.
+Recipe v2 rotates augmentation conditions between voice cycles, so every voice has
+all four conditions. The early pilot used v1 (condition tied to voice); it remains a
+smoke-test artifact. Completed/partial v1 output preserves its recipe when resumed.
 
 ## Repositories, splits, licenses
 

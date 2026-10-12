@@ -24,10 +24,14 @@ class KokoroCPU:
         return self.engine.create(text, voice=voice, speed=speed, lang=lang)
 
 
-def recipe(index: int, seed: int) -> dict:
+def recipe(index: int, seed: int, *, version: int = 2) -> dict:
     import numpy as np
     rng = np.random.default_rng(seed + index)
-    mode = ("clean", "noise", "room", "noise-room")[index % 4]
+    if version not in (1, 2):
+        raise ValueError("Unknown audio recipe version")
+    # Rotate conditions between voice cycles so speaker identity does not predict noise.
+    condition = index if version == 1 else index + index // len(VOICES)
+    mode = ("clean", "noise", "room", "noise-room")[condition % 4]
     return {"voice": VOICES[index % len(VOICES)], "speed": round(float(rng.uniform(.94, 1.06)), 5),
             "mode": mode, "snr_db": round(float(rng.uniform(26, 36)), 3),
             "room_delay_ms": round(float(rng.uniform(18, 45)), 3), "seed": seed + index}
