@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from contextvoice import llm
+from contextvoice.eval.metrics import score_text
 from contextvoice.resolve.controls import (
     LexicalConfig,
     choice_messages,
@@ -122,3 +123,15 @@ def test_ledger_provenance_rejects_wrong_model_or_usage():
     ledger[0]["usage"] = {"cost": 0.002}
     with pytest.raises(ValueError, match="usage"):
         audit.verify_ledger_models(rows, ledger)
+
+
+def test_target_presence_does_not_imply_complete_phrase_repair():
+    ctx = ContextBundle(terms=[Term("useState", spoken_forms=["use state"])])
+    evidence = lexical_rich("Update U-State inside the search component.", ctx)
+    assert evidence.rich.spans[0].heard == "State"
+    output = evidence.reconstruct([1])
+    assert output == "Update U-useState inside the search component."
+    metrics = score_text(
+        "Update useState inside the search component.", output, ["useState"], ["useState"]
+    )
+    assert metrics.target_hits == 1 and metrics.word_errors == 1
