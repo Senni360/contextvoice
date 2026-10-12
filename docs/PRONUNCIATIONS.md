@@ -86,12 +86,13 @@ Run saved-data diagnostics with the shared Python and this worktree's `PYTHONPAT
 
 ```powershell
 & D:/contextvoice-data/venv/Scripts/python.exe scripts/pronunciation_diagnostics.py
-& D:/contextvoice-data/venv/Scripts/python.exe scripts/pronunciation_diagnostics.py --contexts D:/contextvoice-data/runs/context-ablation/production-snapshot/contexts --output D:/contextvoice-data/runs/pronunciations/production-dev
+& D:/contextvoice-data/venv/Scripts/python.exe scripts/pronunciation_diagnostics.py --contexts D:/contextvoice-data/runs/context-ablation/production-snapshot/contexts --output D:/runs/pronunciations/production-dev
 ```
 
 Results on 2026-10-12: **47 offline tests pass**. Ruff check/format pass. Coverage,
 ranking examples, saved ASR replay, and summary JSON are under
-`D:/contextvoice-data/runs/pronunciations/{pilot-dev,production-dev}`. No new
+`D:/runs/pronunciations/{pilot-dev,production-dev}`. Earlier identical observations
+also live under `D:/contextvoice-data/runs/pronunciations`. No new
 dependencies, no model inference, no spend.
 
 The replay verifies the encoded-WAV SHA-256 binding for all **30** actual saved

@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-
 MODULE = runpy.run_path(
     str(Path(__file__).resolve().parents[2] / "scripts/pronunciation_diagnostics.py")
 )

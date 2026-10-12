@@ -278,7 +278,7 @@ def main() -> None:
             / "runs/baselines-real/pilot-parakeet-phones-replay-v2-dev/synth-coding-pilot--fusion.jsonl",
         ],
     )
-    parser.add_argument("--output", type=Path, default=DATA / "runs/pronunciations/pilot-dev")
+    parser.add_argument("--output", type=Path, default=Path("D:/runs/pronunciations/pilot-dev"))
     print(json.dumps(run(parser.parse_args()), indent=2))
 
 
