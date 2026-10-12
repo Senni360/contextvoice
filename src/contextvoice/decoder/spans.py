@@ -56,9 +56,20 @@ def _g2p(text: str) -> str:
 
 
 def _observed(span: Span, phones: PhoneSeq | None, min_confidence: float) -> str | None:
-    if phones is None or not (math.isfinite(span.start) and math.isfinite(span.end)):
+    if phones is None or not (
+        math.isfinite(span.start) and math.isfinite(span.end) and 0 <= span.start < span.end
+    ):
         return None
-    values = phones.slice(span.start, span.end)
+    if any(
+        not math.isfinite(p.start) or not math.isfinite(p.end) or not 0 <= p.start < p.end
+        for p in phones.phones
+    ):
+        return None
+    # Match fusion's midpoint policy; overlap alone can import neighboring phones.
+    values = sorted(
+        (p for p in phones.phones if span.start <= (p.start + p.end) / 2 < span.end),
+        key=lambda p: (p.start, p.end),
+    )
     if len(values) < 2:
         return None
     if any(not math.isfinite(p.prob) or not 0 <= p.prob <= 1 for p in values):
@@ -372,7 +383,9 @@ class ConstrainedSpanDecoder:
             max_candidates=self.max_candidates,
         )
         result = self.decode(rich, ctx)
-        if result.status.startswith(("fallback:", "abstained:")):
+        if result.status.startswith(("fallback:", "abstained:")) or not any(
+            decision["candidate_id"] for decision in result.decisions
+        ):
             result.rich = _base_rich(transcript, phones)
         return result
 
