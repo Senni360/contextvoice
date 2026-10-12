@@ -13,9 +13,43 @@ from itertools import combinations, product
 from pathlib import Path
 
 from contextvoice.eval.metrics import contains_term, score_text
+from contextvoice.eval.validation import validate_row
 
 CONDITIONS = ("C0", "C1", "C3", "U")
 CASE_POLICY = "Unicode casefold; literal Unicode word boundaries; punctuation/spaces preserved"
+SCRIPTED = "SCRIPTED_TEST_ARTIFACT_NOT_ASR"
+
+
+def fixture_declared(evidence):
+    """Honor fixture declarations at either adapter boundary, including old markers."""
+    if isinstance(evidence, str):
+        return evidence == SCRIPTED
+    if not isinstance(evidence, dict):
+        return False
+    if (evidence.get("execution_mode") == "scripted"
+            or evidence.get("benchmark_eligibility") == "fixture"):
+        return True
+    return any(fixture_declared(evidence.get(key)) for key in (
+        "measurement", "provenance", "run_provenance", "execution", "metadata",
+        "result_metadata"))
+
+
+def execution_classification(evidence, inherited=None):
+    """Keep missing legacy declarations unknown; never infer a model run from scores."""
+    result = dict.fromkeys(("execution_mode", "cache_mode", "startup_mode", "model",
+                           "benchmark_eligibility", "reference_exposure"), "unknown")
+    if inherited:
+        result.update({k: inherited[k] for k in result if k in inherited})
+    metadata = evidence.get("metadata", {})
+    if isinstance(metadata, dict) and isinstance(metadata.get("config"), dict):
+        result["model"] = metadata["config"].get("model", result["model"])
+    for declarations in (evidence, evidence.get("provenance", {}),
+                         evidence.get("run_provenance", {}), evidence.get("execution", {}),
+                         evidence.get("measurement", {})):
+        if isinstance(declarations, dict):
+            result.update({k: declarations[k] for k in result if k in declarations})
+    result["evidence"] = "caller_declarations_not_independent_execution_proof"
+    return result
 
 
 def strict_json(text):
@@ -48,6 +82,8 @@ def read_jsonl(path):
 def indexed(rows):
     result = {}
     for row in rows:
+        if not isinstance(row, dict):
+            raise TypeError("record must be an object")
         key = row.get("id")
         if not isinstance(key, str) or not key or key in result:
             raise ValueError("missing or duplicate record ID")
@@ -142,10 +178,9 @@ def load_reports(paths, dataset):
             continue
         report = strict_json(path.read_text(encoding="utf-8"))
         if report.get("kind") == "evaluation":
-            reports.append((str(path.resolve()), report["utterances"], {
-                "kind": "evaluation", "base_summary": report.get("summary"),
-                "manifest_sha256": report.get("manifest_sha256"),
-                "measurement": report.get("measurement")}))
+            metadata = {k: v for k, v in report.items() if k != "utterances"}
+            metadata["base_summary"] = report.get("summary")
+            reports.append((str(path.resolve()), report["utterances"], metadata))
         elif report.get("kind") == "baseline_run":
             found = False
             for result in report["results"]:
@@ -155,10 +190,11 @@ def load_reports(paths, dataset):
                 log = Path(result["records"])
                 if not log.is_absolute():
                     log = path.parent / log
-                reports.append((f"{path.resolve()}::{result['variant']}", read_jsonl(log), {
-                    "kind": "baseline_run", "status": report.get("status"),
-                    "variant": result["variant"], "base_summary": result.get("summary"),
-                    "records_path": str(log.resolve()), "records_sha256": sha256(log)}))
+                metadata = {k: v for k, v in report.items() if k != "results"}
+                metadata.update(variant=result["variant"], base_summary=result.get("summary"),
+                                result_metadata=dict(result), records_path=str(log.resolve()),
+                                records_sha256=sha256(log))
+                reports.append((f"{path.resolve()}::{result['variant']}", read_jsonl(log), metadata))
             if not found:
                 raise ValueError(f"no output records for dataset {Path(dataset).name} in {path}")
         else:
@@ -168,24 +204,27 @@ def load_reports(paths, dataset):
     return reports
 
 
-def join_output(source, output, benchmark):
+def join_output(source, output, benchmark, *, report_source="paired scorer", declarations=None):
     output = indexed(output)
     if output.keys() - source.keys():
         raise ValueError("output IDs absent from dataset")
     joined = []
     for key, row in output.items():
+        row = validate_row(row, source=report_source)
         item = dict(source[key])
         if row.get("reference") != item["reference"]:
             raise ValueError(f"report reference differs from frozen source: {key}")
         if list(dict.fromkeys(row.get("target_terms", []))) != item["targets"]:
             raise ValueError(f"report targets differ from frozen source: {key}")
-        if row.get("status") not in {"ok", "error"}:
-            raise ValueError("output status must be ok or error")
         item.update(status=row["status"], error=row.get("error"),
                     base_metrics=row.get("metrics"), timings_ms=row.get("timings_ms", {}),
                     stage_latencies_ms=row.get("stage_latencies_ms", {}),
                     fresh_end_to_end_ms=row.get("fresh_end_to_end_ms"),
-                    cache_replay=row.get("cache_replay", False))
+                    cache_replay=row.get("cache_replay"),
+                    hypothesis=row["hypothesis"], output_metadata=row,
+                    execution_classification=execution_classification(row, declarations))
+        if item["cache_replay"] is not None and type(item["cache_replay"]) is not bool:
+            raise ValueError(f"{report_source}: row {key!r}: cache_replay must be boolean")
         for value in item["stage_latencies_ms"].values():
             validate_latency(value)
         if item["fresh_end_to_end_ms"] is not None:
@@ -260,8 +299,14 @@ def summary(rows, benchmark):
                                      for name in stage_names},
               "fresh_end_to_end_ms": stats([r["fresh_end_to_end_ms"] for r in rows
                                              if r["fresh_end_to_end_ms"] is not None
-                                             and not r["cache_replay"]]),
-              "cache_replay_rows": sum(r["cache_replay"] for r in rows)}
+                                             and r["cache_replay"] is False
+                                             and r["execution_classification"]["cache_mode"]
+                                             in {"unknown", "fresh"}]),
+              "cache_replay_rows": sum(r["cache_replay"] is True for r in rows),
+              "cache_replay_unknown_rows": sum(r["cache_replay"] is None for r in rows),
+              "metric_validation_counts": dict(Counter(
+                  r["output_metadata"].get("metric_validation", "failure_contract_validated")
+                  for r in rows))}
     if benchmark == "hearincontext":
         hits = sum(r["branch_hit"] for r in ok)
         competing = sum(r["competing_branch_error"] for r in ok)
@@ -348,27 +393,35 @@ def build_report(dataset, reports, *, benchmark, allow_unpaired=False, seed=42, 
         raise ValueError("bootstrap draws must be positive")
     source, inventory = load_dataset(dataset, benchmark)
     loaded = load_reports(reports, dataset)
-    output = {"kind": "benchmark_pairs", "schema_version": 1,
+    output = {"kind": "benchmark_pairs", "schema_version": 2,
               "created_at": datetime.now(UTC).isoformat(), "benchmark": benchmark,
               "scorer_sha256": sha256(__file__),
-              "measurement": "SCRIPTED_TEST_ARTIFACT_NOT_ASR" if scripted else "scored_eval_outputs",
+              "measurement": SCRIPTED if scripted else "scored_eval_outputs",
               "dataset": inventory, "case_policy": CASE_POLICY,
               "bootstrap": {"unit": "parent_group", "seed": seed, "draws": draws,
                             "interval": "percentile 95%; no CI for fewer than two parents"},
               "reports": [], "between_report_pairs": []}
     internals = []
     for name, raw, metadata in loaded:
-        if not scripted and any(r.get("measurement") == "SCRIPTED_TEST_ARTIFACT_NOT_ASR"
-                                for r in raw):
-            raise ValueError("scripted output requires --scripted; cannot label it ASR")
+        if not scripted and (fixture_declared(metadata) or any(fixture_declared(r) for r in raw)):
+            raise ValueError("scripted/fixture output requires --scripted; cannot label it ASR")
+        metadata["execution_classification"] = execution_classification(metadata)
         report_hash = metadata.get("manifest_sha256")
         metadata["manifest_hash_matches_scoring_source"] = (
             report_hash == inventory["manifest_sha256"] if report_hash else None)
-        rows = join_output(source, raw, benchmark)
+        rows = join_output(source, raw, benchmark, report_source=name,
+                           declarations=metadata["execution_classification"])
         entry = {"name": name, "source": metadata,
                  "input_sha256": sha256(name.split("::")[0]),
                  "dataset_missing_ids": sorted(source.keys() - {r["id"] for r in rows}),
                  "summary": summary(rows, benchmark), "rows": rows}
+        execution_groups = defaultdict(list)
+        for row in rows:
+            classification = json.dumps(row["execution_classification"], sort_keys=True)
+            execution_groups[classification].append(row)
+        entry["execution_groups"] = [
+            {"classification": strict_json(key), "summary": summary(group, benchmark)}
+            for key, group in sorted(execution_groups.items())]
         if benchmark == "hearincontext":
             parents, coverage = paired_parents(source, rows, allow_unpaired=allow_unpaired)
             entry.update(pair_coverage=coverage,
