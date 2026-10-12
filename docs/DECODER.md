@@ -71,6 +71,21 @@ Relevant prior work:
 
 ## APIs
 
+App-facing wrappers return shared contracts, not result wrappers:
+
+```python
+from contextvoice.decoder import decode, rescore
+
+transcript = rescore(transcript, ctx, model="ollama/qwen2.5:3b")  # -> Transcript
+rich = decode(transcript, phones, ctx, model="ollama/qwen2.5:3b")  # -> RichTranscript
+rich = decode(existing_rich, ctx=ctx)  # preserves fusion's lossless subtype
+```
+
+Do not run n-best first and then rely on the original word times: when n-best
+changes the text it clears word times, so phonetic span generation will abstain
+unless the selected hypothesis has been realigned. The two routes can instead be
+evaluated independently against the same base transcript.
+
 ```python
 from contextvoice.decoder import NBestRescorer, ConstrainedSpanDecoder
 
@@ -93,6 +108,11 @@ available. The dependency-free default distance is IPA **character** edit
 distance with stress/spacing/length normalization. It is not a feature-weighted
 phoneme distance. `Term.spoken_forms` pronunciations are tried as well as cached
 IPA. Poor acoustic evidence never permits contextual weight to bypass the gate.
+
+The now-merged phonetics API is compatible directly:
+`ConstrainedSpanDecoder(g2p=phonetics.g2p, distance=phonetics.phone_distance)`.
+Integration tests also use the merged `FusedTranscript` subtype and verify its
+punctuation-preserving rendering survives decoder choices.
 
 `RescoreResult` exposes transcript, selected ID, per-candidate component scores,
 status, and measured stage latency. A changed utterance clears stale ASR word
@@ -155,6 +175,35 @@ targets. Conservative n-best interpolation kept two recoverable terms in their
 ASR spelling. The constrained route abstained on the deliberately low-confidence
 phone fixture, as designed. An anti-context cloud/Claude case stayed unchanged.
 Artifacts: `D:/contextvoice-data/runs/decoder/fixtures-{mock,gpt4omini}.json`.
+
+The first six **real synthetic-audio dev** records in the pilot manifest were
+then decoded with CPU int8 `tiny.en`, five true CTranslate2 beam hypotheses,
+and GPT-4o-mini. After the fallback-formatting correction, measured results were:
+
+| Method | TermAcc | TermFA/utt | WER | Median stage ms |
+|---|---:|---:|---:|---:|
+| Real tiny.en CPU ASR | 5/16 = 0.3125 | 0 | 26/83 = 0.3133 | 548 |
+| Real LLM n-best | 5/16 = 0.3125 | 0 | 26/83 = 0.3133 | 1518 |
+| Span route, **no real phone evidence** | Same as ASR | 0 | Same as ASR | 0.026 |
+
+N-best made no output changes in these six utterances: **no real-audio gain was
+demonstrated**. The span route abstained; its unchanged score is not a phonetic
+decoder accuracy result. These are small dev diagnostics using CPU tiny Whisper,
+not held-out test performance or large-v3-turbo results. The initial run exposed
+that rebuilding text from word tokens could alter punctuation on abstention;
+the fixed rerun preserves the exact base text when phone evidence is missing.
+The pre-fix artifact is retained as an audit trail, not the final result.
+Final artifact: `D:/contextvoice-data/runs/decoder/synth-pilot-tiny-cpu-fixed.json`.
+Rerun recorded spend: $0.00077910; initial pilot: $0.00077910. Together with
+fixtures, decoder recorded spend after these experiments is **$0.00196815**.
+Logits adapter real-audio accuracy and real recognized-phone span decoding are
+**not measured** in this delivery; the lead owns subsequent GPU scheduling.
+
+Current scoped verification: **51 offline tests pass**, and scoped Ruff checks
+pass in the lead's CPU fallback environment. The CTranslate2 adapter additionally
+executed real model download/inference, beam extraction, and word alignment on
+the pilot. PyTorch Whisper adapter hooks are tested with offline fake tasks and
+real NumPy logits; real PyTorch/GPU execution awaits the shared environment.
 
 For available real data, use the following; this never constructs context from
 reference text or target terms:
