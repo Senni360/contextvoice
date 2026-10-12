@@ -326,7 +326,13 @@ def implementation_hashes() -> dict:
         root / "phonetics/phones.py",
     ]
     paths.append(Path(__file__).resolve())
-    return {str(p.relative_to(root.parent.parent)): byte_digest(p.read_bytes()) for p in paths}
+    # Git's Windows checkout conversion must not look like a policy change.
+    return {
+        p.relative_to(root.parent.parent).as_posix(): byte_digest(
+            p.read_bytes().replace(b"\r\n", b"\n")
+        )
+        for p in paths
+    }
 
 
 def request_hashes(records: list[dict]) -> list[str]:
