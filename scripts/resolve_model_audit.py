@@ -86,6 +86,24 @@ def plan_precedes_calls(plan, ledger):
     }
 
 
+def verify_ledger_models(rows, ledger):
+    by_request = {}
+    for entry in ledger:
+        by_request.setdefault(entry["request_id"], []).append(entry)
+    for row in rows:
+        if row["ledger_request_id"]:
+            entries = by_request[row["ledger_request_id"]]
+            if any(
+                entry["model"] != row["model"] or entry["tag"] != "resolver-models"
+                for entry in entries
+            ):
+                raise ValueError("ledger model/tag does not match inference provenance")
+            if row["status"] in ("selected", "invalid_response_base_fallback"):
+                settled = [entry for entry in entries if entry["status"] == "settled"]
+                if len(settled) != 1 or settled[0]["usage"] != row["usage"]:
+                    raise ValueError("provider usage does not match settled ledger")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--frozen", type=Path, default=FROZEN)
@@ -96,6 +114,7 @@ def main():
     freeze = read_json(args.frozen / "freeze.json")
     counts = Counter()
     coverage = {}
+    all_rows = []
     for split in ("dev", "test"):
         references = {u.id: u for u in load_manifest(ROOT / "manifest.jsonl", split=split)}
         frozen_rows = [
@@ -122,10 +141,13 @@ def main():
         for row in read_rows(args.output / f"{split}-rows.jsonl"):
             replay_row(row, *cases[row["id"], row["method"]], fixed_limits(freeze))
             counts[row["status"]] += 1
+            all_rows.append(row)
     result = read_json(args.output / "audit.json")
     result["preregistration"] = plan_precedes_calls(
         read_json(args.output / "plan.json"), ledger_rows()
     )
+    verify_ledger_models(all_rows, ledger_rows())
+    result["model_tag_usage_ledger_provenance_verified"] = True
     result["offline_frozen_response_replays"] = sum(counts.values())
     result["replayed_statuses"] = dict(counts)
     result["frozen_target_option_coverage"] = {
