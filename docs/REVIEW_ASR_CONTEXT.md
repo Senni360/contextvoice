@@ -55,6 +55,22 @@ Offline, synthetic inputs, no paid calls, no actual GPU, no new dependencies.
    repeated noise. Add configurable default generated patterns and/or generated
    headers, retaining an explicit opt-in for useful generated API identifiers.
 
+7. **R7 / high: unmerged app silently turns `auto` into CUDA.**
+   Read-only review of sibling `app/src/contextvoice/app/pipeline.py` found
+   `_LazyEngine._get()` sends no device argument for `auto`. Both ASR constructors
+   default to CUDA, so default CLI/app operation never selects CPU automatically.
+   Forward `device="auto"` and fix R3, or resolve device centrally. The offline
+   regression imports the sibling file read-only, injects a CUDA-default
+   constructor and observes CUDA; it skips if app source is unavailable.
+
+8. **R8 / medium: bounded alphabetical traversal can omit package source.**
+   FastAPI reaches 1,000 files with zero retained terms sourced from `fastapi/`;
+   `APIRouter` is absent, and `FastAPI` ranks 387 via other documents. A synthetic
+   two-file budget similarly reads `docs/` and never `src/`. Reserve budgets for
+   source/current files; prioritize package roots over translated docs, assets,
+   changelogs, and dependency metadata. Defaults remain bounded and deterministic.
+   This priority rule, like R5/R6, is a recommended product policy.
+
 ## Tests and limits
 
 `tests/integration_review/test_asr_context_review.py` contains strict xfails for
@@ -69,7 +85,9 @@ New-Item -ItemType Directory -Force D:\contextvoice-data\runs\review-asr-context
 ```
 
 First run: 71 passed, 1 skipped (unprivileged Windows symlink creation),
-9 expected failures, 1.04 s. Junction reproduction runs without symlink privilege.
+9 expected failures, 1.04 s. After native G2P/app review: 78 passed, 1 skipped,
+10 expected failures, 1.89 s. Final results are recorded below.
+Junction reproduction runs without symlink privilege.
 One initial harness run had a missing D: parent directory; corrected before
 recorded results. Test inputs contain synthetic sentinel strings only.
 
@@ -87,5 +105,67 @@ alignment provenance; lead should ensure fusion consumers do not treat them as
 certainty/measured acoustic intervals.
 
 Collected forms include `h t t p client`, `a p i`, and
-`auth provider dot t s x`; exact written names reach Whisper hints. Acoustic
-matching is pending review against the newly merged phonetics implementation.
+`auth provider dot t s x`; exact written names reach Whisper hints. After
+rebasing own committed work onto main, real bundled G2P + PhoneLexicon ranked
+the correct term **7/7** against competitors. Four spelled forms plus XMLParser
+had distance 0; `read me dot m d` to README.md had distance 0.250 and `sequel
+client` to SQLClient 0.281. These are pronunciation-matching checks, not ASR
+accuracy measurements. A README acronym spelling and natural "read me" differ;
+collecting project-specific pronunciations remains useful.
+
+Installed CTranslate2's CPU capability query returned float32/int16/int8/
+int8_float32; float16 is unsupported on this machine. No CUDA query was made.
+
+Read-only decoder inspection: NBestRescorer returns `no_alternatives` for stock
+ASR because both engines honestly expose empty nbest. To exercise n-best
+rescoring, wire decoder's CTranslate2NBestAdapter explicitly. Its CUDA path
+caches the native model across calls and only unloads on `close()`, unlike
+stock ASR's per-call release; do not assume ASR's GPU lifetime guarantee applies
+to that adapter. No decoder model was loaded or paid/local LLM call made.
+The current fusion source treats missing prob=1.0 conservatively and does not
+replace it acoustically; inferred Parakeet end spans still require care.
+
+## Ten-clone CPU measurements
+
+All ten public clones under `D:\contextvoice-data\repos` were available; no
+separate `collected10clones` directory was present. Reproduce with the same
+PYTHONPATH/environment above and:
+
+```powershell
+& D:\contextvoice-data\lead-check-venv\Scripts\python.exe tests/integration_review/measure_context.py
+```
+
+Three serial collection runs per repo; median wall milliseconds. Python
+allocation peak is measured in a separate fourth run with tracemalloc, not
+included in latency. Disk/OS caches are uncontrolled; these are development
+machine observations, not a repeatable cold-storage benchmark. All runs use
+default collection limits. JSON output:
+`D:\contextvoice-data\runs\review-asr-context\clone-measurements.json`.
+
+- click: 630.79 ms median, 12.70 MiB Python peak, 156 docs, 1,365,120 bytes.
+- express: 383.17 ms, 5.43 MiB, 176 docs, 728,784 bytes.
+- fastapi: 2,991.09 ms, 47.96 MiB, 1,000 docs, 7,405,972 bytes.
+- flask: 555.37 ms, 12.25 MiB, 218 docs, 1,187,944 bytes.
+- pydantic: 2,279.81 ms, 39.68 MiB, 557 docs, 6,786,593 bytes.
+- pytest: 2,659.13 ms, 43.50 MiB, 680 docs, 5,679,341 bytes.
+- requests: 352.80 ms, 8.94 MiB, 83 docs, 629,172 bytes.
+- rich: 1,523.87 ms, 27.95 MiB, 515 docs, 3,976,087 bytes.
+- vite: 2,468.97 ms, 38.39 MiB, 1,000 docs, 4,077,998 bytes.
+- zod: 2,284.95 ms, 33.55 MiB, 628 docs, 4,599,670 bytes.
+
+Each returned 500 terms after scoring 4,708–34,955 unique candidates. Only
+5–19 of the top 64 had camelCase/underscore/acronym spelling (a spelling proxy,
+not semantic identifier ground truth). Hotwords were 478–631 characters, so
+the 1,500-character truncation is not the explanation for these rankings.
+Express ranks Added/Fixed/Closes/deps highly; FastAPI ranks de/PR/com/Sie and
+avatar URLs; rich ranks x1b/07/e-07/u200d. Pydantic retains useful BaseModel
+and SchemaValidator alongside URLs. Zod ranks expect/inst/ctx/params above Zod.
+Vite defineConfig ranks 65 (just outside default 64 hints), createServer is
+absent; Zod safeParse ranks 11, ZodString is absent. These observations support
+R5/R8 without claiming a measured downstream transcription impact.
+
+For Windows interactive latency, reuse context keyed by repo changes rather
+than recollecting per utterance (the current app collects inside transcribe).
+Select weighted top-k before generating spoken forms for discarded candidates;
+cap/prioritize evidence as well as returned terms. These are remedies to
+benchmark separately, not implemented optimizations.
