@@ -98,11 +98,16 @@ reports separately include cold wall time, warm samples and RTF.
 ```powershell
 $env:PYTHONPATH='C:\Users\senni\contextvoice-wt\asr\src'
 & D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/asr -q
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/asr_download.py
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/asr_smoke.py --download-only
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/asr_smoke.py --audio D:\contextvoice-data\runs\asr\smoke-source.wav
 ```
 
-`--download-only` downloads both models without allocating a GPU or holding its
+`asr_download.py` needs only the Python standard library and can run while the
+venv installs. It downloads public immutable model revisions, resumes partial
+files, checks sizes, and renames completed files atomically. It does not load
+secrets. `asr_smoke.py --download-only` is an alternative using huggingface_hub;
+run one downloader at a time. Neither downloader allocates a GPU or holds its
 lock. Model files, Hugging Face cache, clip, and report live on D:. The smoke
 command processes engines sequentially, reports three warm runs, and compares
 one contextual call. Use `--engines whisper`/`parakeet` or `--device cpu`.

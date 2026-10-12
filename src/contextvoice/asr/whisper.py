@@ -106,12 +106,18 @@ class WhisperEngine(LazyEngine):
                 text_parts.append(segment.text.strip())
                 for word in segment.words or []:
                     if word.word.strip():
-                        words.append(WordHyp(
-                            text=word.word.strip(), start=float(word.start), end=float(word.end),
-                            prob=float(word.probability),
-                        ))
+                        words.append(
+                            WordHyp(
+                                text=word.word.strip(),
+                                start=float(word.start),
+                                end=float(word.end),
+                                prob=float(word.probability),
+                            )
+                        )
             del segments
             return Transcript(
-                text=" ".join(p for p in text_parts if p), words=words, engine=self.name,
+                text=" ".join(p for p in text_parts if p),
+                words=words,
+                engine=self.name,
                 latency_ms=(time.perf_counter() - start) * 1000,
             )

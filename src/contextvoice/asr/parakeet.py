@@ -103,10 +103,16 @@ class ParakeetEngine(LazyEngine):
 
             if self.device != "cpu":
                 import torch  # noqa: F401
+
                 if hasattr(ort, "preload_dlls"):
                     ort.preload_dlls()
-            if self.device == "cuda" and "CUDAExecutionProvider" not in ort.get_available_providers():
-                raise RuntimeError("Parakeet CUDA requires onnxruntime-gpu; use device='cpu' explicitly")
+            if (
+                self.device == "cuda"
+                and "CUDAExecutionProvider" not in ort.get_available_providers()
+            ):
+                raise RuntimeError(
+                    "Parakeet CUDA requires onnxruntime-gpu; use device='cpu' explicitly"
+                )
             import onnx_asr
 
             factory = onnx_asr.load_model
@@ -118,7 +124,9 @@ class ParakeetEngine(LazyEngine):
         # Do not create model_dir first: onnx-asr treats an existing path as an
         # offline model directory. A missing path is downloaded on first load.
         backend = factory(
-            self.model, path=str(self.model_dir), quantization=self.quantization,
+            self.model,
+            path=str(self.model_dir),
+            quantization=self.quantization,
             providers=providers,
         )
         if not hasattr(backend, "with_timestamps"):
@@ -130,20 +138,28 @@ class ParakeetEngine(LazyEngine):
         a = validated_audio(audio)
         if not a.size:
             return self._empty()
-        if ctx is not None and (ctx.terms or ctx.summary or ctx.snippets) and not self._warned_context:
-            warnings.warn("Parakeet onnx-asr has no context/hotword API; ctx is ignored", RuntimeWarning)
+        if (
+            ctx is not None
+            and (ctx.terms or ctx.summary or ctx.snippets)
+            and not self._warned_context
+        ):
+            warnings.warn(
+                "Parakeet onnx-asr has no context/hotword API; ctx is ignored", RuntimeWarning
+            )
             self._warned_context = True
         with self._call() as start:
             self._ensure_backend()
             texts, words = [], []
             chunk_size = max(1, int(self.chunk_seconds * SAMPLE_RATE))
             for first in range(0, len(a), chunk_size):
-                chunk = a[first:first + chunk_size]
+                chunk = a[first : first + chunk_size]
                 result = self._backend.recognize(chunk, sample_rate=SAMPLE_RATE)
                 texts.append((result if isinstance(result, str) else result.text).strip())
                 if not isinstance(result, str):
                     words.extend(timestamped_words(result, duration(chunk), first / SAMPLE_RATE))
             return Transcript(
-                text=" ".join(t for t in texts if t), words=words, engine=self.name,
+                text=" ".join(t for t in texts if t),
+                words=words,
+                engine=self.name,
                 latency_ms=(time.perf_counter() - start) * 1000,
             )

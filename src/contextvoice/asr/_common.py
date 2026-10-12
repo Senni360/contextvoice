@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import time
+import traceback
 from contextlib import contextmanager, nullcontext
 from threading import RLock
 
@@ -73,6 +74,9 @@ class LazyEngine:
             try:
                 self._ensure_backend()
                 yield self
+            except BaseException as error:
+                self._clear_failed_backend_frames(error)
+                raise
             finally:
                 self._session_depth -= 1
                 if not self._session_depth:
@@ -85,9 +89,23 @@ class LazyEngine:
             start = time.perf_counter()
             try:
                 yield start
+            except BaseException as error:
+                self._clear_failed_backend_frames(error)
+                raise
             finally:
                 if self.device != "cpu" and not self._session_depth:
                     self._release()
+
+    @staticmethod
+    def _clear_failed_backend_frames(error):
+        # A caught native-backend exception can otherwise retain a model through
+        # traceback frame locals after the GPU lock has been released. Preserve
+        # stack locations/messages but drop locals in completed backend frames.
+        seen = set()
+        while error is not None and id(error) not in seen:
+            seen.add(id(error))
+            traceback.clear_frames(error.__traceback__)
+            error = error.__cause__ or error.__context__
 
     def _empty(self) -> Transcript:
         return Transcript(text="", engine=self.name)

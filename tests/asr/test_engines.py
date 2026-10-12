@@ -27,10 +27,13 @@ class WhisperFake:
         assert waveform.dtype == np.float32 and waveform.flags.c_contiguous
 
         def segments():
-            yield NS(text=" Rename useState.", words=[
-                NS(word=" Rename", start=0.1, end=0.4, probability=0.87),
-                NS(word=" useState.", start=0.4, end=0.9, probability=0.42),
-            ])
+            yield NS(
+                text=" Rename useState.",
+                words=[
+                    NS(word=" Rename", start=0.1, end=0.4, probability=0.87),
+                    NS(word=" useState.", start=0.4, end=0.9, probability=0.42),
+                ],
+            )
 
         return segments(), NS(language="en")
 
@@ -40,7 +43,8 @@ class ParakeetFake:
         self.calls = []
         self.timestamps_requested = False
         self.result = result or NS(
-            text="Rename useState.", tokens=[" Rename", " use", "State", "."],
+            text="Rename useState.",
+            tokens=[" Rename", " use", "State", "."],
             timestamps=[0.1, 0.4, 0.5, 0.8],
             logprobs=[math.log(0.9), math.log(0.8), math.log(0.4), math.log(0.8)],
         )
@@ -139,25 +143,43 @@ def test_parakeet_chunk_offsets():
 
 
 def test_parakeet_sentencepiece_and_punctuation():
-    result = NS(tokens=["\u2581hello", ",", "\u2581world", "!"],
-                timestamps=[0.0, 0.1, 0.3, 0.4], logprobs=[0.0] * 4)
+    result = NS(
+        tokens=["\u2581hello", ",", "\u2581world", "!"],
+        timestamps=[0.0, 0.1, 0.3, 0.4],
+        logprobs=[0.0] * 4,
+    )
     words = timestamped_words(result, 0.5)
     assert [w.text for w in words] == ["hello,", "world!"]
     assert words[0].end == 0.3 and words[1].end == 0.5
 
 
-@pytest.mark.parametrize("result", [NS(text="hello"), NS(text="hello", tokens=["hello"]),
-                                     NS(text="hello", tokens=None, timestamps=None)])
+@pytest.mark.parametrize(
+    "result",
+    [
+        NS(text="hello"),
+        NS(text="hello", tokens=["hello"]),
+        NS(text="hello", tokens=None, timestamps=None),
+    ],
+)
 def test_missing_alignment_stays_text_only(result):
     assert timestamped_words(result, 1.0) == []
 
 
-@pytest.mark.parametrize("timestamps,logprobs", [([0.1], [0, 0]), ([0.3, 0.1], [0, 0]),
-    ([0.1, float("nan")], [0, 0]), ([0.1, 0.2], [0, 1]), ([0.1, 0.2], [0, float("nan")])])
+@pytest.mark.parametrize(
+    "timestamps,logprobs",
+    [
+        ([0.1], [0, 0]),
+        ([0.3, 0.1], [0, 0]),
+        ([0.1, float("nan")], [0, 0]),
+        ([0.1, 0.2], [0, 1]),
+        ([0.1, 0.2], [0, float("nan")]),
+    ],
+)
 def test_bad_token_metadata_is_not_silently_truncated(timestamps, logprobs):
     with pytest.raises(ValueError):
-        timestamped_words(NS(tokens=[" hello", " world"], timestamps=timestamps,
-                             logprobs=logprobs), 1.0)
+        timestamped_words(
+            NS(tokens=[" hello", " world"], timestamps=timestamps, logprobs=logprobs), 1.0
+        )
 
 
 def test_text_only_old_backend(audio):
@@ -175,16 +197,24 @@ def test_empty_does_not_load(engine_cls):
     assert not engine.loaded
 
 
-@pytest.mark.parametrize("bad", [np.zeros((2, 2), np.float32), np.array([0], np.int16),
-                                np.array([np.nan], np.float32), np.array([np.inf], np.float32)])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        np.zeros((2, 2), np.float32),
+        np.array([0], np.int16),
+        np.array([np.nan], np.float32),
+        np.array([np.inf], np.float32),
+    ],
+)
 @pytest.mark.parametrize("engine_cls", [WhisperEngine, ParakeetEngine])
 def test_bad_audio_rejected(engine_cls, bad):
     with pytest.raises(ValueError):
         engine_cls().transcribe(bad)
 
 
-@pytest.mark.parametrize("engine_cls,fake_cls", [(WhisperEngine, WhisperFake),
-                                                 (ParakeetEngine, ParakeetFake)])
+@pytest.mark.parametrize(
+    "engine_cls,fake_cls", [(WhisperEngine, WhisperFake), (ParakeetEngine, ParakeetFake)]
+)
 def test_gpu_lock_covers_load_inference_and_destruction(monkeypatch, audio, engine_cls, fake_cls):
     lock = {"depth": 0, "loads": 0, "destroyed": 0}
 
@@ -244,3 +274,30 @@ def test_failure_releases_gpu(monkeypatch, audio):
     with pytest.raises(RuntimeError, match="backend failed"):
         engine.transcribe(audio)
     assert not engine.loaded
+
+
+def test_backend_exception_traceback_does_not_keep_gpu_model(monkeypatch, audio):
+    state = {"locked": False, "released": False}
+
+    @contextmanager
+    def guard(timeout=-1):
+        state["locked"] = True
+        try:
+            yield
+        finally:
+            state["locked"] = False
+
+    class FailedBackend:
+        def transcribe(self, *a, **kw):
+            raise RuntimeError("failed model")
+
+        def __del__(self):
+            assert state["locked"]
+            state["released"] = True
+
+    monkeypatch.setattr("contextvoice.util.gpu_lock", guard)
+    engine = WhisperEngine(backend_factory=lambda *a, **kw: FailedBackend())
+    with pytest.raises(RuntimeError) as caught:
+        engine.transcribe(audio)
+    assert str(caught.value) == "failed model"
+    assert state["released"] and not engine.loaded

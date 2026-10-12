@@ -22,25 +22,37 @@ def download(engines: list[str]):
         snapshot_download(
             "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
             local_dir=MODELS_DIR / "whisper" / "large-v3-turbo",
-            allow_patterns=["config.json", "preprocessor_config.json", "model.bin",
-                            "tokenizer.json", "vocabulary.*"],
+            allow_patterns=[
+                "config.json",
+                "preprocessor_config.json",
+                "model.bin",
+                "tokenizer.json",
+                "vocabulary.*",
+            ],
         )
     if "parakeet" in engines:
         snapshot_download(
             "istupakov/parakeet-tdt-0.6b-v3-onnx",
             local_dir=MODELS_DIR / "parakeet",
-            allow_patterns=["config.json", "vocab.txt", "encoder-model.onnx",
-                            "encoder-model.onnx.data", "encoder-model.onnx_data",
-                            "decoder_joint-model.onnx", "decoder_joint-model.onnx.data",
-                            "decoder_joint-model.onnx_data"],
+            allow_patterns=[
+                "config.json",
+                "vocab.txt",
+                "encoder-model.onnx",
+                "encoder-model.onnx.data",
+                "encoder-model.onnx_data",
+                "decoder_joint-model.onnx",
+                "decoder_joint-model.onnx.data",
+                "decoder_joint-model.onnx_data",
+            ],
         )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audio", type=Path, default=RUNS_DIR / "asr" / "smoke-source.wav")
-    parser.add_argument("--engines", nargs="+", choices=["whisper", "parakeet"],
-                        default=["whisper", "parakeet"])
+    parser.add_argument(
+        "--engines", nargs="+", choices=["whisper", "parakeet"], default=["whisper", "parakeet"]
+    )
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--download-only", action="store_true")
@@ -68,8 +80,12 @@ def main():
     clip_duration = len(waveform) / 16000
     ctx = ContextBundle(terms=[Term("useState"), Term("AuthProvider")], summary="React unit tests")
     report = {
-        "audio": str(args.audio), "duration_s": clip_duration, "device": args.device,
-        "versions": {pkg: version(pkg) for pkg in ["faster-whisper", "onnx-asr", "onnxruntime-gpu"]},
+        "audio": str(args.audio),
+        "duration_s": clip_duration,
+        "device": args.device,
+        "versions": {
+            pkg: version(pkg) for pkg in ["faster-whisper", "onnx-asr", "onnxruntime-gpu"]
+        },
         "engines": {},
     }
     failed = False
@@ -79,7 +95,8 @@ def main():
                 local_model = MODELS_DIR / "whisper" / "large-v3-turbo"
                 engine = WhisperEngine(
                     model=str(local_model) if local_model.exists() else "large-v3-turbo",
-                    device=args.device, lock_timeout=120,
+                    device=args.device,
+                    lock_timeout=120,
                 )
             else:
                 engine = ParakeetEngine(device=args.device, lock_timeout=120)
@@ -90,20 +107,38 @@ def main():
             load_started = time.perf_counter()
             with engine.session():
                 session_load_ms = (time.perf_counter() - load_started) * 1000
+                providers = {}
+                if name == "parakeet":
+                    # Diagnostic introspection only: confirm actual ORT providers
+                    # rather than calling CPU fallback a GPU measurement.
+                    asr = getattr(engine._backend, "asr", None)
+                    if asr is not None:
+                        providers = {
+                            key: value.get_providers()
+                            for key, value in vars(asr).items()
+                            if callable(getattr(value, "get_providers", None))
+                        }
                 engine.transcribe(waveform)  # warm-up before measured runs
                 for _ in range(args.runs):
                     warmed.append(engine.transcribe(waveform))
                 hinted = engine.transcribe(waveform, ctx)
             median_ms = statistics.median(t.latency_ms for t in warmed)
             report["engines"][name] = {
-                "cold": asdict(cold), "cold_wall_ms": cold_wall_ms,
+                "cold": asdict(cold),
+                "cold_wall_ms": cold_wall_ms,
                 "session_load_ms": session_load_ms,
                 "warm_latency_ms": [t.latency_ms for t in warmed],
-                "warm_median_ms": median_ms, "warm_rtf": median_ms / (clip_duration * 1000),
-                "hinted": asdict(hinted), "loaded_after_session": engine.loaded,
+                "warm_median_ms": median_ms,
+                "warm_rtf": median_ms / (clip_duration * 1000),
+                "hinted": asdict(hinted),
+                "loaded_after_session": engine.loaded,
+                "actual_onnx_providers": providers,
             }
-            print(f"{name}: {cold.text!r}; warm median {median_ms:.1f} ms; "
-                  f"RTF {median_ms / (clip_duration * 1000):.3f}", flush=True)
+            print(
+                f"{name}: {cold.text!r}; warm median {median_ms:.1f} ms; "
+                f"RTF {median_ms / (clip_duration * 1000):.3f}",
+                flush=True,
+            )
         except Exception as error:
             failed = True
             report["engines"][name] = {"error_type": type(error).__name__, "error": str(error)}
