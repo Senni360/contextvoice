@@ -1,6 +1,6 @@
 # ContextVoice — evidence-backed sprint DRAFT
 
-**Status: 2026-10-12, 19:05 CEST. Research and integration are active. Build stop is
+**Status: 2026-10-12, 19:13 CEST. Research and integration are active. Build stop is
 21:20; the lead owns final reconciliation, worker closure and push by 21:40. This
 document does not certify sprint completion.** The [evidence inventory](results/REPORT_EVIDENCE.md)
 records local artifact fingerprints, configs, denominators and timing coverage.
@@ -40,7 +40,7 @@ malformed-input guards, exact text preservation, failure denominators, contextua
 cache identity, and Windows delivery safeguards. Offline regression tests and the
 original authored quality fixtures establish contracts and wiring. Their perfect
 or improved fixture scores are **not acoustic measurements**. New `--warm-model`,
-HTTP lifetime and web-console integration are pending final artifact-backed validation;
+HTTP lifetime and web-console integration are pending complete artifact-backed validation;
 do not transfer the retained-session diagnostic's scores to those interfaces.
 
 ## Data and independence
@@ -92,20 +92,20 @@ failures and partial runs, appears in the [complete evidence table](results/REPO
 | Full standin DEV, turbo plain | 420 | 122/741 | 25 / .0595 | 1616/4023 | F 389.71/765.78; 420 |
 | Same DEV, turbo hints16 | 420 | 216/741 | 23 / .0548 | 1389/4023 | F 396.77/666.77; 420 |
 | Structural coding DEV64, turbo plain | 64 | 23/115 | 5 / .0781 | 250/599 | ASR/phones recorded; fresh full comparison unmeasured |
-| Same DEV64, constrained aliases / recognized phones | 64 | 74/115 | 7 / .1094 | 178/599 | Cache-only postprocess; timing validation pending |
+| Same DEV64, constrained aliases / recognized phones | 64 | 74/115 | 7 / .1094 | 178/599 | Cache-only postprocess; per-row timing absent, fresh E2E unmeasured |
 | Controls DEV56, turbo plain | 56 | 3/10 | 0 / .0000 | 11/387 | F 347.90/1130.24; 56 |
 | Same DEV, old unconditional aliases / fusion | 56 | 10/10 | 46 / .8214 | 40/387 | R aliases 26.49/35.36; fusion 650.88/2827.91; 56 each |
 | Same DEV, frozen conservative acoustic policy | 56 | 3/10 | 0 / .0000 | 11/387 | Cache-only; fresh E2E unmeasured |
 | Controls clean TEST69, new turbo plain / no-phone / phone / app replay | 69 | 9/15 | 0 / .0000 | 14/468 | Producer ASR+phones F 1076.14/3397.36; 69; decoder/app are cache-only |
 | Controls clean TEST69, tiny.en unhinted | 69 | 0/15 | 0 / .0000 | 32/468 | Saved ASR; fresh E2E unmeasured |
 | Same tiny.en TEST, project-hinted | 69 | 15/15 | 17 / .2464 | 36/468 | Saved ASR; fresh E2E unmeasured |
-| Same tiny.en TEST, context-only candidate resolver | 69 | 12/15 | 6 / .0870 | 22/468 | C p50 983.83; p95 pending extraction; 69 |
-| Same tiny.en TEST, bias-supported candidate resolver | 69 | 12/15 | 10 / .1449 | 30/468 | C p50 970.11; p95 pending extraction; 69 |
+| Same tiny.en TEST, context-only candidate resolver | 69 | 12/15 | 6 / .0870 | 22/468 | C 983.83/1391.46; 69 |
+| Same tiny.en TEST, bias-supported candidate resolver | 69 | 12/15 | 10 / .1449 | 30/468 | C 970.11/1364.97; 69 |
 | Exposed pilot ALL, tiny.en ASR | 30 | 12/49 | 1 / .0333 | 106/344 | H ASR; fresh E2E unmeasured |
 | Same pilot, frozen lexical / recognized-phone fusion | 30 | 31/49 | 3 / .1000 | 73/344 | Cache-only; **0/30 phone-dependent changes** |
 | Exposed pilot TEST9, tiny.en base / n-best LLM | 9 | 0/10 | 1 / .1111 | 38/96 | H ASR p50 1467.9; n=9. LLM R p50 .5, H call p50 1438; fresh E2E unmeasured |
-| Same pilot TEST, lexical candidates + LLM | 9 | 4/10 | 4 / .4444 | 30/96 | R p50 .5; H call p50 1133; fresh E2E unmeasured |
-| Same pilot TEST, recognized phones + context + LLM | 9 | 3/10 | 3 / .3333 | 35/96 | R p50 75.2; H call p50 1362; fresh E2E unmeasured |
+| Same pilot TEST, lexical candidates + LLM | 9 | 4/10 | 4 / .4444 | 30/96 | R .54/.75; n9. H call1133.10/1397.02; n6; fresh E2E unmeasured |
+| Same pilot TEST, recognized phones + context + LLM | 9 | 3/10 | 3 / .3333 | 35/96 | R75.17/152.20; n9. H call1361.58/6689.10; n5; fresh E2E unmeasured |
 | Same pilot TEST, PyTorch trie zero / frozen strength2 | 9 | 0/10 both | 1/.1111 → 2/.2222 | 41/96 → 40/96 | F 968.00/2791.36 → 1236.80/1707.40; 9 each |
 | Human LibriSpeech12, Parakeet plain / aliases | 12 | N/A, 0 targets | 0 / .0000 | 7/387 both | Plain F 1383.91/5482.63; aliases R 31.32/36.24; 12 each |
 | Human AMI12, Parakeet plain / aliases | 12 | 0/15 → 15/15 strict | 0 / .0000 | 8/185 both | Plain F 629.34/986.63; aliases R 29.81/35.43; 12 each |
@@ -182,8 +182,18 @@ the threshold. No stage medians are summed. The actual Whisper HTTP attempt fail
 before any requests; Parakeet HTTP was skipped under the prior lane decision.
 `performance-gpu/summary.json` explicitly has `status=partial` and
 `release_established=false`; inference children exited and native release was
-verified, but device-wide/coordination release is a different claim. New warm HTTP
-measurements are pending in `D:/contextvoice-data/runs/warm-http`.
+verified, but device-wide/coordination release is a different claim.
+
+The **new actual warm HTTP** Whisper attempt has a retained partial artifact at
+`warm-http/whisper-warm.json`: `status=failed`, `failure_type=ReadError`, eight
+successful cached-context requests of twelve expected and zero fresh-context
+requests. Partial quality is 3/12 targets, FA7/8=.8750, WER30/84. All-request HTTP
+p50/p95 is417.64/14932.37 ms (n8), including first-model-use22088.16 ms; after
+that first request, steady409.44/1285.26 ms (n7), with6/7under1500. Including
+actual precollection gives p95 22331.56 ms. Health reported residency despite
+incomplete request delivery; shutdown cleared the model and closed the worker.
+These are retained failure diagnostics, not complete HTTP acceptance or a paired
+cold/warm comparison. Further validation is pending with the warm HTTP owner.
 
 Runtime-install independently tested both CPU/GPU ORT installation orders in a
 disposable D: environment. GPU-last matches GPU wheel files and advertises CUDA;
@@ -241,8 +251,8 @@ $env:PYTHONPATH = "$PWD\src"
 
 ## Spend, remaining gates and next steps
 
-At **19:02 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
-**$0.38478564**, including unresolved reservations. This is a moving, global ledger
+At **approximately 19:12 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
+**$0.90624864**, including unresolved reservations. This is a moving, global ledger
 snapshot, not the sum of workers' individually quoted subtotals. The report worker
 spent **$0**, made no model/network/install calls and added no dependencies.
 The lead must rerun authoritative accounting and close pending workers before final

@@ -1,11 +1,11 @@
 # Report evidence inventory
 
-Captured **2026-10-12T19:02:16+02:00**. Active sprint; snapshots can change.
+Captured **2026-10-12T19:10:15+02:00**. Active sprint; snapshots can change.
 
-Authoritative shared `contextvoice.llm.spent_usd()` = **$0.38478564** (charges plus unresolved reservations); report worker $0.
+Authoritative shared `contextvoice.llm.spent_usd()` = **$0.90624864** (charges plus unresolved reservations); report worker $0.
 
-Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-early.json`.
-Snapshot SHA256: `5fe70ceda75be0e1ba3dde2e7442916f57b5525a4c2e751178e878ed5c51161f`. This is a local inventory, not independent execution certification.
+Full configs, selections, model/dependency/source hashes and file inventory: `D:/contextvoice-data/runs/report-draft/inventory-1910.json`.
+Snapshot SHA256: `03779a303a6949d5dfd8f4147b5ffe5b62404b35b4d6b506e3ae0c6ec98f183b`. This is a local inventory, not independent execution certification.
 
 ## Baseline measurements
 
@@ -13,6 +13,7 @@ Every available measured dataset/variant is retained, including partial runs and
 
 | Run / dataset / variant | State | Success/attempt; failed | Terms; attempted targets | FA count / per utterance | Micro WER | F p50/p95; n | R p50/p95; n |
 |---|---|---:|---:|---:|---:|---|---|
+| coding-dev4-producer-compatibility / synth-coding / acoustics | complete | 4/4; 0 | 2/10; 10 | 0 / 0.0000 | 19/42 | 1587.10/55874.86; n=4 | unmeasured/unmeasured; n=0 |
 | coding-dev64-gpu-acoustics / synth-coding / acoustics | complete | 64/64; 0 | 23/115; 115 | 5 / 0.0781 | 250/599 | unmeasured/unmeasured; n=0 | 688.37/2805.60; n=64 |
 | controls-dev-first-gpu16 / coding-controls-project / plain | complete | 16/16; 0 | 1/1; 1 | 0 / 0.0000 | 1/113 | 340.80/869.81; n=16 | unmeasured/unmeasured; n=0 |
 | controls-dev-first-gpu16 / coding-controls-project / fusion | complete | 16/16; 0 | 1/1; 1 | 15 / 0.9375 | 14/113 | unmeasured/unmeasured; n=0 | 681.80/4494.32; n=16 |
@@ -53,6 +54,10 @@ Every available measured dataset/variant is retained, including partial runs and
 | pilot-whisper-hints-cumulative-test / synth-coding-pilot / fusion | complete | 9/9; 0 | 5/10; 10 | 4 / 0.4444 | 26/96 | unmeasured/unmeasured; n=0 | 42.89/54.29; n=9 |
 | pilot-whisper-phones-replay-v2-dev / synth-coding-pilot / fusion | complete | 21/21; 0 | 27/39; 39 | 6 / 0.2857 | 30/248 | unmeasured/unmeasured; n=0 | 64.89/150.17; n=21 |
 | pilot-whisper-phones-replay-v2-test / synth-coding-pilot / fusion | complete | 9/9; 0 | 5/10; 10 | 4 / 0.4444 | 26/96 | unmeasured/unmeasured; n=0 | 52.39/76.16; n=9 |
+| public-full-parakeet-cpu-guarded / librispeech-test-clean / plain | running | 240/240; 0 | N/A (0 targets); 0 | 0 / 0.0000 | 167/5560 | 959.30/2609.74; n=240 | unmeasured/unmeasured; n=0 |
+| public-full-parakeet-cpu-guarded / librispeech-test-clean / aliases | running | 240/240; 0 | N/A (0 targets); 0 | 0 / 0.0000 | 167/5560 | unmeasured/unmeasured; n=0 | 28.86/39.36; n=240 |
+| public-full-parakeet-cpu-guarded / ami-technical-test / plain | running | 160/160; 0 | 0/201; 201 | 0 / 0.0000 | 276/3400 | 730.20/1672.59; n=160 | unmeasured/unmeasured; n=0 |
+| public-full-parakeet-cpu-guarded / ami-technical-test / aliases | running | 160/160; 0 | 0/201; 201 | 0 / 0.0000 | 276/3400 | unmeasured/unmeasured; n=0 | 31.43/43.83; n=160 |
 | public12-parakeet-cpu / librispeech-test-clean / plain | complete | 12/12; 0 | N/A (0 targets); 0 | 0 / 0.0000 | 7/387 | 1383.91/5482.63; n=12 | unmeasured/unmeasured; n=0 |
 | public12-parakeet-cpu / librispeech-test-clean / aliases | complete | 12/12; 0 | N/A (0 targets); 0 | 0 / 0.0000 | 7/387 | unmeasured/unmeasured; n=0 | 31.32/36.24; n=12 |
 | public12-parakeet-cpu / ami-technical-test / plain | complete | 12/12; 0 | 0/15; 15 | 0 / 0.0000 | 8/185 | 629.34/986.63; n=12 | unmeasured/unmeasured; n=0 |
@@ -60,16 +65,161 @@ Every available measured dataset/variant is retained, including partial runs and
 | public12-parakeet-cpu / contextasr-english / plain | complete | 12/12; 0 | 34/86; 86 | 0 / 0.0000 | 208/1317 | 5614.55/6684.28; n=12 | unmeasured/unmeasured; n=0 |
 | public12-parakeet-cpu / contextasr-english / aliases | complete | 12/12; 0 | 38/86; 86 | 0 / 0.0000 | 208/1317 | unmeasured/unmeasured; n=0 | 49.07/63.01; n=12 |
 
+## Decoder, resolver and performance measurements
+
+All rows below are local artifact extraction. Historical stage (H), replay stage (R), and original client call (C) scopes never imply fresh E2E. Linear-interpolated p50/p95 are calculated only from saved measured samples; no missing sample is filled. Decoder original calls are deduplicated by exact request key; pipeline-row n can differ from call n. Source metadata/configs and hashes are retained in the D: snapshot. Final acoustic grids can have no recorded per-row latency, explicitly unmeasured.
+
+| Source / pipeline | N | TermAcc | FA total/per utterance | Micro WER | Recorded/replay stage p50/p95; n | Original call p50/p95; n |
+|---|---:|---:|---:|---:|---|---|
+| decoder-real/pilot-phone-dev-final.json / baseline | 21 | 12/39 | 0/0.00 | 68/248 | H 1087.15/1619.17; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-dev-final.json / nbest | 21 | 13/39 | 0/0.00 | 64/248 | R 0.51/0.79; n=21 | H 1859.60/14178.11; n=21 |
+| decoder-real/pilot-phone-dev-final.json / context_exact | 21 | 30/39 | 3/0.14 | 41/248 | R 3.23/5.01; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-dev-final.json / context_llm | 21 | 30/39 | 0/0.00 | 41/248 | R 0.49/0.76; n=21 | H 1379.66/2216.92; n=15 |
+| decoder-real/pilot-phone-dev-final.json / phone_only | 21 | 18/39 | 0/0.00 | 63/248 | R 54.72/90.33; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-dev-final.json / phone_default | 21 | 12/39 | 0/0.00 | 68/248 | R 0.20/0.38; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-dev-final.json / phone_llm | 21 | 23/39 | 0/0.00 | 56/248 | R 54.73/90.99; n=21 | H 2277.39/7643.47; n=10 |
+| decoder-real/pilot-phone-dev-final.json / phone_llm_terms | 21 | 23/39 | 0/0.00 | 56/248 | R 54.73/90.84; n=21 | H 1192.81/1648.32; n=10 |
+| decoder-real/pilot-phone-dev-final.json / phone_llm_summary | 21 | 22/39 | 0/0.00 | 57/248 | R 54.73/90.82; n=21 | H 1202.74/1666.98; n=10 |
+| decoder-real/pilot-phone-dev-final.json / phone_llm_no_selection_context | 21 | 19/39 | 0/0.00 | 60/248 | R 54.73/90.80; n=21 | H 1161.42/1773.49; n=10 |
+| decoder-real/pilot-phone-dev-final.json / nbest_no_context | 21 | 13/39 | 0/0.00 | 64/248 | R 0.47/0.60; n=21 | H 1602.80/2325.70; n=21 |
+| decoder-real/pilot-phone-dev-final.json / wrong_context | 21 | 12/39 | 0/0.00 | 68/248 | R 0.02/0.53; n=21 | H 1204.86/3217.50; n=5 |
+| decoder-real/pilot-phone-dev-final.json / reversed_phone_control | 21 | 12/39 | 0/0.00 | 68/248 | R 47.40/94.19; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / baseline | 9 | 0/10 | 1/0.11 | 38/96 | H 1467.93/1650.99; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / nbest | 9 | 0/10 | 1/0.11 | 38/96 | R 0.51/0.75; n=9 | H 1438.38/1710.83; n=9 |
+| decoder-real/pilot-phone-test-final.json / context_exact | 9 | 4/10 | 6/0.67 | 30/96 | R 2.09/4.86; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / context_llm | 9 | 4/10 | 4/0.44 | 30/96 | R 0.54/0.75; n=9 | H 1133.10/1397.02; n=6 |
+| decoder-real/pilot-phone-test-final.json / phone_only | 9 | 2/10 | 3/0.33 | 35/96 | R 75.16/151.56; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / phone_default | 9 | 0/10 | 1/0.11 | 38/96 | R 0.20/2.95; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / phone_llm | 9 | 3/10 | 3/0.33 | 35/96 | R 75.17/152.20; n=9 | H 1361.58/6689.10; n=5 |
+| decoder-real/pilot-phone-test-final.json / phone_llm_terms | 9 | 4/10 | 3/0.33 | 32/96 | R 75.17/152.24; n=9 | H 1177.01/1914.22; n=5 |
+| decoder-real/pilot-phone-test-final.json / phone_llm_summary | 9 | 4/10 | 3/0.33 | 32/96 | R 75.17/152.42; n=9 | H 1524.96/8673.45; n=5 |
+| decoder-real/pilot-phone-test-final.json / phone_llm_no_selection_context | 9 | 3/10 | 2/0.22 | 34/96 | R 75.17/152.28; n=9 | H 1187.06/5414.29; n=5 |
+| decoder-real/pilot-phone-test-final.json / nbest_no_context | 9 | 0/10 | 1/0.11 | 38/96 | R 0.39/0.49; n=9 | H 1339.79/2086.97; n=9 |
+| decoder-real/pilot-phone-test-final.json / wrong_context | 9 | 0/10 | 1/0.11 | 38/96 | R 0.02/0.03; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/pilot-phone-test-final.json / reversed_phone_control | 9 | 0/10 | 1/0.11 | 38/96 | R 73.74/128.48; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / baseline | 138 | 0/30 | 0/0.00 | 63/936 | H 528.06/937.39; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / nbest | 138 | 0/30 | 0/0.00 | 58/936 | R 8.67/17.59; n=138 | H 1345.58/1984.02; n=138 |
+| decoder-real/controls-context-test-final.json / context_exact | 138 | 6/30 | 92/0.67 | 115/936 | R 0.35/0.59; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / context_llm | 138 | 6/30 | 53/0.38 | 65/936 | R 0.48/13.74; n=138 | H 1137.92/1564.43; n=68 |
+| decoder-real/controls-context-test-final.json / phone_only | 138 | 0/30 | 0/0.00 | 63/936 | R 0.28/0.52; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_default | 138 | 0/30 | 0/0.00 | 63/936 | R 0.01/0.02; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_llm | 138 | 0/30 | 0/0.00 | 63/936 | R 0.29/0.53; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_llm_terms | 138 | 0/30 | 0/0.00 | 63/936 | R 0.28/0.53; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_llm_summary | 138 | 0/30 | 0/0.00 | 63/936 | R 0.28/0.53; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / phone_llm_no_selection_context | 138 | 0/30 | 0/0.00 | 63/936 | R 0.28/0.53; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / nbest_no_context | 138 | 0/30 | 0/0.00 | 54/936 | R 5.48/23.29; n=138 | H 1343.04/1989.72; n=138 |
+| decoder-real/controls-context-test-final.json / wrong_context | 138 | 0/30 | 0/0.00 | 63/936 | R 0.02/0.03; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-context-test-final.json / reversed_phone_control | 138 | 0/30 | 0/0.00 | 63/936 | R 0.26/0.47; n=138 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / baseline | 6 | 0/0 | 0/0.00 | 0/40 | H 819.57/3799.49; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / nbest | 6 | 0/0 | 0/0.00 | 0/40 | R 1817.74/3243.96; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / context_exact | 6 | 0/0 | 6/1.00 | 2/40 | R 0.34/0.80; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / context_llm | 6 | 0/0 | 2/0.33 | 0/40 | R 1189.01/2180.10; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_only | 6 | 0/0 | 0/0.00 | 0/40 | R 5.55/6.86; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_default | 6 | 0/0 | 0/0.00 | 0/40 | R 0.02/0.02; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_llm | 6 | 0/0 | 0/0.00 | 0/40 | R 5.56/6.88; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_llm_terms | 6 | 0/0 | 0/0.00 | 0/40 | R 5.55/6.87; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_llm_summary | 6 | 0/0 | 0/0.00 | 0/40 | R 5.56/6.87; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / phone_llm_no_selection_context | 6 | 0/0 | 0/0.00 | 0/40 | R 5.55/6.87; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / nbest_no_context | 6 | 0/0 | 0/0.00 | 0/40 | R 1287.85/1503.38; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / wrong_context | 6 | 0/0 | 0/0.00 | 0/40 | R 0.02/0.03; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-dev-canonical.json / reversed_phone_control | 6 | 0/0 | 0/0.00 | 0/40 | R 5.20/6.62; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / baseline | 6 | 0/0 | 0/0.00 | 0/42 | H 908.43/2054.05; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / nbest | 6 | 0/0 | 0/0.00 | 0/42 | R 14.29/20.98; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / context_exact | 6 | 0/0 | 4/0.67 | 4/42 | R 0.34/0.54; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / context_llm | 6 | 0/0 | 4/0.67 | 4/42 | R 0.44/12.50; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_only | 6 | 0/0 | 0/0.00 | 0/42 | R 4.02/5.11; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_default | 6 | 0/0 | 0/0.00 | 0/42 | R 0.01/0.01; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_llm | 6 | 0/0 | 0/0.00 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_llm_terms | 6 | 0/0 | 0/0.00 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_llm_summary | 6 | 0/0 | 0/0.00 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / phone_llm_no_selection_context | 6 | 0/0 | 0/0.00 | 0/42 | R 4.03/5.12; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / nbest_no_context | 6 | 0/0 | 0/0.00 | 0/42 | R 13.16/14.73; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / wrong_context | 6 | 0/0 | 0/0.00 | 0/42 | R 0.02/0.02; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/controls-phone-test-canonical.json / reversed_phone_control | 6 | 0/0 | 0/0.00 | 0/42 | R 4.47/4.91; n=6 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-dev.json / strength_0.0 | 21 | 12/39 | 0/0.00 | 65/248 | H 1017.34/2354.20; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-dev.json / strength_0.5 | 21 | 13/39 | 0/0.00 | 62/248 | H 1334.53/2256.38; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-dev.json / strength_1.0 | 21 | 13/39 | 0/0.00 | 60/248 | H 1317.26/1880.04; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-dev.json / strength_2.0 | 21 | 13/39 | 0/0.00 | 58/248 | H 1274.05/1785.93; n=21 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-test.json / strength_0.0 | 9 | 0/10 | 1/0.11 | 41/96 | H 931.29/1269.21; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-real/trie-test.json / strength_2.0 | 9 | 0/10 | 2/0.22 | 40/96 | H 1187.83/1295.35; n=9 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / baseline | 56 | 3/10 | 0/0.00 | 11/387 | H 321.76/1096.68; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / no_phone | 56 | 3/10 | 0/0.00 | 11/387 | R 0.42/0.66; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / phone | 56 | 3/10 | 0/0.00 | 11/387 | R 0.42/0.60; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / no_phone_llm | 56 | 3/10 | 0/0.00 | 11/387 | R 0.43/0.68; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / phone_llm | 56 | 3/10 | 0/0.00 | 11/387 | R 0.43/0.63; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / app_no_phone | 56 | 3/10 | 0/0.00 | 11/387 | R 0.55/0.76; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-dev-r8-r9-llm-app.json / app_phone | 56 | 3/10 | 0/0.00 | 11/387 | R 0.56/0.81; n=56 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / baseline | 69 | 9/15 | 0/0.00 | 14/468 | H 319.12/587.23; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / no_phone | 69 | 9/15 | 0/0.00 | 14/468 | R 0.48/0.87; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / phone | 69 | 9/15 | 0/0.00 | 14/468 | R 0.46/0.83; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / no_phone_llm | 69 | 9/15 | 0/0.00 | 14/468 | R 0.49/0.88; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / phone_llm | 69 | 9/15 | 0/0.00 | 14/468 | R 0.47/0.86; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / app_no_phone | 69 | 9/15 | 0/0.00 | 14/468 | R 0.62/1.06; n=69 | H unmeasured/unmeasured; n=0 |
+| decoder-controls/controls-test-r8-r9-llm-app.json / app_phone | 69 | 9/15 | 0/0.00 | 14/468 | R 0.64/1.18; n=69 | H unmeasured/unmeasured; n=0 |
+| resolver-controls/v3/dev / base_unhinted | 56 | 3/10 | 0/0.0000 | 25/387 | saved ASR; E2E unmeasured | C unmeasured/unmeasured; n=0 |
+| resolver-controls/v3/dev / biased_asr | 56 | 6/10 | 21/0.3750 | 39/387 | saved ASR; E2E unmeasured | C unmeasured/unmeasured; n=0 |
+| resolver-controls/v3/dev / biased_rich_resolver | 56 | 10/10 | 0/0.0000 | 20/387 | saved ASR; E2E unmeasured | C 1161.05/2034.83; n=53 |
+| resolver-controls/v3/dev / context_rich_resolver | 56 | 10/10 | 0/0.0000 | 20/387 | saved ASR; E2E unmeasured | C 1163.10/1742.24; n=53 |
+| resolver-controls/v3/test / base_unhinted | 69 | 0/15 | 0/0.0000 | 32/468 | saved ASR; E2E unmeasured | C unmeasured/unmeasured; n=0 |
+| resolver-controls/v3/test / biased_asr | 69 | 15/15 | 17/0.2464 | 36/468 | saved ASR; E2E unmeasured | C unmeasured/unmeasured; n=0 |
+| resolver-controls/v3/test / biased_rich_resolver | 69 | 12/15 | 10/0.1449 | 30/468 | saved ASR; E2E unmeasured | C 970.11/1364.97; n=69 |
+| resolver-controls/v3/test / context_rich_resolver | 69 | 12/15 | 6/0.0870 | 22/468 | saved ASR; E2E unmeasured | C 983.83/1391.46; n=69 |
+
+### Acoustic policy reports
+
+| Source / cohort / pipeline | N | TermAcc | FA total/per utterance | Micro WER | Latency |
+|---|---:|---:|---:|---:|---|
+| fusion-acoustic/coding-dev64-constrained-v1.json / all / asr | 110 | 23/115 | 5/0.0455 | 256/921 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-dev64-constrained-v1.json / all / no_phones | 110 | 74/115 | 7/0.0636 | 184/921 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-dev64-constrained-v1.json / all / phones | 110 | 74/115 | 7/0.0636 | 184/921 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-dev64-constrained-v1.json / coding / asr | 64 | 23/115 | 5/0.0781 | 250/599 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-dev64-constrained-v1.json / coding / no_phones | 64 | 74/115 | 7/0.1094 | 178/599 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-dev64-constrained-v1.json / coding / phones | 64 | 74/115 | 7/0.1094 | 178/599 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-dev64-constrained-v1.json / controls / asr | 46 | 0/0 | 0/0.0000 | 6/322 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-dev64-constrained-v1.json / controls / no_phones | 46 | 0/0 | 0/0.0000 | 6/322 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/coding-dev64-constrained-v1.json / controls / phones | 46 | 0/0 | 0/0.0000 | 6/322 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-dev-v1.json / all / asr | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-dev-v1.json / all / no_phones | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-dev-v1.json / all / phones | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-dev-v2.json / all / asr | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-dev-v2.json / all / no_phones | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-dev-v2.json / all / phones | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-dev-v3.json / all / asr | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-dev-v3.json / all / no_phones | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-dev-v3.json / all / phones | 56 | 3/10 | 0/0.0000 | 11/387 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-test-frozen-v3.json / all / asr | 69 | 9/15 | 0/0.0000 | 14/468 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-test-frozen-v3.json / all / no_phones | 69 | 9/15 | 0/0.0000 | 14/468 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+| fusion-acoustic/controls-test-frozen-v3.json / all / phones | 69 | 9/15 | 0/0.0000 | 14/468 | cached postprocess; fresh E2E unmeasured; per-row timing absent |
+
+### Performance scope
+
+Cached context below still runs fresh ASR; external context preparation and startup are excluded from request wall unless explicitly stated. Phase names are copied from producer artifacts.
+
+| Source / phase | N | TermAcc | FA total/per request | Micro WER | Request p50/p95 ms; n | Including external preparation p95 ms |
+|---|---:|---:|---:|---:|---|---:|
+| parakeet-app-pipeline-dev12.json / first_request/fresh | 1 | 1/2 | 0/0.0000 | 4/9 | 51672.95/51672.95; n=1 | 51672.95 |
+| parakeet-app-pipeline-dev12.json / subsequent_request/fresh | 11 | 2/16 | 8/0.7273 | 42/122 | 9203.56/10147.76; n=11 | 10147.76 |
+| parakeet-app-pipeline-dev12.json / subsequent_request/cached | 12 | 3/18 | 8/0.6667 | 46/131 | 7182.83/8529.43; n=12 | 9647.26 |
+| parakeet-session-pipeline-dev12.json / first_request/fresh | 1 | 1/2 | 0/0.0000 | 4/9 | 1697.11/1697.11; n=1 | 1697.11 |
+| parakeet-session-pipeline-dev12.json / subsequent_request/fresh | 11 | 2/16 | 8/0.7273 | 42/122 | 783.89/2755.56; n=11 | 2755.56 |
+| parakeet-session-pipeline-dev12.json / subsequent_request/cached | 12 | 3/18 | 8/0.6667 | 46/131 | 190.46/897.54; n=12 | 2728.82 |
+| whisper-app-pipeline-dev12.json / first_request/fresh | 1 | 1/2 | 0/0.0000 | 4/9 | 6188.60/6188.60; n=1 | 6188.60 |
+| whisper-app-pipeline-dev12.json / subsequent_request/fresh | 11 | 1/16 | 9/0.8182 | 43/122 | 3813.89/5529.70; n=11 | 5529.70 |
+| whisper-app-pipeline-dev12.json / subsequent_request/cached | 12 | 2/18 | 9/0.7500 | 47/131 | 2471.33/4465.89; n=12 | 5079.30 |
+| whisper-session-pipeline-dev12.json / first_request/fresh | 1 | 1/2 | 0/0.0000 | 4/9 | 2089.54/2089.54; n=1 | 2089.54 |
+| whisper-session-pipeline-dev12.json / subsequent_request/fresh | 11 | 1/16 | 9/0.8182 | 43/122 | 1115.41/3166.48; n=11 | 3166.48 |
+| whisper-session-pipeline-dev12.json / subsequent_request/cached | 12 | 2/18 | 9/0.7500 | 47/131 | 377.39/1035.48; n=12 | 2859.41 |
+
 ## Artifact fingerprints
 
 Missing result directories and empty directories establish no measurement. Cache/test artifacts are excluded from this compact index; producer reports preserve their original provenance. Historical `D:/runs` files remain separately named and are not promoted over newer source reports.
 
 | Artifact | Bytes | Modified | SHA256 |
 |---|---:|---|---|
-| `D:/contextvoice-data/runs/baselines-real/acoustic-producer-compatibility.json` | 4429 | 2026-10-12T19:01:51+02:00 | `4b3b33bc41f18fa7cebc95d0ae7badc1a4acff4170ac9a4254bea476007aff53` |
+| `D:/contextvoice-data/runs/baselines-real/acoustic-producer-compatibility.json` | 5636 | 2026-10-12T19:02:58+02:00 | `67617a709f53be1bf4314fa345e88fb0d2a105e3e08cd612a40c0bdefc219200` |
 | `D:/contextvoice-data/runs/baselines-real/baseline-paused.json` | 228 | 2026-10-12T18:46:56+02:00 | `90031f6acf770d9e28b7a64e4e427334a9ca5950fedb0452a863096d5a082fad` |
-| `D:/contextvoice-data/runs/baselines-real/coding-dev4-producer-compatibility/report.json` | 5253 | 2026-10-12T19:00:34+02:00 | `fb16978f4e23a94918685ed94ecaa0c59ca0d0ba3e4d16274e58c9ac2eb30f4e` |
-| `D:/contextvoice-data/runs/baselines-real/coding-dev4-producer-compatibility/synth-coding--acoustics.jsonl` | 0 | 2026-10-12T19:00:34+02:00 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev4-producer-compatibility/report.json` | 12704 | 2026-10-12T19:02:30+02:00 | `fb747889427f01f6c9b37c42177ef759898532a3f9aff5bc254d539f94776db3` |
+| `D:/contextvoice-data/runs/baselines-real/coding-dev4-producer-compatibility/synth-coding--acoustics.jsonl` | 21013 | 2026-10-12T19:02:30+02:00 | `2828ff7239f780826f9a6a2abc666ad1aa6ac251d44241abea29088cb08d7d12` |
 | `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/audit.json` | 1917 | 2026-10-12T18:51:25+02:00 | `8a7a6cbf26f53c5bd04961174cc7aa30606de405b7069da0248f51f0ea724583` |
 | `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/bindings.jsonl` | 288240 | 2026-10-12T18:51:25+02:00 | `31cae0519e0a8bba449ed26488792941adb69b9407450c00dd17e37f80ac8002` |
 | `D:/contextvoice-data/runs/baselines-real/coding-dev64/synth-coding/build.json` | 1617 | 2026-10-12T18:51:25+02:00 | `abfd6d2d1dacad6891cc3d19d577caeb7144bcbd36743ebeb85251cb907da45c` |
@@ -81,6 +231,7 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/coding-dev64-acoustic-ready.json` | 112611 | 2026-10-12T18:56:32+02:00 | `45f58751ebb3db2a5e556ab383bcd069eeec4c1a4d87335f75975295135c09b2` |
 | `D:/contextvoice-data/runs/baselines-real/coding-dev64-gpu-acoustics/report.json` | 16814 | 2026-10-12T18:56:01+02:00 | `13876cabf061f3d0db1bdc6396fdbd80433c3e224415b2d1d0f99ae861947fd8` |
 | `D:/contextvoice-data/runs/baselines-real/coding-dev64-gpu-acoustics/synth-coding--acoustics.jsonl` | 314585 | 2026-10-12T18:56:00+02:00 | `d80852310ef665b9d046f8f661dfedc20f8411f63529679c632c9baa6c7afaf0` |
+| `D:/contextvoice-data/runs/baselines-real/coding-pinned-producer-protocol.json` | 5056 | 2026-10-12T19:09:40+02:00 | `e01d8332532a2436663808a10af8519288db610eeb039c252b56fa35224374ca` |
 | `D:/contextvoice-data/runs/baselines-real/controls-dev-acoustic-ready.json` | 15291 | 2026-10-12T18:26:24+02:00 | `1b513eabad2a51ce89668a1df95d2dcad5f78047d6cf2326c1abf17e5c336959` |
 | `D:/contextvoice-data/runs/baselines-real/controls-dev-clean/coding-controls-project/context_catalog.json` | 6678 | 2026-10-12T18:16:31+02:00 | `3efe513cd512c1bf15420a350917f77540bbada2537790d2360f0ecba5bc7815` |
 | `D:/contextvoice-data/runs/baselines-real/controls-dev-clean/coding-controls-project/freeze.json` | 7539 | 2026-10-12T18:16:31+02:00 | `1eea361a3483a4d4950c75e095b7f44eff8d7765bbb6f8e2cb6a91d9936d955e` |
@@ -180,6 +331,7 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/freeze.json` | 64167 | 2026-10-12T17:38:35+02:00 | `f3ed0778fe5bb67e2b2740cbdf0afb9ef0468f208d03a8d45d22ad880c94754e` |
 | `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/manifest.jsonl` | 225644 | 2026-10-12T17:38:31+02:00 | `20513913139e37001bd2be92efa020168636ba518ca1e3431f187dbca641460d` |
 | `D:/contextvoice-data/runs/baselines-real/freeze-wave2-full/synth-coding/provenance.json` | 5185 | 2026-10-12T17:38:33+02:00 | `606d302eb437d8570ff67fd67d61d3351841a32a18d92fa8abacf73e8c42bd37` |
+| `D:/contextvoice-data/runs/baselines-real/gpu-pause-requested.json` | 166 | 2026-10-12T19:07:04+02:00 | `3621abb95202409535be87e068252c30aaba068e52ced3883c1e6385a7690e1d` |
 | `D:/contextvoice-data/runs/baselines-real/hear-parakeet-cpu/companion-paired.json` | 1145067 | 2026-10-12T17:57:36+02:00 | `aba3dfa09a66fab1fe5e55177a9a6e2c9717c8ff2f1bbaead2e0d3954a511309` |
 | `D:/contextvoice-data/runs/baselines-real/hear-parakeet-cpu/hearincontext-english--aliases.jsonl` | 818423 | 2026-10-12T17:51:16+02:00 | `1f587e3ea0329ff5eacbaadfd29b93875c2fedc1e10dc496ede2aefa499eade8` |
 | `D:/contextvoice-data/runs/baselines-real/hear-parakeet-cpu/hearincontext-english--plain.jsonl` | 809499 | 2026-10-12T17:51:08+02:00 | `c3ab65a3a37ecfa2cfc496dbe6c3828afebe0799c8dc6f6f6434806875cd3493` |
@@ -258,8 +410,12 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-test/report.json` | 11698 | 2026-10-12T17:57:31+02:00 | `7568be58346fcbd8258ff3284c416f4616e2d631eb73d8013891b54428c08aaf` |
 | `D:/contextvoice-data/runs/baselines-real/pilot-whisper-phones-replay-v2-test/synth-coding-pilot--fusion.jsonl` | 41516 | 2026-10-12T17:57:31+02:00 | `e6f48c92e01f39dcb369b79e2f57ffc4eb0b583c898abe17c36b2df2f2edd20a` |
 | `D:/contextvoice-data/runs/baselines-real/progress.md` | 10560 | 2026-10-12T19:00:47+02:00 | `061c936db46c2d6eafe75f1f665887bfd6e33ca9287f214fefbe67dd098c44f5` |
-| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/librispeech-test-clean--plain.jsonl` | 429163 | 2026-10-12T19:02:16+02:00 | `7300ac946706f2fb428bcc2f15ee8bbc43974f532a33c3f30d7422a48b1d61f6` |
-| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/report.json` | 49199 | 2026-10-12T18:59:34+02:00 | `dfb006c3e15dc904b4319be23f9989cc02527bd127028bf529b1faa4e772dfae` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/ami-technical-test--aliases.jsonl` | 725464 | 2026-10-12T19:07:26+02:00 | `88c59699a8991fdb476c868401aa52bf36974ec46c7f33ba5081b4be41847d19` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/ami-technical-test--plain.jsonl` | 725879 | 2026-10-12T19:07:20+02:00 | `bb13a2cf12f9c687c01c14393040a2eb09f4bb2c819017f3e8246befcb5df62d` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/contextasr-english--plain.jsonl` | 465901 | 2026-10-12T19:10:15+02:00 | `e115c9c5cb2e6a7e510ae30d31a5a844115234597bc1ff5d236a83f4bb5cd982` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/librispeech-test-clean--aliases.jsonl` | 1069336 | 2026-10-12T19:05:06+02:00 | `530efad2e791567d9bc46686474dbad5ce9fd57f477045584ea5ba4454836089` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/librispeech-test-clean--plain.jsonl` | 1069838 | 2026-10-12T19:04:58+02:00 | `5650392cad742fa49829fa9a7f93cb3267be1d4b3389d9b46eb355a0b80be1d2` |
+| `D:/contextvoice-data/runs/baselines-real/public-full-parakeet-cpu-guarded/report.json` | 72274 | 2026-10-12T19:07:26+02:00 | `9304e888494332ebe93a94634ecc4a7d5a930b2a4347310ff6cc233607675b57` |
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/ami-technical-test--aliases.jsonl` | 41612 | 2026-10-12T17:52:04+02:00 | `f7b39b68d223bc702dd78aa6d697c0e13b5b7a31d912284837425c020b250738` |
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/ami-technical-test--plain.jsonl` | 41623 | 2026-10-12T17:52:03+02:00 | `297420a45e10c3d0dcc863b4ab8388efa42369d24f7898344d7d54ec9c3f6dca` |
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/companion-ami.json` | 103259 | 2026-10-12T17:57:36+02:00 | `487d5ba56a018b05e592e882b476b23e5fd1e76cf032ba9a6e6259bd42a6b165` |
@@ -269,11 +425,13 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/librispeech-test-clean--plain.jsonl` | 64940 | 2026-10-12T17:51:55+02:00 | `1422d564e18bc909a55c0cc7707cd2a4513af1473b3bcf4bb15e2b8541969093` |
 | `D:/contextvoice-data/runs/baselines-real/public12-parakeet-cpu/report.json` | 41555 | 2026-10-12T17:53:13+02:00 | `3fdf325a092dc6a57f8af3175f5532a024e43e7e11dcd6f95bd68df026a64c26` |
 | `D:/contextvoice-data/runs/baselines-real/results-summary.json` | 315721 | 2026-10-12T18:43:47+02:00 | `1687d4053dbfd8578641f0fb3120cf42af525ee46121f4e8df1df6012aebce80` |
+| `D:/contextvoice-data/runs/fusion-acoustic/coding-dev64-constrained-v1.json` | 600399 | 2026-10-12T19:02:57+02:00 | `239ddc8a27de9d8a43783240018c53910c7e15db92e94dd90c4bcdf4d76883f7` |
 | `D:/contextvoice-data/runs/fusion-acoustic/controls-dev-v1.json` | 547802 | 2026-10-12T18:38:31+02:00 | `561ada89015c1a520aebb9562f20ae6af60441a6533790e7a50a75290fc2b9ba` |
 | `D:/contextvoice-data/runs/fusion-acoustic/controls-dev-v2.json` | 1125584 | 2026-10-12T18:42:26+02:00 | `9936321d5188318b02e038c94de7a8a02120cf2080828e2b80955cdaa76768b2` |
 | `D:/contextvoice-data/runs/fusion-acoustic/controls-dev-v3.json` | 1125584 | 2026-10-12T18:46:32+02:00 | `92bdc804784c39f21c59662839d25004bc3002c5f9e1d1564754a63a9aaeb19b` |
 | `D:/contextvoice-data/runs/fusion-acoustic/controls-test-frozen-v3.json` | 172965 | 2026-10-12T18:59:35+02:00 | `475062be071dda0f468ad4ad706afb087a98b3afd23147608a3a0834ce2488da` |
 | `D:/contextvoice-data/runs/fusion-acoustic/dev-coverage-suggestions.json` | 309296 | 2026-10-12T18:43:56+02:00 | `b458275606239c4d21203bd40e11e48deb722cf0ee740bc69984f7311340cdca` |
+| `D:/contextvoice-data/runs/fusion-acoustic/frozen-coding-dev-v1.json` | 42205 | 2026-10-12T19:02:56+02:00 | `e8edf8d1f9d1c3f4fecc8d3fcb6f0856e3b8085b5e83da4b0b4a82e91a7732e8` |
 | `D:/contextvoice-data/runs/fusion-acoustic/frozen-dev-v1.json` | 16145 | 2026-10-12T18:38:31+02:00 | `4286cf884fd47b86b268cef7bee2067a1d39d78070e6050a8de5e71207456f88` |
 | `D:/contextvoice-data/runs/fusion-acoustic/frozen-dev-v2.json` | 17258 | 2026-10-12T18:42:26+02:00 | `66b1cd250d1f037fa7050da8a7488976f5946d000ad89e3ccd350ccebbe79943` |
 | `D:/contextvoice-data/runs/fusion-acoustic/frozen-dev-v3.json` | 17230 | 2026-10-12T18:46:32+02:00 | `7fadf5c98262ea1aef87524b475bf5256cf4373fb114922a639d7c350b6e6d77` |
@@ -366,6 +524,9 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/resolver-controls/v3/progress.md` | 474 | 2026-10-12T17:58:28+02:00 | `efd7b660ebf81acca850ee005ba9b4b5f572130a2f5ec9ccc1e8af37aa9072f6` |
 | `D:/contextvoice-data/runs/resolver-controls/v3/test-report.json` | 10400 | 2026-10-12T17:54:08+02:00 | `ed289faa92bc262ca2fc54347167dfd050fb05667d34575a417a096bbfd55527` |
 | `D:/contextvoice-data/runs/resolver-controls/v3/test-rows.jsonl` | 542757 | 2026-10-12T17:54:08+02:00 | `c4d58a14d70f309a50a87b93ea72d304013a064ddf87ab0e79ee8384ca56dbb7` |
+| `D:/contextvoice-data/runs/resolver-models/dev-rows.jsonl` | 674393 | 2026-10-12T19:10:18+02:00 | `ada786a326258b3a91aef10387e8bc22917cdaf2e1494666e1e4fd42f992e93c` |
+| `D:/contextvoice-data/runs/resolver-models/plan.json` | 54086 | 2026-10-12T19:02:31+02:00 | `750519dc8641ba805f62b3f9226cf6a64c48bcec52119b5f88c35713e15c169f` |
+| `D:/contextvoice-data/runs/resolver-models/progress.md` | 85 | 2026-10-12T19:10:18+02:00 | `924fd8f188649744d6860c964c3449e2d76a963c630f4369bff37981234d17ab` |
 | `D:/contextvoice-data/runs/runtime-install/cpu-first_gpu-last.json` | 2338 | 2026-10-12T18:43:42+02:00 | `454a03f05453bc7a65b54cea9d9519ab13f717f10b14588e76885745dd207169` |
 | `D:/contextvoice-data/runs/runtime-install/final-audit.log` | 2498 | 2026-10-12T18:51:35+02:00 | `587ec0c7d9318e9fc52770a3713c729b04c450d0ef554bf011a4586e2304d0b8` |
 | `D:/contextvoice-data/runs/runtime-install/gpu-first_cpu-last.json` | 2258 | 2026-10-12T18:43:56+02:00 | `e928ed3511f6f7f4cdbf1016427e690e4d512be253bd11d79306c53b0f07c755` |
@@ -383,7 +544,363 @@ Missing result directories and empty directories establish no measurement. Cache
 | `D:/contextvoice-data/runs/performance-gpu/whisper-app-http-dev12.json` | 81797 | 2026-10-12T18:44:29+02:00 | `7b0afcf9fe0c0617361fa802ae3befdf55d38cfd8add3d66d7e6172b126da3e2` |
 | `D:/contextvoice-data/runs/performance-gpu/whisper-app-pipeline-dev12.json` | 195418 | 2026-10-12T18:39:16+02:00 | `fcba1ed66c6da60f056152e12d6b91a4bf010bd543d6988fce6a55f476118a9f` |
 | `D:/contextvoice-data/runs/performance-gpu/whisper-session-pipeline-dev12.json` | 117889 | 2026-10-12T18:47:45+02:00 | `d1722d6c409763007d81ec2fb6b7e63adb813fe0ddc6488ace113b7b2279537c` |
+| `D:/contextvoice-data/runs/warm-http/gpu-authorized.json` | 185 | 2026-10-12T19:07:04+02:00 | `7570ae1398dc78cd1fcbefd33ff4f31c9874a2ea3ccf3b676df21bf65bdc3c90` |
+| `D:/contextvoice-data/runs/warm-http/gpu-complete.json` | 1051 | 2026-10-12T19:09:53+02:00 | `204f54dbee3151e8de5372da9aecec26d22be079454734c4f4f835f2da5eb499` |
+| `D:/contextvoice-data/runs/warm-http/gpu-started.json` | 165 | 2026-10-12T19:07:52+02:00 | `7175b9831dfea4d44959253ed3003ed26ec9d4c9335df08271ad33227db28a73` |
+| `D:/contextvoice-data/runs/warm-http/lock-admitted.json` | 85 | 2026-10-12T19:07:45+02:00 | `5046dea47023c6f84aa094b006e030aa051c796bb1861372c0379abf4d94bc8b` |
+| `D:/contextvoice-data/runs/warm-http/parakeet-warm.json` | 4382 | 2026-10-12T19:09:52+02:00 | `ed602e6345071ede21630169f1571f04f49d906ad5b6076fbeedebf37ec8a02d` |
+| `D:/contextvoice-data/runs/warm-http/parakeet-warm.log` | 795 | 2026-10-12T19:09:52+02:00 | `5614f2c5d4a5875d4d930b613439e77190a723c42ff5283c8e1c483493608fd2` |
+| `D:/contextvoice-data/runs/warm-http/parakeet-warm.supervisor.json` | 175 | 2026-10-12T19:09:53+02:00 | `febca3b1f2d5fc5b1f9b79f35b0d0fb8fea4b01a23388c68770c78ecd6241643` |
 | `D:/contextvoice-data/runs/warm-http/prepared.json` | 244 | 2026-10-12T18:59:55+02:00 | `6ed12ea32c487df31606f175b8aa9d22aa8ce8838d4f6b6e08870ba105df0f89` |
+| `D:/contextvoice-data/runs/warm-http/whisper-warm.json` | 1602621 | 2026-10-12T19:08:58+02:00 | `b2a78c4d83be386d874a69d37c31318872cb32b77d244e37d8ab2bb212004502` |
+| `D:/contextvoice-data/runs/warm-http/whisper-warm.log` | 0 | 2026-10-12T19:07:52+02:00 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `D:/contextvoice-data/runs/warm-http/whisper-warm.supervisor.json` | 175 | 2026-10-12T19:08:59+02:00 | `af8ef8ec2414ee04641ba0a81a7635523d2ca75dd976a3902c943744ef1995b3` |
+| `D:/contextvoice-data/runs/context-transport/transport-audit-final.json` | 390362 | 2026-10-12T18:57:39+02:00 | `4dfd0a169fba5264a8aa131bca1e3d5e786b792c433bb3d2073971e0887b5a7e` |
+| `D:/contextvoice-data/runs/context-transport/transport-audit.json` | 390362 | 2026-10-12T18:51:46+02:00 | `8516282efeba79d3471dc7ced8ba4803ee88f955eb1c90dade8670bf4527f5b8` |
+| `D:/contextvoice-data/runs/error-analysis/current/dev-records.json` | 11890118 | 2026-10-12T18:56:43+02:00 | `3948fb5b2f57728befad79fc579599e2a978c25127788d037ac517c021de4677` |
+| `D:/contextvoice-data/runs/error-analysis/current/report.md` | 13954 | 2026-10-12T18:57:38+02:00 | `9a3ba7c2626ad11032b4b06cc37fbb8698cc7cc7d64247b012abc29560697d2e` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/00ee2a04558eefa00f2b302ffe927c637c856212315aa91e10143e935345b0f0.jsonl` | 11844 | 2026-10-12T18:46:50+02:00 | `00ee2a04558eefa00f2b302ffe927c637c856212315aa91e10143e935345b0f0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/013e530b2b7d101511169cf693abcc15e08b0892861aeaeb7b168da09682db53.json` | 36668 | 2026-10-12T18:45:44+02:00 | `013e530b2b7d101511169cf693abcc15e08b0892861aeaeb7b168da09682db53` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/04d18d32d15dfee3237cb36732360a46824746b1623ca8bc1acee2a880a95191.json` | 8389 | 2026-10-12T18:56:21+02:00 | `04d18d32d15dfee3237cb36732360a46824746b1623ca8bc1acee2a880a95191` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/051512e9a2c532dd2c9e99bce8f389bdd92257c526301ff839d223f20d201f12.json` | 1356 | 2026-10-12T18:46:49+02:00 | `051512e9a2c532dd2c9e99bce8f389bdd92257c526301ff839d223f20d201f12` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/05568ad446b3e998b13e919b25f9d715632f2b5b221a95b7aa7bded30fc51556.json` | 12571 | 2026-10-12T18:56:21+02:00 | `05568ad446b3e998b13e919b25f9d715632f2b5b221a95b7aa7bded30fc51556` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/073fb5c1d5304385ca7bc564361dc5c30b8d9b8103da805fce5991af74c78a14.json` | 11495 | 2026-10-12T18:56:20+02:00 | `073fb5c1d5304385ca7bc564361dc5c30b8d9b8103da805fce5991af74c78a14` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/07ade26c5fdf6fcfbff8e46381ba32c9f21351892f4db00bf307e9935489f2bd.jsonl` | 41571 | 2026-10-12T18:46:51+02:00 | `07ade26c5fdf6fcfbff8e46381ba32c9f21351892f4db00bf307e9935489f2bd` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/07c5d86856ea5ae3f6357ec12cb8173836bde92e8a2f1adee13b7f4c9c7bec91.json` | 618 | 2026-10-12T18:46:47+02:00 | `07c5d86856ea5ae3f6357ec12cb8173836bde92e8a2f1adee13b7f4c9c7bec91` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/0800b5021c8dc3818b22c1949e1911248fdc178eb152fd584d6b1d0f1d5828c5.json` | 9169 | 2026-10-12T18:56:21+02:00 | `0800b5021c8dc3818b22c1949e1911248fdc178eb152fd584d6b1d0f1d5828c5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/0ad146418e484ee1691d7a9a4675b33cbce8c90cb2998bfb9d774a7fe1f490a0.jsonl` | 10380 | 2026-10-12T18:46:50+02:00 | `0ad146418e484ee1691d7a9a4675b33cbce8c90cb2998bfb9d774a7fe1f490a0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/0cd20182c73b1f37428597c80e144065887bc79395da0e1536115b4bc09443c9.jsonl` | 173742 | 2026-10-12T18:45:44+02:00 | `0cd20182c73b1f37428597c80e144065887bc79395da0e1536115b4bc09443c9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/0cd63afea9ed9581554cbc21970adfd724fae55dda3eaac9b61cee5f54753474.jsonl` | 70543 | 2026-10-12T18:46:50+02:00 | `0cd63afea9ed9581554cbc21970adfd724fae55dda3eaac9b61cee5f54753474` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/0d439f4cf316abe2835dd2dfe1599964b47691f80677f516c1968dfee11ac67c.json` | 20076 | 2026-10-12T18:54:55+02:00 | `0d439f4cf316abe2835dd2dfe1599964b47691f80677f516c1968dfee11ac67c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/0e6f5a342261982629499ea80229545614fa7c0247ff5004bd3a5a90fcef9468.json` | 140148 | 2026-10-12T18:46:51+02:00 | `0e6f5a342261982629499ea80229545614fa7c0247ff5004bd3a5a90fcef9468` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/119da4b4497ffd308375859a1644353a2f1a11512f72ac300f7b8e9e94e2ffdc.jsonl` | 1929463 | 2026-10-12T18:46:50+02:00 | `119da4b4497ffd308375859a1644353a2f1a11512f72ac300f7b8e9e94e2ffdc` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/11a48f4660f9a1ca9294aa43fb9f9b6755a5378774859841e62735d855b9b327.jsonl` | 154525 | 2026-10-12T18:45:43+02:00 | `11a48f4660f9a1ca9294aa43fb9f9b6755a5378774859841e62735d855b9b327` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/11cc92d687b8069c99d4149e662503886e207168e20cd76dfc5a5d802d0c6b18.json` | 1013 | 2026-10-12T18:46:47+02:00 | `11cc92d687b8069c99d4149e662503886e207168e20cd76dfc5a5d802d0c6b18` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/121e79201f5a6b054375335b2773e06fbd44fe12610779f23c56d6bdac20ccbd.json` | 984 | 2026-10-12T18:46:47+02:00 | `121e79201f5a6b054375335b2773e06fbd44fe12610779f23c56d6bdac20ccbd` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/12360168c038773fa16b9acf8e99c4e651f83a4fb458de74d4c46baa7b174a09.json` | 1095 | 2026-10-12T18:46:47+02:00 | `12360168c038773fa16b9acf8e99c4e651f83a4fb458de74d4c46baa7b174a09` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/125740a15132beb701151de2b04da6598b2915b5664c4d7b1186e012d7c64aa3.json` | 781 | 2026-10-12T18:46:50+02:00 | `125740a15132beb701151de2b04da6598b2915b5664c4d7b1186e012d7c64aa3` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/130680d36cd9d26c43e2f0ff51528ef65a9d67b79ea496e837661ab2300b98df.jsonl` | 111054 | 2026-10-12T18:46:46+02:00 | `130680d36cd9d26c43e2f0ff51528ef65a9d67b79ea496e837661ab2300b98df` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/13876cabf061f3d0db1bdc6396fdbd80433c3e224415b2d1d0f99ae861947fd8.json` | 16814 | 2026-10-12T18:56:18+02:00 | `13876cabf061f3d0db1bdc6396fdbd80433c3e224415b2d1d0f99ae861947fd8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/1422d564e18bc909a55c0cc7707cd2a4513af1473b3bcf4bb15e2b8541969093.jsonl` | 64940 | 2026-10-12T18:46:51+02:00 | `1422d564e18bc909a55c0cc7707cd2a4513af1473b3bcf4bb15e2b8541969093` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/142f5f94db918e85657475f5fb093fb570d90a872a42ec5198b7d40fd61e2f2b.json` | 2577 | 2026-10-12T18:46:48+02:00 | `142f5f94db918e85657475f5fb093fb570d90a872a42ec5198b7d40fd61e2f2b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/148da2f705ffd446d067157cf89695f406e1391a143f8df8e31d46698beb1d8f.json` | 367774 | 2026-10-12T18:46:52+02:00 | `148da2f705ffd446d067157cf89695f406e1391a143f8df8e31d46698beb1d8f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/14ad9c09d8fd3debe4aa3eca2e663021c6bd6e7f3466c56925c629ee724d93fa.json` | 21405 | 2026-10-12T18:46:50+02:00 | `14ad9c09d8fd3debe4aa3eca2e663021c6bd6e7f3466c56925c629ee724d93fa` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/14f0bea46bb4ffe003becadb89281c4b6e442ce4dc7c6715a1b9e623bb0e81ef.json` | 5247 | 2026-10-12T18:56:21+02:00 | `14f0bea46bb4ffe003becadb89281c4b6e442ce4dc7c6715a1b9e623bb0e81ef` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/152d7295cd29b1c915e76e43fb2bccde5c521be36e80931b9218cf2fbc85e76c.json` | 2410 | 2026-10-12T18:46:47+02:00 | `152d7295cd29b1c915e76e43fb2bccde5c521be36e80931b9218cf2fbc85e76c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/1594cf9596812ce0c626d14c682118e40999cfa8294c3f68f96b3f6117be4ac7.json` | 5030 | 2026-10-12T18:56:21+02:00 | `1594cf9596812ce0c626d14c682118e40999cfa8294c3f68f96b3f6117be4ac7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/16a0a9b6e2d34ef88ed75f644c2236746a1f587bf83e984af0d8cf23d72d83b5.jsonl` | 29979 | 2026-10-12T18:46:51+02:00 | `16a0a9b6e2d34ef88ed75f644c2236746a1f587bf83e984af0d8cf23d72d83b5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/176e6068897271e6915ac9770e39a1f27371afbaa787ce18790195f807b51654.json` | 6679 | 2026-10-12T18:56:20+02:00 | `176e6068897271e6915ac9770e39a1f27371afbaa787ce18790195f807b51654` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/185593ce1dbc1244b6e357d7456dbd780e1d00d90236595dd6b26447eb4af423.json` | 134517 | 2026-10-12T18:46:50+02:00 | `185593ce1dbc1244b6e357d7456dbd780e1d00d90236595dd6b26447eb4af423` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/1a7d2ba63209314179c2575ef28d7c045da82eee60dc26d57979c9a7c8a5c366.json` | 10807 | 2026-10-12T18:56:21+02:00 | `1a7d2ba63209314179c2575ef28d7c045da82eee60dc26d57979c9a7c8a5c366` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/1c9a6aa2798c2c5381f119da8641b1c796cc4e4e41f45048ff1776dc6e4a1502.json` | 9855 | 2026-10-12T18:46:52+02:00 | `1c9a6aa2798c2c5381f119da8641b1c796cc4e4e41f45048ff1776dc6e4a1502` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/1e185f1986e869cc3d220d8b6093f24f69b59c371d5faf8174d381bb36648d1b.json` | 37252 | 2026-10-12T18:45:43+02:00 | `1e185f1986e869cc3d220d8b6093f24f69b59c371d5faf8174d381bb36648d1b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/1e542f86e9dc4b059fc6869fe152cb5929070b8963cfecbcd477ef21ffb8cf89.json` | 7181 | 2026-10-12T18:54:55+02:00 | `1e542f86e9dc4b059fc6869fe152cb5929070b8963cfecbcd477ef21ffb8cf89` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/1ed0534cf00fe2fb06df5bd350715e639a2a46616d7ddca382260f8777e2bed0.json` | 23909 | 2026-10-12T18:46:50+02:00 | `1ed0534cf00fe2fb06df5bd350715e639a2a46616d7ddca382260f8777e2bed0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/1f587e3ea0329ff5eacbaadfd29b93875c2fedc1e10dc496ede2aefa499eade8.jsonl` | 818423 | 2026-10-12T18:45:44+02:00 | `1f587e3ea0329ff5eacbaadfd29b93875c2fedc1e10dc496ede2aefa499eade8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/20513913139e37001bd2be92efa020168636ba518ca1e3431f187dbca641460d.jsonl` | 225644 | 2026-10-12T18:46:50+02:00 | `20513913139e37001bd2be92efa020168636ba518ca1e3431f187dbca641460d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2093e127f649edf058043a01b2884dc321a0dd433b2ace79e48e80e2a27639d1.jsonl` | 55128 | 2026-10-12T18:46:51+02:00 | `2093e127f649edf058043a01b2884dc321a0dd433b2ace79e48e80e2a27639d1` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/20d037cf0530e7f12c2c048ad0fa6f7d00703e232a0de11fef1e466cbd687aa7.json` | 641 | 2026-10-12T18:46:46+02:00 | `20d037cf0530e7f12c2c048ad0fa6f7d00703e232a0de11fef1e466cbd687aa7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/23ce09a0fb92140463a96ce504e995f09577fa0dc268add467b61c2366b15ea2.jsonl` | 97508 | 2026-10-12T18:46:51+02:00 | `23ce09a0fb92140463a96ce504e995f09577fa0dc268add467b61c2366b15ea2` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/246d1a8b8946c07a91590861da669446605ae8b9618b3d708240018e34f69a32.json` | 2391 | 2026-10-12T18:46:49+02:00 | `246d1a8b8946c07a91590861da669446605ae8b9618b3d708240018e34f69a32` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/258865422cd435c4dce846bd83a0dee9a0d78a8772a1f2cbbb20672d04173265.json` | 637 | 2026-10-12T18:46:52+02:00 | `258865422cd435c4dce846bd83a0dee9a0d78a8772a1f2cbbb20672d04173265` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2590a25918f82dfc58d6d4e2b2b817f3eb9f08916913452f2d69cc8612397c8f.json` | 1234 | 2026-10-12T18:46:51+02:00 | `2590a25918f82dfc58d6d4e2b2b817f3eb9f08916913452f2d69cc8612397c8f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/26ae0de5b702e539e55a8677761e239f18190a67e10caa2fcc28c6001435d8d7.json` | 21462 | 2026-10-12T18:46:50+02:00 | `26ae0de5b702e539e55a8677761e239f18190a67e10caa2fcc28c6001435d8d7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2826b25f843174dc30207c14678772ad26bb1e325951f1c7824e79b8efbd6171.json` | 671 | 2026-10-12T18:46:49+02:00 | `2826b25f843174dc30207c14678772ad26bb1e325951f1c7824e79b8efbd6171` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/297420a45e10c3d0dcc863b4ab8388efa42369d24f7898344d7d54ec9c3f6dca.jsonl` | 41623 | 2026-10-12T18:46:51+02:00 | `297420a45e10c3d0dcc863b4ab8388efa42369d24f7898344d7d54ec9c3f6dca` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2a962112234716637aafb06f52f09794e1a52f4b55259a7a1450874a5c79ae80.json` | 4841 | 2026-10-12T18:56:20+02:00 | `2a962112234716637aafb06f52f09794e1a52f4b55259a7a1450874a5c79ae80` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2af89637f71896b27020bebe293586ae9d41641bebfc6d5a8bd4ff5d996101c8.jsonl` | 69025 | 2026-10-12T18:46:51+02:00 | `2af89637f71896b27020bebe293586ae9d41641bebfc6d5a8bd4ff5d996101c8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2beeb4b72a3e74cf6ce8c6923356b27df43e750f80159095513666401f16dc32.json` | 8610 | 2026-10-12T18:56:21+02:00 | `2beeb4b72a3e74cf6ce8c6923356b27df43e750f80159095513666401f16dc32` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2c5e374f3e937c47aebb7ddb5a4964281a261517c039ed3d42c140e277a5879c.json` | 1421 | 2026-10-12T18:46:51+02:00 | `2c5e374f3e937c47aebb7ddb5a4964281a261517c039ed3d42c140e277a5879c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2cae18d8ac7c2146861200b6a4d43e7b1b807a0871fe4d26dc8f0449c31f0b65.json` | 728 | 2026-10-12T18:46:48+02:00 | `2cae18d8ac7c2146861200b6a4d43e7b1b807a0871fe4d26dc8f0449c31f0b65` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2e1ca29f15bd1ebdccd890f7f61463327a4a03c6ec824593644ab12936b2d67e.json` | 3867 | 2026-10-12T18:46:51+02:00 | `2e1ca29f15bd1ebdccd890f7f61463327a4a03c6ec824593644ab12936b2d67e` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2f7520bd9ecc853260e71a6b37cac1e45bc0b6d8505d5107bb1de65832fc0cb9.json` | 807475 | 2026-10-12T18:46:51+02:00 | `2f7520bd9ecc853260e71a6b37cac1e45bc0b6d8505d5107bb1de65832fc0cb9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/2f7d2ba60d0d00843975ad637f5a0e20425e65782b6780185c67e59e8330e9d8.json` | 8548 | 2026-10-12T18:46:50+02:00 | `2f7d2ba60d0d00843975ad637f5a0e20425e65782b6780185c67e59e8330e9d8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3070785bf20e9ffcdc6b2143912770fb997ae52b6af15a0cf0c7c33a0784b6fb.json` | 1693 | 2026-10-12T18:46:48+02:00 | `3070785bf20e9ffcdc6b2143912770fb997ae52b6af15a0cf0c7c33a0784b6fb` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3087510c5ac270b50a5578602eec47a47da21dbf8459f7083902deb4b8fd58f4.jsonl` | 50291 | 2026-10-12T18:45:43+02:00 | `3087510c5ac270b50a5578602eec47a47da21dbf8459f7083902deb4b8fd58f4` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/328113f12f3b3435215c1ef96594c7a191e1f74cd397a7fdebd674bd0956dd65.json` | 7950 | 2026-10-12T18:56:20+02:00 | `328113f12f3b3435215c1ef96594c7a191e1f74cd397a7fdebd674bd0956dd65` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3476f92cd0c99fc380babadef6f2d4c648ec536e9f2d46351def6fe890ea6452.json` | 9120 | 2026-10-12T18:56:20+02:00 | `3476f92cd0c99fc380babadef6f2d4c648ec536e9f2d46351def6fe890ea6452` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/34aedbf0d357d65d9fd8c9eb083cf6c6203269a4649db92751de00acc9f1d6e4.json` | 18054 | 2026-10-12T18:46:51+02:00 | `34aedbf0d357d65d9fd8c9eb083cf6c6203269a4649db92751de00acc9f1d6e4` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3553fedd0490ff73004fd65c23d44b973fc93e7f5c44187b6853232fe8a23fdc.json` | 645 | 2026-10-12T18:46:47+02:00 | `3553fedd0490ff73004fd65c23d44b973fc93e7f5c44187b6853232fe8a23fdc` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3595ac4a4bf47de61c82d26964feae9a536c7efba27219badd0df74bd58fd144.json` | 4613 | 2026-10-12T18:56:21+02:00 | `3595ac4a4bf47de61c82d26964feae9a536c7efba27219badd0df74bd58fd144` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3724a75852775932fec4d63988d474fa712a0d50cb9423f072ebe81af89f61b6.json` | 22326 | 2026-10-12T18:46:50+02:00 | `3724a75852775932fec4d63988d474fa712a0d50cb9423f072ebe81af89f61b6` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3a6552e592b3c55842b3218c9b367befe65dfdb0bd9c860b5d3fb3d462f1fd32.json` | 1730 | 2026-10-12T18:46:51+02:00 | `3a6552e592b3c55842b3218c9b367befe65dfdb0bd9c860b5d3fb3d462f1fd32` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3a8d19fafef36004db784f0137e391bce0c00477e8a17fce0e4dcec7d70f9e47.json` | 136011 | 2026-10-12T18:46:52+02:00 | `3a8d19fafef36004db784f0137e391bce0c00477e8a17fce0e4dcec7d70f9e47` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3d572e86937f3a455e87f0df4cf67ca7f6f0c38b8dfaa9069833de8ec558603a.jsonl` | 44459 | 2026-10-12T18:45:43+02:00 | `3d572e86937f3a455e87f0df4cf67ca7f6f0c38b8dfaa9069833de8ec558603a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3e9132fc99e1178747dc2442ab1f740ebb4aecbf7ef1eb1d6bcae55af4b45a9d.json` | 173927 | 2026-10-12T18:46:50+02:00 | `3e9132fc99e1178747dc2442ab1f740ebb4aecbf7ef1eb1d6bcae55af4b45a9d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3eee0c99747dd4c42e342884fd16daa78164b532a279e0c4d586a381b5187f04.jsonl` | 61205 | 2026-10-12T18:46:51+02:00 | `3eee0c99747dd4c42e342884fd16daa78164b532a279e0c4d586a381b5187f04` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3fb8f854852ae4e17a02ddbaa6d4cfb38c44461b6e01634c2518c35831030878.json` | 2113 | 2026-10-12T18:46:47+02:00 | `3fb8f854852ae4e17a02ddbaa6d4cfb38c44461b6e01634c2518c35831030878` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/3fdf325a092dc6a57f8af3175f5532a024e43e7e11dcd6f95bd68df026a64c26.json` | 41555 | 2026-10-12T18:46:51+02:00 | `3fdf325a092dc6a57f8af3175f5532a024e43e7e11dcd6f95bd68df026a64c26` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4190303f4dae66383b9286edb8f0e8b95be14234c4ed01f56769b574b2e20d12.json` | 57898 | 2026-10-12T18:46:51+02:00 | `4190303f4dae66383b9286edb8f0e8b95be14234c4ed01f56769b574b2e20d12` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/41f870d9a897e6d3a2d873e5a2e78169d52d60f73191b732285fb6c81e07388e.jsonl` | 23529 | 2026-10-12T18:46:51+02:00 | `41f870d9a897e6d3a2d873e5a2e78169d52d60f73191b732285fb6c81e07388e` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/42347775a1199ab9f42064f1125058da9d888e7d95f3a6613d92168c8ef29ea7.json` | 10769 | 2026-10-12T18:56:20+02:00 | `42347775a1199ab9f42064f1125058da9d888e7d95f3a6613d92168c8ef29ea7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/424144ce6fc73c7a0136fd5d6a1a2f02a323114e0018861af5a528c81644fe0d.json` | 1949 | 2026-10-12T18:46:47+02:00 | `424144ce6fc73c7a0136fd5d6a1a2f02a323114e0018861af5a528c81644fe0d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4267b1cbdbcea793815a5d73217d5304263ad3c23cdba96495c2c47543d068f4.json` | 1585 | 2026-10-12T18:46:48+02:00 | `4267b1cbdbcea793815a5d73217d5304263ad3c23cdba96495c2c47543d068f4` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/42c8b056eb4c479995c08ea9b9eab3f62b5a9911ceb83dbdee531dc8f10dc6f1.json` | 11996 | 2026-10-12T18:56:20+02:00 | `42c8b056eb4c479995c08ea9b9eab3f62b5a9911ceb83dbdee531dc8f10dc6f1` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/42ddb8a7bf4243c680da1587ccab510514a426293a85cd9a8cf68a5e1da6ac81.jsonl` | 71197 | 2026-10-12T18:46:51+02:00 | `42ddb8a7bf4243c680da1587ccab510514a426293a85cd9a8cf68a5e1da6ac81` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4303fd4bce5fc4b2034d3698e70fcac06931784563242c6b7880d302fe2a85f9.json` | 9272 | 2026-10-12T18:56:21+02:00 | `4303fd4bce5fc4b2034d3698e70fcac06931784563242c6b7880d302fe2a85f9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/43d4d081686579a1c88123f37090fd1ae8ca2eb272a4e9f0e7f6254c0f4af071.json` | 1345 | 2026-10-12T18:46:49+02:00 | `43d4d081686579a1c88123f37090fd1ae8ca2eb272a4e9f0e7f6254c0f4af071` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4449be0afe956bb151e1572f514035c4ef0efcb646654c6dd3990e1cbd8b39a8.json` | 10855 | 2026-10-12T18:56:20+02:00 | `4449be0afe956bb151e1572f514035c4ef0efcb646654c6dd3990e1cbd8b39a8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4550b49d6d649ea06202a55116f139a3de45a8bfe192c8eb0f37e54c5dddb2a8.json` | 591 | 2026-10-12T18:46:49+02:00 | `4550b49d6d649ea06202a55116f139a3de45a8bfe192c8eb0f37e54c5dddb2a8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/45a82c6e8ced2caadd04a005cc8f4e22e6355b30f3c69c82c136ddd0994fb8e4.json` | 1768 | 2026-10-12T18:46:49+02:00 | `45a82c6e8ced2caadd04a005cc8f4e22e6355b30f3c69c82c136ddd0994fb8e4` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/46df76e56049176550d4bc82e7d694047ae8ca1a1737cf20834e1f75c7f3768f.json` | 1986 | 2026-10-12T18:46:49+02:00 | `46df76e56049176550d4bc82e7d694047ae8ca1a1737cf20834e1f75c7f3768f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/476c3acb625c6d3e4696810a8b77c67bf301f2ed141a083def73b2044b2504ce.json` | 1026 | 2026-10-12T18:46:48+02:00 | `476c3acb625c6d3e4696810a8b77c67bf301f2ed141a083def73b2044b2504ce` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/48acab38340aabbf0f84082cf8820872216bada0da34876bf5a59291ab1c6dee.json` | 9931 | 2026-10-12T18:56:21+02:00 | `48acab38340aabbf0f84082cf8820872216bada0da34876bf5a59291ab1c6dee` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/492c809518730810382436789c8c73c8c682ed3ca7fdda97e3d1aeeadb5848c7.json` | 2517 | 2026-10-12T18:46:46+02:00 | `492c809518730810382436789c8c73c8c682ed3ca7fdda97e3d1aeeadb5848c7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4a53b4c48614b56e13a1144fd5813d4d52bd8d2e2af02bbccb424753eebe6c80.json` | 2656 | 2026-10-12T18:46:48+02:00 | `4a53b4c48614b56e13a1144fd5813d4d52bd8d2e2af02bbccb424753eebe6c80` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4ab14381f661a72f4ef5fa3f270d94191fb4c40ad79bb96b5003f98027e9ec11.json` | 2122 | 2026-10-12T18:46:49+02:00 | `4ab14381f661a72f4ef5fa3f270d94191fb4c40ad79bb96b5003f98027e9ec11` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4ad7c6d717ece3f2ba6ad2fd3347969c1be84355833f0279af63c06a38a10858.json` | 1845 | 2026-10-12T18:46:48+02:00 | `4ad7c6d717ece3f2ba6ad2fd3347969c1be84355833f0279af63c06a38a10858` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4ceb167f24074ab284e0150aa51a7b579d208f03e77c350ec52d4ce39daf572d.json` | 2286 | 2026-10-12T18:46:48+02:00 | `4ceb167f24074ab284e0150aa51a7b579d208f03e77c350ec52d4ce39daf572d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4ddfd70aec7f3162005d854cb72c307f6d0d88c553e072240caedd926d684a6a.json` | 7792 | 2026-10-12T18:56:20+02:00 | `4ddfd70aec7f3162005d854cb72c307f6d0d88c553e072240caedd926d684a6a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4f3bdf03c59d0923accaa26601cf23ad4e2217238d411ca6513d93f6f9c67b7c.jsonl` | 4864310 | 2026-10-12T18:46:50+02:00 | `4f3bdf03c59d0923accaa26601cf23ad4e2217238d411ca6513d93f6f9c67b7c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/4f93b0123f9467561a34813c6237e7a19d29d0ec7f0d4619b99853a05a8cc2c0.json` | 17555 | 2026-10-12T18:46:51+02:00 | `4f93b0123f9467561a34813c6237e7a19d29d0ec7f0d4619b99853a05a8cc2c0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/51bdb6aeae8715ab26e5efe32f955fb42bd4a55ef70de96e9f0458d80fe4ccb0.json` | 1294 | 2026-10-12T18:46:47+02:00 | `51bdb6aeae8715ab26e5efe32f955fb42bd4a55ef70de96e9f0458d80fe4ccb0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/53a5ddfb45320ad085682a0c9d55da460dc0fa6828645ddfda8bc538f1c1f6e9.json` | 4640 | 2026-10-12T18:56:21+02:00 | `53a5ddfb45320ad085682a0c9d55da460dc0fa6828645ddfda8bc538f1c1f6e9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/549253c8313e6ffdd19ec5028effbfb5f9e8df7a0a04e21d2329c4974a1ef33d.json` | 1833 | 2026-10-12T18:46:48+02:00 | `549253c8313e6ffdd19ec5028effbfb5f9e8df7a0a04e21d2329c4974a1ef33d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/54a715cb735b515982137543783b2b61492ae92cc0d178c25cbae13e87e31f0e.json` | 12859 | 2026-10-12T18:56:20+02:00 | `54a715cb735b515982137543783b2b61492ae92cc0d178c25cbae13e87e31f0e` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/54dc07f439ceb09298b20ec3c2c44d3cf477ea039c32bfa2440f13811cbec218.json` | 6124 | 2026-10-12T18:56:21+02:00 | `54dc07f439ceb09298b20ec3c2c44d3cf477ea039c32bfa2440f13811cbec218` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/552043a2c2c43dbdaa6c0ec3b8c6e0804e83c58557c5c05fced0a49d01555314.json` | 116904 | 2026-10-12T18:50:25+02:00 | `552043a2c2c43dbdaa6c0ec3b8c6e0804e83c58557c5c05fced0a49d01555314` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/55a30783ee6167c4a14414d451a70fc069f7ad43b076d524404bb6f835da375b.json` | 978 | 2026-10-12T18:46:49+02:00 | `55a30783ee6167c4a14414d451a70fc069f7ad43b076d524404bb6f835da375b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/55cc0dc961067846bf700bfe780db5e2841a145bc9dacb3977e8735d6cd4aab2.json` | 9560 | 2026-10-12T18:56:20+02:00 | `55cc0dc961067846bf700bfe780db5e2841a145bc9dacb3977e8735d6cd4aab2` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/56b559ba75ccbb887ae015555819608e6b8132df745678b85ff6ce8f2144e499.json` | 8677 | 2026-10-12T18:56:20+02:00 | `56b559ba75ccbb887ae015555819608e6b8132df745678b85ff6ce8f2144e499` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/5703a05c5c5104af7cb53c65b350247146a47cee5696ae56087be57378b2613a.json` | 1406 | 2026-10-12T18:46:51+02:00 | `5703a05c5c5104af7cb53c65b350247146a47cee5696ae56087be57378b2613a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/5855d9362843786e207f596746aa2eb1b27c6f0be0e0d7cc5d8d9728f33559b4.json` | 5148 | 2026-10-12T18:46:52+02:00 | `5855d9362843786e207f596746aa2eb1b27c6f0be0e0d7cc5d8d9728f33559b4` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/58f8f70ed2e92b70a92d798d5ed246d088701e1513916bb4a3b3feb2b189ae11.jsonl` | 1950747 | 2026-10-12T18:46:50+02:00 | `58f8f70ed2e92b70a92d798d5ed246d088701e1513916bb4a3b3feb2b189ae11` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/59dac36e596ab31b6a7a857354e409c58d7ad2e488047c121fa0d1b94a601376.json` | 2282 | 2026-10-12T18:46:48+02:00 | `59dac36e596ab31b6a7a857354e409c58d7ad2e488047c121fa0d1b94a601376` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/5ab878f743cb9cc4e1879e9963de9138eba33757b7f243ee3b1b646e51f19fd4.json` | 10327 | 2026-10-12T18:56:20+02:00 | `5ab878f743cb9cc4e1879e9963de9138eba33757b7f243ee3b1b646e51f19fd4` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/5bc5c99494c556185fb51bda86d33c6e3371a62b2cb2a93e50a3d3d1df605262.jsonl` | 29882 | 2026-10-12T18:46:50+02:00 | `5bc5c99494c556185fb51bda86d33c6e3371a62b2cb2a93e50a3d3d1df605262` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/5be429598722845f78c6cffe533897ca701976c617a7faec9c16931f661e02b2.jsonl` | 215747 | 2026-10-12T18:54:55+02:00 | `5be429598722845f78c6cffe533897ca701976c617a7faec9c16931f661e02b2` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/5c1b12ba11bdec915f81d70e180e9d73950fee849cabfb7f58ec3cfa314614b9.json` | 16611 | 2026-10-12T18:46:50+02:00 | `5c1b12ba11bdec915f81d70e180e9d73950fee849cabfb7f58ec3cfa314614b9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/5cc83055916994c746cbf99b620391966e7ce02c1b01dbe7e33ad57c016dfce7.json` | 1795 | 2026-10-12T18:46:48+02:00 | `5cc83055916994c746cbf99b620391966e7ce02c1b01dbe7e33ad57c016dfce7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/5d0a16122c9624aa08a3800a8aa1972735dfac43d2b046abbf0f1b711acc1466.json` | 10885 | 2026-10-12T18:56:20+02:00 | `5d0a16122c9624aa08a3800a8aa1972735dfac43d2b046abbf0f1b711acc1466` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/5d1f8cb1127d8196f688ebaa71c46924a40bd0b3d22110a7a782062465afd4a2.json` | 5031 | 2026-10-12T18:56:21+02:00 | `5d1f8cb1127d8196f688ebaa71c46924a40bd0b3d22110a7a782062465afd4a2` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6077e83835cc6a969893052c1a06cf438fe926abc07791b6d2424ccbd0bece3e.json` | 14223 | 2026-10-12T18:45:44+02:00 | `6077e83835cc6a969893052c1a06cf438fe926abc07791b6d2424ccbd0bece3e` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/607e3c4756ee58ee295e653751147e213995ba81decbfa5dbcdfec976c045cbd.json` | 16529 | 2026-10-12T18:46:51+02:00 | `607e3c4756ee58ee295e653751147e213995ba81decbfa5dbcdfec976c045cbd` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/60c976fc91bf8537906bc644190917a12d3057ad00de28a774c92821839a1948.json` | 12132 | 2026-10-12T18:46:50+02:00 | `60c976fc91bf8537906bc644190917a12d3057ad00de28a774c92821839a1948` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6312d0787877b9fb14137e9a5bbd429993bc042b3be58c491ae5aa9f9e4576a2.json` | 147452 | 2026-10-12T18:46:50+02:00 | `6312d0787877b9fb14137e9a5bbd429993bc042b3be58c491ae5aa9f9e4576a2` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/633a2e15d7622dab915af45e9bedb79ed83db7f4f3e397432a84859d03baa529.jsonl` | 23572 | 2026-10-12T18:46:51+02:00 | `633a2e15d7622dab915af45e9bedb79ed83db7f4f3e397432a84859d03baa529` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6384961d6a7128397b5a3fced71a3dc169ce860f10aa51c5d5a50a93a1c6606d.json` | 11708 | 2026-10-12T18:56:21+02:00 | `6384961d6a7128397b5a3fced71a3dc169ce860f10aa51c5d5a50a93a1c6606d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/657d97bc5c0457f05f3a49f7d5b6983f0b1612a8b0573349e1947cf887eb0f78.json` | 2527 | 2026-10-12T18:46:47+02:00 | `657d97bc5c0457f05f3a49f7d5b6983f0b1612a8b0573349e1947cf887eb0f78` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/662a73691b53eb3abf40bd5419af178b8348e5f2dff1695163200d6d45c3accd.json` | 983 | 2026-10-12T18:46:49+02:00 | `662a73691b53eb3abf40bd5419af178b8348e5f2dff1695163200d6d45c3accd` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6653b6f7e7799f2eb1a48e2a680120fe0e8286725e56e1d2ad81531c58b962c1.json` | 629 | 2026-10-12T18:46:47+02:00 | `6653b6f7e7799f2eb1a48e2a680120fe0e8286725e56e1d2ad81531c58b962c1` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/677223262ec6657a9813a2e20b0d0f5e4603a1aa0e1bd4485b038a8181e11c43.json` | 591 | 2026-10-12T18:46:47+02:00 | `677223262ec6657a9813a2e20b0d0f5e4603a1aa0e1bd4485b038a8181e11c43` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/682e7e6f8f3d318191db134ebc109cde773e32855da37ea19d5b7afe4fa8c67f.json` | 6412 | 2026-10-12T18:56:20+02:00 | `682e7e6f8f3d318191db134ebc109cde773e32855da37ea19d5b7afe4fa8c67f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/689b3ce8962a4148a3e65651139a41744252bb7433dc8ef73495a342feedd285.json` | 22616 | 2026-10-12T18:46:50+02:00 | `689b3ce8962a4148a3e65651139a41744252bb7433dc8ef73495a342feedd285` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/68ddc90f7cbb0b88fa3856c0401be79462b7ded0acf4d5ae05d455ae34873eb5.json` | 7542 | 2026-10-12T18:56:20+02:00 | `68ddc90f7cbb0b88fa3856c0401be79462b7ded0acf4d5ae05d455ae34873eb5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/690a806951b525d39b0c765d32ee7580386f95d8e42257246b415ee1e88b114b.json` | 10597 | 2026-10-12T18:56:21+02:00 | `690a806951b525d39b0c765d32ee7580386f95d8e42257246b415ee1e88b114b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/69790edc6b08da3adc4ecb199730e18ec61785336fef3b918c4d9dc234580e52.json` | 12690 | 2026-10-12T18:46:50+02:00 | `69790edc6b08da3adc4ecb199730e18ec61785336fef3b918c4d9dc234580e52` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/69acfb2bc411191e2b54d81638af1777d88b4110b5d989a721551bb064cc1fa1.json` | 131407 | 2026-10-12T18:46:50+02:00 | `69acfb2bc411191e2b54d81638af1777d88b4110b5d989a721551bb064cc1fa1` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6a26b072757ebb0ffe4fb18abd93ed3e80279bcce7c42dabc9fc06828b29d124.json` | 9011 | 2026-10-12T18:46:52+02:00 | `6a26b072757ebb0ffe4fb18abd93ed3e80279bcce7c42dabc9fc06828b29d124` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6b875a5ccdda18ceceb6ea3d007d22c1b3e37a1352d84b993e6b7d62d78e42bf.jsonl` | 70470 | 2026-10-12T18:46:50+02:00 | `6b875a5ccdda18ceceb6ea3d007d22c1b3e37a1352d84b993e6b7d62d78e42bf` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6ce824b1ca1562bbd67a72b68a5e5edd59cf851173bd950d2b65cb5dd854589b.json` | 10932 | 2026-10-12T18:56:20+02:00 | `6ce824b1ca1562bbd67a72b68a5e5edd59cf851173bd950d2b65cb5dd854589b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6d8bfeda1bf1efba5ebb02bb7f3ac7a1214fd72acf3a57b56c859972727b95b5.json` | 2507 | 2026-10-12T18:46:47+02:00 | `6d8bfeda1bf1efba5ebb02bb7f3ac7a1214fd72acf3a57b56c859972727b95b5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6efe89271c92c4d0a5754c38f4198eeb944ce9846ca24bac1d3c259290d3a07d.jsonl` | 70632 | 2026-10-12T18:46:50+02:00 | `6efe89271c92c4d0a5754c38f4198eeb944ce9846ca24bac1d3c259290d3a07d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/6f4dc889e4a5ef56dd036a0060bbacfb31a83eea5134edfebe39bcc630bf59f3.json` | 332992 | 2026-10-12T18:46:52+02:00 | `6f4dc889e4a5ef56dd036a0060bbacfb31a83eea5134edfebe39bcc630bf59f3` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/700a539657679e392dac57130ddbafb06ccd0b0e18f60950be815234b68b360a.json` | 117954 | 2026-10-12T18:46:51+02:00 | `700a539657679e392dac57130ddbafb06ccd0b0e18f60950be815234b68b360a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7027aedc0334c9b761a586e9e9710f9ce7b6335e32fbcfc696f1a9d6dedfe220.jsonl` | 11539 | 2026-10-12T18:46:50+02:00 | `7027aedc0334c9b761a586e9e9710f9ce7b6335e32fbcfc696f1a9d6dedfe220` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7086d325469c06144d6b9e988fdd0d7f5761f23ff3894e84b36e444ee5c3cc34.json` | 1798 | 2026-10-12T18:46:47+02:00 | `7086d325469c06144d6b9e988fdd0d7f5761f23ff3894e84b36e444ee5c3cc34` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/719337a983693f8c24be69c3dd26cdd8760a8e3afd42b681775c5c3e0ff07585.json` | 2140 | 2026-10-12T18:46:50+02:00 | `719337a983693f8c24be69c3dd26cdd8760a8e3afd42b681775c5c3e0ff07585` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7568be58346fcbd8258ff3284c416f4616e2d631eb73d8013891b54428c08aaf.json` | 11698 | 2026-10-12T18:46:51+02:00 | `7568be58346fcbd8258ff3284c416f4616e2d631eb73d8013891b54428c08aaf` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/758a11ed5c423cae976815904207179c5c3f6ddf91811f58323fc029f57895b0.json` | 1690 | 2026-10-12T18:46:47+02:00 | `758a11ed5c423cae976815904207179c5c3f6ddf91811f58323fc029f57895b0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/763e5758188c8e1881a5892b30e314a7548b689e45e29fc8487a9fbe42df9e59.json` | 116652 | 2026-10-12T18:46:51+02:00 | `763e5758188c8e1881a5892b30e314a7548b689e45e29fc8487a9fbe42df9e59` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/77b98fa160f8d8484c91a3326075ad998e91a127fd3fcd436ecf49dfb5a12624.json` | 643 | 2026-10-12T18:46:49+02:00 | `77b98fa160f8d8484c91a3326075ad998e91a127fd3fcd436ecf49dfb5a12624` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/77ce3b7db290e4bcf5f6fa6e60053d16f77e383ce488a6561edcde56755bba60.jsonl` | 69058 | 2026-10-12T18:46:50+02:00 | `77ce3b7db290e4bcf5f6fa6e60053d16f77e383ce488a6561edcde56755bba60` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7a6e98c6a6859bcb31af02b41de23a77c3ce2124d6bd39ddd55a20be79b9456a.json` | 1720 | 2026-10-12T18:46:47+02:00 | `7a6e98c6a6859bcb31af02b41de23a77c3ce2124d6bd39ddd55a20be79b9456a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7c6caf2ae28e1c462aa37720f30ecf75a0f3db9a13aa6bb41b96cab85eed34d9.json` | 2055 | 2026-10-12T18:46:47+02:00 | `7c6caf2ae28e1c462aa37720f30ecf75a0f3db9a13aa6bb41b96cab85eed34d9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7c7c84cd73572b6302ccf829f70bf783eac878913f800a91fa81966cb6e023d9.json` | 1416 | 2026-10-12T18:46:47+02:00 | `7c7c84cd73572b6302ccf829f70bf783eac878913f800a91fa81966cb6e023d9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7d7d6fd96d8ce0a5f56d4d0a4061e231905ade60378b5fe17b5846f8bf851988.jsonl` | 29927 | 2026-10-12T18:46:50+02:00 | `7d7d6fd96d8ce0a5f56d4d0a4061e231905ade60378b5fe17b5846f8bf851988` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7e2641fd3646b2a9d25577949a78bc6a320a9754f6a1b0b67fe1ab0aaab45bd0.json` | 9457 | 2026-10-12T18:56:20+02:00 | `7e2641fd3646b2a9d25577949a78bc6a320a9754f6a1b0b67fe1ab0aaab45bd0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7ee7c5e5d1e745e1d5b2de153a1a1ecbc137fe4d6eb91cc758222a6fe469157b.json` | 1021 | 2026-10-12T18:46:50+02:00 | `7ee7c5e5d1e745e1d5b2de153a1a1ecbc137fe4d6eb91cc758222a6fe469157b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7efa0ee26f9e2fa8bbd20622d0f8b2b10f2ad6c18b6bd205bc7a0b030588d8c0.json` | 1217 | 2026-10-12T18:46:49+02:00 | `7efa0ee26f9e2fa8bbd20622d0f8b2b10f2ad6c18b6bd205bc7a0b030588d8c0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7f491b25085a64b9be2669f3e707ead4f4ff3fd2608529c9d28bd8e761ae8dea.json` | 61622 | 2026-10-12T18:46:51+02:00 | `7f491b25085a64b9be2669f3e707ead4f4ff3fd2608529c9d28bd8e761ae8dea` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7f61334a355878865bc02f838e3b928b2882ff130f1944532eae1238bbb353be.json` | 1019 | 2026-10-12T18:46:49+02:00 | `7f61334a355878865bc02f838e3b928b2882ff130f1944532eae1238bbb353be` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7f8bfd15d725bbbe3f830e18891d65d361b5be26e3b188afb5dfa9093c393fb9.json` | 1692 | 2026-10-12T18:46:48+02:00 | `7f8bfd15d725bbbe3f830e18891d65d361b5be26e3b188afb5dfa9093c393fb9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/7fc2d361b1a686279dc6c97ef20ce6147ade58376070bb967e390995f14b328b.json` | 445 | 2026-10-12T18:46:49+02:00 | `7fc2d361b1a686279dc6c97ef20ce6147ade58376070bb967e390995f14b328b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/80b718f57df107d7ac6851894bbfb57c355d54809d33ab5c3be42a955a9993f1.json` | 3204 | 2026-10-12T18:46:52+02:00 | `80b718f57df107d7ac6851894bbfb57c355d54809d33ab5c3be42a955a9993f1` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/82192c524c96ddb863324abc700fec91005ec569c2bceebb0f37e5f042454289.json` | 9309 | 2026-10-12T18:56:21+02:00 | `82192c524c96ddb863324abc700fec91005ec569c2bceebb0f37e5f042454289` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/824b1c29f6333813a61e7749c06e795ecda587db628b9f5b2be2cd964dfcf208.jsonl` | 4270 | 2026-10-12T18:46:51+02:00 | `824b1c29f6333813a61e7749c06e795ecda587db628b9f5b2be2cd964dfcf208` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/828aaff7c5b684ca4b9d45ca170bca3747c313f6a25580da95cf18d67fa3554d.json` | 10219 | 2026-10-12T18:56:20+02:00 | `828aaff7c5b684ca4b9d45ca170bca3747c313f6a25580da95cf18d67fa3554d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/834fb16a9668535099ff3831b805c7fcf59855126760aa6f807c02e8870de2da.json` | 1145 | 2026-10-12T18:46:48+02:00 | `834fb16a9668535099ff3831b805c7fcf59855126760aa6f807c02e8870de2da` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/84ba212af9f1a91d2c897aead78d762d806211edc7a6b255c35fc1de71e6009d.json` | 1658 | 2026-10-12T18:46:47+02:00 | `84ba212af9f1a91d2c897aead78d762d806211edc7a6b255c35fc1de71e6009d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8679c3908624a1da23f897ca048745bb0187ef67195bfed263d17032eb1f38a8.json` | 2102 | 2026-10-12T18:46:50+02:00 | `8679c3908624a1da23f897ca048745bb0187ef67195bfed263d17032eb1f38a8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/868ccd106e79c2063deee2e6b12cd80395fc400c7b7cd65f23fc2295ab312404.json` | 636 | 2026-10-12T18:46:48+02:00 | `868ccd106e79c2063deee2e6b12cd80395fc400c7b7cd65f23fc2295ab312404` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/887052c06301cd93e54e1944bca20d3ef7cf4e74574daaa2306582691e63f3a8.json` | 76526 | 2026-10-12T18:46:51+02:00 | `887052c06301cd93e54e1944bca20d3ef7cf4e74574daaa2306582691e63f3a8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8979fc8d090abdfc1de12f01e31b5f3fd9ff2f7cc0687e1d66ac76862e43ea6c.json` | 70330 | 2026-10-12T18:46:52+02:00 | `8979fc8d090abdfc1de12f01e31b5f3fd9ff2f7cc0687e1d66ac76862e43ea6c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/89cb5dc1ba60fe9cffce7202bbcc5c109f042b3cd815a4c55e6c0ec04f917e67.json` | 176043 | 2026-10-12T18:46:50+02:00 | `89cb5dc1ba60fe9cffce7202bbcc5c109f042b3cd815a4c55e6c0ec04f917e67` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/89d2d1d5451328a0829df982cb19452d6112cde35225c615e9e84a6c342288a8.json` | 144535 | 2026-10-12T18:46:50+02:00 | `89d2d1d5451328a0829df982cb19452d6112cde35225c615e9e84a6c342288a8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8adb470bd50ab4550a67d5369b209938173177b1ee2a2dde912591d02a18c4cd.json` | 695 | 2026-10-12T18:46:50+02:00 | `8adb470bd50ab4550a67d5369b209938173177b1ee2a2dde912591d02a18c4cd` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8c9d13a14f7aa14b5d196f7d715d404454c603676267f369763a5a1aa898b835.json` | 815 | 2026-10-12T18:46:47+02:00 | `8c9d13a14f7aa14b5d196f7d715d404454c603676267f369763a5a1aa898b835` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8cd2ebc8a429fbcb9454fe42cfe0029fc00ae679969af69602734fe060c1388a.jsonl` | 41487 | 2026-10-12T18:46:51+02:00 | `8cd2ebc8a429fbcb9454fe42cfe0029fc00ae679969af69602734fe060c1388a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8cf0da1b6b837989ca646feb172e6b01c6a80cfbd4f834c67de7d451fec09b54.json` | 6087 | 2026-10-12T18:56:21+02:00 | `8cf0da1b6b837989ca646feb172e6b01c6a80cfbd4f834c67de7d451fec09b54` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8e028c7c0492f1f7ce3acb5846da2ba96e078c47aed28a413a260102aa008c43.json` | 673 | 2026-10-12T18:46:48+02:00 | `8e028c7c0492f1f7ce3acb5846da2ba96e078c47aed28a413a260102aa008c43` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8e5951cecec3723319e6ec2358bf264d0920242a0609434060cf9a3d2debc056.json` | 1657 | 2026-10-12T18:46:49+02:00 | `8e5951cecec3723319e6ec2358bf264d0920242a0609434060cf9a3d2debc056` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8eed684171221ad1a5400ec6b9496ef75bacb22f88f5adb548f22fa09be697df.json` | 2093 | 2026-10-12T18:46:48+02:00 | `8eed684171221ad1a5400ec6b9496ef75bacb22f88f5adb548f22fa09be697df` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8f16ea909dc64e688428a4ec422a32ea93282e5250b3d0650ccaea6039809bce.json` | 4973 | 2026-10-12T18:56:21+02:00 | `8f16ea909dc64e688428a4ec422a32ea93282e5250b3d0650ccaea6039809bce` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/8ff12b5a88f5c78ff99f7eb2cfc844b2ee3ea2a50e36a1630dd88a275690654f.json` | 11261 | 2026-10-12T18:56:20+02:00 | `8ff12b5a88f5c78ff99f7eb2cfc844b2ee3ea2a50e36a1630dd88a275690654f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/90813a8ca202d2f0c900f395a92afd5fa85b818b15e6446ee0ed7acca73f6966.json` | 1822 | 2026-10-12T18:46:47+02:00 | `90813a8ca202d2f0c900f395a92afd5fa85b818b15e6446ee0ed7acca73f6966` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/90f758561870d2c73a7f5ae91823ac608b8e669269d4ccac86814ddd9f4087c2.json` | 1055 | 2026-10-12T18:46:48+02:00 | `90f758561870d2c73a7f5ae91823ac608b8e669269d4ccac86814ddd9f4087c2` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/91cacc630ac076f96683cb5395699dc10bea2c05e30bc9362052f78d9461577b.jsonl` | 170452 | 2026-10-12T18:46:51+02:00 | `91cacc630ac076f96683cb5395699dc10bea2c05e30bc9362052f78d9461577b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/91e7732155cdad9f0d6cabebe55da65fcaff0b834ec94ecbe7e75fd490a87722.json` | 4617 | 2026-10-12T18:56:20+02:00 | `91e7732155cdad9f0d6cabebe55da65fcaff0b834ec94ecbe7e75fd490a87722` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/920b90093d89563a5827a56fdc32448eaa8f8876e48bb5398672d31a87a624a7.json` | 8798 | 2026-10-12T18:46:50+02:00 | `920b90093d89563a5827a56fdc32448eaa8f8876e48bb5398672d31a87a624a7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/925623835c76368da8548b3065a8475ea89561680aad461dc9556a303b58402a.json` | 1880 | 2026-10-12T18:46:49+02:00 | `925623835c76368da8548b3065a8475ea89561680aad461dc9556a303b58402a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/94226b127787e4127ad23d2e56d808e709608789865d8dfbd1eb211d569d4ceb.json` | 8996 | 2026-10-12T18:56:21+02:00 | `94226b127787e4127ad23d2e56d808e709608789865d8dfbd1eb211d569d4ceb` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/948be51c0b46bc9b089175259607cf381cefb7f5876cb0068ea73bea8f777ccc.jsonl` | 96063 | 2026-10-12T18:46:51+02:00 | `948be51c0b46bc9b089175259607cf381cefb7f5876cb0068ea73bea8f777ccc` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/965bcce82b6f9c3844c4499b5799eb72689b2db367e99a49508d88fc9a366954.json` | 10567 | 2026-10-12T18:56:21+02:00 | `965bcce82b6f9c3844c4499b5799eb72689b2db367e99a49508d88fc9a366954` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/971cafbb524ee9e71103adc36fa9bca49d1af37bec588d788e9f23adb2429a55.json` | 1168 | 2026-10-12T18:46:47+02:00 | `971cafbb524ee9e71103adc36fa9bca49d1af37bec588d788e9f23adb2429a55` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/98e6d97322e8c62a5fe1e216c846b7de515b885debf4b64c524f58aa8c879447.json` | 5258 | 2026-10-12T18:56:21+02:00 | `98e6d97322e8c62a5fe1e216c846b7de515b885debf4b64c524f58aa8c879447` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/990285178768d18a574797d63f444d5bcd4d1ccee17185f41f4a89ceed5d9966.json` | 1894 | 2026-10-12T18:46:49+02:00 | `990285178768d18a574797d63f444d5bcd4d1ccee17185f41f4a89ceed5d9966` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/99ae15bdc360ce1514c009b2825bc162b2036110ba58e0f574d37edbc10c189a.json` | 1822 | 2026-10-12T18:46:50+02:00 | `99ae15bdc360ce1514c009b2825bc162b2036110ba58e0f574d37edbc10c189a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/9a5d44f619dc3d49bccd68876d4242df5ee11bba8b21233a2f560082a7b96f87.json` | 246920 | 2026-10-12T18:46:52+02:00 | `9a5d44f619dc3d49bccd68876d4242df5ee11bba8b21233a2f560082a7b96f87` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/9ac3f3a9aab676a58dbceb59e4daf44f6eb1ceb87ab632434af78a9f9827224d.json` | 5099 | 2026-10-12T18:56:21+02:00 | `9ac3f3a9aab676a58dbceb59e4daf44f6eb1ceb87ab632434af78a9f9827224d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/9c129e6ce660f487ba911a9b247ad8612c828fa1fc3de6038568cb363fa76b58.json` | 1245 | 2026-10-12T18:46:48+02:00 | `9c129e6ce660f487ba911a9b247ad8612c828fa1fc3de6038568cb363fa76b58` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/9c30fa172d66ea11d0f7e57f9665c5371de1a0f878da7b175f0248062058f61c.jsonl` | 155059 | 2026-10-12T18:45:43+02:00 | `9c30fa172d66ea11d0f7e57f9665c5371de1a0f878da7b175f0248062058f61c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/9d5e88f5acb244e933b5a731f67edd33a905a649c6c2cadb3f359d1a56da8f5d.json` | 1887 | 2026-10-12T18:46:48+02:00 | `9d5e88f5acb244e933b5a731f67edd33a905a649c6c2cadb3f359d1a56da8f5d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/9d67afa0b20e3e62914d0fdde8ef1f59f4ac81671478f52174946d5feeb59b22.json` | 1645 | 2026-10-12T18:46:50+02:00 | `9d67afa0b20e3e62914d0fdde8ef1f59f4ac81671478f52174946d5feeb59b22` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/9dff2ad47d6c4550c91cf242a05f251022bd3bba7f74620c11bf642fff362ad5.json` | 1624 | 2026-10-12T18:46:48+02:00 | `9dff2ad47d6c4550c91cf242a05f251022bd3bba7f74620c11bf642fff362ad5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/9ec2b990698bbcdc95d4a9024daa8c1d14ee31da1c02a37121554405763e8b49.json` | 2867864 | 2026-10-12T18:46:51+02:00 | `9ec2b990698bbcdc95d4a9024daa8c1d14ee31da1c02a37121554405763e8b49` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/9ec7368bf787dfcfb134afb06fc76f2bac81a5c630ba3d417a3d5b1687b2e9f5.json` | 8832 | 2026-10-12T18:56:21+02:00 | `9ec7368bf787dfcfb134afb06fc76f2bac81a5c630ba3d417a3d5b1687b2e9f5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a0a2e041f683a27b6f42acb3dbbf1e509610036d18be116b478b30faf2f877a2.json` | 2786 | 2026-10-12T18:46:47+02:00 | `a0a2e041f683a27b6f42acb3dbbf1e509610036d18be116b478b30faf2f877a2` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a17ab00afcc2fec569248a03bac21abde283a64563adae8496bd0bf1f38513d5.json` | 4620 | 2026-10-12T18:56:20+02:00 | `a17ab00afcc2fec569248a03bac21abde283a64563adae8496bd0bf1f38513d5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a227a509668e41fc90e82d4fc9a624923a06a5fb68d4f5051bfea2f5428d0a6b.json` | 650 | 2026-10-12T18:46:48+02:00 | `a227a509668e41fc90e82d4fc9a624923a06a5fb68d4f5051bfea2f5428d0a6b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a2956f82e61ae9b1f8b0fa906a8a2408a26f166813f99b3d6d71fca1c079a748.json` | 7815 | 2026-10-12T18:56:21+02:00 | `a2956f82e61ae9b1f8b0fa906a8a2408a26f166813f99b3d6d71fca1c079a748` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a42d510d06d3f06fbbb2444276bde539caa5ad8af877abeb27b8a41cca17466b.json` | 675 | 2026-10-12T18:46:50+02:00 | `a42d510d06d3f06fbbb2444276bde539caa5ad8af877abeb27b8a41cca17466b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a525c5d703d4e4d9711d05c83f0ba9f1dcaeba7a8e38be7b154a2d89e2b8385e.json` | 11207 | 2026-10-12T18:56:21+02:00 | `a525c5d703d4e4d9711d05c83f0ba9f1dcaeba7a8e38be7b154a2d89e2b8385e` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a5b178de649bb1460478f5dd9cd216989a216216bcefa021f4424cc841227ff4.json` | 1553 | 2026-10-12T18:46:51+02:00 | `a5b178de649bb1460478f5dd9cd216989a216216bcefa021f4424cc841227ff4` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a5b57a1affe339bb25d926a3d851addef9d1127df97782f411592c9b1bf94238.json` | 1794 | 2026-10-12T18:46:49+02:00 | `a5b57a1affe339bb25d926a3d851addef9d1127df97782f411592c9b1bf94238` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a7a193cf8158970339c98c29e48a2d3717ac91ba5a460024bf800c9c2ab25a25.jsonl` | 79370 | 2026-10-12T18:46:51+02:00 | `a7a193cf8158970339c98c29e48a2d3717ac91ba5a460024bf800c9c2ab25a25` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a7e618f5a1137bbc2fcb45adecc99839253d9bd18806fcbf8747a64244fe1d8a.json` | 2406 | 2026-10-12T18:46:48+02:00 | `a7e618f5a1137bbc2fcb45adecc99839253d9bd18806fcbf8747a64244fe1d8a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/a8cf0167da6a3b0b5d47a4a4d181026a470ee1f4ea0878a5d8e482c757cbf155.json` | 1426 | 2026-10-12T18:46:49+02:00 | `a8cf0167da6a3b0b5d47a4a4d181026a470ee1f4ea0878a5d8e482c757cbf155` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/aaef14584c498d351c429a4d485c86157041236170f99e6a01db6ed501ef756c.json` | 5715 | 2026-10-12T18:46:50+02:00 | `aaef14584c498d351c429a4d485c86157041236170f99e6a01db6ed501ef756c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ab04a3e7f6fef64ec4781d624138583a120241fdbb67d5287edf3340f5dae6f9.json` | 8573 | 2026-10-12T18:56:21+02:00 | `ab04a3e7f6fef64ec4781d624138583a120241fdbb67d5287edf3340f5dae6f9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ab09b8ad961c34defbf7a1e9e9259fa1595ed3840042bf5ca1a38f16d151f178.json` | 78834 | 2026-10-12T18:46:51+02:00 | `ab09b8ad961c34defbf7a1e9e9259fa1595ed3840042bf5ca1a38f16d151f178` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ab21b5dad8f1fc5e95390140ac8bf25df55d46f60b041f761e46651985c32360.json` | 12155 | 2026-10-12T18:46:51+02:00 | `ab21b5dad8f1fc5e95390140ac8bf25df55d46f60b041f761e46651985c32360` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ab9e287604ce27da7a48327340a05a1ffbee4fbd4889ccc9013554a8ca465680.json` | 9597 | 2026-10-12T18:56:20+02:00 | `ab9e287604ce27da7a48327340a05a1ffbee4fbd4889ccc9013554a8ca465680` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ac3530a242930259010d5c394005aa227b36caa199d1884ea02b0a2fde6cbd29.json` | 8103 | 2026-10-12T18:56:20+02:00 | `ac3530a242930259010d5c394005aa227b36caa199d1884ea02b0a2fde6cbd29` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ac8fc408d3569da3544103b2a66e390a235009a432e0c95a65028685ef779542.json` | 1893 | 2026-10-12T18:46:48+02:00 | `ac8fc408d3569da3544103b2a66e390a235009a432e0c95a65028685ef779542` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ad30a2c94862df33b8b2b19e72081cb6a2262899e4cfef44d9597813bf3d09e9.jsonl` | 9451 | 2026-10-12T18:46:50+02:00 | `ad30a2c94862df33b8b2b19e72081cb6a2262899e4cfef44d9597813bf3d09e9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ae98e34af75622f110b024b52c3104f16a231af0cc69073853f63af7bfda8ae8.json` | 12089 | 2026-10-12T18:46:51+02:00 | `ae98e34af75622f110b024b52c3104f16a231af0cc69073853f63af7bfda8ae8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b034091aaaa87d1c53de51db57161698d363165aa8ae0048ca9facfdfe66d09c.json` | 1213 | 2026-10-12T18:46:51+02:00 | `b034091aaaa87d1c53de51db57161698d363165aa8ae0048ca9facfdfe66d09c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b0c9a167a957b850d666dcf1fe608bd5667335cb9b188630e12a6e2318265f1e.json` | 2052 | 2026-10-12T18:46:48+02:00 | `b0c9a167a957b850d666dcf1fe608bd5667335cb9b188630e12a6e2318265f1e` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b18b0f0c20c63fc4597400f2a4c65c738d5b281eee622ff642b8c6ee58c1b07c.json` | 8975 | 2026-10-12T18:56:21+02:00 | `b18b0f0c20c63fc4597400f2a4c65c738d5b281eee622ff642b8c6ee58c1b07c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b21b78e9d2dd5205f77a1da6b6370d1602ac3f06d263836e8e40947f7f8f3ae9.json` | 2622 | 2026-10-12T18:46:47+02:00 | `b21b78e9d2dd5205f77a1da6b6370d1602ac3f06d263836e8e40947f7f8f3ae9` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b2327d5be9f7a646fadb3da1e2c339bf276fee4851e34e54b1957f94fb2d1f68.json` | 666 | 2026-10-12T18:46:49+02:00 | `b2327d5be9f7a646fadb3da1e2c339bf276fee4851e34e54b1957f94fb2d1f68` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b44734f2c3d1de0d080eb83c573aefc335ddbda56b42494f64beb0441eecc7d6.json` | 1458 | 2026-10-12T18:46:51+02:00 | `b44734f2c3d1de0d080eb83c573aefc335ddbda56b42494f64beb0441eecc7d6` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b5a6edb219c53f96a7df7df527f5ca08c941a18a3fc4e623feb83c3ad2d769d7.json` | 995 | 2026-10-12T18:46:48+02:00 | `b5a6edb219c53f96a7df7df527f5ca08c941a18a3fc4e623feb83c3ad2d769d7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b641443300ed20bb1be97bade45fe7edc451e8149b42476114926a0bbabcc906.json` | 632 | 2026-10-12T18:46:49+02:00 | `b641443300ed20bb1be97bade45fe7edc451e8149b42476114926a0bbabcc906` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b72ef65535414daa26849e5052014ba863f24e82ab4365504ebc4b7696808493.jsonl` | 29899 | 2026-10-12T18:46:51+02:00 | `b72ef65535414daa26849e5052014ba863f24e82ab4365504ebc4b7696808493` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b83e560bbaebc230aba03107b61c34a3a56a0435e06a130ed41db4882e10400d.jsonl` | 97669 | 2026-10-12T18:46:51+02:00 | `b83e560bbaebc230aba03107b61c34a3a56a0435e06a130ed41db4882e10400d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b8a371f65b832a65b06ffec63ca36dc8b90aa250e8eb0ec50a893d77ca25112a.jsonl` | 82338 | 2026-10-12T18:46:51+02:00 | `b8a371f65b832a65b06ffec63ca36dc8b90aa250e8eb0ec50a893d77ca25112a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/b91c0282871336ba502872ffb151f34e15d9d8c145ddb894b9168ef132b69a0a.json` | 1633 | 2026-10-12T18:46:47+02:00 | `b91c0282871336ba502872ffb151f34e15d9d8c145ddb894b9168ef132b69a0a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/bb1c277ffe5497d5ed608d80ecb42043d3274ed979324842fd04de96ba263610.json` | 72738 | 2026-10-12T18:46:51+02:00 | `bb1c277ffe5497d5ed608d80ecb42043d3274ed979324842fd04de96ba263610` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/bb9228a1524cac432797fda3128b994d6a536dd12c84d32021431bf1e46867c2.jsonl` | 22103 | 2026-10-12T18:50:25+02:00 | `bb9228a1524cac432797fda3128b994d6a536dd12c84d32021431bf1e46867c2` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/bba4dc837e0ab48604c0c27a60f5f9bf727f5a6253437eae632c3c9455bcd09a.json` | 1288 | 2026-10-12T18:46:47+02:00 | `bba4dc837e0ab48604c0c27a60f5f9bf727f5a6253437eae632c3c9455bcd09a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/bc0afb97125d3ce7eb6fd197e46c5e0c99a5bae67b37a48b9d7daf3ba84e0d60.json` | 728 | 2026-10-12T18:46:48+02:00 | `bc0afb97125d3ce7eb6fd197e46c5e0c99a5bae67b37a48b9d7daf3ba84e0d60` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/bd28892ee8d8025bd81b714d622594a4f450141b0c30262ab7711df099693291.json` | 7662 | 2026-10-12T18:56:21+02:00 | `bd28892ee8d8025bd81b714d622594a4f450141b0c30262ab7711df099693291` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/bd95e02de72a3dc43107decf37d8b2b9be9cbc158e0479d7626a622ac1720066.jsonl` | 58980 | 2026-10-12T18:46:51+02:00 | `bd95e02de72a3dc43107decf37d8b2b9be9cbc158e0479d7626a622ac1720066` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/beba4492641a01b3f13fd8d038f71255df71b69dd10ccfade6bdf326a8197101.json` | 20653 | 2026-10-12T18:45:43+02:00 | `beba4492641a01b3f13fd8d038f71255df71b69dd10ccfade6bdf326a8197101` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/bf23bd3615a0dcf927a0aa18043e8d87017e84f70258f15d764891adee074acf.json` | 1560 | 2026-10-12T18:46:51+02:00 | `bf23bd3615a0dcf927a0aa18043e8d87017e84f70258f15d764891adee074acf` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/bf2661046a58f301be98df432b4641fc6b504959650c90737a7e5360f6ca4b11.json` | 1825 | 2026-10-12T18:46:48+02:00 | `bf2661046a58f301be98df432b4641fc6b504959650c90737a7e5360f6ca4b11` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c02f1caed51508bf18bb0d5757f546d571aca1759e434a69365f11a0924a5010.json` | 1290 | 2026-10-12T18:46:51+02:00 | `c02f1caed51508bf18bb0d5757f546d571aca1759e434a69365f11a0924a5010` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c0a44aebd90fc648c4533c6effc47197e6a80e6d22d536ad69c2695638162852.json` | 1760 | 2026-10-12T18:46:49+02:00 | `c0a44aebd90fc648c4533c6effc47197e6a80e6d22d536ad69c2695638162852` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c0fb45ded98e1cae07d33d52accd4f1009f9b56f7a6996714770ca83840efbb8.json` | 23138 | 2026-10-12T18:46:50+02:00 | `c0fb45ded98e1cae07d33d52accd4f1009f9b56f7a6996714770ca83840efbb8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c176ed9108810a53e308ab504fddf974e2216c1a5344fa4c4990c70c8b35701b.json` | 8323 | 2026-10-12T18:50:25+02:00 | `c176ed9108810a53e308ab504fddf974e2216c1a5344fa4c4990c70c8b35701b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c20d6314b42ea1cba73d9044152482391f6ce1d40d669d0dab369774ed0e8956.jsonl` | 61385 | 2026-10-12T18:46:51+02:00 | `c20d6314b42ea1cba73d9044152482391f6ce1d40d669d0dab369774ed0e8956` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c220264d56885838b3c71b6575984a47cf8488af3eb1046b1b589395f5dfffd7.json` | 9284 | 2026-10-12T18:56:20+02:00 | `c220264d56885838b3c71b6575984a47cf8488af3eb1046b1b589395f5dfffd7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c245b4cfb366b93aaea8dbb28485ec634e3ef5ed454241c3af888bb023226b14.json` | 1002 | 2026-10-12T18:46:47+02:00 | `c245b4cfb366b93aaea8dbb28485ec634e3ef5ed454241c3af888bb023226b14` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c2ae2f43d11a9f28155f8d997d1ac2ebfc87d58bd17c23fbf5f49a39506f638b.json` | 667 | 2026-10-12T18:46:46+02:00 | `c2ae2f43d11a9f28155f8d997d1ac2ebfc87d58bd17c23fbf5f49a39506f638b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c3ab65a3a37ecfa2cfc496dbe6c3828afebe0799c8dc6f6f6434806875cd3493.jsonl` | 809499 | 2026-10-12T18:46:50+02:00 | `c3ab65a3a37ecfa2cfc496dbe6c3828afebe0799c8dc6f6f6434806875cd3493` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c4d58a14d70f309a50a87b93ea72d304013a064ddf87ab0e79ee8384ca56dbb7.jsonl` | 542757 | 2026-10-12T18:46:52+02:00 | `c4d58a14d70f309a50a87b93ea72d304013a064ddf87ab0e79ee8384ca56dbb7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c63bdb5d9df0198c1e14c1d68f4774d7878243da5c78106e8da656065c91dc38.jsonl` | 10317 | 2026-10-12T18:46:50+02:00 | `c63bdb5d9df0198c1e14c1d68f4774d7878243da5c78106e8da656065c91dc38` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c669d96fb874c60f536a4158ad84ff708b1fa9566e396f3d69116d432721210d.json` | 1850 | 2026-10-12T18:46:48+02:00 | `c669d96fb874c60f536a4158ad84ff708b1fa9566e396f3d69116d432721210d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c6e9b13c5333d62cc8c31ef719555f66937e420e3cb75ef2eb40fe3fb3909872.json` | 28464 | 2026-10-12T18:46:50+02:00 | `c6e9b13c5333d62cc8c31ef719555f66937e420e3cb75ef2eb40fe3fb3909872` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c751799d90553ec3bc5268ac6f4bcaf6456a66778d760c40fba81968ece3f338.json` | 738 | 2026-10-12T18:46:47+02:00 | `c751799d90553ec3bc5268ac6f4bcaf6456a66778d760c40fba81968ece3f338` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c799b34c7bdcf7e6f1b5aba3cefd70f2b7b0b07d821ca7bf26410b0e693203e5.json` | 10973 | 2026-10-12T18:56:21+02:00 | `c799b34c7bdcf7e6f1b5aba3cefd70f2b7b0b07d821ca7bf26410b0e693203e5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c823c36c7dbe33985e24d32d0525740ecce6a88cfa3a41e40dc0278d132ff7b6.json` | 1168 | 2026-10-12T18:46:47+02:00 | `c823c36c7dbe33985e24d32d0525740ecce6a88cfa3a41e40dc0278d132ff7b6` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/c919788f6a480f47d870f43624b92e0872ba7ea2e0c05af8a1908ab45f8d845d.jsonl` | 174728 | 2026-10-12T18:45:43+02:00 | `c919788f6a480f47d870f43624b92e0872ba7ea2e0c05af8a1908ab45f8d845d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/caa33c46900fba6cd199cfca54c3fc14f5d0aa6ff82bbfd300aa8b91cfda71a3.json` | 661 | 2026-10-12T18:46:48+02:00 | `caa33c46900fba6cd199cfca54c3fc14f5d0aa6ff82bbfd300aa8b91cfda71a3` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/cab9d60069702f419071ee515f13f991775bbcb02331d7cd1f8a14814a5af7f3.json` | 16978 | 2026-10-12T18:46:51+02:00 | `cab9d60069702f419071ee515f13f991775bbcb02331d7cd1f8a14814a5af7f3` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/cdde82a706d1f3701d5cd6ecfd4d564c5bb6da45ec0332be6ee8d572353e868b.json` | 12491 | 2026-10-12T18:56:20+02:00 | `cdde82a706d1f3701d5cd6ecfd4d564c5bb6da45ec0332be6ee8d572353e868b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/cfec0818bc1591ebbcf33bb2365a1b2653cb09e07e4e62f39ce4597c93a266c7.json` | 9263 | 2026-10-12T18:56:20+02:00 | `cfec0818bc1591ebbcf33bb2365a1b2653cb09e07e4e62f39ce4597c93a266c7` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/cffa0d8f9a2b68e318922f97b72b911c58133d7423226cbfd09cda53609f2faa.jsonl` | 10476 | 2026-10-12T18:46:50+02:00 | `cffa0d8f9a2b68e318922f97b72b911c58133d7423226cbfd09cda53609f2faa` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d010db0f94f14ee16874381b704f2083f814a6e839da154a71854c4ad7d4688d.json` | 9074 | 2026-10-12T18:46:50+02:00 | `d010db0f94f14ee16874381b704f2083f814a6e839da154a71854c4ad7d4688d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d06a9f732470412b8138c74143b6a1c0bb3bb593bd50e471b0a71798fbe74dcc.json` | 20550 | 2026-10-12T18:46:50+02:00 | `d06a9f732470412b8138c74143b6a1c0bb3bb593bd50e471b0a71798fbe74dcc` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d148068a2ebd51b8e28c7462cf2585269d0aca86c2290d5938c842e9daeeffb0.json` | 9487 | 2026-10-12T18:56:21+02:00 | `d148068a2ebd51b8e28c7462cf2585269d0aca86c2290d5938c842e9daeeffb0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d1849e4d907df926517ea803f25a62709a6092a98ce650313de059690443f2ba.json` | 16399 | 2026-10-12T18:46:50+02:00 | `d1849e4d907df926517ea803f25a62709a6092a98ce650313de059690443f2ba` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d1fec7f2ab323fa284998059f147af92f0a205cb9f42fd1ebfa8fb244af771cd.json` | 12203 | 2026-10-12T18:56:21+02:00 | `d1fec7f2ab323fa284998059f147af92f0a205cb9f42fd1ebfa8fb244af771cd` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d2988bfd4855af794aa612681862b09cac0387fb47274f7b45c0985e227db32a.json` | 2606 | 2026-10-12T18:46:48+02:00 | `d2988bfd4855af794aa612681862b09cac0387fb47274f7b45c0985e227db32a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d2ecbbf1851d86db0031f98301a1abded65799a3ea232415b3e0577e92d682fd.json` | 2626 | 2026-10-12T18:46:49+02:00 | `d2ecbbf1851d86db0031f98301a1abded65799a3ea232415b3e0577e92d682fd` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d6a1ccd220dae7bcf238c95fa328acadda941afa4b16d54553daf2fdc87a154c.json` | 8969 | 2026-10-12T18:46:50+02:00 | `d6a1ccd220dae7bcf238c95fa328acadda941afa4b16d54553daf2fdc87a154c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d6b489a00869ca1c0ea73e161ff11eecae25c2b93f888058b6cbab6fff2a2b22.json` | 738 | 2026-10-12T18:46:49+02:00 | `d6b489a00869ca1c0ea73e161ff11eecae25c2b93f888058b6cbab6fff2a2b22` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d6c86e039d6329cd8cc735421f48daee332c26e0e36bcbf3be569eb479b066fc.jsonl` | 127427 | 2026-10-12T18:46:51+02:00 | `d6c86e039d6329cd8cc735421f48daee332c26e0e36bcbf3be569eb479b066fc` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d773dff2d7d17fb018d3a7cd0aa30ab75905a410ccac45c774e6b7ee4b2ff291.jsonl` | 1488194 | 2026-10-12T18:46:50+02:00 | `d773dff2d7d17fb018d3a7cd0aa30ab75905a410ccac45c774e6b7ee4b2ff291` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d7ebffba2352c3415909b149364bed90fe713e0d677693b860e7b2bb6e667ed2.json` | 2014 | 2026-10-12T18:46:48+02:00 | `d7ebffba2352c3415909b149364bed90fe713e0d677693b860e7b2bb6e667ed2` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d80852310ef665b9d046f8f661dfedc20f8411f63529679c632c9baa6c7afaf0.jsonl` | 314585 | 2026-10-12T18:56:18+02:00 | `d80852310ef665b9d046f8f661dfedc20f8411f63529679c632c9baa6c7afaf0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d80b164e4d772af655192dd2f119be769d77ffce9cf35c1bed0b278ffc54fbb0.json` | 939 | 2026-10-12T18:46:49+02:00 | `d80b164e4d772af655192dd2f119be769d77ffce9cf35c1bed0b278ffc54fbb0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/d8f4229715cc64d513bc0d3d105cdcb3b73decbb9a680528c06aa1a487568bfd.json` | 1753 | 2026-10-12T18:46:48+02:00 | `d8f4229715cc64d513bc0d3d105cdcb3b73decbb9a680528c06aa1a487568bfd` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/db53be88003e38aefae863ad0e1cecbc036a9bc5a6ce3b781dd7e00ede814a0b.json` | 10481 | 2026-10-12T18:56:21+02:00 | `db53be88003e38aefae863ad0e1cecbc036a9bc5a6ce3b781dd7e00ede814a0b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/dc60c4a01b0b3f83e527dde583b787e20ddbfb88bc3d89b0bc825346648a9ebf.json` | 1878 | 2026-10-12T18:46:48+02:00 | `dc60c4a01b0b3f83e527dde583b787e20ddbfb88bc3d89b0bc825346648a9ebf` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/dc6fcb1e7d914107ec2d0e8814b6a66f8e17e277d837941e2beefe2ae6c7c0a3.json` | 1204 | 2026-10-12T18:46:51+02:00 | `dc6fcb1e7d914107ec2d0e8814b6a66f8e17e277d837941e2beefe2ae6c7c0a3` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/dce11eaed5a4f80429108ee2f347dccc52bb09df7635ba325b90103a506a5418.json` | 58 | 2026-10-12T18:46:46+02:00 | `dce11eaed5a4f80429108ee2f347dccc52bb09df7635ba325b90103a506a5418` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/dd57ed361364b9a04dd4e84f0e839037a7f61c554321b29e297041d08ff2412b.json` | 6391 | 2026-10-12T18:56:21+02:00 | `dd57ed361364b9a04dd4e84f0e839037a7f61c554321b29e297041d08ff2412b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/de112391c58372cd530419949dae1af87138777cd3b9029d13a3d0bf56bc8978.json` | 116407 | 2026-10-12T18:46:50+02:00 | `de112391c58372cd530419949dae1af87138777cd3b9029d13a3d0bf56bc8978` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/de4c5580e909e288cbea083d8b4663367b136205de5845a4a704cc449f8888fc.json` | 1071 | 2026-10-12T18:46:49+02:00 | `de4c5580e909e288cbea083d8b4663367b136205de5845a4a704cc449f8888fc` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/de8177adb81b9a6390112643651a17de406f4682108b0ad994e75b55089600f8.json` | 6375 | 2026-10-12T18:56:20+02:00 | `de8177adb81b9a6390112643651a17de406f4682108b0ad994e75b55089600f8` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e001dc7ac0857a55099a7cf50b7589d4fa41b9de6e861c335ef12edfbaac03db.json` | 2585 | 2026-10-12T18:46:50+02:00 | `e001dc7ac0857a55099a7cf50b7589d4fa41b9de6e861c335ef12edfbaac03db` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e0342011d2de36b446b6bad87eee1e22e06dd0ee8a6947d125c99b28ba6dc9a1.json` | 41871 | 2026-10-12T18:46:51+02:00 | `e0342011d2de36b446b6bad87eee1e22e06dd0ee8a6947d125c99b28ba6dc9a1` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e0549c01722960a3bd971f9463e2c9d3f4f7a089ec160ccd8908c9ab69906441.json` | 9435 | 2026-10-12T18:56:20+02:00 | `e0549c01722960a3bd971f9463e2c9d3f4f7a089ec160ccd8908c9ab69906441` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e1028c5cb5eb347e634e258735b41d94e860e0fd1b05336c3c75e20b0442984b.jsonl` | 10194 | 2026-10-12T18:46:50+02:00 | `e1028c5cb5eb347e634e258735b41d94e860e0fd1b05336c3c75e20b0442984b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e191559037fc128b9c64c0a2e589c6a954fb3e4db7a6b27f5a21c633ea967c4e.jsonl` | 170454 | 2026-10-12T18:46:51+02:00 | `e191559037fc128b9c64c0a2e589c6a954fb3e4db7a6b27f5a21c633ea967c4e` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e19e3b3b3a9e5980a61b446e536b3cccecd55790af5a08c9784739904f34f10d.jsonl` | 29860 | 2026-10-12T18:46:50+02:00 | `e19e3b3b3a9e5980a61b446e536b3cccecd55790af5a08c9784739904f34f10d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e1b6d927619b6a897a4d798edcc120052cf2d0098b4a9138be81018317d608a0.json` | 646 | 2026-10-12T18:46:47+02:00 | `e1b6d927619b6a897a4d798edcc120052cf2d0098b4a9138be81018317d608a0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e3247716459f7fb9a81a91167f0ff2f90dcf6aac172cc5b5a9cee663d9687df5.json` | 1897 | 2026-10-12T18:46:47+02:00 | `e3247716459f7fb9a81a91167f0ff2f90dcf6aac172cc5b5a9cee663d9687df5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855.jsonl` | 0 | 2026-10-12T18:50:25+02:00 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e4be0c3d4e10259ae35593979be4766998281eeb4b9fd430a4275f821ef288dd.json` | 11095 | 2026-10-12T18:56:20+02:00 | `e4be0c3d4e10259ae35593979be4766998281eeb4b9fd430a4275f821ef288dd` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e524a0444343c3e51c4e8744ea51a4580ea391ceeed4cc5efac79f72dba5e099.json` | 8898 | 2026-10-12T18:56:20+02:00 | `e524a0444343c3e51c4e8744ea51a4580ea391ceeed4cc5efac79f72dba5e099` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e5894cb578dc2336916814c52e9a5dc4b4e82ffdc4cff3ea25831efb3009e957.json` | 350838 | 2026-10-12T18:46:51+02:00 | `e5894cb578dc2336916814c52e9a5dc4b4e82ffdc4cff3ea25831efb3009e957` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e5a33772e326315d6938000d55fecc5e20b40b3426cfdcdbefd7d1fa951baa84.json` | 1890 | 2026-10-12T18:46:50+02:00 | `e5a33772e326315d6938000d55fecc5e20b40b3426cfdcdbefd7d1fa951baa84` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e5c752ccc8adb9e542cf40c9099029d4b0d53adba55247518e60ef895ef0a579.json` | 184836 | 2026-10-12T18:46:50+02:00 | `e5c752ccc8adb9e542cf40c9099029d4b0d53adba55247518e60ef895ef0a579` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e626d4a1225012b79bab10cded660c1e686f85eccba3015efd48170e62dbf8fe.json` | 8861 | 2026-10-12T18:56:20+02:00 | `e626d4a1225012b79bab10cded660c1e686f85eccba3015efd48170e62dbf8fe` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e6f48c92e01f39dcb369b79e2f57ffc4eb0b583c898abe17c36b2df2f2edd20a.jsonl` | 41516 | 2026-10-12T18:46:51+02:00 | `e6f48c92e01f39dcb369b79e2f57ffc4eb0b583c898abe17c36b2df2f2edd20a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e76aee30f76398c0c800984e56f40e4789e5e768bffddba6640e855d3fc40749.jsonl` | 64899 | 2026-10-12T18:46:51+02:00 | `e76aee30f76398c0c800984e56f40e4789e5e768bffddba6640e855d3fc40749` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/e9b43fd8056a02f9f9d813804cdd2f90b5cd76924a7f068434fbcb6890c2c68f.jsonl` | 23809 | 2026-10-12T18:54:55+02:00 | `e9b43fd8056a02f9f9d813804cdd2f90b5cd76924a7f068434fbcb6890c2c68f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ec4b613bd9f2d1ff22f5c5ff632fac745437606c91a67a7f1bab7e9caff9880f.json` | 2487 | 2026-10-12T18:46:47+02:00 | `ec4b613bd9f2d1ff22f5c5ff632fac745437606c91a67a7f1bab7e9caff9880f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ed289faa92bc262ca2fc54347167dfd050fb05667d34575a417a096bbfd55527.json` | 10400 | 2026-10-12T18:46:52+02:00 | `ed289faa92bc262ca2fc54347167dfd050fb05667d34575a417a096bbfd55527` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ee6786d0932fb29eb9fb23b9a537366569208450e0eb434abdf5ac0dfa2d770d.json` | 9775 | 2026-10-12T18:56:20+02:00 | `ee6786d0932fb29eb9fb23b9a537366569208450e0eb434abdf5ac0dfa2d770d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ef60a64f1fa3b8f3dedd8f4781ffadd5b7b2d401fd6645f301d7d5a406b48954.json` | 1625 | 2026-10-12T18:46:47+02:00 | `ef60a64f1fa3b8f3dedd8f4781ffadd5b7b2d401fd6645f301d7d5a406b48954` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f075cd3177a8bd8a3b72f4003413d4828f76667343ce434fb6762c3cf25bef6b.json` | 1876 | 2026-10-12T18:46:47+02:00 | `f075cd3177a8bd8a3b72f4003413d4828f76667343ce434fb6762c3cf25bef6b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f08cffb5cc0de6dfafe29465fe7831b051f5f3bb96d2c36581359e9dc578637d.json` | 753 | 2026-10-12T18:46:48+02:00 | `f08cffb5cc0de6dfafe29465fe7831b051f5f3bb96d2c36581359e9dc578637d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f2c45b01cee5454c751bf8a87320bc97bbb4df9cf2aac1568c3a84fb562ed36f.json` | 2532 | 2026-10-12T18:46:48+02:00 | `f2c45b01cee5454c751bf8a87320bc97bbb4df9cf2aac1568c3a84fb562ed36f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f2e3702b3c650849f0bec0de68fde1f34a1b6496f7d892db6177fbc1bed0b40d.jsonl` | 70735 | 2026-10-12T18:46:50+02:00 | `f2e3702b3c650849f0bec0de68fde1f34a1b6496f7d892db6177fbc1bed0b40d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f31e0175503b875a15f4160011a762355c2280fa0d62995261c1ddbe93e37a71.jsonl` | 55400 | 2026-10-12T18:46:51+02:00 | `f31e0175503b875a15f4160011a762355c2280fa0d62995261c1ddbe93e37a71` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f3592e4beeb268e7260199430b6f0b52ef6d6289444762a50f9454b5523e7862.json` | 1770 | 2026-10-12T18:46:49+02:00 | `f3592e4beeb268e7260199430b6f0b52ef6d6289444762a50f9454b5523e7862` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f363faa5cac68662b7c7c4e1111c963b5b0f78293e38c6c01895bfed4152316a.jsonl` | 29920 | 2026-10-12T18:46:51+02:00 | `f363faa5cac68662b7c7c4e1111c963b5b0f78293e38c6c01895bfed4152316a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f4bca0325796e9d3016bb748735d9900857c6ab1f4a3bc730fb8d0f46e85d975.json` | 10039 | 2026-10-12T18:56:21+02:00 | `f4bca0325796e9d3016bb748735d9900857c6ab1f4a3bc730fb8d0f46e85d975` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f4bd89b4acb2964cb95aecd592cc288de77c17ab9ff032d0fd8366cac9411f9f.json` | 11640 | 2026-10-12T18:46:51+02:00 | `f4bd89b4acb2964cb95aecd592cc288de77c17ab9ff032d0fd8366cac9411f9f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f5ef45b62810531ce56a8ce9e10f7a3aed1191c90f8d264095bfa06f2de91b86.jsonl` | 428885 | 2026-10-12T18:46:52+02:00 | `f5ef45b62810531ce56a8ce9e10f7a3aed1191c90f8d264095bfa06f2de91b86` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f664a246212f898436738b7828871651fd501736dbd8b6d9911790887113a8f4.json` | 2448 | 2026-10-12T18:46:50+02:00 | `f664a246212f898436738b7828871651fd501736dbd8b6d9911790887113a8f4` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f79514bacbb21efcab07c825dfb5d3d01df05261141af900d6e33b2db75c71b5.json` | 626 | 2026-10-12T18:46:47+02:00 | `f79514bacbb21efcab07c825dfb5d3d01df05261141af900d6e33b2db75c71b5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f7b39b68d223bc702dd78aa6d697c0e13b5b7a31d912284837425c020b250738.jsonl` | 41612 | 2026-10-12T18:46:51+02:00 | `f7b39b68d223bc702dd78aa6d697c0e13b5b7a31d912284837425c020b250738` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f82a19dcb08573fb6296d67a5009906855bdaac7f86ad0ddb0b9ae61afe2705c.json` | 2092 | 2026-10-12T18:46:47+02:00 | `f82a19dcb08573fb6296d67a5009906855bdaac7f86ad0ddb0b9ae61afe2705c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f92dcaf3e6c30a20e1dcc9d18ee06c41370a6b4c0382321f367df77f5af3f304.json` | 659 | 2026-10-12T18:46:48+02:00 | `f92dcaf3e6c30a20e1dcc9d18ee06c41370a6b4c0382321f367df77f5af3f304` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f951ac6516cd62a4b43f82a7fff8f5d002664d34841390de61e1801584d5ec60.json` | 21741 | 2026-10-12T18:46:50+02:00 | `f951ac6516cd62a4b43f82a7fff8f5d002664d34841390de61e1801584d5ec60` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f9573aec16554c4e62dc4b7ed5c0e4b4763a276697faf591f36e4673ebaa145a.json` | 10644 | 2026-10-12T18:56:21+02:00 | `f9573aec16554c4e62dc4b7ed5c0e4b4763a276697faf591f36e4673ebaa145a` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/f968b19efff4f03ba3f8805e771c6e1d7e9ca7f07d96413bb6861e5e4e80cbda.json` | 1906 | 2026-10-12T18:46:47+02:00 | `f968b19efff4f03ba3f8805e771c6e1d7e9ca7f07d96413bb6861e5e4e80cbda` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fadcc06252e0a4e854ba06074296da7fcdad66871181077a88f6f24c56bcdae5.json` | 2465 | 2026-10-12T18:46:49+02:00 | `fadcc06252e0a4e854ba06074296da7fcdad66871181077a88f6f24c56bcdae5` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/faf734fb2b821e0402717934ce23537ca6ffc88da0393f357aa388d94bb4c66c.json` | 4493 | 2026-10-12T18:56:21+02:00 | `faf734fb2b821e0402717934ce23537ca6ffc88da0393f357aa388d94bb4c66c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fbafe4e0f0c1285ac14eddaa06389e5ce7d915ec0107eb5aecdba55e40bacb10.json` | 1832 | 2026-10-12T18:46:47+02:00 | `fbafe4e0f0c1285ac14eddaa06389e5ce7d915ec0107eb5aecdba55e40bacb10` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fbfd6f9c9bbba30b20558965a51006667ed90674dddc96e781d1a495d33ebe8c.json` | 22765 | 2026-10-12T18:46:50+02:00 | `fbfd6f9c9bbba30b20558965a51006667ed90674dddc96e781d1a495d33ebe8c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fc0b8abe600e8f19cc2a797f5a5321b89ad8b38fa25924ac9902990a68de514b.json` | 2202 | 2026-10-12T18:46:48+02:00 | `fc0b8abe600e8f19cc2a797f5a5321b89ad8b38fa25924ac9902990a68de514b` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fc3343dca47632b6fac66d7a7e8414926e6a68f4e0afd02accb2163d6795bf8f.json` | 1782 | 2026-10-12T18:46:47+02:00 | `fc3343dca47632b6fac66d7a7e8414926e6a68f4e0afd02accb2163d6795bf8f` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fc583a590b513c238c8587ea0e0efa8e7ecea5ba332e5087210acebed0039f2d.json` | 316 | 2026-10-12T18:46:52+02:00 | `fc583a590b513c238c8587ea0e0efa8e7ecea5ba332e5087210acebed0039f2d` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fd29ec6dee0b33e17cdf50e6679f8c12fcf5d5ec94c2d3e39de78737bd360d8c.json` | 169463 | 2026-10-12T18:46:51+02:00 | `fd29ec6dee0b33e17cdf50e6679f8c12fcf5d5ec94c2d3e39de78737bd360d8c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fd2eb31e4d38c27021e814001b4765b7bd553f0a7c9f070fb5f3485e4a1f22bf.json` | 9147 | 2026-10-12T18:56:21+02:00 | `fd2eb31e4d38c27021e814001b4765b7bd553f0a7c9f070fb5f3485e4a1f22bf` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fd68494f4db8fb26082b48202c2b23303c95130e2ac47cb5a189e32833ce0d68.json` | 1362 | 2026-10-12T18:46:51+02:00 | `fd68494f4db8fb26082b48202c2b23303c95130e2ac47cb5a189e32833ce0d68` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fd84d91431d69ddd3e0e3bac8f7aabf6f30e78194095d2d2556a72ff7dff4465.jsonl` | 17582 | 2026-10-12T18:46:46+02:00 | `fd84d91431d69ddd3e0e3bac8f7aabf6f30e78194095d2d2556a72ff7dff4465` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fe148ac3adba7c4a7f9e6b6470b422535c28502f925fcd3ef88cf7b85936e2a0.json` | 1315 | 2026-10-12T18:46:50+02:00 | `fe148ac3adba7c4a7f9e6b6470b422535c28502f925fcd3ef88cf7b85936e2a0` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fe160063b9eda042ad6aaaf2c1eb045f95f90eba3692bf3b339cc5c8a2ac49b6.json` | 2512 | 2026-10-12T18:46:48+02:00 | `fe160063b9eda042ad6aaaf2c1eb045f95f90eba3692bf3b339cc5c8a2ac49b6` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/fea3a3a74a15e59cd19697a85dd939548fe4d5fff190b333c2cd9a50add4818c.json` | 7254 | 2026-10-12T18:56:21+02:00 | `fea3a3a74a15e59cd19697a85dd939548fe4d5fff190b333c2cd9a50add4818c` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ff2289e84304a4d9583939d5e859cecb9d9c2608c7efb82e8c5a572b39f7dadc.json` | 1760 | 2026-10-12T18:46:51+02:00 | `ff2289e84304a4d9583939d5e859cecb9d9c2608c7efb82e8c5a572b39f7dadc` |
+| `D:/contextvoice-data/runs/error-analysis/current/sources/ff9fe831bc4a629719e30794542d2b8fba6ca1116f498da73d5be59bcd415920.json` | 7504 | 2026-10-12T18:56:21+02:00 | `ff9fe831bc4a629719e30794542d2b8fba6ca1116f498da73d5be59bcd415920` |
+| `D:/contextvoice-data/runs/error-analysis/current/summary.json` | 1629582 | 2026-10-12T18:56:43+02:00 | `3590a6db94e2a93bc5193bbd2b75c4543b986ad6aefa9271bf1b98dcebada84c` |
 | `D:/runs/baselines-real/first-gpu-batch-complete.json` | 5026 | 2026-10-12T18:19:58+02:00 | `1c351ae3e10dbca557f5ecbd3a53e7d26f526ac8e4251ee67b15311999d779ee` |
 | `D:/runs/baselines-real/progress.md` | 7129 | 2026-10-12T18:19:59+02:00 | `e379a23d00c474e6f9bd11fd81d975f86c4cbace6f89ed6ac4fbc056265dca60` |
 | `D:/runs/noise-ablation/cache-audit.json` | 3171 | 2026-10-12T18:34:45+02:00 | `f25c112086835d5ff2dcb878a6de73a8499b281e2eef951c4186175e03683fdb` |
