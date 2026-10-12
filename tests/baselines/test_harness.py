@@ -1,0 +1,349 @@
+from dataclasses import asdict
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import baselines_harness as h
+import baselines_run as cli
+from contextvoice.types import Phone, PhoneSeq, Transcript, WordHyp
+
+
+@pytest.fixture
+def dataset(tmp_path):
+    root = tmp_path / "dataset"
+    (root / "contexts").mkdir(parents=True)
+    context = dict(summary="project vocabulary", snippets=["rename functions"], terms=[
+        dict(text="useState", spoken_forms=["use state"], kind="identifier"),
+        dict(text="ExtraTerm", spoken_forms=["extra term"], kind="identifier"),
+    ])
+    (root / "contexts" / "repo-react.json").write_text(json.dumps(context), encoding="utf-8")
+    (root / "contexts" / "repo-other.json").write_text(json.dumps(context), encoding="utf-8")
+    rows = []
+    for i in range(6):
+        (root / f"{i}.wav").write_bytes(f"fake-audio-{i}".encode())
+        rows.append(dict(id=f"u{i}", audio=f"{i}.wav", text="TRUTH_ONLY useState",
+                         spoken="TRUTH_ONLY use state", target_terms=["useState"],
+                         context_id="repo-react" if i < 3 else "repo-other",
+                         split="test" if i % 2 == 0 else "dev", source="fake", speaker="fake"))
+    manifest = root / "manifest.jsonl"
+    manifest.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    return manifest
+
+
+class Metric:
+    def __init__(self, reference, hypothesis, targets=(), context_terms=()):
+        self.reference, self.hypothesis = reference, hypothesis
+        self.targets, self.context_terms = targets, context_terms
+
+    def to_dict(self):
+        return dict(target_hits=sum(t in self.hypothesis for t in self.targets),
+                    target_count=len(self.targets), reference_words=len(self.reference.split()),
+                    word_errors=int(self.reference != self.hypothesis), term_fa=0)
+
+
+def aggregate(rows):
+    return dict(attempted=len(rows), succeeded=sum(r["status"] == "ok" for r in rows),
+                failed=sum(r["status"] == "error" for r in rows))
+
+
+class FakeStages:
+    def __init__(self, config=None):
+        self.calls = []
+        self.revision = "fake-v1"
+
+    def identity(self, stage):
+        return dict(fake_stage=stage, revision=self.revision)
+
+    def check_context(self, ctx):
+        if ctx is not None:
+            payload = json.dumps(asdict(ctx))
+            assert "TRUTH_ONLY" not in payload
+            assert "target_terms" not in payload
+            assert "reference" not in payload
+
+    def asr(self, audio, ctx):
+        assert isinstance(audio, np.ndarray)
+        self.check_context(ctx)
+        self.calls.append(("asr", ctx is not None))
+        return Transcript("use state", [WordHyp("use", 0, .5, .7)], "fake-asr",
+                          [("use state", -1.0), ("useState", -2.0)], 123)
+
+    def phones(self, audio):
+        self.calls.append(("phones", False))
+        return PhoneSeq([Phone("u", 0, .5, .9)], "fake-phones", 456)
+
+    def aliases(self, transcript, ctx):
+        self.check_context(ctx)
+        self.calls.append(("aliases", True))
+        return "useState"
+
+    def fusion(self, transcript, phones, ctx):
+        self.check_context(ctx)
+        self.calls.append(("fusion", True))
+        assert phones.phones[0].symbol == "u"
+        return "useState"
+
+    def trie(self, audio, ctx, *, biased):
+        self.check_context(ctx)
+        self.calls.append(("trie", biased))
+        assert (ctx is not None) == biased
+        return Transcript("useState" if biased else "use state")
+
+    def close(self):
+        self.calls.append(("close", False))
+
+
+def fake_loader(path):
+    return np.ones(16000, dtype=np.float32), 1.0
+
+
+def run(dataset, tmp_path, variant="plain", stages=None, **kwargs):
+    records, _ = h.load_records(dataset)
+    return h.run_variant(records[:2], variant, kwargs.pop("config", h.RunConfig()),
+                         stages or FakeStages(), h.StageCache(tmp_path / "cache"),
+                         loader=fake_loader, scorer=kwargs.pop("scorer", Metric), **kwargs)
+
+
+def test_selection_reproducible_bounded_and_order_independent(dataset):
+    records, _ = h.load_records(dataset)
+    options = dict(limit=3, seed=13, splits=("test",), per_repo=1)
+    first = h.select_records(records, **options)
+    assert first == h.select_records(list(reversed(records)), **options)
+    assert len(first) == 2
+    assert {r.context_id for r in first} == {"repo-react", "repo-other"}
+    assert all(r.split == "test" for r in first)
+    assert all(r.context_id == "repo-react" for r in h.select_records(
+        records, limit=2, repos=("repo-react",)))
+
+
+def test_selection_rejects_empty_and_unbounded(dataset):
+    records, _ = h.load_records(dataset)
+    with pytest.raises(ValueError):
+        h.select_records(records, limit=0)
+    with pytest.raises(ValueError, match="no utterances"):
+        h.select_records(records, limit=2, repos=("missing",))
+
+
+@pytest.mark.parametrize("variant", ["plain", "hints", "aliases", "fusion",
+                                     "decoder_trie_plain", "decoder_trie"])
+def test_pipeline_has_no_labels_and_plain_has_no_hints(dataset, tmp_path, variant):
+    stages = FakeStages()
+    scoring_calls = []
+
+    def score(reference, hypothesis, targets=(), context_terms=()):
+        scoring_calls.append((reference, tuple(targets), tuple(context_terms)))
+        return Metric(reference, hypothesis, targets, context_terms)
+
+    rows = run(dataset, tmp_path, variant, stages, scorer=score)
+    assert all(r["status"] == "ok" for r in rows)
+    assert all("TRUTH_ONLY" in call[0] for call in scoring_calls)
+    assert any(call[1] == ("useState",) for call in scoring_calls)
+    if variant in {"plain", "aliases", "fusion"}:
+        assert ("asr", True) not in stages.calls
+    if variant == "hints":
+        assert ("asr", True) in stages.calls
+
+
+def test_cache_reuse_and_latency_not_falsely_e2e(dataset, tmp_path):
+    stages = FakeStages()
+    first = run(dataset, tmp_path, "fusion", stages)
+    assert all(r["fresh_end_to_end_ms"] is not None for r in first)
+    calls = list(stages.calls)
+    second = run(dataset, tmp_path, "fusion", stages)
+    assert [c for c in stages.calls[len(calls):] if c[0] != "fusion"] == []
+    assert all(r["cache_replay"] and r["fresh_end_to_end_ms"] is None for r in second)
+    assert all(r["stages"]["asr"]["historical_stage_wall_ms"] is not None for r in second)
+    assert all("asr" not in r["stage_latencies_ms"] for r in second)
+    summary = h.summarize(second, aggregate)
+    assert summary["fresh_end_to_end_ms"]["count"] == 0
+    assert summary["fresh_end_to_end_ms"]["rtf"] is None
+    assert summary["cache_stages"]["asr"]["hits"] == 2
+    assert summary["spoken_wer"]["count"] == 2
+
+
+def test_mixed_cache_never_counts_as_fresh_e2e(dataset, tmp_path):
+    run(dataset, tmp_path, "plain")
+    rows = run(dataset, tmp_path, "fusion")
+    assert all(r["stages"]["asr"]["cache_hit"] for r in rows)
+    assert all(not r["stages"]["phones"]["cache_hit"] for r in rows)
+    assert h.summarize(rows, aggregate)["fresh_end_to_end_ms"]["count"] == 0
+
+
+def test_cached_result_not_mutated_by_downstream(dataset, tmp_path):
+    class MutatingStages(FakeStages):
+        def aliases(self, transcript, ctx):
+            transcript.text = "mutated"
+            ctx.terms.clear()
+            return transcript
+
+    run(dataset, tmp_path, "aliases", MutatingStages())
+    rows = run(dataset, tmp_path, "plain")
+    assert all(r["hypothesis"] == "use state" for r in rows)
+
+
+def test_cache_invalidation_audio_context_implementation_and_truth(dataset, tmp_path):
+    stages = FakeStages()
+    run(dataset, tmp_path, "hints", stages)
+    stages.calls.clear()
+    raw = dataset.read_text()
+    dataset.write_text(raw.replace("TRUTH_ONLY", "NEW_TRUTH"), encoding="utf-8")
+    rows = run(dataset, tmp_path, "hints", stages)
+    assert all(r["cache_replay"] for r in rows)  # Truth never enters inference cache keys.
+    assert not stages.calls
+    path = dataset.parent / "contexts" / "repo-react.json"
+    context = json.loads(path.read_text())
+    context["summary"] = "changed context"
+    path.write_text(json.dumps(context))
+    assert all(not r["cache_replay"] for r in run(dataset, tmp_path, "hints", stages))
+    stages.calls.clear()
+    stages.revision = "fake-v2"
+    assert all(not r["cache_replay"] for r in run(dataset, tmp_path, "hints", stages))
+    stages.calls.clear()
+    (dataset.parent / "0.wav").write_bytes(b"changed audio")
+    rows = run(dataset, tmp_path, "hints", stages)
+    assert not rows[0]["cache_replay"] and rows[1]["cache_replay"]
+
+
+def test_errors_retained_and_later_utterances_continue(dataset, tmp_path):
+    class BrokenStages(FakeStages):
+        def asr(self, audio, ctx):
+            if not self.calls:
+                self.calls.append(("failed", False))
+                raise RuntimeError("fake model missing")
+            return super().asr(audio, ctx)
+
+    rows = run(dataset, tmp_path, stages=BrokenStages())
+    assert rows[0]["status"] == "error" and rows[1]["status"] == "ok"
+    assert rows[0]["error"] == dict(stage="asr", type="RuntimeError", message="fake model missing")
+    assert rows[0]["target_terms"] == ["useState"]
+    assert rows[0]["fresh_end_to_end_ms"] is None
+    assert h.summarize(rows, aggregate)["failed"] == 1
+
+
+def test_interrupt_propagates(dataset, tmp_path):
+    class InterruptStages(FakeStages):
+        def asr(self, audio, ctx):
+            raise KeyboardInterrupt()
+
+    with pytest.raises(KeyboardInterrupt):
+        run(dataset, tmp_path, stages=InterruptStages())
+
+
+@pytest.mark.parametrize("variant", ["decoder_nbest", "decoder_spans", "resolver"])
+def test_llm_variants_disabled_without_any_stage_call(dataset, tmp_path, variant):
+    stages = FakeStages()
+    with pytest.raises(h.UnavailableVariant, match="authorize LLM"):
+        run(dataset, tmp_path, variant, stages)
+    assert not stages.calls
+
+
+def test_contextless_engine_never_receives_hints(dataset, tmp_path):
+    config = h.RunConfig(engine="parakeet", model="fake-parakeet")
+    stages = FakeStages()
+    rows = run(dataset, tmp_path, "fusion", stages, config=config)
+    assert all(r["status"] == "ok" for r in rows)
+    assert ("asr", True) not in stages.calls
+    with pytest.raises(h.UnavailableVariant, match="contextless"):
+        run(dataset, tmp_path, "hints", stages, config=config)
+    with pytest.raises(h.UnavailableVariant, match="contextless"):
+        run(dataset, tmp_path, "plain", stages,
+            config=h.RunConfig(engine="parakeet", downstream_hints=True))
+
+
+def test_cache_modes_and_corruption(tmp_path):
+    path = tmp_path / "cache"
+    calls = []
+    def produce():
+        calls.append(True)
+        return Transcript("real observed")
+
+    cache = h.StageCache(path, "readonly")
+    with pytest.raises(FileNotFoundError):
+        cache.get("asr", {}, "audio", None, produce)
+    h.StageCache(path, "off").get("asr", {}, "audio", None, produce)
+    assert not path.exists()
+    h.StageCache(path).get("asr", {}, "audio", None, produce)
+    h.StageCache(path, "readonly").get("asr", {}, "audio", None, produce)
+    assert len(calls) == 2
+    h.StageCache(path, "refresh").get("asr", {}, "audio", None, produce)
+    assert len(calls) == 3
+    entry = next(path.rglob("*.json"))
+    data = json.loads(entry.read_text())
+    data["result"]["text"] = "tampered"
+    entry.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="invalid cache"):
+        h.StageCache(path).get("asr", {}, "audio", None, produce)
+
+
+@pytest.mark.parametrize("change", ["duplicate", "unsafe", "missing", "context_labels", "bad_target"])
+def test_manifest_validates_all_rows_before_selection(dataset, change):
+    rows = [json.loads(line) for line in dataset.read_text().splitlines()]
+    if change == "duplicate":
+        rows[-1]["id"] = rows[0]["id"]
+    elif change == "unsafe":
+        rows[-1]["audio"] = "../escape.wav"
+    elif change == "missing":
+        rows[-1]["audio"] = "missing.wav"
+    elif change == "context_labels":
+        path = dataset.parent / "contexts" / "repo-other.json"
+        data = json.loads(path.read_text())
+        data["target_terms"] = ["useState"]
+        path.write_text(json.dumps(data))
+    else:
+        rows[-1]["target_terms"] = ["absent"]
+    dataset.write_text("\n".join(json.dumps(r) for r in rows))
+    with pytest.raises(ValueError):
+        h.load_records(dataset)
+
+
+def test_duplicate_json_keys_rejected():
+    with pytest.raises(ValueError, match="duplicate"):
+        h.strict_json('{"text":"one","text":"two"}')
+
+
+def test_cli_fake_complete_run_checkpoint(dataset, tmp_path, monkeypatch):
+    output = tmp_path / "report"
+    monkeypatch.setattr(cli, "metric_backend", lambda: (Metric, aggregate))
+    monkeypatch.setattr(cli, "metadata", lambda c: {"seeds": {}})
+    monkeypatch.setattr(cli, "seed_runtime", lambda seed: False)
+    monkeypatch.setattr(cli, "RealStages", FakeStages)
+    real_run = cli.run_variant
+    monkeypatch.setattr(cli, "run_variant", lambda *a, **kw: real_run(*a, loader=fake_loader, **kw))
+    assert cli.main(["run", "--manifest", str(dataset), "--limit", "2", "--variant", "plain",
+                     "--output", str(output), "--cache", str(tmp_path / "cache")]) == 0
+    report = json.loads((output / "report.json").read_text())
+    assert report["status"] == "complete"
+    assert report["results"][0]["summary"]["attempted"] == 2
+    rows = [json.loads(line) for line in next(output.glob("*.jsonl")).read_text().splitlines()]
+    assert len(rows) == 2
+    assert rows[0]["reference"] == "TRUTH_ONLY useState"
+    assert all(r["fresh_end_to_end_ms"] is not None for r in rows)
+    assert cli.main(["run", "--manifest", str(dataset), "--output", str(output)]) == 2
+
+
+def test_cli_plan_blocks_llm_and_parakeet_hints(dataset, tmp_path):
+    output = tmp_path / "plan"
+    assert cli.main(["plan", "--manifest", str(dataset), "--engine", "parakeet", "--variant",
+                     "hints", "--variant", "resolver", "--output", str(output)]) == 0
+    plan = json.loads((output / "plan.json").read_text())
+    assert plan["max_attempts"] == 0
+    assert not plan["variants"]["hints"]["enabled"]
+    assert not plan["variants"]["resolver"]["enabled"]
+    assert cli.main(["run", "--manifest", str(dataset), "--variant", "plain", "--variant",
+                     "resolver"]) == 2
+
+
+def test_output_paths_must_be_d_drive():
+    with pytest.raises(ValueError, match="must be on D"):
+        h.d_path("C:/repo/report")
+
+
+def test_stage_options_cannot_inject_models_or_labels():
+    with pytest.raises(ValueError):
+        h.RunConfig(asr_options={"backend_factory": "untrusted"})
+    with pytest.raises(ValueError):
+        h.RunConfig(phone_options={"target_terms": ["truth"]})
+    with pytest.raises(ValueError):
+        h.RunConfig(decoder_options={"model": "paid-model"})
