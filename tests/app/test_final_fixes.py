@@ -246,3 +246,27 @@ def test_malformed_bearer_keeps_normal_401_headers_without_reading_body(
         assert "PRIVATE" not in caplog.text
     finally:
         app.state.worker.close()
+
+
+def test_normal_acall_propagates_native_baseexception_without_request_cancellation(pipeline):
+    class NativeInterrupt(BaseException):
+        pass
+
+    original = NativeInterrupt("native call interrupted")
+
+    def interrupted():
+        raise original
+
+    pipeline.prepare_context = interrupted
+    worker = PipelineWorker(pipeline)
+
+    async def scenario():
+        with pytest.raises(NativeInterrupt) as caught:
+            await worker.acall("prepare_context")
+        assert caught.value is original
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        worker.close()
+    assert not any(thread.is_alive() for thread in worker._executor._threads)

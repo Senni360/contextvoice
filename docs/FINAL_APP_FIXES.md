@@ -1,5 +1,58 @@
 # Final application fixes
 
+## Round two cancellation follow-up
+
+Read independent review `3d75f11`, `docs/REVIEW_FINAL_APP_R2.md` and its exact
+test in `C:/Users/senni/contextvoice-wt/review-final-app-r2` read-only.
+R2-F1 reproduced against this worker's source with `--runxfail`:
+**1 failed, 25 deselected in 1.03 s**, at the final cancellation-outcome assertion
+after both engine cleanup, admission drain, residency and executor checks passed.
+
+The fix changes only the warm cleanup-drain exception handler inside the existing
+`except asyncio.CancelledError` path: a native cleanup `BaseException` cannot
+replace the already pending request cancellation. Repeated task cancellation
+still continues draining the native work. Normal admission, inference, the first
+drain, `_finish`, and `Pipeline.close` remain unchanged. The close caller still
+receives the first native close failure; the cancelled request still receives
+its original `CancelledError` after cleanup completes. No fresh cancellation
+is swallowed by a new catch around normal execution.
+
+The exact unchanged independent assertion now gives **1 passed, 25 deselected in
+0.71 s** with `--runxfail`. One new implementation test verifies that an
+uncancelled `acall` still propagates the identical native `BaseException`:
+**1 passed in 1.15 s**. No independent marker, assertion, fixture or report was
+edited. ROOT owns the marker removal and independent closure note.
+
+After rebasing onto latest main `1136d8f`, the unchanged round two review
+worktree's `tests/app_review tests/app tests/web_bridge tests/final_app_review
+tests/final_app_review_r2` all pass with this worker's source and `--runxfail`:
+**429 passed in 8.29 s**. This includes every one of the **403 prior cases** and
+all 26 new independent interaction cases. The new normal-execution guard test
+passes separately, making **430 distinct passing cases**. Scoped Ruff lint and
+format checks and `git diff --check` pass.
+
+Main did not contain original fix `59e896a` as an ancestor, so the requested
+rebase necessarily rewrote that commit on this worker branch. Original
+`59e896a` remains an ancestor of the unchanged `w/review-final-app-r2` branch;
+ROOT can retain it through final review integration. This worker made no
+merges or pushes.
+
+Round two logs live under the same D: run directory: `r2-baseline.txt`,
+`r2-findings-fixed.txt`, `r2-normal-fixed.txt`, `r2-final-combined.txt`, and
+`r2-final-normal.txt`. The same zero-spend, offline, hardware-free boundaries
+below apply. With the environment from the reproduction section below:
+
+```powershell
+$r2Tests = 'C:/Users/senni/contextvoice-wt/review-final-app-r2/tests'
+& $fixPython -B -m pytest "$r2Tests/final_app_review_r2" --runxfail `
+  -k NativeCleanupInterrupt -q -p no:cacheprovider --basetemp "$env:TEMP/r2-repro-finding"
+& $fixPython -B -m pytest "$r2Tests/app_review" "$r2Tests/app" "$r2Tests/web_bridge" `
+  "$r2Tests/final_app_review" "$r2Tests/final_app_review_r2" --runxfail `
+  -q -p no:cacheprovider --basetemp "$env:TEMP/r2-repro-combined"
+& $fixPython -B -m pytest tests/app/test_final_fixes.py -k normal_acall `
+  -q -p no:cacheprovider --basetemp "$env:TEMP/r2-repro-normal"
+```
+
 2026-10-12; implementation worker `final-app-fixes`, branch `w/final-app-fixes`.
 Read `TEAM.md`, `ARCHITECTURE.md`, and independent review `2e042272` in
 `C:/Users/senni/contextvoice-wt/final-app-review` without editing its files.
