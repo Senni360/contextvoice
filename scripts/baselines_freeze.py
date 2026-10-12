@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -12,10 +13,11 @@ from pathlib import Path
 from baselines_harness import d_path, file_digest, load_records, utc_now, write_json
 
 
-def freeze(source: Path, destination: Path) -> dict:
+def freeze(source: Path, destination: Path, *, selected_manifest: bytes | None = None) -> dict:
     destination.mkdir(parents=True, exist_ok=False)
     # Read each live manifest once: later appends cannot change this snapshot.
-    manifest_bytes = (source / "manifest.jsonl").read_bytes()
+    source_bytes = (source / "manifest.jsonl").read_bytes()
+    manifest_bytes = source_bytes if selected_manifest is None else selected_manifest
     (destination / "manifest.jsonl").write_bytes(manifest_bytes)
     rows = [json.loads(line) for line in manifest_bytes.decode().splitlines() if line.strip()]
     assets = {}
@@ -33,7 +35,17 @@ def freeze(source: Path, destination: Path) -> dict:
         else:
             shutil.copyfile(src, dst)
         assets[relative] = file_digest(dst)
-    for name in ("provenance.json", "records.jsonl", "build.json", "audit.json"):
+    for name in (
+        "provenance.json",
+        "records.jsonl",
+        "metadata.jsonl",
+        "build.json",
+        "audit.json",
+        "bindings.jsonl",
+        "fingerprints.json",
+        "summary.json",
+        "context_catalog.json",
+    ):
         if (source / name).is_file():
             shutil.copyfile(source / name, destination / name)
             assets[name] = file_digest(destination / name)
@@ -42,6 +54,7 @@ def freeze(source: Path, destination: Path) -> dict:
         "frozen_at": utc_now(),
         "source": str(source.resolve()),
         "manifest_sha256": checksum,
+        "source_manifest_sha256": hashlib.sha256(source_bytes).hexdigest(),
         "records": len(records),
         "splits": dict(Counter(row.split for row in records)),
         "asset_sha256": assets,

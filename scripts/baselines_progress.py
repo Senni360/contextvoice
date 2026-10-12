@@ -13,10 +13,11 @@ def update(root: Path) -> str:
     lines = [
         f"# Baselines real progress\n\nUpdated UTC: {utc_now()}",
         "\nPaid calls: 0. Spend: $0. LLM variants remain blocked.",
-        "\n| Run / dataset / variant | Done | Errors | WER | TermAcc | TermFA/utt | Fresh E2E mean ms | Fresh n | RTF |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "\n| Run / dataset / variant | Status | Done | Errors | WER | TermAcc | Attempted term recall | TermFA/utt | Fresh E2E mean ms | Fresh n | RTF |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for report in sorted(root.glob("*/report.json")):
+        state = json.loads(report.read_text())["status"]
         for log in sorted(report.parent.glob("*.jsonl")):
             rows = []
             for line in log.read_text(encoding="utf-8").splitlines():
@@ -33,8 +34,9 @@ def update(root: Path) -> str:
                 return "—" if value is None else f"{value:.4f}"
 
             lines.append(
-                f"| {report.parent.name}/{log.stem} | {len(rows)} | {s['failed']} | "
-                f"{fmt(s['wer'])} | {fmt(s['term_acc'])} | {fmt(s['term_fa'])} | "
+                f"| {report.parent.name}/{log.stem} | {state} | {len(rows)} | {s['failed']} | "
+                f"{fmt(s['wer'])} | {fmt(s['term_acc'])} | "
+                f"{fmt(s['attempted_target_recall_lower_bound'])} | {fmt(s['term_fa'])} | "
                 f"{fmt(fresh['mean'])} | {fresh['count']} | {fmt(fresh['rtf'])} |"
             )
     flags = [
@@ -46,6 +48,9 @@ def update(root: Path) -> str:
         "\nFresh timing includes preparation, any cold load/lock wait and cache persistence; "
         "cached rows have no fresh E2E. CPU runs are thread-limited and contend with TTS."
     )
+    notes = root / "notes.md"
+    if notes.is_file():
+        lines.append("\n" + notes.read_text(encoding="utf-8"))
     result = "\n".join(lines) + "\n"
     (root / "progress.md").write_text(result, encoding="utf-8")
     return result

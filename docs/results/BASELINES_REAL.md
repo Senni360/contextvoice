@@ -1,14 +1,17 @@
 # Real ContextVoice baseline measurements
 
-Updated UTC: 2026-10-12T15:28:41.092818+00:00
+Updated UTC: 2026-10-12T15:35:31.503413+00:00
 
 Paid calls: **0**; worker spend: **$0**. LLM decoding and resolver remain blocked.
 
-| Run | Dataset / split / condition | Variant | n | Errors | Written WER | TermAcc | TermFA/utt | Spoken WER | Fresh E2E ms | Fresh n | RTF |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| pilot-cpu-dev | synth-coding-pilot/dev | hints | 6 | 5 | 44.44% | 100.00% | 0.000 | 53.85% | 28407.461 | 1 | 4.484 |
-| pilot-cpu-dev | synth-coding-pilot/dev | plain | 21 | 0 | 24.19% | 23.08% | 0.143 | 17.80% | 25417.241 | 21 | 4.578 |
-| pilot-cpu-dev-aliases | synth-coding-pilot/dev | aliases | 21 | 0 | 12.10% | 69.23% | 0.286 | 28.80% | — | 0 | — |
+| Run / status | Dataset / split / condition | Variant | n | Errors | Written WER | TermAcc | Attempted term recall | TermFA/utt | Spoken WER | Fresh E2E ms | Fresh n | RTF |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| pilot-cpu-dev/interrupted | synth-coding-pilot/dev | hints | 6 | 5 | 44.44% | 100.00% | 20.00% | 0.000 | 53.85% | 28407.461 | 1 | 4.484 |
+| pilot-cpu-dev/interrupted | synth-coding-pilot/dev | plain | 21 | 0 | 24.19% | 23.08% | 23.08% | 0.143 | 17.80% | 25417.241 | 21 | 4.578 |
+| pilot-cpu-dev-aliases/complete | synth-coding-pilot/dev | aliases | 21 | 0 | 12.10% | 69.23% | 69.23% | 0.286 | 28.80% | — | 0 | — |
+| pilot-cpu-hints16-dev/running | synth-coding-pilot/dev | hints | 5 | 0 | 25.42% | 14.29% | 14.29% | 0.000 | 7.46% | 28059.327 | 5 | 5.386 |
+| pilot-cpu-smoke-test/complete | synth-coding-pilot/test | aliases | 9 | 0 | 27.08% | 50.00% | 50.00% | 0.444 | 34.21% | — | 0 | — |
+| pilot-cpu-smoke-test/complete | synth-coding-pilot/test | plain | 9 | 0 | 37.50% | 0.00% | 0.00% | 0.000 | 21.05% | 23679.187 | 9 | 4.764 |
 
 Quality uses canonical evaluator micro-aggregated metrics. Written and spoken references differ.
 Incomplete run rows are flushed partial measurements, not full dataset scores.

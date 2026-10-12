@@ -79,8 +79,8 @@ def report(root: Path, destination: Path):
         "# Real ContextVoice baseline measurements",
         f"\nUpdated UTC: {utc_now()}",
         "\nPaid calls: **0**; worker spend: **$0**. LLM decoding and resolver remain blocked.",
-        "\n| Run | Dataset / split / condition | Variant | n | Errors | Written WER | TermAcc | TermFA/utt | Spoken WER | Fresh E2E ms | Fresh n | RTF |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "\n| Run / status | Dataset / split / condition | Variant | n | Errors | Written WER | TermAcc | Attempted term recall | TermFA/utt | Spoken WER | Fresh E2E ms | Fresh n | RTF |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     evidence = []
     for path in sorted(root.glob("*/report.json")):
@@ -123,9 +123,10 @@ def report(root: Path, destination: Path):
             for condition, s in groups:
                 fresh = s["fresh_end_to_end_ms"]
                 lines.append(
-                    f"| {path.parent.name} | {dataset}/{condition} | {variant} | "
+                    f"| {path.parent.name}/{original['status']} | {dataset}/{condition} | {variant} | "
                     f"{s['attempted']} | {s['failed']} | {fmt(s['wer'], True)} | "
-                    f"{fmt(s['term_acc'], True)} | {fmt(s['term_fa'])} | "
+                    f"{fmt(s['term_acc'], True)} | "
+                    f"{fmt(s['attempted_target_recall_lower_bound'], True)} | {fmt(s['term_fa'])} | "
                     f"{fmt(s['spoken_wer']['wer'], True)} | {fmt(fresh['mean'])} | "
                     f"{fresh['count']} | {fmt(fresh['rtf'])} |"
                 )

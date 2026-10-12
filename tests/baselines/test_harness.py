@@ -4,6 +4,7 @@ from dataclasses import asdict
 
 import baselines_freeze as freezing
 import baselines_harness as h
+import baselines_holdout as holdout
 import baselines_report as reporting
 import baselines_run as cli
 import numpy as np
@@ -566,6 +567,19 @@ def test_frozen_manifest_and_context_survive_source_append(dataset, tmp_path):
     assert info["manifest_sha256"] == h.file_digest(destination / "manifest.jsonl")
     with pytest.raises(FileExistsError):
         freezing.freeze(dataset.parent, destination)
+
+
+def test_full_holdout_excludes_all_pilot_splits_and_spoken_overlap():
+    pilot = [{"text": "Use FooBar", "spoken": "use foo bar", "split": "test"}]
+    rows = [
+        {"id": "written", "text": "USE `FooBar`!", "spoken": "changed", "split": "test"},
+        {"id": "spoken", "text": "different", "spoken": "Use foo-bar", "split": "test"},
+        {"id": "dev", "text": "newdev", "spoken": "newdev", "split": "dev"},
+        {"id": "unseen", "text": "newtest", "spoken": "newtest", "split": "test"},
+    ]
+    selected, excluded = holdout.select_holdout(rows, pilot)
+    assert [r["id"] for r in selected] == ["unseen"]
+    assert [r["id"] for r in excluded] == ["written", "spoken"]
 
 
 def test_hear_pairs_keep_both_interpretations_and_parent_groups(dataset, tmp_path):
