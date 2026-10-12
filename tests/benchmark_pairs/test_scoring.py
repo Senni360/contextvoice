@@ -36,7 +36,8 @@ def hear_fixture(tmp_path, parents=2):
                     hypothesis = "visit erie." if condition == "C0" else reference.lower()
                     output.append({"id": key, "reference": reference, "target_terms": targets,
                         "hypothesis": hypothesis, "status": "ok", "error": None,
-                        "metrics": {"term_fa": 0}, "stage_latencies_ms": {"asr": 10},
+                        "metrics": scorer.score_text(reference, hypothesis, targets).to_dict(),
+                        "audio_duration_s": 1, "stage_latencies_ms": {"asr": 10},
                         "timings_ms": {"pipeline": 12}})
     write_jsonl(dataset / "manifest.jsonl", manifest)
     write_jsonl(dataset / "records.jsonl", sidecar)
@@ -69,6 +70,7 @@ def test_contradictory_homophone_casing_and_competing_errors(tmp_path):
 def test_both_candidates_is_not_exclusive_correct(tmp_path):
     dataset, _, rows = hear_fixture(tmp_path)
     rows[0]["hypothesis"] = "Erie eerie"
+    rows[0]["metrics"] = scorer.score_text(rows[0]["reference"], "Erie eerie").to_dict()
     source, _ = scorer.load_dataset(dataset, "hearincontext")
     row = scorer.join_output(source, rows, "hearincontext")[0]
     assert row["branch_hit"] == row["competing_branch_error"] == 1
@@ -91,7 +93,8 @@ def test_unpaired_sampling_rejected_or_explicitly_labeled(tmp_path):
 
 def test_errors_exclude_whole_parent_and_preserve_bounds(tmp_path):
     dataset, _, rows = hear_fixture(tmp_path)
-    rows[0].update(status="error", hypothesis=None, metrics=None, error={"stage": "pipeline"})
+    rows[0].update(status="error", hypothesis=None, metrics=None,
+                   error={"stage": "pipeline", "type": "RuntimeError", "message": "fixture"})
     path = tmp_path / "error.jsonl"
     write_jsonl(path, rows)
     result = scorer.build_report(dataset, [path], benchmark="hearincontext", draws=20)["reports"][0]
@@ -165,6 +168,9 @@ def test_ami_uppercase_lexical_companion_strata_and_latency(tmp_path):
     path = tmp_path / "ami-scripted.jsonl"
     rows = [{"id": "ami1", "reference": "REMOTE CONTROL", "hypothesis": "remote control",
              "target_terms": manifest[0]["target_terms"], "status": "ok",
+             "error": None, "audio_duration_s": 1, "timings_ms": {},
+             "metrics": scorer.score_text("REMOTE CONTROL", "remote control",
+                                          manifest[0]["target_terms"]).to_dict(),
              "stage_latencies_ms": {"asr": 123}, "fresh_end_to_end_ms": 900,
              "cache_replay": True}]
     write_jsonl(path, rows)
@@ -222,5 +228,5 @@ def test_invalid_latency_is_not_reported_as_measurement(tmp_path, latency):
     dataset, _, rows = hear_fixture(tmp_path)
     rows[0]["stage_latencies_ms"]["asr"] = latency
     source, _ = scorer.load_dataset(dataset, "hearincontext")
-    with pytest.raises((ValueError, TypeError), match="latency must be"):
+    with pytest.raises((ValueError, TypeError), match="finite"):
         scorer.join_output(source, rows, "hearincontext")
