@@ -7,9 +7,9 @@ download, GPU, or new dependency. It imports the orchestrator's shared contracts
 from contextvoice.fusion import FusionConfig, fuse, fuse_no_phones
 from contextvoice.types import ContextBundle, Term, Transcript
 
-ctx = ContextBundle([Term("useState", ["use state"], kind="identifier")])
-rich = fuse(Transcript('Please, "use state"!'), None, ctx)
-assert rich.plain() == 'Please, "useState"!'
+ctx = ContextBundle([Term("AuthProvider", ["auth provider"], kind="identifier")])
+rich = fuse(Transcript('Rename "auth provider"!'), None, ctx)
+assert rich.plain() == 'Rename "AuthProvider"!'
 
 # Real pipeline: pass Transcript with WordHyp timestamps and an audio PhoneSeq.
 rich = fuse(transcript, phones, ctx, config=FusionConfig())
@@ -19,13 +19,70 @@ print(rich.annotated())
 # Explicit lexical/context ablation: no phonetic matching or G2P calls.
 baseline = fuse_no_phones(transcript, ctx)
 asr_only = fuse_no_phones(transcript, ctx, config=FusionConfig(exact_mappings=False))
+
+# Explicit identifier intent, supplied by the caller/user rather than inferred
+# from term weight, ASR confidence, or identical phones.
+dictation = FusionConfig(mode="identifier_dictation")
+rich = fuse_no_phones(Transcript("cloud"), ContextBundle([Term("Claude", ["cloud"])]),
+                      config=dictation)
+assert rich.plain() == "Claude"
 ```
+
+## Alias ambiguity and acceptance
+
+The default `mode="conservative"` retains ordinary aliases as suggestions:
+`cloud -> Claude`, `rich -> Rich`, `provider -> Provider`, and other single-word
+title-case or semantic aliases keep the heard text first. Term kind, high relevance,
+low ASR confidence and a phone match do not prove identifier intent.
+
+Unique exact mappings may restore clear code formatting when the written form has
+camel-case boundaries, snake/file/path separators, or an explicitly spelled-letter
+acronym, and its letters/digits match the spoken form in order. Examples:
+`auth provider -> AuthProvider`, `auth provider -> auth_provider`,
+`auth provider dot t s x -> AuthProvider.tsx`, `a p i -> API`.
+Verbal `dot`, `underscore`, `slash`, `backslash` can be removed only when that
+separator exists in the written term. Missing extensions and semantic renames are
+suggestions. An unspelled ordinary word does not become an ALLCAPS acronym.
+
+Code shape alone can still describe ordinary language. DEV negative controls exposed
+`use state` and `click house`; default `ambiguous_spoken_forms=("use state", "click house")`
+keeps those phrases as suggestions even for `useState`/`ClickHouse`. This configurable
+list is a finite risk guard, not an exhaustive English dictionary. Set it to `()`
+only when intentionally accepting that risk. `useState` already written correctly
+remains protected. Other structural restoration remains enabled.
+
+Both APIs accept `alias_evidence(transcript, start_char, end_char, term) -> bool`.
+It authorizes one occurrence using independently established semantic intent.
+The offsets index the original transcript, excluding surrounding punctuation.
+It receives no reference/target labels. Caller code must not derive authorization
+solely from the same alias, context weight or identical phones. Non-bool results
+raise `TypeError`; callback exceptions propagate. No callback or LLM runs by default.
+
+`identifier_dictation` is an explicit opt-in for unique aliases. Shared spoken-form
+collisions still retain ASR in every mode. Nonexact substitutions still require all
+acoustic gates in every mode, including strictly positive gain. Identical phones
+cannot identify which homophone was intended: exact selection in explicit mode is
+an intent policy, not phonetic certainty.
+
+The existing candidate order is the decision contract, including equal scores:
+
+- Accepted mapping: `span.candidates[0].term is not None`; replacement first,
+  heard ASR next. `.plain()` uses the replacement.
+- Suggestion/abstention: heard ASR first (`source="asr"`, `term=None`), context or
+  phonetic alternatives next. `.plain()` preserves heard wording.
+- `.annotated()` exposes both, in the same order, using the existing rich format.
+  `Span.ambiguous` means multiple alternatives; it does **not** mean fusion abstained.
+  Decoder/resolver consumers must preserve the first candidate on abstention.
+
+Scores are heuristic support, including `1.0` exact-alias support; they are not
+calibrated probabilities or proof of semantic/phonetic certainty. Annotations are
+suggestions for a downstream reader, not silently accepted plain-text replacements.
 
 ## API and phonetics integration
 
 ```python
-fuse(transcript, phones, ctx, *, config=None, g2p=None, distance=None)
-fuse_no_phones(transcript, ctx, *, config=None)
+fuse(transcript, phones, ctx, *, config=None, g2p=None, distance=None, alias_evidence=None)
+fuse_no_phones(transcript, ctx, *, config=None, alias_evidence=None)
 ```
 
 Both return `FusedTranscript`, a `RichTranscript` subclass. `ctx` and `phones`
@@ -62,8 +119,10 @@ not invent camel-case pronunciations or transliterations itself.
    may contain spaces/tabs, but cannot swallow punctuation or newlines. Skip
    prefixes/suffixes of dotted, snake-case and path-like identifiers to avoid
    duplicated extensions or corrupted paths.
-3. A unique exact normalized spoken-form mapping may restore written spelling
-   at any ASR confidence, even without words or phones. Normalization folds case
+3. A unique exact normalized spoken-form mapping may restore code formatting
+   at any ASR confidence, even without words or phones, subject to the alias
+   ambiguity policy above. Other exact aliases remain suggestions unless independently
+   authorized. Normalization folds case
    and apostrophe style; it does not concatenate words. Multiple written terms
    sharing that form retain ASR and expose alternatives, regardless of weight.
 4. All other replacements require low mean ASR confidence, reliable word/text
@@ -75,7 +134,9 @@ not invent camel-case pronunciations or transliterations itself.
    `0.76 * (1 - distance) + 0.16 * (1 - asr_confidence) + 0.08 * weight/(1+weight)`.
    Automatic replacement additionally needs the replacement threshold, a
    margin over rival terms, and acoustic improvement over G2P of the heard text.
-   True homophones without a deterministic mapping remain ambiguous.
+   Automatic acoustic corrections require strictly positive improvement even if
+   `min_acoustic_gain=0`; true homophones remain ambiguous. Ordinary aliases also
+   require independent semantic evidence or explicit identifier mode.
 6. Explicit mappings take precedence over acoustic guesses; longer exact
    phrases take precedence over their subphrases, including ambiguous exact
    phrases. Remaining overlapping proposals are selected deterministically;
@@ -116,13 +177,17 @@ terms are tagged `phonetic`; deterministic mappings are tagged `context`.
 | `ambiguity_margin` | 0.06 | Minimum score lead over a competing written term |
 | `max_alternatives` | 3 | Maximum context alternatives per selected span, plus ASR |
 | `exact_mappings` | `True` | Enable the deterministic mapping exception |
+| `mode` | `"conservative"` | Guard aliases; `"identifier_dictation"` supplies explicit intent |
+| `ambiguous_spoken_forms` | `("use state", "click house")` | Known common phrases requiring independent intent even for code-shaped terms |
 
 Context relevance saturates, so even a very high weight cannot bypass evidence
 gates or resolve a phonetic tie by itself. Acoustic candidate truncation disables
 automatic correction for that span; exact ambiguities are checked across all
-eligible context terms. Tune thresholds on held-out data using both TermAcc and
-TermFA. These defaults have only synthetic regression coverage, not calibration
-on real speech.
+eligible context terms. Tune only DEV using negative insertion rates, TermAcc,
+TermFA and WER together. Freeze before any TEST report. Acoustic defaults remain
+uncalibrated: no controls DEV recognized-phone/timed-ASR pair was available for
+selection. The lexical guard has cached actual-ASR DEV evidence; see
+[`results/FUSION_CALIBRATION.md`](results/FUSION_CALIBRATION.md).
 
 ## Lossless output contract
 
@@ -161,7 +226,7 @@ quality result. Unit cases also cover correct identifiers, homophones, unrelated
 context, missing phones/G2P, malformed timings, overlapping replacements,
 ambiguous spans, punctuation, capped searches, and configurable thresholds.
 
-Verified 2026-10-12 in the lead-check CPU environment after rebasing onto main
+Historical verification before the alias guard, 2026-10-12 in the lead-check CPU environment after rebasing onto main
 with the phonetics worker merged: **84 tests passed** (including three real
 bundled-eSpeak G2P/distance integration cases with fake timed phones); Ruff check
 and formatting check passed. The smoke report with `--context-size 256 --repeat
@@ -171,7 +236,52 @@ Exact transcript matches were 5/10, 8/10 and 10/10 respectively. Median local
 latency was about 2.1 ms for the no-phone method and 2.8 ms for phonetic fusion.
 These small synthetic results do not establish real-speech accuracy or latency.
 
-No shared-file changes or new dependencies are required. Next validation should
-use actual recognizer timings/confidences and held-out positive/negative coding
-utterances. Forced alignment, punctuation-sensitive spoken forms, long spans,
-and globally optimal overlap selection are not implemented in this alpha.
+Current guard verification in the completed shared `D:/contextvoice-data/venv`
+Python: **120 fusion tests passed**, covering the recorded
+ordinary-word failures, risky multiword aliases, retained code restoration,
+explicit mode, occurrence-scoped evidence, acoustic/homophone gates, DEV metric
+selection and phone/audio cache checks. Ruff check/format passed. The earlier smoke
+counts above describe the earlier policy and authored phones, not current defaults.
+`fusion_smoke.py --mode identifier_dictation` exercises the original explicit-intent
+recovery behavior; its default is conservative.
+
+## Cached calibration and frozen evaluation
+
+`scripts/fusion_calibrate.py` reads existing ASR JSONL and optional recognized-phone
+JSON files; it never recognizes audio or creates acoustic phones. Context comes
+from independent dataset files; references/targets enter scoring after prediction.
+Outputs/snapshots/freeze/cache stay on D:. It validates audio hashes when recorded,
+requires phone recognizer model/revision provenance and matching audio hashes, and
+snapshots source/phone cache bytes. Each run admits one ASR per audio ID.
+
+```powershell
+$env:PYTHONPATH = "$PWD/src"
+$env:PYTHONPYCACHEPREFIX = 'D:/contextvoice-data/cache/fusion-calibration-pycache'
+$python = 'D:/contextvoice-data/lead-check-venv/Scripts/python.exe'
+$runs = 'D:/contextvoice-data/runs/fusion-calibration'
+$dataset = 'D:/contextvoice-data/datasets/coding-controls'
+$records = 'D:/contextvoice-data/runs/data-controls/whisper-tiny-cpu/predictions.jsonl'
+# A new freeze path is required for each DEV round; existing freezes are never overwritten.
+& $python scripts/fusion_calibrate.py --dataset $dataset --recordings $records --source-variant none --phase dev --output "$runs/dev-new.json" --frozen "$runs/freeze-new.json"
+& $python scripts/fusion_calibrate.py --dataset $dataset --recordings $records --source-variant none --phase heldout --output "$runs/test-new.json" --frozen "$runs/freeze-new.json"
+```
+
+The 32 predeclared acoustic settings cross ASR confidence `.65/.45`, distance
+`.20/.10`, replacement score `.82/.88`, coverage `.50/.75`, and gain `.04/.08`.
+They are saved in reports and selected on DEV only when actual recognized phones
+and ASR word timing exist. `--phones-dir <recognized-cache>` enables that future
+DEV round. Missing controls phones permit only lexical policy comparisons; they
+do not calibrate acoustic thresholds. Every report includes a same-input no-phone
+ablation to isolate acoustic gain from exact orthographic restoration.
+
+`--phase heldout` requires an existing DEV freeze and rejects DEV ID/written/spoken
+request overlap. `--phase exploratory` applies a freeze without selection. Pilot
+datasets reject DEV selection and heldout labelling, including their original TEST
+rows: pilot ALL is exploratory. Full 600-utterance test data has not been opened.
+
+Known limits: finite phrase-risk lists cannot establish arbitrary identifier intent;
+generic `setup class -> setup_class` and `test function -> test_function` still
+produced exploratory pilot false terms. No policy was retuned after that report.
+Human speech, broad noisy controls, acoustic DEV calibration, forced alignment,
+punctuation-sensitive forms, long spans and global overlap optimization remain
+unmeasured/unimplemented. No shared-file changes or new dependencies.

@@ -234,6 +234,19 @@ def replay(records: list[dict], contexts: dict, config: FusionConfig | None) -> 
                 )
                 if rich
                 else 0,
+                "decisions": [
+                    {
+                        "heard": span.heard,
+                        "best": span.best,
+                        "accepted": span.candidates[0].term is not None,
+                        "source": span.candidates[0].source,
+                        "alternatives": [asdict(candidate) for candidate in span.candidates],
+                    }
+                    for span in rich.spans
+                    if span.ambiguous
+                ]
+                if rich
+                else [],
             }
         )
     return outputs
@@ -355,6 +368,9 @@ def main():
                 ):
                     raise ValueError("heldout utterance overlaps DEV selection")
     predictions = replay(records, contexts, config)
+    no_phone_predictions = replay(
+        [dict(record, phones=None) for record in records], contexts, config
+    )
     grouped = defaultdict(list)
     for row in predictions:
         for key in ("all", row["condition"], row["split"], f"{row['split']}/{row['condition']}"):
@@ -379,12 +395,14 @@ def main():
         "trials_dev_only": trials,
         "asr": baseline,
         "fusion": summarize(predictions),
+        "no_phones": summarize(no_phone_predictions),
         "groups": {key: summarize(value) for key, value in grouped.items()},
         "asr_groups": {
             key: summarize([r for r in baseline_rows if r["id"] in {p["id"] for p in value}])
             for key, value in grouped.items()
         },
         "predictions": predictions,
+        "no_phone_predictions": no_phone_predictions,
         "paid_calls": 0,
         "spend_usd": 0,
     }
