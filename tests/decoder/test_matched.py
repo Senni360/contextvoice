@@ -111,3 +111,29 @@ def test_common_shortlist_never_crosses_clause_punctuation():
         chat_fn=lambda *a, **k: pytest.fail("no punctuation-crossing candidate allowed"),
     )
     assert result.rich.plain() == source.text
+
+
+@pytest.mark.parametrize(
+    "written,heard,forms",
+    [
+        ("useState", "use state", []),
+        ("useState", "use state", ["useState", "use state"]),
+        ("useState", "use state", ["use-state"]),
+        ("ClickHouse", "click house", []),
+        ("ClickHouse", "click house", ["ClickHouse", "click house"]),
+    ],
+)
+def test_ambiguous_alias_cannot_bypass_guard_via_missing_or_alternate_forms(written, heard, forms):
+    source, _ = inputs(heard)
+    ctx = ContextBundle([Term(written, forms)])
+    common = common_candidates(source, ctx, conservative_config())
+    result, _ = select_common(
+        common,
+        None,
+        ctx,
+        conservative_config(),
+        "mock",
+        phone_route=False,
+        chat_fn=lambda *a, **k: pytest.fail("ambiguous alias must not reach model"),
+    )
+    assert result.rich.plain() == source.text

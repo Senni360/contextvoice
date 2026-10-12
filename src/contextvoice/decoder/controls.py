@@ -13,6 +13,7 @@ from pathlib import Path
 
 from contextvoice.fusion import fuse
 from contextvoice.fusion.config import FusionConfig
+from contextvoice.fusion.matcher import _normal
 from contextvoice.fusion.policy import format_restoration
 from contextvoice.types import Candidate
 
@@ -37,10 +38,14 @@ def orthographic_candidate(candidate: Candidate, config: FusionConfig) -> bool:
     """Identical semantic allowlist for LLM choices with and without phones."""
     if candidate.term is None or candidate.text != candidate.term.text:
         return False
-    ambiguous = {" ".join(s.casefold().split()) for s in config.ambiguous_spoken_forms}
+    ambiguous = {_normal(s) for s in config.ambiguous_spoken_forms}
+    letters = lambda text: "".join(c for c in text.casefold() if c.isalnum())
+    # An alternate stored spelling or absent spoken_forms cannot turn the
+    # already-declared use state/click house ambiguity into identifier intent.
+    if letters(candidate.text) in {letters(s) for s in config.ambiguous_spoken_forms}:
+        return False
     return any(
-        " ".join(form.casefold().split()) not in ambiguous
-        and format_restoration(form, candidate.text)
+        _normal(form) not in ambiguous and format_restoration(form, candidate.text)
         for form in (candidate.term.spoken_forms or [candidate.term.text])
     )
 

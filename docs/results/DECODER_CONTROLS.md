@@ -1,205 +1,173 @@
-# Decoder controls: frozen conservative replay
+# Decoder controls: frozen matched-candidate results
 
-Measured 2026-10-12 by `decoder-controls`; offline acoustic-cache replay only.
+Measured 2026-10-12, worker `w/decoder-controls`. **Recognized phones reduce
+false contextual terms on the 171 held-out coding clips, but lose target recall
+and worsen WER versus the no-phone LLM route.** They do not establish an overall
+accuracy win. All clips are real recorded **synthetic Kokoro audio**, not human
+speech. This worker replayed independently recognized acoustic caches; it ran
+no GPU, ASR, phoneme-model inference, installs, or sync.
 
-The complete 56-clip clean DEV comparison demonstrates **no recognized-phone
-gain**. Baseline Whisper, guarded no-phone fusion, guarded phone fusion, and both
-app routes all recover **3/10 target terms**, introduce **0 false terms**, and
-have **11/387 = 0.028424 WER**. Enabling the constrained LLM route produces the
-same outputs: there are **zero admissible requests, zero model calls, and $0
-spend**. This is a conservative abstention result, not measured LLM effectiveness.
+## Frozen held-out measurements
 
-The frozen **69-clip clean TEST** comparison also demonstrates **no phone gain**:
-every route recovers **9/15** terms, introduces **0** false terms, and has
-**14/468 = 0.029915 WER**. The available **64 coding DEV** acoustic pairs show
-lexical formatting gains **23/115 → 74/115**, but false terms increase **5 → 7**;
-phone and no-phone outputs remain identical. All three cohorts make zero LLM
-calls. These are measured synthetic-audio cache replays, not fresh inference.
+All 171 clips have genuine native timed `large-v3-turbo` ASR and independent
+CUDA/PyTorch wav2vec2-espeak phones. Shared evaluator counts are case-sensitive,
+word-bounded literal targets/false context terms and normalized Unicode WER.
 
-## Genuine paired evidence and split discipline
+- ASR: **22/234 targets**, **8 false terms**, **815/1603 = 0.508422 WER**.
+- Guarded lexical aliases: **129/234**, **18 false terms**,
+  **636/1603 = 0.396756 WER**.
+- Common shortlist + no-phone LLM: **140/234 = 0.598291**, **32 false terms**,
+  **602/1603 = 0.375546 WER**.
+- Same common shortlist + recognized phones + LLM:
+  **136/234 = 0.581197**, **20 false terms**,
+  **620/1603 = 0.386775 WER**.
 
-The lead/baseline handoff is
-`D:/contextvoice-data/runs/baselines-real/controls-dev-acoustic-ready.json`.
-Its complete clean DEV manifest is
-`controls-dev-clean/coding-controls-project/manifest.jsonl`, and its source rows
-are `controls-dev-gpu56/coding-controls-project--fusion.jsonl` under that run root.
-The source contains **10 positive and 46 negative clips**, not an all-negative
-subset. All audio is recorded synthetic Kokoro speech; no human-speech accuracy
-claim is made. Control examples and earlier pilot TEST results have been inspected
-in previous rounds; a later held-out split is not a wholly blind benchmark.
+Phone versus no-phone outputs differ on **16/171** rows: the phone route has
+**zero unique extra target recoveries**, while no-phone has **four**. Phones
+reduce false terms by 12, but still add two versus guarded aliases. Candidate
+membership and phonetic plausibility do not establish semantic correctness.
+Both app routes match their direct predictions on **171/171** rows. Failure
+lists are empty. No held-out result selected thresholds, prompts, or models.
 
-The importer reads `row.stages.asr.key` and `row.stages.phones.key`, never the
-old unsafe source fusion `hypothesis`. It verifies every encoded-WAV SHA-256,
-StageCache schema 1, exact filename/key-input digest, canonical payload digest,
-null ASR/phone context, native ASR word timings, recognized wav2vec2 provenance,
-historical latency, and pinned model/options/device/backend/implementation
-identity. Word and phone probabilities use **`prob`**, not `confidence`.
-Scoring rechecks original envelope hashes and payloads against imported pairs.
-No reference-derived phones, generated phone substitutes, acoustic models,
-downloads, installs, sync, or GPU jobs enter this experiment.
+The same frozen policy on all **69 clean control TEST clips** gives every
+method **9/15 targets**, **0 false terms**, and **14/468 = 0.029915 WER**.
+This includes 15 positives and **54 negatives**: 30 ordinary and 24
+near-homophone negatives, all with real paired phones/ASR. Negative WER is
+**1/378**; positive WER **13/90**. No-phone LLM makes one request; phone LLM
+abstains on all controls. These negatives therefore do not demonstrate model
+selection safety when acoustic alternatives are actually admissible. Both app
+routes match on all 69 clips. No noisy companion clips were evaluated here.
 
-ASR is the baseline worker's CUDA `large-v3-turbo`, beam 5. Phones are its native
-CUDA/PyTorch wav2vec2-espeak recognition. Those historical jobs belong to the
-baseline worker; this worker performs CPU postprocessing only.
+## DEV selection and independence
 
-TEST source: `controls-test-acoustic-ready.json`, manifest
-`controls-test-clean/coding-controls-project/manifest.jsonl`, and
-`controls-test-gpu69-acoustics/coding-controls-project--acoustics.jsonl` under
-the baseline run root. All **69/69** pairs pass the same independent cache
-checks and pinned DEV acoustic identities. This is the complete **clean** TEST
-split, not the noisy companion clips. Its 15 positives and 54 negatives include
-30 ordinary negatives and 24 near-homophone negatives.
+The calibration cohort is the lead's complete **64 full-coding DEV clips** plus
+all **46 original clean DEV control negatives**, with independent contexts.
+Its 115 target terms are all in the coding subset; the controls contribute 322
+reference words and zero targets. Only DEV labels enter policy selection.
 
-## Frozen policy and matched semantics
+On the coding DEV64 positives:
 
-The 54-point DEV grid varies coverage 0.50/0.15/0.05, phone distance
-0.20/0.30/0.40, maximum ASR confidence 0.65/1.0, and replacement score
-0.82/0.72/0.60. The objective is phone-only target hits minus twice false terms,
-then fewer word errors. First-max ties favor the listed stricter settings.
-LLM outputs and pilot TEST observations do not select the policy.
+- ASR: **23/115**, **5 false terms**, **250/599 WER**.
+- Guarded aliases: **74/115**, **7 false terms**, **178/599 WER**.
+- Common no-phone LLM: **76/115**, **7 false terms**, **174/599 WER**.
+- Common phone LLM: **75/115**, **7 false terms**, **177/599 WER**.
 
-The grid selects the production conservative defaults: coverage **0.50**,
-distance **0.20**, maximum ASR confidence **0.65**, replacement score **0.82**,
-candidate score **0.72**, phone confidence **0.55**, and acoustic gain **0.04**.
-DEV freezing completed before any new TEST acoustic request or evaluation.
+All 46 negatives remain **0 false terms**, **6/322 WER** for both methods.
+The frozen DEV110 aggregate WER is **180/921** no-phone and **183/921** phone.
+The selected route has seven no-phone request rows and one phone request row;
+app outputs match all 110 direct results.
 
-Both routes use the same context, term weights, fusion configuration, candidate
-limits, conservative mode, and orthographic-only semantic allowlist. Semantic
-aliases and the ambiguous spoken forms `use state` / `click house` cannot become
-accepted merely because a model prefers them. Phones provide candidate/evidence
-gates, not identifier intent. Already accepted conservative formatting remains
-accepted on LLM abstention. This additional opt-in research restriction does not
-change the production decoder defaults or retroactively rewrite prior results.
+Six completed DEV policies vary coverage **0.50/0.15/0.05** and distance
+**0.20/0.30**, with conservative maximum ASR confidence **0.65** fixed.
+Both methods must have no increased negative false terms or WER versus ASR and
+aliases. Eligible policies maximize phone-LLM hits minus twice false terms,
+then fewer word errors; the stricter first policy wins ties.
+Selection chooses **coverage 0.05**, **distance 0.20**, phone confidence **0.55**.
+This research gate was chosen for a **single extra DEV term**, not robustly
+validated. Production's **0.50 coverage default is unchanged**.
 
-Frozen scalar settings, decoder/fusion source hashes, acoustic identities,
-context hashes, DEV IDs/audio hashes, and full grid summaries are retained in
-`D:/contextvoice-data/runs/decoder-controls/controls-frozen.json`, SHA-256
-**`c963355900b6346af4f159c252bb9572432eff699d8685a875606c865aed77f8`**.
-The app LLM wrapper later needed its argument name changed to `ctx`. Reports
-record the revised runner hash separately. Windows path separators and Git's
-CRLF/LF checkout conversion are handled explicitly in source checks; actual
-policy edits still fail closed. No threshold retuning follows these runner fixes.
+The initial confidence-1 trial would query 86 rows, including 23 negatives.
+After measured shared-client p50 around 30 seconds and maximum 161 seconds,
+only this worker's permissive process was interrupted to leave time for the
+sprint stop. Its complete first strict trial and every completed API response
+remain preserved; the incomplete permissive trial is not a headline. The
+bounded six-trial grid completed successfully without failures.
 
-After the independent review's R8/R9 safety fixes, **unchanged DEV thresholds**
-were rebound to reviewed source in `controls-frozen-r8-r9.json`, SHA-256
-**`6ab66c009aa62881b3c8d121e2e547f74dd8eebe306e09b410005ccceffebcf2`**.
-The parent freeze is immutable. Rebinding requires identical complete DEV
-inputs/model/context/identities and allows only the reviewed `spans.py` source
-change. It copies scalar settings and historical grid evidence without rerunning
-the grid. The DEV confirmation reproduces the original outputs. TEST was then
-scored once with that active frozen policy; no TEST-driven selection occurred.
+The immutable original freeze is `matched-frozen-dev110.json`, SHA-256
+`680b9da45a137a29935fd8b181511d2862a825304e895537c9917c656d93236c`,
+frozen at **19:32:58 CEST**, before first full-171 prediction access at **19:34**.
+The baseline producer had independently completed its acoustic caches at
+19:26:50; decoder settings did not inspect those predictions before freezing.
+The independent whole-corpus context catalog was registered before TEST access.
+Full-171 IDs/exact audio do not overlap DEV, and the lead's cohort excludes
+pilot written/spoken overlaps. Prior pilot/control observations are known, so
+this is not a wholly blind human-speech benchmark.
 
-## R8/R9 boundary safety
+## Matched candidates, provenance, and safety
 
-Independent review fixtures reproduced negation deletion (`not use state` →
-`useState`, phone distance 0.2727) and internal semicolon deletion
-(`"use; state"` → `"useState"`). Safety commit **`82cb330`** checks lexical
-negation counts and interior punctuation/line-break sequence before admitting
-generated or supplied heard-first candidates. Phone distance cannot bypass
-those checks. Unsafe candidates abstain; a separately bounded safe span can
-still restore `not "useState"!`. Already accepted incoming fusion order remains
-unchanged, preserving the established decoder contract.
+`matched.common_candidates` uses **ASR text, native times, and context only**,
+never phones or reference-derived G2P. Both methods receive the identical
+pre-filter inventory, semantic/orthographic restrictions, candidate limits,
+model, tag, and budget. The phone method additionally applies recognized-phone
+count, confidence, coverage, distance, and evidence in every replaced word.
+The prompts describe present/absent phone evidence differently; this compares
+complete methods, not a separate causal isolation of prompt wording versus gating.
+Stored shortlist scores are lexical similarities, not LLM confidence.
 
-All **43** read-only independent review cases pass with `--runxfail`, including
-R8/R9 and the 41 previously passing cases. No reviewer markers/files were edited.
-These injected-phone tests establish boundary behavior, not acoustic accuracy.
-The lexical negation guard covers the documented English tokens and `n't`
-contractions; it is not exhaustive multilingual semantic protection.
+The StageCache importer ignores old already-fused `hypothesis` fields. It reads
+`row.stages.asr.key` / `row.stages.phones.key`, verifies schema 1, filename and
+canonical key/payload SHA-256, null inference context, encoded-WAV identity,
+native word times, pinned model/options/device/backend/implementation identity,
+and real wav2vec2 provenance. Probabilities use **`prob`**, not `confidence`.
+No invented phone inputs or reference pronunciations enter the experiment.
+All **350** paired rows (DEV110 + coding TEST171 + control TEST69) passed
+read-only source/cache/count/allowlist/common-inventory audits with no issues.
+The three reports reference **8 / 82 / 1** unique original model responses.
 
-## DEV measurements and timing limits
+Safety commit **`82cb330`**, already merged by the lead, preserves negation and
+internal punctuation/line breaks in generated and supplied raw candidates or
+abstains. All 43 independent review cases, including R8/R9 and the previously
+passing 41 cases, pass with `--runxfail`; reviewer markers/files were not edited.
+The handed-off `spans.py` remains unchanged. Negation protection covers the
+specified English tokens/contractions, not exhaustive multilingual semantics.
 
-- Positive clips: **3/10** terms, **0** false terms, **5/65 = 0.076923 WER**.
-- Negative clips: **0** false terms on **46** clips, **6/322 = 0.018634 WER**.
-- Both direct fusion routes and both actual-WAV app routes agree on **56/56**
-  outputs. The LLM-enabled replay also has no failures or output mismatches.
-- Reviewed-source replay p50: no-phone postprocess **0.424 ms**, phone postprocess
-  **0.416 ms**, app no-phone **0.552 ms**, app phone **0.564 ms**. These tiny
-  differences do not establish a speed improvement.
-- Baseline ASR p50 **321.763 ms** is historical engine timing. Acoustic cache
-  provenance retains the original ASR/phone wall timings separately.
-  Postprocess and app numbers measure current replay, **not fresh acoustic or
-  end-to-end latency**. No LLM network latency exists in this run.
+A subsequent unit-driven hardening prevents missing or alternate spoken forms
+from bypassing the research guard's declared ambiguous aliases. Exact,
+label-independent inventory comparisons are **unchanged on all 350 rows**;
+no model calls, threshold changes, or TEST-driven selection follow that fix.
+A source binding preserves the original freeze and all scalar/grid evidence:
+`matched-frozen-dev110-guarded-source.json`, SHA-256
+`6fc384f3d8d6f5f22676e228c235cec807ee0122939c6fffee1dfcd0c41b2a97`.
+The original measured reports retain their original source hashes and timings.
 
-## Frozen held-out comparison and coding diagnostic
+## Timing, money, artifacts, and limits
 
-On the 69 clean TEST clips, baseline, both guarded fusion routes, both
-LLM-enabled routes, and both app routes have identical predictions:
+The coding TEST direct routes make **73 no-phone and 9 phone fresh LLM calls**.
+Their original shared-client p50 values are **3509.192 / 1790.756 ms**,
+including network and shared-ledger waiting. App replays use **73/73 and 9/9
+exact cached replies**; their p50 **8.200 / 8.606 ms** is **not fresh end-to-end
+latency**. Direct-stage medians **8.815 / 8.666 ms** are dominated by abstentions
+and do not characterize request-conditional API speed. Historical ASR engine
+p50 is **372.851 ms**. Stage medians must not be summed for an E2E claim.
 
-- Positive: **9/15** targets, **0** false terms, **13/90 = 0.144444 WER**.
-- Negative: **0/54** clips with false terms, **1/378 = 0.002646 WER**.
-- Ordinary negative subgroup: **0** false terms on **30** clips.
-- Near-homophone negative subgroup: **0** false terms on **24** clips.
-- Current no-phone/phone postprocess p50: **0.478 / 0.455 ms**. App p50:
-  **0.622 / 0.637 ms**. Historical ASR/phone p50: **319.124 / 656.218 ms**.
-- **69/69** app/direct comparisons match; all failure lists are empty; zero
-  admissible LLM requests. No measured phone recall or LLM-selection improvement.
+Recorded tag spend: **$0.0240312 / $2**, exactly matching the sum of all **99**
+completed cached response costs, including unselected/interrupted-trial
+responses. Only shared `llm.chat`, `tag="decoder-controls"`, `budget_usd=2`;
+the shared global guard is **$20**. No new dependencies or shared-file requests.
+All outputs/caches remain on D:; the initially created Ruff cache was relocated
+there, and final Ruff uses `--no-cache`. No main edits, pushes, or subagents.
 
-The baseline's `coding-dev64-acoustic-ready.json` supplies a source-selected
-64-row DEV manifest and `coding-dev64-gpu-acoustics/synth-coding--acoustics.jsonl`.
-All **64/64** pairs have the same frozen acoustic identities. The original
-scalar policy is transferred unchanged to the corpus's independent contexts
-with `--context-transfer`, explicitly a **DEV-only** diagnostic, not retuning or
-full-corpus held-out accuracy. Every row has targets; it has no negative clips.
+All artifacts are under `D:/contextvoice-data/runs/decoder-controls/`:
 
-Baseline: **23/115 = 0.2000** targets, **5** false terms,
-**250/599 = 0.417362 WER**. Both guarded routes: **74/115 = 0.643478** targets,
-**7** false terms (**0.109375/clip**), **178/599 = 0.297162 WER**. Formatting
-changes 42 rows; phone-versus-no-phone differences are **0/64**. Both app routes
-match their direct predictions. All LLM routes abstain without a model call.
-These positive gains and added false terms are lexical, not an acoustic win or
-broad false-alarm safety. No threshold was selected from this diagnostic.
+- `matched-dev110/{manifest.jsonl,pairs.jsonl,cohort.json,contexts/}`: independent
+  DEV110 snapshot and pre-registered context catalog.
+- `coding-heldout171-pairs.jsonl`, `controls-test-pairs.jsonl`: complete verified
+  held-out acoustic inputs, with corresponding importer audits.
+- `matched-dev110-bounded-llm.json`: SHA-256
+  `e6d25df709a67216dba9d9c0407053fa9f51ff54bdda2da673eca789252d8d13`.
+- `matched-heldout171-llm-app.json`: SHA-256
+  `6ac1395bd846bd355c3b97f437690c27ae2747783f788cd7aca2de9058d4924d`.
+- `matched-controls69-llm-app.json`: SHA-256
+  `03a8cf35659f07bc5ce0f0deec546e920ec3e9ab67a55f3e80cf9d20ecec24a4`.
+- `matched-evidence-audit.json`, `matched-guard-inventory-equivalence.json`:
+  read-only verification and source-hardening equivalence.
+- `matched-frozen-dev110*.json`, `matched-dev110-frozen-ready.json`: frozen
+  DEV parameters, grid, source bindings, and handoff.
+- `chat-cache/`, `matched-*-score.log`, and both tune logs: real model receipts,
+  partial/permissive diagnostics, and completion history retained.
+- Earlier control56, control69, and DEV64 deterministic research reports remain
+  preserved snapshots. They are superseded by the matched-candidate comparison,
+  not silently overwritten or treated as fresh accuracy/latency evidence.
 
-## Coverage limits
+Final scoped offline verification: **307 passed**, covering `tests/decoder`,
+`tests/app`, and the independent review suite with `--runxfail`, excluding GPU
+and network tests. Scoped Ruff and `git diff --check` pass. The final branch
+commit is recorded at delivery. Further work needs human/noisy speech and independent semantic
+intent evidence before changing defaults. Full 600-row acoustic accuracy is not
+measured: this evaluates all available selected DEV64 and held-out TEST171 pairs,
+plus independent clean controls, not every corpus row.
 
-The initial inventory had zero full-coding phone pairs. After the handoff, the
-600-row `synth-coding` corpus has **420/420 DEV ASR entries** and **64/600
-complete frozen-identity ASR/phone pairs**, all DEV. Its 180 TEST rows still have
-**0** matching ASR or phone entries at that snapshot. Thus full-corpus/held-out
-coding recognized-phone accuracy is **not measured**. The available 64 pairs
-were all evaluated, rather than choosing successful rows. Inventory uses audio identities and
-model identities only, never target labels to choose rows.
-
-No noisy coding-control phone comparison or human audio was measured. The
-scorer rejects incomplete pairs, DEV/test ID or exact
-audio overlap, model/context/policy-source drift, and TEST tuning.
-`controls-dev-frozen-r8-r9-ready.json` publishes the active frozen identity
-digests. Actual GPU work remains unauthorized until the lead creates
-`D:/contextvoice-data/runs/decoder-controls/gpu-authorized.json`; the current
-replay tools contain no acoustic/GPU execution path.
-
-## Artifacts and verification
-
-All artifacts below stay under `D:/contextvoice-data/runs/decoder-controls/`:
-
-- `controls-dev-pairs.jsonl` and `controls-dev-pairs.audit.json`: 56/56 validated
-  real acoustic pairs; no missing/invalid rows.
-- `controls-dev-deterministic.json`: calibration and both app routes.
-- `controls-dev-llm-app.json`: frozen LLM-enabled replay, zero model calls.
-- `controls-frozen.json`: immutable DEV-selected policy and grid.
-- `controls-frozen-r8-r9.json`: active reviewed-source freeze, identical scalars.
-- `controls-dev-r8-r9-llm-app.json`: reviewed-source DEV confirmation.
-- `controls-test-pairs.jsonl`, `controls-test-r8-r9-llm-app.json`: all 69 clean
-  held-out pairs and predictions.
-- `coding-dev64-pairs.jsonl`, `coding-dev64-r8-r9-llm-app.json`: all 64 available
-  source-selected coding DEV pairs and frozen transfer diagnostic.
-- `controls-dev-frozen-r8-r9-ready.json`: active machine-readable handoff.
-- `full-coding-cache-inventory-after-handoff.json`: current 600-row coverage.
-- `tune.log`, `tune-v2.log`, `dev-llm-app.log`, `dev-llm-app-v2.log`: initial
-  runner errors and successful retries preserved; no failed result is a headline.
-
-Controls-specific tests pass **31/31**, including source integrity, Windows
-paths, line endings, DEV-only rebind/transfer and TEST access rejection.
-Boundary tests and the independent review pass. Final combined offline
-decoder/app/review count is recorded after final rebase. Scoped Ruff and
-`git diff --check` pass.
-
-New dependencies: **none**. Shared-file requests: **none**. Paid calls only through
-`llm.chat`, fixed **`tag="decoder-controls"`, `budget_usd=2`**, shared global
-$20 guard. Recorded worker spend: **$0 / $2**. No main edits or pushes.
-
-The original [DECODER_REAL_ROUND2.md](DECODER_REAL_ROUND2.md) remains immutable
-evidence: phone LLM 3/10 versus no-phone LLM 4/10 on its pilot TEST, persistent
-false terms, unsafe historical aliases, and the tiny all-negative phone subset
-are retained without re-selection or reinterpretation as positive new evidence.
-
-Reproduction commands are in [DECODER.md](../DECODER.md#controls-follow-up).
+The original [DECODER_REAL_ROUND2.md](DECODER_REAL_ROUND2.md) is immutable:
+pilot phone LLM 3/10 versus no-phone 4/10, persistent false terms, unsafe old
+aliases, and the old all-negative phone subset remain historical evidence.
+Run commands are in [DECODER.md](../DECODER.md#matched-candidates-full-coding-dev110-and-held-out-test).

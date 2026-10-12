@@ -53,7 +53,7 @@ def matched_grid():
         )
         for coverage in (0.50, 0.15, 0.05)
         for distance in (0.20, 0.30)
-        for confidence in (0.65, 1.0)
+        for confidence in (0.65,)
     ]
 
 
