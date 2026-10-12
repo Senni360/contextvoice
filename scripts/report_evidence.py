@@ -23,6 +23,8 @@ RUN_NAMES = (
     "warm-http",
     "context-transport",
     "error-analysis",
+    "public-human",
+    "data-controls",
 )
 
 
@@ -56,7 +58,7 @@ def samples(values) -> dict:
     return {"count": len(ordered), "p50": percentile(0.5), "p95": percentile(0.95)}
 
 
-def supplemental(root: Path) -> tuple[list[str], list[dict]]:
+def supplemental(root: Path, historical_root: Path | None = None) -> tuple[list[str], list[dict]]:
     """Use final source reports; preserve historical/replay scope and unique calls."""
     lines = [
         "",
@@ -68,6 +70,39 @@ def supplemental(root: Path) -> tuple[list[str], list[dict]]:
         "|---|---:|---:|---:|---:|---|---|",
     ]
     sources = []
+    control_path = root / "data-controls/whisper-tiny-cpu/paired-report.json"
+    if control_path.exists():
+        control = read_json(control_path)
+        sources.append(
+            {
+                "path": control_path.as_posix(),
+                "sha256": digest(control_path),
+                "metadata": {k: v for k, v in control.items() if k != "utterances"},
+            }
+        )
+        for split in ("all", "dev", "test"):
+            for variant in ("none", "unrelated", "project", "homophones"):
+                selected = [
+                    row
+                    for row in control["utterances"]
+                    if row["ablation"] == variant and (split == "all" or row["split"] == split)
+                ]
+                ids = {row["id"] for row in selected}
+                metrics = [row["metrics"] for row in selected]
+                errors = sum(metric["word_errors"] for metric in metrics)
+                words = sum(metric["reference_words"] for metric in metrics)
+                hits = sum(metric["target_hits"] for metric in metrics)
+                targets = sum(metric["target_count"] for metric in metrics)
+                fa = sum(metric["term_fa"] for metric in metrics)
+                durations = samples(
+                    row["latency_s"] * 1000
+                    for row in control["baseline"]["timings"]
+                    if row["ablation"] == variant and row["id"] in ids
+                )
+                if selected:
+                    lines.append(
+                        f"| tiny.en original controls clean {split} / {variant} | {len(selected)} | {hits}/{targets} | {fa}/{fa / len(selected):.4f} | {errors}/{words} | H ASR {timing(durations)} | E2E unmeasured |"
+                    )
     names = [
         "pilot-phone-dev-final.json",
         "pilot-phone-test-final.json",
@@ -195,7 +230,11 @@ def supplemental(root: Path) -> tuple[list[str], list[dict]]:
             "|---|---:|---:|---:|---:|---|---:|",
         ]
     )
-    for path in sorted((root / "performance-gpu").glob("*-dev12.json")):
+    performance_paths = [
+        *sorted((root / "performance-gpu").glob("*-dev12.json")),
+        *(sorted(historical_root.glob("tiny*.json")) if historical_root else []),
+    ]
+    for path in performance_paths:
         data = read_json(path)
         if not data.get("summary"):
             continue
@@ -218,7 +257,57 @@ def supplemental(root: Path) -> tuple[list[str], list[dict]]:
             words = sum(row["reference_words"] for row in quality)
             fa = sum(row["term_fa"] for row in quality)
             lines.append(
-                f"| {path.name} / {phase} | {metric['requests']} | {metric['target_hits']}/{metric['target_count']} | {fa}/{metric['term_fa_per_request']:.4f} | {errors}/{words} | {metric['wall_p50_ms']:.2f}/{metric['wall_p95_ms']:.2f}; n={metric['requests']} | {fmt(metric.get('including_preparation_p95_ms'))} |"
+                f"| {path.parent.name}/{path.name} / {phase} | {metric['requests']} | {metric['target_hits']}/{metric['target_count']} | {fa}/{metric['term_fa_per_request']:.4f} | {errors}/{words} | {metric['wall_p50_ms']:.2f}/{metric['wall_p95_ms']:.2f}; n={metric['requests']} | {fmt(metric.get('including_preparation_p95_ms'))} |"
+            )
+    lines.extend(
+        [
+            "",
+            "### Actual warm HTTP attempts",
+            "",
+            "Only retained measured requests contribute. A partial/failed run has no fabricated result for missing requests. First model use is included in all-request wall; steady excludes that first use. Context precollection is measured separately. Current status is copied, and all metadata are fingerprinted.",
+            "",
+            "| Source / status / context | Recorded success / expected | TermAcc | FA total/per utterance | Micro WER | All HTTP p50/p95; n | Steady HTTP p50/p95; n | Including precollection p95 |",
+            "|---|---:|---:|---:|---:|---|---|---:|",
+        ]
+    )
+    for path in sorted((root / "warm-http").glob("*.json")):
+        data = read_json(path)
+        if "records" not in data or "summary" not in data:
+            continue
+        sources.append(
+            {
+                "path": path.as_posix(),
+                "sha256": digest(path),
+                "metadata": {k: v for k, v in data.items() if k != "records"},
+            }
+        )
+        for context, metric in data["summary"].items():
+            selected = [
+                row
+                for row in data["records"]
+                if row.get("context_mode") == context and row.get("status") == 200
+            ]
+            if not selected:
+                lines.append(
+                    f"| {path.name} / {data.get('status')} / {context} | 0/{metric.get('expected')} | unmeasured | unmeasured | unmeasured | unmeasured; n=0 | unmeasured; n=0 | unmeasured |"
+                )
+                continue
+            quality = [row["metrics"] for row in selected]
+            fa = sum(row["term_fa"] for row in quality)
+            all_wall = samples(row.get("wall_ms") for row in selected)
+            steady = samples(
+                row.get("wall_ms") for row in selected if not row.get("first_model_use")
+            )
+            steady_prepared = samples(
+                row["wall_ms"] + row["precollect_ms"]
+                for row in selected
+                if not row.get("first_model_use") and row.get("precollect_ms") is not None
+            )
+            lines.append(
+                f"| {path.name} / {data.get('status')} / {context} | {len(selected)}/{metric.get('expected')} | {metric.get('target_hits')}/{metric.get('target_count')} | {fa}/{fa / len(selected):.4f} | {metric.get('word_errors')}/{metric.get('reference_words')} | {timing(all_wall)} | {timing(steady)} | {fmt(metric.get('http_plus_precollection', {}).get('p95_ms'))} |"
+            )
+            lines.append(
+                f"\nSteady {path.name}/{context} including measured precollection: {timing(steady_prepared)}.\n"
             )
     return lines, sources
 
@@ -290,7 +379,7 @@ def main() -> None:
     except Timeout:
         spend = None
         spend_at = None
-    extra_lines, extra_sources = supplemental(root)
+    extra_lines, extra_sources = supplemental(root, Path("D:/runs/performance-release"))
     now = datetime.now().astimezone().isoformat(timespec="seconds")
     payload = {
         "captured_at": now,

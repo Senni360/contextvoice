@@ -1,6 +1,6 @@
 # ContextVoice — evidence-backed sprint DRAFT
 
-**Status: 2026-10-12, 19:13 CEST. Research and integration are active. Build stop is
+**Status: 2026-10-12, 19:20 CEST. Research and integration are active. Build stop is
 21:20; the lead owns final reconciliation, worker closure and push by 21:40. This
 document does not certify sprint completion.** The [evidence inventory](results/REPORT_EVIDENCE.md)
 records local artifact fingerprints, configs, denominators and timing coverage.
@@ -56,6 +56,11 @@ do not transfer the retained-session diagnostic's scores to those interfaces.
 | ContextASR English | Publisher TTS, 120 BANK-family clips from one shard; Parakeet measures 12 | Oracle entity lists; neither human dictation nor domain-balanced/production context. |
 | HearInContext | Publisher CosyVoice2 TTS; **320 annotation rows, 40 WAVs, 20 parents** | Contradictory interpretations share audio. Four contexts have 80 rows each; only C3 has generic targets. Cluster comparisons by parent. |
 
+Full frozen **LibriSpeech240 + AMI160**, Parakeet CPU/two threads with plain and
+conservative aliases, is now in progress under the public-human owner. The existing
+12-row results remain incomplete coverage; no full-human score is inferred from them.
+The ready marker and `docs/results/PUBLIC_HUMAN_FULL.md` are pending.
+
 Primary sources and licenses: [OpenSLR LibriSpeech](https://www.openslr.org/12/),
 [AMI](https://groups.inf.ed.ac.uk/ami/corpus/),
 [ContextASR-Bench](https://huggingface.co/datasets/MrSupW/ContextASR-Bench),
@@ -104,8 +109,8 @@ failures and partial runs, appears in the [complete evidence table](results/REPO
 | Exposed pilot ALL, tiny.en ASR | 30 | 12/49 | 1 / .0333 | 106/344 | H ASR; fresh E2E unmeasured |
 | Same pilot, frozen lexical / recognized-phone fusion | 30 | 31/49 | 3 / .1000 | 73/344 | Cache-only; **0/30 phone-dependent changes** |
 | Exposed pilot TEST9, tiny.en base / n-best LLM | 9 | 0/10 | 1 / .1111 | 38/96 | H ASR p50 1467.9; n=9. LLM R p50 .5, H call p50 1438; fresh E2E unmeasured |
-| Same pilot TEST, lexical candidates + LLM | 9 | 4/10 | 4 / .4444 | 30/96 | R .54/.75; n9. H call1133.10/1397.02; n6; fresh E2E unmeasured |
-| Same pilot TEST, recognized phones + context + LLM | 9 | 3/10 | 3 / .3333 | 35/96 | R75.17/152.20; n9. H call1361.58/6689.10; n5; fresh E2E unmeasured |
+| Same pilot TEST, lexical candidates + LLM | 9 | 4/10 | 4 / .4444 | 30/96 | R .54/.75; n=9. H call 1133.10/1397.02; n=6; fresh E2E unmeasured |
+| Same pilot TEST, recognized phones + context + LLM | 9 | 3/10 | 3 / .3333 | 35/96 | R 75.17/152.20; n=9. H call 1361.58/6689.10; n=5; fresh E2E unmeasured |
 | Same pilot TEST, PyTorch trie zero / frozen strength2 | 9 | 0/10 both | 1/.1111 → 2/.2222 | 41/96 → 40/96 | F 968.00/2791.36 → 1236.80/1707.40; 9 each |
 | Human LibriSpeech12, Parakeet plain / aliases | 12 | N/A, 0 targets | 0 / .0000 | 7/387 both | Plain F 1383.91/5482.63; aliases R 31.32/36.24; 12 each |
 | Human AMI12, Parakeet plain / aliases | 12 | 0/15 → 15/15 strict | 0 / .0000 | 8/185 both | Plain F 629.34/986.63; aliases R 29.81/35.43; 12 each |
@@ -187,13 +192,25 @@ verified, but device-wide/coordination release is a different claim.
 The **new actual warm HTTP** Whisper attempt has a retained partial artifact at
 `warm-http/whisper-warm.json`: `status=failed`, `failure_type=ReadError`, eight
 successful cached-context requests of twelve expected and zero fresh-context
-requests. Partial quality is 3/12 targets, FA7/8=.8750, WER30/84. All-request HTTP
-p50/p95 is417.64/14932.37 ms (n8), including first-model-use22088.16 ms; after
-that first request, steady409.44/1285.26 ms (n7), with6/7under1500. Including
+requests. Partial quality is 3/12 targets, FA 7/8=.8750, WER 30/84. All-request HTTP
+p50/p95 is 417.64/14932.37 ms (n=8), including first model use 22088.16 ms; after
+that first request, steady 409.44/1285.26 ms (n=7), with 6/7 under 1500. Including
 actual precollection gives p95 22331.56 ms. Health reported residency despite
 incomplete request delivery; shutdown cleared the model and closed the worker.
-These are retained failure diagnostics, not complete HTTP acceptance or a paired
-cold/warm comparison. Further validation is pending with the warm HTTP owner.
+Steady **including precollection** is 2610.71/12907.15 ms (n=7), so the complete
+request work misses the target. Conservative fusion changes **2/8 outputs**, both
+format restorations; its 7 false terms are already present in the base ASR.
+The corrected immutable logging supersedes any earlier 6/8-change statement.
+
+Parakeet's first HTTP request times out after a 35-second client bound, with
+**zero retained successful rows**; no quality or latency percentile is measured.
+Both children exited gracefully and the shared GPU lock was acquirable afterward.
+Whisper's direct native state was unloaded; Parakeet's native snapshot is null,
+while its adapter was cleared and process exited. Do not turn that null into a
+direct unloading observation. The final episode remains **partial**. These are
+retained failure diagnostics, not complete HTTP acceptance or a paired cold/warm
+comparison. [Performance evidence](results/PERFORMANCE_RELEASE.md); new warm
+HTTP owner documentation is pending main integration.
 
 Runtime-install independently tested both CPU/GPU ORT installation orders in a
 disposable D: environment. GPU-last matches GPU wheel files and advertises CUDA;
@@ -223,6 +240,10 @@ $repo = 'D:\contextvoice-data\repos\click'
   --no-asr-hints --fusion-mode conservative --output annotated
 & $python -m contextvoice.cli serve --host 127.0.0.1 --port 8765 `
   --device cpu --no-asr-hints --fusion-mode conservative
+# Optional resident model path, supported by merged CLI help:
+# Replace the serve command above; this is NOT a validated latency configuration.
+& $python -m contextvoice.cli serve --host 127.0.0.1 --port 8765 `
+  --device cpu --warm-model --no-asr-hints --fusion-mode conservative
 # In a second PowerShell, after the server is listening:
 curl.exe http://127.0.0.1:8765/health
 curl.exe -H 'Content-Type: audio/wav' --data-binary '@D:\contextvoice-data\datasets\synth-coding-pilot\audio\synth-click-0000.wav' `
@@ -236,8 +257,9 @@ Hold Ctrl+Alt+Space, speak, release; `--paste` is a separate opt-in after verify
 focus retention. Microphone capture, real target-app paste, cancellation/focus changes
 and unseen human dictation have no manual acceptance record in this draft. A UI,
 healthy server or successful synthetic WAV does not establish those behaviors.
-Warm-model/web-console commands will be added only after merged help and actual
-validation agree. The [release checklist](RELEASE_CHECKLIST.md) owns the product gate.
+`--warm-model` keeps ASR loaded after first use until exit; CUDA residency holds the
+shared GPU lock exclusively. HTTP validation is partial and web-console manual
+validation is pending. The [release checklist](RELEASE_CHECKLIST.md) owns the product gate.
 
 Offline report refresh from the report worktree:
 
@@ -251,8 +273,8 @@ $env:PYTHONPATH = "$PWD\src"
 
 ## Spend, remaining gates and next steps
 
-At **approximately 19:12 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
-**$0.90624864**, including unresolved reservations. This is a moving, global ledger
+At **19:17 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
+**$1.17412152**, including unresolved reservations. This is a moving, global ledger
 snapshot, not the sum of workers' individually quoted subtotals. The report worker
 spent **$0**, made no model/network/install calls and added no dependencies.
 The lead must rerun authoritative accounting and close pending workers before final
