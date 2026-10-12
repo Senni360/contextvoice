@@ -15,6 +15,9 @@ from contextvoice.types import ContextBundle, Phone, PhoneSeq, Term, Transcript,
         ("The contract includes a clause.", "Clause", "clause"),
         ("  react to the news!\n", "React", "react"),
         ("Open a cloud account.", "cloudAccount", "cloud"),
+        ("Please use state preferences for the map display.", "useState", "use state"),
+        ("On the map, click house number 2.", "ClickHouse", "click house"),
+        ("the soup tasted rich after cooking.", "RICH", "rich"),
     ],
 )
 def test_ordinary_aliases_remain_lossless_suggestions(text, written, spoken):
@@ -33,14 +36,13 @@ def test_ordinary_aliases_remain_lossless_suggestions(text, written, spoken):
 @pytest.mark.parametrize(
     "spoken,written",
     [
-        ("use state", "useState"),
+        ("set state", "setState"),
         ("auth provider", "AuthProvider"),
         ("auth provider", "auth_provider"),
         ("auth provider underscore test", "auth_provider_test"),
         ("auth provider dot t s x", "AuthProvider.tsx"),
         ("src slash api dot p y", "src/api.py"),
         ("a p i", "API"),
-        ("api", "API"),
     ],
 )
 def test_clear_code_format_restoration_still_accepted(spoken, written):
@@ -58,6 +60,31 @@ def test_file_alias_cannot_invent_missing_extension():
     rich = fuse_no_phones(base, ContextBundle([Term("AuthProvider.tsx", [base.text])]))
     assert rich.plain() == base.text
     assert rich.spans[0].candidates[0].source == "asr"
+
+
+def test_phrase_risk_list_is_configurable_without_disabling_other_restoration():
+    ctx = ContextBundle(
+        [
+            Term("useState", ["use state"]),
+            Term("auth_provider", ["auth provider"]),
+        ]
+    )
+    base = Transcript("use state; auth provider")
+    assert fuse_no_phones(base, ctx).plain() == "use state; auth_provider"
+    assert (
+        fuse_no_phones(
+            base,
+            ctx,
+            config=FusionConfig(ambiguous_spoken_forms=()),
+        ).plain()
+        == "useState; auth_provider"
+    )
+
+
+@pytest.mark.parametrize("forms", [["use state"], ("",), (1,), "use state"])
+def test_invalid_phrase_risk_list_rejected(forms):
+    with pytest.raises(ValueError, match="ambiguous_spoken_forms"):
+        FusionConfig(ambiguous_spoken_forms=forms)
 
 
 def test_explicit_identifier_mode_accepts_unique_alias_but_not_collision():

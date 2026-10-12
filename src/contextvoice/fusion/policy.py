@@ -16,14 +16,21 @@ def format_restoration(spoken: str, written: str) -> bool:
     establish identifier intent. No dictionary or term kind can prove intent.
     Verbal separators may be removed only when present in the written form.
     """
+    words = re.findall(r"[^\W_]+", spoken.casefold())
+    spelled_acronym = (
+        len(written) >= 2
+        and written.isupper()
+        and written.isalpha()
+        and len(words) >= 2
+        and all(len(word) == 1 for word in words)
+    )
     structured = bool(
         re.search(r"[a-z][A-Z]|[A-Z]{2,}[a-z]", written)
         or any(char in written for char in "_./\\")
-        or (len(written) >= 2 and written.isupper() and written.isalpha())
+        or spelled_acronym
     )
     if not structured:
         return False
-    words = re.findall(r"[^\W_]+", spoken.casefold())
     separators = {".": "dot", "_": "underscore", "/": "slash", "\\": "backslash"}
     for symbol, name in separators.items():
         if symbol in written:

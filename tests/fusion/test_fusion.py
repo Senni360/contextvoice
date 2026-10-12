@@ -92,7 +92,7 @@ def test_multiword_acoustic_match():
 def test_exact_mapping_at_high_confidence_without_phones():
     base = transcript('  Please, "use state"!\n', confidence=1.0)
     ctx = ContextBundle([Term("useState", ["use state"], kind="identifier")])
-    rich = fuse(base, None, ctx)
+    rich = fuse(base, None, ctx, config=FusionConfig(mode="identifier_dictation"))
     assert rich.plain() == '  Please, "useState"!\n'
     assert candidates(rich)[0].source == "context"
     assert "useState" in rich.annotated()
@@ -113,7 +113,10 @@ def test_explicit_ablation_is_distinct_from_phonetic_method():
 def test_ablation_exact_mapping_and_asr_only_config():
     base = Transcript("use state")
     ctx = ContextBundle([Term("useState", ["use state"])])
-    assert fuse_no_phones(base, ctx).plain() == "useState"
+    assert (
+        fuse_no_phones(base, ctx, config=FusionConfig(mode="identifier_dictation")).plain()
+        == "useState"
+    )
     assert fuse_no_phones(base, ctx, config=FusionConfig(exact_mappings=False)).plain() == base.text
 
 
@@ -205,7 +208,14 @@ def test_ambiguous_whole_phrase_blocks_shorter_exact_replacement():
 
 def test_repeated_terms_are_replaced_once_per_occurrence():
     ctx = ContextBundle([Term("useState", ["use state"])])
-    assert fuse_no_phones(Transcript("use state, use state."), ctx).plain() == "useState, useState."
+    assert (
+        fuse_no_phones(
+            Transcript("use state, use state."),
+            ctx,
+            config=FusionConfig(mode="identifier_dictation"),
+        ).plain()
+        == "useState, useState."
+    )
 
 
 @pytest.mark.parametrize(
@@ -245,7 +255,7 @@ def test_duplicate_terms_and_spoken_forms_do_not_create_ambiguity():
         ]
     )
     rich = fuse_no_phones(Transcript("use state; state hook"), ctx)
-    assert rich.plain() == "useState; state hook"
+    assert rich.plain() == "use state; state hook"
     assert len(candidates(rich)) == 2
 
 
@@ -399,7 +409,7 @@ def test_inputs_are_not_mutated_and_spans_partition_original_text():
     )
     before = asdict(base), asdict(audio), asdict(ctx)
     rich = fuse(base, audio, ctx, g2p=g2p)
-    assert rich.plain() == "  cloud, then useState!\n"
+    assert rich.plain() == "  cloud, then use state!\n"
     assert "".join(span.heard for span in rich.spans) == base.text
     assert before == (asdict(base), asdict(audio), asdict(ctx))
     assert all(0 <= c.score <= 1 for s in rich.spans for c in s.candidates)

@@ -216,12 +216,13 @@ def _proposal(
     timing = _timing(transcript, tokens, first, last)
     begin, finish, confidence = timing or (0.0, 0.0, 1.0)
     exact = exact_forms.get(normal, [])
+    ambiguous_forms = {_normal(form) for form in config.ambiguous_spoken_forms}
     if config.exact_mappings and exact:
         candidates = [Candidate(p.term.text, 1.0, "context", p.term) for p in exact]
         # A shared spoken form cannot deterministically identify one written
         # term. Relevance alone never breaks this tie.
         replace = len(candidates) == 1 and (
-            format_restoration(heard, exact[0].term.text)
+            (normal not in ambiguous_forms and format_restoration(heard, exact[0].term.text))
             or alias_authorized(transcript, start, end, exact[0].term, config.mode, alias_evidence)
         )
         return _Proposal(
@@ -291,7 +292,9 @@ def _proposal(
             gain = baseline_distance - distance if baseline_distance is not None else None
             if score > best_score:
                 best_score, best_gain = score, gain
-                best_restoration = format_restoration(form.text, prepared.term.text)
+                best_restoration = form.normal not in ambiguous_forms and format_restoration(
+                    form.text, prepared.term.text
+                )
         if best_score >= config.min_candidate_score:
             candidates.append(Candidate(prepared.term.text, best_score, "phonetic", prepared.term))
             gains[prepared.term.text] = best_gain
