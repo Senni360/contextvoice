@@ -348,20 +348,24 @@ The ASR pilot originally recorded path/duration, not an encoded-byte hash;
 phone-cache byte provenance is independently verified. Controls phones remain
 pending, and no phonetic accuracy gain is claimed.
 
-Reproduce; artifacts stay under `D:\contextvoice-data\runs\app-integration`:
+The measurements above are historical, before the ASR-hints default changed.
+Their artifacts remain under `D:\contextvoice-data\runs\app-integration`.
+Current scripts default to hints off and write new artifacts under
+`D:\contextvoice-data\runs\app-polish`. To rerun with the same hint opt-in
+(current fusion policy may differ):
 
 ```powershell
-$env:PYTHONPATH = 'C:\Users\senni\contextvoice-wt\app-integration\src;C:\Users\senni\contextvoice-wt\app-integration\scripts'
+$env:PYTHONPATH = 'C:\Users\senni\contextvoice-wt\app-polish\src;C:\Users\senni\contextvoice-wt\app-polish\scripts'
 $env:PYTHONDONTWRITEBYTECODE = '1'
 $env:HF_HUB_OFFLINE = '1'
 $env:CUDA_VISIBLE_DEVICES = ''
-$python = 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe'
-& $python scripts/app_pilot.py --engine tiny
-& $python scripts/app_pilot.py --engine turbo --warm 1 --skip-cli
-& $python scripts/app_http_pilot.py
+$python = 'D:\contextvoice-data\venv\Scripts\python.exe'
+& $python scripts/app_pilot.py --engine tiny --asr-hints
+& $python scripts/app_pilot.py --engine turbo --warm 1 --skip-cli --asr-hints
+& $python scripts/app_http_pilot.py --asr-hints
 & $python scripts/app_prompt_probe.py
 & $python scripts/app_phone_replay.py
-& $python -m pytest tests/app -q -p no:cacheprovider --basetemp D:\contextvoice-data\runs\app-integration\pytest-temp
+& $python -m pytest tests/app -q -p no:cacheprovider --basetemp D:\contextvoice-data\runs\app-polish\pytest-temp
 ```
 
 Artifacts: `pilot-tiny.json`, `cli-tiny.json`, `pilot-turbo.json`,
@@ -374,3 +378,26 @@ After rebasing on main `6d9b7c1`, app + fusion + decoder suites passed:
 **207 passed in 11.63 s**, logged in `tests-final.txt` under the artifact directory.
 The independent review's app public-callable regression passes with `--runxfail`;
 its other production defects remain owner/lead follow-up.
+
+## App polish verification: 2026-10-12
+
+The integration branch was merged into `w/app-polish`, then app polish was rebased
+onto main `8c033e6`. The new default is `PipelineOptions(asr_hints=False)`;
+`fusion="auto"` and `fusion_mode="conservative"` remain selected. Plain CLI/desktop
+and JSON API defaults remain unchanged. Local/cloud permissions remain independent
+of hint selection, and remote desktop follows the server's engine configuration.
+
+Offline verification: **101 app tests**, **305 app/ASR/fusion/decoder/resolver tests**
+passed; four additional actual fusion-mode cases are skipped until the fusion
+owner's `FusionConfig.mode` reaches main. These cases check both ambiguous phrases
+under conservative and identifier-dictation modes. Log:
+`D:\contextvoice-data\runs\app-polish\tests-final.txt`. Actual Whisper prompt/hotword
+arguments and Parakeet warnings are checked using the real engine adapters with
+injected CPU backends; no acoustic-model inference or accuracy measurement was
+performed in this polish pass. Ruff lint/format, command help, and the injected
+pipeline/HTTP/mocked-desktop smoke passed. No dependencies, paid calls, GPU jobs,
+live recordings, or OS clipboard/paste operations were used.
+
+The doctor wrapper is tested with an injected module and handles absence explicitly.
+The separately owned doctor and fusion-mode implementations still need lead
+integration before their production behavior can be checked from this branch.

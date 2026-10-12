@@ -10,7 +10,9 @@ import sys
 def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--asr", default="whisper", help="whisper, parakeet, or module:EngineClass")
     parser.add_argument(
-        "--asr-hints", action=argparse.BooleanOptionalAction, default=False,
+        "--asr-hints",
+        action=argparse.BooleanOptionalAction,
+        default=False,
         help="Opt in to ASR context hints (may insert unspoken identifiers; default off)",
     )
     parser.add_argument(
@@ -18,8 +20,10 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--fusion", default="auto", help="none, auto, phonetic, or module:function")
     parser.add_argument(
-        "--fusion-mode", choices=["conservative", "identifier_dictation"],
-        default="conservative", help="Policy for built-in fusion",
+        "--fusion-mode",
+        choices=["conservative", "identifier_dictation"],
+        default="conservative",
+        help="Policy for built-in fusion",
     )
     parser.add_argument(
         "--decoder", default="none", help="none, rescore, decode, or module:function"
@@ -92,7 +96,8 @@ def build_parser() -> argparse.ArgumentParser:
     desktop.add_argument("--hotkey", default="<ctrl>+<alt>+<space>")
     desktop.add_argument("--output", "--format", choices=["plain", "annotated"], default="plain")
     desktop.add_argument(
-        "--include-system-note", action="store_true",
+        "--include-system-note",
+        action="store_true",
         help="Prefix annotated output with the rich-format interpretation note",
     )
     desktop.add_argument(
@@ -126,12 +131,21 @@ def app(argv: list[str] | None = None) -> int:
             return main(flags)
         except ModuleNotFoundError as exc:
             if exc.name != "contextvoice.doctor":
-                print("contextvoice: runtime doctor dependency unavailable. See docs/RUNTIME.md.", file=sys.stderr)
+                print(
+                    "contextvoice: runtime doctor dependency unavailable. See docs/RUNTIME.md.",
+                    file=sys.stderr,
+                )
             else:
-                print("contextvoice: runtime doctor is not merged yet. Use python -m contextvoice.doctor after integration; see docs/APP.md.", file=sys.stderr)
+                print(
+                    "contextvoice: runtime doctor is not merged yet. Use python -m contextvoice.doctor after integration; see docs/APP.md.",
+                    file=sys.stderr,
+                )
             return 2
         except Exception:  # noqa: BLE001 - inventories can include private environment paths
-            print("contextvoice: runtime doctor failed; inspect its configuration locally.", file=sys.stderr)
+            print(
+                "contextvoice: runtime doctor failed; inspect its configuration locally.",
+                file=sys.stderr,
+            )
             return 1
     try:
         from contextvoice.app.pipeline import PipelineError, PipelineOptions, create_pipeline

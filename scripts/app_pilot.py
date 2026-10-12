@@ -1,7 +1,7 @@
 """Offline real-WAV CPU pilot; outputs stay on D:, never record or paste.
 
 Factories are also CLI plugins (PYTHONPATH must include own src and scripts).
-The bounded 16-term hint setting is explicit, not a change to ASR defaults.
+The optional bounded 16-term hint setting requires --asr-hints.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import traceback
 from pathlib import Path
 
 ROOT = Path("D:/contextvoice-data")
-OUTPUT = ROOT / "runs/app-integration"
+OUTPUT = ROOT / "runs/app-polish"
 
 
 def TinyWhisper(device="cpu"):
@@ -44,6 +44,7 @@ def main():
     parser.add_argument("--engine", choices=["tiny", "turbo", "parakeet"], default="tiny")
     parser.add_argument("--warm", type=int, default=2)
     parser.add_argument("--skip-cli", action="store_true")
+    parser.add_argument("--asr-hints", action=argparse.BooleanOptionalAction, default=False)
     args = parser.parse_args()
     # Restrict all child inference and downloads; no Ollama/LLM stage is enabled.
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
@@ -76,7 +77,8 @@ def main():
     report = {
         "engine": args.engine,
         "device": "cpu",
-        "hint_terms": 16 if args.engine != "parakeet" else None,
+        "asr_hints": args.asr_hints,
+        "hint_terms": 16 if args.asr_hints and args.engine != "parakeet" else 0,
         "audio": str(wav),
         "duration_s": sf.info(wav).duration,
         "reference": row["text"],
@@ -113,7 +115,9 @@ def main():
             flush=True,
         )
 
-    options = PipelineOptions(asr=engine, device="cpu", context_max_age=300)
+    options = PipelineOptions(
+        asr=engine, device="cpu", context_max_age=300, asr_hints=args.asr_hints
+    )
     p = create_pipeline(options)
     worker = PipelineWorker(p)
     try:
@@ -165,6 +169,7 @@ def main():
                 engine,
                 "--device",
                 "cpu",
+                "--asr-hints" if args.asr_hints else "--no-asr-hints",
                 "--output",
                 "json",
                 "--output-file",

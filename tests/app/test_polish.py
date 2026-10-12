@@ -1,9 +1,9 @@
 """Product defaults and delivery contracts, without microphones, models or network."""
 
-from dataclasses import asdict
-from types import ModuleType, SimpleNamespace
 import sys
 import warnings
+from dataclasses import asdict
+from types import ModuleType, SimpleNamespace
 
 import httpx
 import pytest
@@ -23,10 +23,17 @@ def test_collected_context_reaches_fusion_independently_of_asr_hints(asr, audio,
 
     def fusion(transcript, phones, ctx):
         seen.append(ctx)
-        return RichTranscript([Span(transcript.text, 0, 1, [Candidate(transcript.text, 1)])], transcript)
+        return RichTranscript(
+            [Span(transcript.text, 0, 1, [Candidate(transcript.text, 1)])], transcript
+        )
 
-    p = Pipeline(asr, collector=lambda **kwargs: context, fusion=fusion,
-                 options=PipelineOptions(asr_hints=hints), use_gpu_lock=False)
+    p = Pipeline(
+        asr,
+        collector=lambda **kwargs: context,
+        fusion=fusion,
+        options=PipelineOptions(asr_hints=hints),
+        use_gpu_lock=False,
+    )
     p.prepare_context(repo="repo")
     first = p.transcribe(audio, repo="repo")
     second = p.transcribe(audio, repo="repo")
@@ -71,8 +78,9 @@ def test_real_parakeet_never_receives_unsupported_hints(monkeypatch, audio, cont
 def test_hints_do_not_grant_cloud_permission(hints):
     with pytest.raises(CloudNotAllowed):
         create_pipeline(PipelineOptions(asr_hints=hints, resolver="llm", model="cloud/model"))
-    configured = create_pipeline(PipelineOptions(asr_hints=hints, resolver="llm",
-                                                model="cloud/model", allow_cloud=True))
+    configured = create_pipeline(
+        PipelineOptions(asr_hints=hints, resolver="llm", model="cloud/model", allow_cloud=True)
+    )
     assert configured.options.allow_cloud
     assert configured.asr.instance is None
     configured.use_gpu_lock = False
@@ -87,8 +95,11 @@ def test_structured_options_health_and_server_owned_hints(asr, context, wav_byte
         assert health["engines"]["asr_hints"] is True
         assert health["engines"]["fusion_mode"] == "conservative"
         assert health["local_only"] is True
-        result = client.post("/transcribe?asr_hints=false&repo=repo", content=wav_bytes,
-                             headers={"Content-Type": "audio/wav"})
+        result = client.post(
+            "/transcribe?asr_hints=false&repo=repo",
+            content=wav_bytes,
+            headers={"Content-Type": "audio/wav"},
+        )
         assert result.status_code == 200
         assert result.json()["stage_status"]["asr_hints"] == "enabled"
         assert asr.calls[0][1] is context
@@ -110,9 +121,23 @@ def test_desktop_cli_passes_output_note_and_options_without_os_access(monkeypatc
     import contextvoice.app.desktop
 
     seen = []
-    monkeypatch.setattr(contextvoice.app.desktop, "run_desktop", lambda **kwargs: seen.append(kwargs))
-    assert app(["desktop", "--output", "annotated", "--include-system-note",
-                "--asr-hints", "--fusion-mode", "identifier_dictation"]) == 0
+    monkeypatch.setattr(
+        contextvoice.app.desktop, "run_desktop", lambda **kwargs: seen.append(kwargs)
+    )
+    assert (
+        app(
+            [
+                "desktop",
+                "--output",
+                "annotated",
+                "--include-system-note",
+                "--asr-hints",
+                "--fusion-mode",
+                "identifier_dictation",
+            ]
+        )
+        == 0
+    )
     assert seen[0]["output"] == "annotated"
     assert seen[0]["include_system_note"] is True
     assert seen[0]["paste"] is False
@@ -121,13 +146,16 @@ def test_desktop_cli_passes_output_note_and_options_without_os_access(monkeypatc
 
 
 def _rich_result(context):
-    heard = 'Use state,  then click house!'
-    rich = RichTranscript([Span(heard, 0, 1, [Candidate(heard, 0.9), Candidate("useState", 0.8)])],
-                          Transcript(heard))
+    heard = "Use state,  then click house!"
+    rich = RichTranscript(
+        [Span(heard, 0, 1, [Candidate(heard, 0.9), Candidate("useState", 0.8)])], Transcript(heard)
+    )
     return PipelineResult(rich, context, resolved="resolved text")
 
 
-@pytest.mark.parametrize("output,note", [("plain", False), ("annotated", False), ("annotated", True)])
+@pytest.mark.parametrize(
+    "output,note", [("plain", False), ("annotated", False), ("annotated", True)]
+)
 def test_desktop_formatting_preserves_rich_order_and_whitespace(audio, context, output, note):
     from contextvoice.resolve import RICH_SYSTEM_NOTE
 
@@ -140,9 +168,15 @@ def test_desktop_formatting_preserves_rich_order_and_whitespace(audio, context, 
 
     result = _rich_result(context)
     captured = []
-    controller = PushToTalk(Recorder(), lambda *args: result, output=output,
-                            include_system_note=note, on_result=captured.append,
-                            foreground=lambda: pytest.fail("no focus access"), on_status=lambda _: None)
+    controller = PushToTalk(
+        Recorder(),
+        lambda *args: result,
+        output=output,
+        include_system_note=note,
+        on_result=captured.append,
+        foreground=lambda: pytest.fail("no focus access"),
+        on_status=lambda _: None,
+    )
     try:
         controller.press()
         controller.release()
@@ -159,22 +193,30 @@ def test_desktop_formatting_preserves_rich_order_and_whitespace(audio, context, 
 
 @pytest.mark.parametrize("output", ["plain", "annotated"])
 @pytest.mark.parametrize("json_protocol", [False, True])
-def test_remote_transcriber_selects_format_without_changing_protocol(monkeypatch, audio, context,
-                                                                    output, json_protocol):
+def test_remote_transcriber_selects_format_without_changing_protocol(
+    monkeypatch, audio, context, output, json_protocol
+):
     result = _rich_result(context)
 
     def post(url, **kwargs):
         assert ("output", output) in kwargs["params"]
         assert kwargs["follow_redirects"] is False
-        return (httpx.Response(200, json=result.to_dict()) if json_protocol
-                else httpx.Response(200, text=result.format(output)))
+        return (
+            httpx.Response(200, json=result.to_dict())
+            if json_protocol
+            else httpx.Response(200, text=result.format(output))
+        )
 
     monkeypatch.setattr(httpx, "post", post)
-    assert RemoteTranscriber("http://localhost:8765", output=output)(audio, 16000) == result.format(output)
+    assert RemoteTranscriber("http://localhost:8765", output=output)(audio, 16000) == result.format(
+        output
+    )
 
 
 def test_bad_remote_json_does_not_deliver_serialized_payload(monkeypatch, audio):
-    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: httpx.Response(200, json={"text": "plain"}))
+    monkeypatch.setattr(
+        httpx, "post", lambda *args, **kwargs: httpx.Response(200, json={"text": "plain"})
+    )
     with pytest.raises(PipelineError, match="annotated output field"):
         RemoteTranscriber("http://localhost:8765", output="annotated")(audio, 16000)
 
@@ -182,6 +224,33 @@ def test_bad_remote_json_does_not_deliver_serialized_payload(monkeypatch, audio)
 def test_system_note_requires_annotated_before_recording():
     with pytest.raises(PipelineError, match="requires --output annotated"):
         PushToTalk(None, None, include_system_note=True)
+
+
+def test_silent_output_does_not_become_a_note_only_paste(audio):
+    from contextvoice.app.desktop import ClipboardPaster, FocusTarget
+
+    recorder = SimpleNamespace(start=lambda: None, stop=lambda: (audio, 16000))
+    captured = []
+    copied = []
+    target = FocusTarget(1, 2)
+    controller = PushToTalk(
+        recorder,
+        lambda *args: "",
+        output="annotated",
+        include_system_note=True,
+        foreground=lambda: target,
+        paster=ClipboardPaster(foreground=lambda: target, copy=copied.append),
+        on_result=captured.append,
+        on_status=lambda _: None,
+    )
+    try:
+        controller.press()
+        controller.release()
+        controller.wait(5)
+    finally:
+        controller.close()
+    assert captured == [""]
+    assert not copied
 
 
 def test_doctor_lazily_forwards_its_own_flags(monkeypatch):
@@ -210,16 +279,51 @@ def test_builtin_fusion_receives_selected_mode(monkeypatch, audio, context, asr,
         seen.append((ctx, config.mode))
         return _rich_result(ctx).rich
 
-    monkeypatch.setattr(contextvoice.fusion, "FusionConfig", lambda mode: SimpleNamespace(mode=mode))
+    monkeypatch.setattr(
+        contextvoice.fusion, "FusionConfig", lambda mode: SimpleNamespace(mode=mode)
+    )
     monkeypatch.setattr(contextvoice.fusion, "fuse", fuse)
     plugin = ModuleType("polish_asr")
     plugin.Engine = lambda: asr
     monkeypatch.setitem(sys.modules, "polish_asr", plugin)
-    p = create_pipeline(PipelineOptions(asr="polish_asr:Engine", device="cpu",
-                                        fusion=fusion, fusion_mode=mode))
+    p = create_pipeline(
+        PipelineOptions(asr="polish_asr:Engine", device="cpu", fusion=fusion, fusion_mode=mode)
+    )
     try:
         p.transcribe(audio, ctx=context)
         assert seen == [(context, mode)]
         assert asr.calls[0][1] is None
+    finally:
+        p.close()
+
+
+@pytest.mark.parametrize(
+    "heard,identifier", [("use state", "useState"), ("click house", "ClickHouse")]
+)
+@pytest.mark.parametrize("mode", ["conservative", "identifier_dictation"])
+def test_actual_fusion_policy_keeps_heard_first_unless_selected(
+    monkeypatch, audio, heard, identifier, mode
+):
+    import inspect
+
+    from contextvoice.fusion import FusionConfig
+    from contextvoice.types import ContextBundle, Term
+
+    if "mode" not in inspect.signature(FusionConfig).parameters:
+        pytest.skip("The fusion owner's mode policy has not reached main yet")
+    context = ContextBundle(terms=[Term(identifier, [heard], kind="identifier")])
+    plugin = ModuleType("polish_policy_asr")
+    plugin.Engine = lambda: SimpleNamespace(transcribe=lambda audio, ctx: Transcript(heard))
+    monkeypatch.setitem(sys.modules, "polish_policy_asr", plugin)
+    p = create_pipeline(
+        PipelineOptions(asr="polish_policy_asr:Engine", device="cpu", fusion_mode=mode)
+    )
+    try:
+        result = p.transcribe(audio, ctx=context)
+        assert result.text == (heard if mode == "conservative" else identifier)
+        assert identifier in result.format("annotated")
+        if mode == "conservative":
+            assert result.rich.spans[0].candidates[0].text == heard
+            assert result.rich.spans[0].ambiguous
     finally:
         p.close()

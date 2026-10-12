@@ -260,7 +260,7 @@ class PushToTalk:
                 text = result.format(self.output)
             else:
                 text = result.text if hasattr(result, "text") else str(result)
-            if self.include_system_note:
+            if self.include_system_note and text.strip():
                 from contextvoice.resolve import RICH_SYSTEM_NOTE
 
                 text = RICH_SYSTEM_NOTE.rstrip() + "\n\n" + text
@@ -363,7 +363,11 @@ class RemoteTranscriber:
         if response.headers.get("content-type", "").split(";", 1)[0].lower() == "application/json":
             try:
                 payload = response.json()
-                text = payload.get("text", payload.get("plain")) if self.output == "plain" else payload.get("annotated")
+                text = (
+                    payload.get("text", payload.get("plain"))
+                    if self.output == "plain"
+                    else payload.get("annotated")
+                )
             except (ValueError, AttributeError) as exc:
                 raise PipelineError("Transcription server returned invalid JSON") from exc
             if not isinstance(text, str):

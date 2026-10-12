@@ -247,11 +247,15 @@ def _supports_asr_context(engine: ASREngine) -> bool:
 
 def _builtin_fusion(transcript, phones, ctx, *, mode: str):
     function = _symbol(["contextvoice.fusion:fuse", "contextvoice.fusion.matcher:fuse"])
-    config_type = _symbol(["contextvoice.fusion:FusionConfig", "contextvoice.fusion.config:FusionConfig"])
+    config_type = _symbol(
+        ["contextvoice.fusion:FusionConfig", "contextvoice.fusion.config:FusionConfig"]
+    )
     if "mode" in inspect.signature(config_type).parameters:
         return function(transcript, phones, ctx, config=config_type(mode=mode))
     if mode != "conservative":
-        raise ComponentUnavailable("identifier_dictation requires the fusion policy branch to be merged.")
+        raise ComponentUnavailable(
+            "identifier_dictation requires the fusion policy branch to be merged."
+        )
     return function(transcript, phones, ctx)
 
 
@@ -399,7 +403,9 @@ class Pipeline:
                     stage_status["asr_hints"] = "enabled"
                 else:
                     stage_status["asr_hints"] = "unsupported"
-                    warnings.append("Selected ASR engine does not support context hints; hints skipped.")
+                    warnings.append(
+                        "Selected ASR engine does not support context hints; hints skipped."
+                    )
             transcript = stage("asr", lambda: self.asr.transcribe(samples, asr_context))
             if not isinstance(transcript, Transcript):
                 raise PipelineError("ASR engine must return Transcript")

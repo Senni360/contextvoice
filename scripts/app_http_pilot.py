@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import socket
@@ -12,6 +13,9 @@ from app_pilot import OUTPUT, ROOT
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--asr-hints", action=argparse.BooleanOptionalAction, default=False)
+    args = parser.parse_args()
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
     os.environ["HF_HUB_OFFLINE"] = "1"
     import httpx
@@ -24,7 +28,9 @@ def main():
 
     wav = ROOT / "datasets/synth-coding-pilot/audio/synth-pytest-0001.wav"
     repo = ROOT / "repos/pytest"
-    api = create_app(options=PipelineOptions(asr="app_pilot:TinyWhisper", device="cpu"))
+    api = create_app(
+        options=PipelineOptions(asr="app_pilot:TinyWhisper", device="cpu", asr_hints=args.asr_hints)
+    )
     server = uvicorn.Server(
         uvicorn.Config(api, host="127.0.0.1", log_level="error", access_log=False)
     )
@@ -36,7 +42,9 @@ def main():
     records = []
     report = {
         "device": "cpu",
-        "engine": "tiny.en; 16 hints",
+        "engine": "tiny.en",
+        "asr_hints": args.asr_hints,
+        "hint_terms": 16 if args.asr_hints else 0,
         "routes": records,
         "audio": str(wav),
         "paid_calls": 0,
