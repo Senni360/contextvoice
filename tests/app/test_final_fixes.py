@@ -1,9 +1,11 @@
 """Offline acceptance of cleanup failures and fail-closed app configuration."""
 
 import asyncio
+import inspect
 import socket
 import sys
 import threading
+import traceback
 from contextlib import contextmanager
 
 import pytest
@@ -270,3 +272,42 @@ def test_normal_acall_propagates_native_baseexception_without_request_cancellati
     finally:
         worker.close()
     assert not any(thread.is_alive() for thread in worker._executor._threads)
+
+
+def test_invalid_component_diagnostic_never_formats_defaults_annotations_or_values():
+    class PrivateValue:
+        def __repr__(self):
+            pytest.fail("Error construction formatted a private value")
+
+    private = PrivateValue()
+
+    def extension(required_argument, credential: private = private):
+        pytest.fail("Invalid extension executed")
+
+    with pytest.raises(PipelineError, match="Missing required parameters: required_argument"):
+        pipeline_module._invoke(extension, {"credential": private})
+
+
+@pytest.mark.parametrize("operation", ["inspect", "bind"])
+def test_custom_signature_errors_are_redacted_even_in_formatted_tracebacks(monkeypatch, operation):
+    sentinel = "Private" + "WrapperBindingCredential"
+
+    def extension(optional=None):
+        pytest.fail("Invalid extension executed")
+
+    class Signature(inspect.Signature):
+        def bind(self, *args, **kwargs):
+            raise TypeError(sentinel)
+
+    if operation == "bind":
+        extension.__signature__ = Signature.from_callable(extension)
+    else:
+
+        def fail_inspection(function):
+            raise ValueError(sentinel)
+
+        monkeypatch.setattr(pipeline_module.inspect, "signature", fail_inspection)
+    with pytest.raises(PipelineError) as caught:
+        pipeline_module._invoke(extension, {})
+    assert sentinel not in str(caught.value)
+    assert sentinel not in "".join(traceback.format_exception(caught.value))

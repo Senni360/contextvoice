@@ -1,5 +1,50 @@
 # Final application fixes
 
+## Release privacy follow-up
+
+Read independent privacy report/test at `w/release-privacy` commit `8f14b51`
+read-only. Its unchanged HTTP assertion reproduced the synthetic default-value
+leak against this implementation source: **1 failed in 0.83 s** with
+`--runxfail` (`privacy-baseline.txt`). No real credential was used.
+
+`_invoke` now constructs binding errors using only missing required ASCII
+parameter names or fixed named-argument guidance. It never formats the full
+signature, defaults, annotations, supplied values or binding exception text.
+TypeError/ValueError during signature inspection gets fixed safe guidance too.
+Errors suppress exception chaining so formatted tracebacks do not echo custom
+inspection/binding payloads. Valid component invocation and actionable audio
+validation remain unchanged. Arbitrary exceptions raised inside an extension
+remain subject to the existing trusted-extension/error boundary; no broader
+extension sandbox or privacy guarantee is claimed.
+
+Verification with this worker's `PYTHONPATH`, zero budget and the existing
+offline boundaries:
+
+- Unchanged independent privacy assertion, `--runxfail`: **1 passed in 0.59 s**
+  (`privacy-fixed.txt`).
+- All prior independent app/review suites, including round two with
+  `--runxfail`: **429 passed in 10.28 s** (`privacy-prior.txt`).
+- Three new signature privacy guards plus the prior normal-execution
+  cancellation guard: **4 passed in 0.22 s** (`privacy-guards.txt`). Defaults,
+  annotations and supplied values have a repr that must never execute; custom
+  inspection/binding messages stay absent from formatted tracebacks.
+- **434 distinct passing cases**; scoped Ruff lint/format and whitespace pass.
+
+No independent files or markers changed. No rebase: this follow-up retains
+`5bde6c9` and its complete earlier fixes as ancestors. The cancellation patch
+is byte-for-byte unchanged. ROOT owns marker closure, integration and pushes.
+Spend $0; new dependencies/assets/shared-file changes none.
+
+Using the environment from the reproduction section below:
+
+```powershell
+& $fixPython -B -m pytest C:/Users/senni/contextvoice-wt/release-privacy/tests/release_privacy/test_error_boundary.py `
+  --runxfail -q -p no:cacheprovider --basetemp "$env:TEMP/privacy-repro"
+& $fixPython -B -m pytest tests/app/test_final_fixes.py `
+  -k 'normal_acall or signature_errors or invalid_component_diagnostic' `
+  -q -p no:cacheprovider --basetemp "$env:TEMP/privacy-repro-guards"
+```
+
 ## Round two cancellation follow-up
 
 Read independent review `3d75f11`, `docs/REVIEW_FINAL_APP_R2.md` and its exact
