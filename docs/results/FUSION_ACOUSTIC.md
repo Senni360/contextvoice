@@ -89,6 +89,14 @@ evidence eligibility at each coverage level, retaining all other checks:
 - 0.05: 23 supported windows; 5 positive and 14 negative utterances.
 
 These counts describe windows in clips, not validated identifier corrections.
+All ten DEV positive targets are five `Claude` and five `Rich` occurrences.
+Three `Rich` targets are already correct; the remaining seven `Cloud`/`rich`
+occurrences are exact semantic aliases, so the locked guard correctly keeps the
+heard form first. There are **no DEV structural/nonexact identifier recovery
+targets** in this controls split. Complete positive/negative cache coverage therefore
+measures safety and evidence eligibility but cannot establish an effective threshold
+for structural acoustic recovery. Future selection needs independent nonpilot DEV
+examples of that error type paired with recorded phones.
 The expanded coverage settings produce **zero phonetic candidate suggestions**
 under remaining gates on these data; lowering coverage alone therefore cannot
 demonstrate an acoustic gain. Additional DEV-only inspection is saved in
