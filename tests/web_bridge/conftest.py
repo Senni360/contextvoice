@@ -31,9 +31,14 @@ def lazy_app(monkeypatch):
     module.Engine = ASR
     monkeypatch.setitem(sys.modules, module.__name__, module)
 
-    def build(**kwargs):
+    def build(*, warm=False, **kwargs):
         app = create_app(
-            options=PipelineOptions(asr="web_bridge_test_asr:Engine", device="cpu", fusion="none"),
+            options=PipelineOptions(
+                asr="web_bridge_test_asr:Engine",
+                device="cpu",
+                fusion="none",
+                keep_model_loaded=warm,
+            ),
             **kwargs,
         )
         app.state.pipeline.use_gpu_lock = False

@@ -101,8 +101,14 @@ def create_app(
         allowed = not origins
         if len(origins) == 1 and len(request.headers.getlist("host")) == 1:
             origin_authority = _loopback_authority(origins[0], origin=True)
-            allowed = origin_authority is not None and origin_authority == _loopback_authority(
-                str(request.url)
+            # Validate raw Host too: a slash/query in Host must not become a URL path.
+            host_authority = _loopback_authority(
+                f"{request.scope['scheme']}://{request.headers['host']}", origin=True
+            )
+            allowed = (
+                origin_authority is not None
+                and origin_authority == host_authority
+                and origin_authority == _loopback_authority(str(request.url))
             )
         if not allowed:
             response = JSONResponse(

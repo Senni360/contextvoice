@@ -8,8 +8,9 @@ when both locations exist. `/console` redirects to `/console/`. An installation
 without assets keeps the API available and returns 404 for the console.
 
 The existing `/health`, `/transcribe`, and `/context/refresh` contracts are
-unchanged. The default upload limit remains 32 MiB and the default recording
-duration limit remains **60 seconds**. Frontend recording controls must use that
+unchanged, including `/health`'s server-owned `engines.keep_model_loaded` and
+`asr_residency` fields. The default upload limit remains 32 MiB and the default
+recording duration limit remains **60 seconds**. Frontend recording controls must use that
 limit. Engine selection and cloud permission remain server-owned.
 
 ## Browser boundary
@@ -24,8 +25,10 @@ Foreign, null, empty, opaque, duplicate, or malformed Origins are rejected befor
 body processing or ASR loading. Userinfo, paths (including `/`), query/fragment
 delimiters, whitespace/control characters, and other hostnames or IP spellings
 are rejected. A matching DNS-rebinding hostname never becomes an allowed browser
-authority. There are no CORS grants or wildcard headers. Native requests without
-Origin retain their existing behavior, including bearer authentication.
+authority. Raw Host headers are validated as well, so malformed Host suffixes
+cannot be reinterpreted as request paths. There are no CORS grants or wildcard
+headers. Native requests without Origin retain their existing behavior,
+including bearer authentication.
 
 Origin and Referer are **not authorization tokens**. A configured bearer token
 is still required on every route, including console HTML and assets. An ordinary

@@ -123,6 +123,51 @@ def test_duplicate_authority_headers_are_rejected(lazy_app, header):
     assert state.loads == 0
 
 
+@pytest.mark.parametrize(
+    "host",
+    [
+        "localhost:8765/",
+        "localhost:8765/console/",
+        "localhost:8765?",
+        "localhost:8765?x=y",
+        "localhost:8765#",
+        "localhost:8765#fragment",
+        "user@localhost:8765",
+        "localhost:8765\\evil",
+        "localhost:8765 ",
+        "localhost.:8765",
+        "localhost.evil:8765",
+        "127.0.0.1.nip.io:8765",
+        "localhost:65536",
+        "localhost:",
+        "[::1",
+        "localhost:80",
+    ],
+)
+def test_raw_host_cannot_hide_nonliteral_authority(lazy_app, host):
+    build, state = lazy_app
+    with TestClient(build(), base_url="http://localhost:8765") as client:
+        response = client.get("/health", headers={"Origin": "http://localhost:8765", "Host": host})
+        assert response.status_code == 403
+    assert state.loads == 0
+
+
+@pytest.mark.parametrize("warm", [False, True])
+def test_same_origin_health_preserves_lazy_residency_keys(lazy_app, warm):
+    build, state = lazy_app
+    with TestClient(build(warm=warm), base_url="http://localhost:8765") as client:
+        health = client.get("/health", headers={"Origin": "http://localhost:8765"}).json()
+        assert health["engines"]["keep_model_loaded"] is warm
+        assert health["asr_residency"] == {
+            "enabled": warm,
+            "state": "idle" if warm else "disabled",
+            "session_active": False,
+            "device": None,
+            "gpu_exclusive": False,
+        }
+    assert state.loads == state.calls == 0
+
+
 @pytest.mark.parametrize("authorization", [None, "Bearer wrong", "offline-token"])
 def test_origin_and_referer_do_not_supply_bearer_authorization(lazy_app, wav_bytes, authorization):
     build, state = lazy_app
@@ -175,6 +220,25 @@ def test_same_origin_invalid_audio_stays_lazy(lazy_app, body, content_type, quer
             "/transcribe" + query,
             content=body,
             headers={"Origin": "http://localhost:8765", "Content-Type": content_type},
+        )
+        assert response.status_code == status
+    assert state.loads == state.calls == 0
+
+
+@pytest.mark.parametrize("declared_length,status", [("invalid", 400), ("10000", 413)])
+def test_same_origin_invalid_length_stays_lazy(lazy_app, wav_bytes, declared_length, status):
+    build, state = lazy_app
+    with TestClient(
+        build(max_audio_bytes=len(wav_bytes)), base_url="http://localhost:8765"
+    ) as client:
+        response = client.post(
+            "/transcribe",
+            content=wav_bytes,
+            headers={
+                "Origin": "http://localhost:8765",
+                "Content-Type": "audio/wav",
+                "Content-Length": declared_length,
+            },
         )
         assert response.status_code == status
     assert state.loads == state.calls == 0
