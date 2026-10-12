@@ -1,0 +1,113 @@
+"""Offline guards for withholding truth and honest full-cohort denominators."""
+
+import importlib.util
+import sys
+from dataclasses import fields
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from contextvoice.eval.runner import PipelineInput
+from contextvoice.types import ContextBundle, Transcript, WordHyp
+
+spec = importlib.util.spec_from_file_location(
+    "public_human_run", Path(__file__).resolve().parents[2] / "scripts/public_human_run.py"
+)
+harness = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = harness
+spec.loader.exec_module(harness)
+
+
+def test_reference_withheld_from_asr(monkeypatch):
+    assert not {"reference", "text", "target_terms", "spoken"} & {
+        f.name for f in fields(PipelineInput)
+    }
+    monkeypatch.setattr(harness, "load_audio", lambda path: (np.zeros(16000, np.float32), 1.0))
+
+    class Spy:
+        def transcribe(self, audio, ctx):
+            assert isinstance(audio, np.ndarray)
+            assert ctx is None  # Parakeet cannot take hints, even supplied context.
+            return Transcript("recognized")
+
+    result = harness.infer(
+        PipelineInput("safe", Path("clip.wav"), "context"),
+        ContextBundle(summary="supplied context"),
+        Spy(),
+    )
+    assert result[0].text == "recognized"
+
+
+def scored_row(uid, text=None):
+    variants = {
+        name: {"status": "failed", "error": "episode deadline"} for name in ("plain", "aliases")
+    }
+    if text is not None:
+        for value in variants.values():
+            value.update(
+                status="ok",
+                text=text,
+                postprocess_s=0,
+                metrics=harness.scoring("LCD", text, ["LCD"], ["LCD", "REMOTE"]),
+            )
+    return {
+        "id": uid,
+        "dataset": "ami",
+        "reference": "LCD",
+        "target_terms": ["LCD"],
+        "variants": variants,
+        "audio_duration_s": 1,
+        "asr_s": 0.1,
+        "record_wall_s": 0.1,
+    }
+
+
+def test_failure_keeps_full_cohort_target_denominator():
+    summary = harness.summarize([scored_row("ok", "LCD"), scored_row("failed")], "ami", "plain")
+    assert summary["cohort_records"] == 2
+    assert summary["successful"] == summary["failed"] == 1
+    assert summary["strict"]["term_acc_full_cohort"] == 0.5
+    assert summary["strict"]["term_acc_successful"] == 1.0
+
+
+def test_casefold_is_separate_and_boundary_aware():
+    metric = harness.scoring("LCD REMOTE", "lcd remotely", ["LCD", "REMOTE"], ["LCD", "REMOTE"])
+    assert metric["strict"]["target_hits"] == 0
+    assert metric["lexical_casefold"]["target_hits"] == 1
+    assert metric["lexical_casefold"]["false_terms"] == []
+
+
+def test_paired_case_only_changes_and_lexical_false_insertions():
+    row = scored_row("case", "lcd")
+    row["variants"]["aliases"].update(
+        text="LCD", metrics=harness.scoring("LCD", "LCD", ["LCD"], [])
+    )
+    pair = harness.paired([row], "ami")
+    assert pair["case_only_changed"] == 1
+    assert pair["casefold_text_changed"] == 0
+    assert pair["strict_target_hits_delta"] == 1
+    assert pair["lexical_target_hits_delta"] == 0
+    row["variants"]["aliases"].update(
+        text="LCD remote", metrics=harness.scoring("LCD", "LCD remote", ["LCD"], ["REMOTE"])
+    )
+    pair = harness.paired([row], "ami")
+    assert pair["lexical_new_false_insertions"] == 1
+
+
+def test_librispeech_term_accuracy_remains_absent():
+    row = scored_row("libri", "LCD")
+    row["target_terms"] = []
+    for value in row["variants"].values():
+        value["metrics"] = harness.scoring("LCD", "LCD", [], [])
+    summary = harness.summarize([row], "ami", "plain")
+    assert summary["strict"]["term_acc_full_cohort"] is None
+
+
+@pytest.mark.parametrize(
+    "word",
+    [WordHyp("bad", 0, 2, 0.5), WordHyp("bad", 0, 1, 1.1), WordHyp("bad", 0, 1, float("nan"))],
+)
+def test_invalid_source_word_metadata_rejected(word):
+    with pytest.raises(ValueError):
+        harness.validate_words(Transcript("bad", [word]), 1)
