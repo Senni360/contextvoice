@@ -217,6 +217,47 @@ def test_larger_inventory_can_raise_raw_fa_without_any_new_insertions():
     assert paired["retained_fa"] == 1
 
 
+def test_interrupted_raw_records_without_summary_are_visible(tmp_path):
+    record = {
+        "status": "ok",
+        "reference": "a b",
+        "hypothesis": "a",
+        "target_terms": [],
+        "context_terms": [],
+        "fresh_end_to_end_ms": 100,
+    }
+    (tmp_path / "fixture--acoustics.jsonl").write_text(json.dumps(record), encoding="utf-8")
+    report_path = tmp_path / "report.json"
+    write_json(
+        report_path,
+        {
+            "status": "interrupted",
+            "results": [],
+            "plan": {"datasets": [{"dataset": "fixture", "selected_count": 240}]},
+        },
+    )
+    result = audit.audit_unlisted_partial(audit.Reader(), report_path)[0]
+    assert result["planned_rows"] == 240
+    assert result["successful"] == result["retained_rows"] == 1
+    assert result["word_errors"] == 1
+    assert result["reference_words"] == 2
+    assert result["state"] == "interrupted"
+    assert result["pending_rows"] == 239
+
+
+def test_partial_tail_is_visible_and_interior_corruption_is_rejected(tmp_path):
+    path = tmp_path / "rows.jsonl"
+    path.write_text('{"id": 1}\n{"id":', encoding="utf-8")
+    reader = audit.Reader()
+    assert reader.rows(path, allow_partial_tail=True) == [{"id": 1}]
+    assert reader.fingerprints[str(path)]["truncated_tail_lines"] == 1
+    with pytest.raises(json.JSONDecodeError):
+        reader.rows(path)
+    path.write_text('{"id":\n{"id": 2}\n', encoding="utf-8")
+    with pytest.raises(json.JSONDecodeError):
+        reader.rows(path, allow_partial_tail=True)
+
+
 def test_missing_external_preparation_is_not_filled_with_zero(tmp_path):
     metric = {
         "target_hits": 0,

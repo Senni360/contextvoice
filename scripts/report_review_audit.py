@@ -132,12 +132,20 @@ class Reader:
     def json(self, path: Path):
         return json.loads(self.read(path).decode("utf-8-sig"))
 
-    def rows(self, path: Path):
-        return [
-            json.loads(line)
-            for line in self.read(path).decode("utf-8-sig").splitlines()
-            if line.strip()
-        ]
+    def rows(self, path: Path, *, allow_partial_tail: bool = False):
+        content = self.read(path).decode("utf-8-sig")
+        lines = content.splitlines()
+        rows = []
+        for index, line in enumerate(lines):
+            if not line.strip():
+                continue
+            try:
+                rows.append(json.loads(line))
+            except json.JSONDecodeError:
+                if not allow_partial_tail or index != len(lines) - 1 or content.endswith("\n"):
+                    raise
+                self.fingerprints[str(Path(path))]["truncated_tail_lines"] = 1
+        return rows
 
 
 def sum_scores(scored: list[dict]) -> dict:
@@ -202,6 +210,52 @@ def audit_baseline(reader: Reader, path: Path) -> list[dict]:
                     {k: v for k, v in selection.items() if k != "selected_ids"}
                     for selection in data.get("plan", {}).get("datasets", [])
                 ],
+            }
+        )
+    return result
+
+
+def audit_unlisted_partial(reader: Reader, path: Path) -> list[dict]:
+    """Preserve raw rows omitted when a producer stops before summary publication."""
+    data = reader.json(path)
+    represented = {Path(g["records"]).resolve() for g in data["results"]}
+    planned = {g["dataset"]: g["selected_count"] for g in data["plan"]["datasets"]}
+    result = []
+    for rows_path in sorted(path.parent.glob("*--*.jsonl")):
+        if rows_path.resolve() in represented:
+            continue
+        rows = reader.rows(rows_path, allow_partial_tail=True)
+        successful = [r for r in rows if r.get("status") == "ok"]
+        scored = []
+        for row in successful:
+            metric = score(
+                row["reference"],
+                row["hypothesis"],
+                row["target_terms"],
+                row.get("context_terms", []),
+            )
+            if "context_terms" not in row:
+                metric["term_fa"] = row["metrics"]["term_fa"]
+            scored.append(metric)
+        dataset, variant = rows_path.stem.split("--", 1)
+        result.append(
+            {
+                "source": str(rows_path),
+                "run": path.parent.name,
+                "state": data["status"],
+                "dataset": dataset,
+                "variant": variant,
+                "retained_rows": len(rows),
+                "successful": len(successful),
+                "failed": len(rows) - len(successful),
+                "planned_rows": planned.get(dataset),
+                "pending_rows": planned[dataset] - len(rows) if dataset in planned else None,
+                "attempted_targets": sum(len(set(r["target_terms"])) for r in rows),
+                "quality_measured": bool(successful),
+                **sum_scores(scored),
+                "fresh_ms": samples(r.get("fresh_end_to_end_ms") for r in successful),
+                "inventory_rows": sum("context_terms" in r for r in successful),
+                "scope": "Partial raw rows; absent cohort outcomes are unmeasured",
             }
         )
     return result
@@ -358,6 +412,7 @@ def audit_http(reader: Reader, root: Path) -> dict:
         result[engine] = {
             "status": data["status"],
             "successful": len(rows),
+            "quality_measured": bool(rows),
             "quality": totals,
             "all_http_ms": wall(rows),
             "steady_http_ms": wall(steady),
@@ -884,12 +939,14 @@ def main() -> None:
     )
     result["report_status"] = report.splitlines()[2:5]
     result["baseline"] = []
+    result["unlisted_partial"] = []
     for path in sorted((args.root / "baselines-real").glob("*/report.json")):
         if "pytest" in path.parent.name:
             continue
         data = reader.json(path)
         if data.get("kind") == "baseline_run":
             result["baseline"].extend(audit_baseline(reader, path))
+            result["unlisted_partial"].extend(audit_unlisted_partial(reader, path))
     result["headline"] = audit_headline(reader, args.root)
     result["transport"] = audit_transport(reader, args.root)
     result["http"] = audit_http(reader, args.root)

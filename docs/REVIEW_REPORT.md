@@ -23,6 +23,18 @@ Whisper and must retain that backend label. A cumulative Whisper DEV420 artifact
 was still running at capture. The full-human cache audit additionally reproduces
 all 400 cache key hashes, all 400 payload hashes and all 400 cached/plain text matches.
 
+At **20:21**, the audit covers 109 baseline groups/16,181 successful saved rows.
+It additionally preserves raw partial logs omitted from producer summaries: original
+production hints 128 rows (subsequently completed in the verified 420-row pairing),
+an old pilot hint attempt with one success/five failures/six attempts of 21 planned,
+and interrupted Whisper public acoustics with 32 LibriSpeech rows of 240 planned,
+WER 27/894 and no targets. Full Whisper human evaluation remains unmeasured.
+The root's authoritative spend snapshot at **20:18** is $2.2564974144400014; the
+independent bounded locked snapshot at 20:21 agrees, with zero unresolved reservations.
+The report owner's final 20:50 refresh is later than this worker's authorized 20:48
+delivery; the final handoff will identify any moving sources instead of certifying
+that later publication.
+
 ## Ranked refresh requests sent to the lead
 
 1. **P1 — completed production evidence versus pending prose.** The 19:31 report
@@ -114,7 +126,7 @@ $env:TMP = $env:TEMP
   scripts/report_review_audit.py tests/report_review
 ```
 
-Thirteen offline tests passed; Ruff passed after formatting. No dependencies added,
+Fifteen offline tests passed; Ruff passed after formatting. No dependencies added,
 shared files changed, GPU/model/paid/network/install calls made, or secrets read.
 Spend: **$0**. Only owned review paths are edited; all generated audit/test/temp files
 are under `D:/contextvoice-data/runs/review-report`.
