@@ -191,6 +191,13 @@ class PhonemeEngine:
                 finally:
                     if is_cuda:
                         self._model.to("cpu")
+                        # PyTorch retains cuBLAS workspaces independently of model
+                        # tensors; empty_cache alone cannot release these allocations.
+                        clear_workspaces = getattr(
+                            getattr(torch, "_C", None), "_cuda_clearCublasWorkspaces", None
+                        )
+                        if clear_workspaces is not None:
+                            clear_workspaces()
                         gc.collect()
                         torch.cuda.empty_cache()
         result.latency_ms = (time.perf_counter() - begun) * 1000

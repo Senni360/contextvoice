@@ -114,7 +114,7 @@ def test_local_model_loading_disables_tokenizer_g2p_and_reuses_weights(monkeypat
 def test_cuda_transfer_and_inference_are_locked_and_release_weights(monkeypatch, fail):
     import contextvoice
 
-    state = {"locked": False, "devices": [], "emptied": False}
+    state = {"locked": False, "devices": [], "emptied": False, "workspaces_cleared": False}
 
     @contextmanager
     def lock(timeout):
@@ -166,7 +166,12 @@ def test_cuda_transfer_and_inference_are_locked_and_release_weights(monkeypatch,
         assert state["locked"]
         state["emptied"] = True
 
+    def clear_workspaces():
+        assert state["locked"]
+        state["workspaces_cleared"] = True
+
     torch = SimpleNamespace(
+        _C=SimpleNamespace(_cuda_clearCublasWorkspaces=clear_workspaces),
         device=lambda d: SimpleNamespace(type=d),
         inference_mode=inference_mode,
         cuda=SimpleNamespace(empty_cache=empty_cache),
@@ -186,4 +191,9 @@ def test_cuda_transfer_and_inference_are_locked_and_release_weights(monkeypatch,
     else:
         result = engine.recognize(audio)
         assert [p.start for p in result.phones] == [0, 0.1]
-    assert state == {"locked": False, "devices": ["cuda", "cpu"], "emptied": True}
+    assert state == {
+        "locked": False,
+        "devices": ["cuda", "cpu"],
+        "emptied": True,
+        "workspaces_cleared": True,
+    }

@@ -86,8 +86,8 @@ Timing checks establish finite, ordered, non-overlapping frame runs within the
 audio and valid probabilities, not forced-alignment accuracy. Candidate top-20
 target recall is a diagnostic retrieval measure, not final TermAcc or TermFA.
 
-The shared CUDA torch environment is still installing; no torch is installed
-in the fallback environment, and no fallback torch was added. Per the lead's
+During the initial CPU measurements the shared CUDA torch environment was
+still installing; no fallback torch was added. Per the lead's
 GPU schedule, ASR runs first, followed by a 10-clip phonetics CUDA smoke.
 After successful CUDA completion and model cleanup, the runner writes
 `runs/phonetics-real/gpu-complete.json` so heavy baseline GPU batches can start.
@@ -107,7 +107,7 @@ Pinned export revision: `1bc86aec48933fdced56df9e16bc132152d208e8`.
 Downloaded **1,263,805,388 bytes** (FP32 ONNX, vocabulary and export metadata)
 in **168.86 s**. No int8 model was used. The export's parity metadata includes
 a zero-phone synthetic comparison, so this worker makes **no Torch parity
-claim** until actual speech can be checked in both runtimes.
+claim** from that metadata. Actual-speech parity was verified independently below.
 
 Measured with ONNX Runtime **1.31.0**, four intra-op threads and one inter-op
 thread, on all **30** existing Kokoro pilot clips across ten repositories.
@@ -141,8 +141,9 @@ CTC's sparse frame runs are **not phoneme duration alignments**.
 All 30 usable predictions are in `cpu-onnx/phones/<id>.json`, with matching
 diagnostics and context candidates in separate directories. `cpu-onnx/summary.json`
 contains aggregate measurements. CPU completion does **not** publish the GPU
-handoff marker. GPU latency, Torch/ONNX parity, human-speech accuracy and
-negative-control false alarms remain unmeasured at this point.
+handoff marker. At the CPU-only milestone, GPU latency and Torch/ONNX parity
+were pending; the subsequent native measurements are below. Human-speech
+accuracy and final-transcript negative-control false alarms remain unmeasured.
 
 ## Published caches and real controls subset
 
@@ -193,8 +194,46 @@ Real-audio CPU parity against ONNX: **1/1 identical 80-token stream**, **0 edits
 and **0 ms** maximum CTC boundary difference, with the same verified WAV SHA-256.
 This is actual recognized speech, not the separate cache self-check, and is
 saved as `onnx-torch-cpu-parity.json`. One clip establishes limited parity
-evidence, not a general equivalence guarantee. CUDA remains behind the ASR gate.
+evidence, not a general equivalence guarantee. CUDA awaited the ASR gate at that point.
 Shared-environment offline validation: **128 passed, 2.48 s**.
+
+## Native CUDA smoke, runtime cleanup fix and completed handoff
+
+Started only after inspecting ASR's successful two-engine CUDA completion flag.
+The original pinned Facebook checkpoint recognized **10 real pilot clips**;
+all ten outputs remain under `cuda/phones`, also consolidated into
+`gpu-pilot-phones.jsonl`. Original run: warm median **935.69 ms**, p95
+**2,386.73 ms**, aggregate RTF **0.200**, diagnostic PER **76/668 = 11.38%**,
+all **10/10** timing checks valid, **22/22** target terms retrieved at top 20.
+
+The initial strict handoff guard correctly refused to publish a flag when
+PyTorch retained **9,568,256 bytes** of CUDA runtime workspace after model
+offload/close. The process then exited, releasing its CUDA context. This was
+cuBLAS workspace retention rather than surviving model weights. The owned
+engine now calls the available, version-guarded
+`torch._C._cuda_clearCublasWorkspaces()` inside the GPU lock before GC and
+`empty_cache`, including error cleanup. A real matrix-multiply probe confirmed
+workspace allocation **8,519,680 -> 0 bytes**; offline tests verify the hook
+runs under the lock on both success and failure.
+
+The corrected engine passed a **five-clip actual CUDA retry**:
+
+- **33.920 s** audio; warm median **587.57 ms**, p95 **790.35 ms**, max **801.51 ms**.
+- Cold first call **8,649.32 ms**; aggregate warm RTF **0.0973**.
+- Diagnostic PER **41/366 = 11.20%**, all **5/5** timing checks valid.
+- Peak allocated **1,458,902,016 bytes**; allocated and reserved after close
+  both **0 bytes**.
+
+The successful retry wrote `gpu-complete.json`, pointing to
+`cuda-cleanup-retry/summary.json` and its five prediction files. The GPU lane
+is released for baseline heavy batches. A completion pointer is also mirrored
+at the explicitly requested `D:\runs\phonetics-real` location. The first ten
+recognized outputs are preserved despite the initial workspace-guard failure.
+
+Real CUDA/ONNX comparison, verified matching WAV hashes: **10/10 identical
+token streams**, **0 edits / 661 normalized phone units**, in
+`onnx-torch-parity.json`. These are actual speech results, not the self-check.
+Final validation in shared Python: **128 passed, 1.38 s**, Ruff check passed.
 
 ## Reproduce
 
