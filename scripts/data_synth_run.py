@@ -19,7 +19,7 @@ def main():
     while True:
         probe = subprocess.run([sys.executable, "-c",
                                 "import numpy, scipy, soundfile, kokoro_onnx, pytest, dotenv, httpx, filelock"],
-                               capture_output=True)
+                               capture_output=True, check=False)
         if probe.returncode == 0:
             break
         elapsed = time.monotonic() - start
@@ -42,7 +42,7 @@ def main():
         before = time.monotonic()
         with (run / f"{phase}.log").open("w", encoding="utf-8") as log:
             process = subprocess.run([sys.executable, *arguments], cwd=worktree,
-                                     stdout=log, stderr=subprocess.STDOUT)
+                                     stdout=log, stderr=subprocess.STDOUT, check=False)
         reports.append({"phase": phase, "exit_code": process.returncode,
                         "wall_s": round(time.monotonic() - before, 3)})
         (run / "timings.json").write_text(json.dumps(reports, indent=2), encoding="utf-8")

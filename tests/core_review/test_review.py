@@ -84,7 +84,7 @@ def test_windows_processes_share_spend_guard(budget):
 def test_crash_after_dispatch_retains_reservation_and_releases_os_lock(budget):
     process = launch(budget, "crash", 0)
     try:
-        out, err = process.communicate(timeout=20)
+        _out, err = process.communicate(timeout=20)
     except subprocess.TimeoutExpired:
         process.kill()
         process.communicate()
@@ -98,10 +98,9 @@ def test_crash_after_dispatch_retains_reservation_and_releases_os_lock(budget):
 
 def test_gpu_lock_excludes_process_and_releases_after_exception(budget, monkeypatch):
     monkeypatch.setattr(util, "_GPU_LOCK", FileLock(str(budget / "gpu.lock")))
-    with pytest.raises(RuntimeError, match="synthetic"):
-        with util.gpu_lock(timeout=1):
-            assert collect(launch(budget, "gpu", 0)) == "blocked"
-            raise RuntimeError("synthetic")
+    with pytest.raises(RuntimeError, match="synthetic"), util.gpu_lock(timeout=1):
+        assert collect(launch(budget, "gpu", 0)) == "blocked"
+        raise RuntimeError("synthetic")
     assert collect(launch(budget, "gpu", 1)) == "acquired"
 
 
@@ -148,7 +147,7 @@ def test_nonfinite_global_budget_rejected_at_import(budget, cap):
                OPENROUTER_BUDGET_USD=cap)
     result = subprocess.run(
         [sys.executable, "-B", "-c", "import contextvoice.config"],
-        env=env, capture_output=True, text=True, timeout=20,
+        env=env, capture_output=True, text=True, timeout=20, check=False,
     )
     assert result.returncode != 0, "invalid cap imported successfully"
 
