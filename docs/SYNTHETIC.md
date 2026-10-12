@@ -112,7 +112,8 @@ The early pilot completed on 2026-10-12 in 172.266 seconds using the authorized 
 fallback environment. It has 30 utterances, 161.323 seconds of audio, eight voices,
 21 dev / 9 test clips, 49 target occurrences, and 46 distinct target strings.
 All 30 WAV hashes and physical audio checks passed. Audio occupies 5,163,666 bytes.
-The offline suite currently has 21 passing tests, including interrupted TTS recovery.
+The offline suite currently has 22 passing tests, including interrupted TTS recovery
+and coverage of all four conditions for each voice.
 The full dataset's final measured results will be recorded here after completion.
 
 Runtime counts/durations are written to each dataset's `validation.json` and the

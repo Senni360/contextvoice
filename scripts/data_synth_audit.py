@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import platform
-from collections import Counter
+from collections import Counter, defaultdict
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -21,6 +21,8 @@ def audit(dataset: Path) -> dict:
     conditions = Counter()
     targets = Counter()
     per_repo = Counter()
+    voice_conditions = defaultdict(Counter)
+    text_splits = defaultdict(set)
     durations, rms_values, peaks = [], [], []
     for row in rows:
         path = dataset / row["audio"]
@@ -34,6 +36,8 @@ def audit(dataset: Path) -> dict:
         if abs(len(audio) / sr - settings["duration_s"]) > 1 / sr:
             raise ValueError(f"Duration mismatch: {row['id']}")
         conditions[settings["mode"]] += 1
+        voice_conditions[row["speaker"]][settings["mode"]] += 1
+        text_splits[row["text"]].add(row["split"])
         targets.update(row["target_terms"])
         per_repo[row["context_id"]] += 1
         durations.append(len(audio) / sr)
@@ -50,6 +54,8 @@ def audit(dataset: Path) -> dict:
         json_write(dataset / "runtime.json", {"python": platform.python_version(),
                                               "platform": platform.platform(), "packages": packages})
     report.update({"conditions": dict(conditions), "per_repo": dict(per_repo),
+                   "voice_conditions": {voice: dict(counts) for voice, counts in voice_conditions.items()},
+                   "cross_split_duplicate_texts": sum(len(splits) > 1 for splits in text_splits.values()),
                    "target_occurrences": sum(targets.values()), "unique_target_terms": len(targets),
                    "duration_min_s": round(min(durations), 3),
                    "duration_max_s": round(max(durations), 3),
