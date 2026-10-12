@@ -58,8 +58,11 @@ class Limits:
     timeout: float = 90.0
     gpu_timeout: float = 30.0
     budget_usd: float | None = 2.0
+    tag: str = "resolver"
 
     def __post_init__(self) -> None:
+        if not isinstance(self.tag, str) or not self.tag.strip():
+            raise ValueError("tag must be a nonempty string")
         for name in ("input_chars", "context_chars", "output_chars", "output_tokens",
                      "terms", "candidates_per_span"):
             value = getattr(self, name)
@@ -167,7 +170,7 @@ def resolve(
     lock = (util.gpu_lock(timeout=limits.gpu_timeout)
             if model.startswith("ollama/") else nullcontext())
     with lock:
-        result = llm.chat(messages, model, tag="resolver", temperature=0.0,
+        result = llm.chat(messages, model, tag=limits.tag, temperature=0.0,
                           max_tokens=limits.output_tokens, json_mode=True, timeout=limits.timeout,
                           budget_usd=limits.budget_usd)
     # Bound parsing work as well as the returned text. Never strip model fences or execute text.
