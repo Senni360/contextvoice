@@ -84,6 +84,7 @@ def test_llm_adapter_rejects_bad_rows_and_uses_tag(monkeypatch, context):
     result = generate_requests(context, 1)
     assert len(result) == 1 and result[0]["target_terms"] == ["useState"]
     assert calls[0]["tag"] == "data-synth"
+    assert calls[0]["budget_usd"] == 5
 
 
 def test_worker_budget_stops_before_call(monkeypatch, context):

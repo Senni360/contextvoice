@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import time
 from collections import Counter
 from pathlib import Path
@@ -21,10 +22,13 @@ def tagged_spend() -> float:
             try:
                 item = json.loads(line)
                 if item.get("tag") == TAG:
-                    total += float(item.get("cost_usd", 0))
+                    cost = float(item.get("cost_usd", 0))
+                    if not math.isfinite(cost):
+                        raise ValueError("Non-finite ledger cost")
+                    total += cost
             except (ValueError, TypeError):
-                continue
-    return total
+                raise RuntimeError("Corrupt spend ledger; refusing paid synthesis") from None
+    return max(0.0, total)
 
 
 def generate_requests(context: dict, count: int, *, model: str = DEFAULT_MODEL,
@@ -70,7 +74,7 @@ def generate_requests(context: dict, count: int, *, model: str = DEFAULT_MODEL,
                 raise RuntimeError("data-synth $5 budget exhausted")
             with gpu_lock() if model.startswith("ollama/") else nullcontext():
                 result = chat(messages, model=model, tag=TAG, temperature=.85,
-                              max_tokens=2400, json_mode=True, timeout=120)
+                              max_tokens=2400, json_mode=True, timeout=120, budget_usd=5)
         try:
             payload = json.loads(result.text)
             candidates = payload.get("requests", [])

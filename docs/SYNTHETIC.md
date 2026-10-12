@@ -17,6 +17,11 @@ $python='D:/contextvoice-data/venv/Scripts/python.exe'
 & $python -m pytest tests/data_synth -q
 ```
 
+While the CUDA environment installs, the lead-authorized CPU fallback is
+`D:/contextvoice-data/lead-check-venv/Scripts/python.exe`. Use that as `$python`.
+`scripts/data_synth_run.py` runs tests, pilot, then full build with per-stage logs and
+timings in `runs/data-synth/`; invoke it using whichever authorized environment is ready.
+
 Pilot: `datasets/synth-coding-pilot/manifest.jsonl` (3 per repo, 30 total).
 Full: `datasets/synth-coding/manifest.jsonl` (60 per repo, 600 total).
 Both contain `contexts/`, mono 16 kHz PCM16 `audio/`, augmentation `recipes/`,
@@ -59,7 +64,9 @@ Default: `google/gemini-2.5-flash-lite`, temperature 0.85, JSON batches of at mo
 was verified on 2026-10-12 ($0.10/M input, $0.40/M output).
 The worker reads tag-specific ledger spend and serializes its requests, refusing calls
 with less than $0.05 remaining below its $5 cap. Shared `llm.chat` also guards the sprint
-budget. Other paid model IDs are rejected pending pricing review.
+budget. The hardened shared client receives `budget_usd=5` on every call and enforces
+the per-tag cap with conservative reservations, including unresolved calls. Other
+paid model IDs are rejected pending pricing review.
 `--model ollama/qwen2.5:3b` is free and runs under `util.gpu_lock()`.
 The generation RNG is model-dependent: seeds reproduce audio recipes, while cached
 requests reproduce text. Live LLM calls are not guaranteed bit-for-bit deterministic.
