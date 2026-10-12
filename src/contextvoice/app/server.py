@@ -74,6 +74,7 @@ def create_app(
             "local_only": not pipeline.options.allow_cloud,
             "engines": asdict(pipeline.options),
             "busy": gate.locked(),
+            "asr_residency": worker.residency,
         }
 
     async def transcribe(
