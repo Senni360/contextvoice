@@ -182,8 +182,11 @@ large-v3-turbo, int8, beam 5, local-files-only, `--cpu-threads 2` and OMP/MKL/
 OpenBLAS thread limits, plain/hints/aliases. Fresh cache misses include actual
 ASR inference and cache-write overhead in E2E; aliases reusing plain ASR are
 quality measurements without fresh E2E coverage. Use `--cache-mode off` on
-separate subsets for independent complete pipeline latency. Keep settings
-fixed on held-out test; no tuning on public test.
+separate subsets for independent complete pipeline latency. All pilot rows,
+including rows labeled test, are development/smoke because generated requests
+overlap the full corpus. Preserve labels but never claim pilot test is held out.
+Freeze full held-out selection, excluding pilot request overlap, and fix settings
+from development before evaluating it. Public test is never used for tuning.
 
 GPU runs require both `runs/asr-gpu/gpu-complete.json` and
 `runs/phonetics-real/gpu-complete.json`; the CLI checks before inference.

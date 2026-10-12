@@ -144,8 +144,14 @@ def report(root: Path, destination: Path):
                 "Hardware contention and first cold load affect latency. GPU runs record their own model/settings."
             ),
             (
-                "Pilot dev/test remain separate; no quality settings were tuned on test. Public test remains evaluation-only. "
+                "Pilot split labels are preserved, but ALL pilot rows are development/smoke because requests overlap full synth. "
+                "Full held-out results require frozen overlap-excluded selection and dev-fixed settings. Public test remains evaluation-only. "
                 "Synthetic speech does not establish human coding-dictation performance."
+            ),
+            (
+                "ContextASR: all 120 clips are BANK-family publisher TTS with oracle entity lists. "
+                "AMI: preserved uppercase references/terms impose a case penalty in strict TermAcc. "
+                "Benchmark-specific paired/lexical companion metrics are separately owned by benchmark-pairs."
             ),
             (
                 "Hear conditions are separate; branch recall and parent-paired deltas are in the JSON sidecar. "
