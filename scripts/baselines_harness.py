@@ -387,6 +387,10 @@ def validate_variant(variant: str, config: RunConfig):
         raise ValueError(f"unknown variant: {variant}")
     if variant in LLM_VARIANTS:
         raise UnavailableVariant(f"{variant} disabled: lead must separately authorize LLM work")
+    if variant.startswith("decoder_trie") and config.device == "cuda":
+        raise UnavailableVariant(
+            "PyTorch trie GPU needs explicit later-lane authorization; CPU tiny permitted"
+        )
     if config.engine == "parakeet" and (variant == "hints" or config.downstream_hints):
         raise UnavailableVariant("Parakeet is contextless; hints cannot be passed or measured")
     if variant.startswith("decoder_trie") and config.engine != "whisper":

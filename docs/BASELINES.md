@@ -229,3 +229,17 @@ the default torch phone recognizer. It requires no torch installation in the
 fallback. Do not import a component worker's checkout to obtain this adapter;
 wait for its main merge and rebase. Treat ONNX export parity as a separate
 limitation, never label those measurements as torch/CUDA phonetic inference.
+
+`--external-phone-cache <producer-JSONL> --phone-backend onnx --phone-model
+iwillsolvehardestproblem/wav2vec2-xlsr-53-espeak-cv-ft-onnx` replays the published
+acoustic-only cache, without importing a component worktree. The CLI snapshots
+the source under run `artifacts/`, verifies its model ID/schema and joins solely
+by encoded-WAV SHA256. Model/revision/weights/config hashes and the producer's
+actual device/thread settings are retained. Phone timing is historical; all
+such rows have zero fresh E2E coverage. `--cache-mode off` rejects this option.
+CPU fusion quality was measured this way on all 30 pilot rows for both ASR
+engines, with no additional final hypotheses or TermAcc gain over aliases at
+default thresholds. This does not establish torch/ONNX runtime parity.
+
+GPU trie research remains blocked pending explicit later-lane authorization,
+even after the two baseline GPU flags exist. CPU tiny research is permitted.

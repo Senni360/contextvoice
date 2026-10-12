@@ -1,18 +1,40 @@
 # Real ContextVoice baseline measurements
 
-Updated UTC: 2026-10-12T15:43:22.433804+00:00
+Updated UTC: 2026-10-12T15:57:34.650831+00:00
 
 Paid calls: **0**; worker spend: **$0**. LLM decoding and resolver remain blocked.
 
 | Run / status | Dataset / split / condition | Variant | n | Errors | Written WER | TermAcc | Attempted term recall | TermFA/utt | Spoken WER | Fresh E2E ms | Fresh n | RTF |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| hear-parakeet-cpu/complete | hearincontext-english/C0 | aliases | 80 | 0 | 8.46% | — | — | 0.000 | 53400.00% | — | 0 | — |
+| hear-parakeet-cpu/complete | hearincontext-english/C1 | aliases | 80 | 0 | 8.46% | — | — | 0.000 | 53400.00% | — | 0 | — |
+| hear-parakeet-cpu/complete | hearincontext-english/C3 | aliases | 80 | 0 | 8.46% | 54.55% | 54.55% | 0.000 | 53400.00% | — | 0 | — |
+| hear-parakeet-cpu/complete | hearincontext-english/U | aliases | 80 | 0 | 8.46% | — | — | 0.000 | 53400.00% | — | 0 | — |
+| hear-parakeet-cpu/complete | hearincontext-english/C0 | plain | 80 | 0 | 8.46% | — | — | 0.000 | 53400.00% | 513.735 | 7 | 0.154 |
+| hear-parakeet-cpu/complete | hearincontext-english/C1 | plain | 80 | 0 | 8.46% | — | — | 0.000 | 53400.00% | 503.123 | 9 | 0.169 |
+| hear-parakeet-cpu/complete | hearincontext-english/C3 | plain | 80 | 0 | 8.46% | 48.48% | 48.48% | 0.000 | 53400.00% | 432.941 | 7 | 0.157 |
+| hear-parakeet-cpu/complete | hearincontext-english/U | plain | 80 | 0 | 8.46% | — | — | 0.000 | 53400.00% | 1176.647 | 17 | 0.373 |
 | pilot-cpu-dev/interrupted | synth-coding-pilot/dev | hints | 6 | 5 | 44.44% | 100.00% | 20.00% | 0.000 | 53.85% | 28407.461 | 1 | 4.484 |
 | pilot-cpu-dev/interrupted | synth-coding-pilot/dev | plain | 21 | 0 | 24.19% | 23.08% | 23.08% | 0.143 | 17.80% | 25417.241 | 21 | 4.578 |
 | pilot-cpu-dev-aliases/complete | synth-coding-pilot/dev | aliases | 21 | 0 | 12.10% | 69.23% | 69.23% | 0.286 | 28.80% | — | 0 | — |
 | pilot-cpu-hints16-dev/complete | synth-coding-pilot/dev | hints | 21 | 0 | 14.92% | 53.85% | 53.85% | 0.048 | 26.21% | 21666.575 | 21 | 3.903 |
-| pilot-cpu-hints16-smoke-test/running | synth-coding-pilot/test | hints | 6 | 0 | 25.40% | 0.00% | 0.00% | 0.000 | 23.61% | 26772.136 | 6 | 5.586 |
+| pilot-cpu-hints16-smoke-test/complete | synth-coding-pilot/test | hints | 9 | 0 | 37.50% | 0.00% | 0.00% | 0.000 | 22.81% | 24072.721 | 9 | 4.843 |
 | pilot-cpu-smoke-test/complete | synth-coding-pilot/test | aliases | 9 | 0 | 27.08% | 50.00% | 50.00% | 0.444 | 34.21% | — | 0 | — |
 | pilot-cpu-smoke-test/complete | synth-coding-pilot/test | plain | 9 | 0 | 37.50% | 0.00% | 0.00% | 0.000 | 21.05% | 23679.187 | 9 | 4.764 |
+| pilot-parakeet-cpu-dev/complete | synth-coding-pilot/dev | aliases | 21 | 0 | 10.89% | 84.62% | 84.62% | 0.143 | 30.74% | — | 0 | — |
+| pilot-parakeet-cpu-dev/complete | synth-coding-pilot/dev | plain | 21 | 0 | 24.60% | 28.21% | 28.21% | 0.000 | 17.48% | 13019.731 | 21 | 2.345 |
+| pilot-parakeet-cpu-smoke-test/complete | synth-coding-pilot/test | aliases | 9 | 0 | 29.17% | 50.00% | 50.00% | 0.556 | 34.21% | — | 0 | — |
+| pilot-parakeet-cpu-smoke-test/complete | synth-coding-pilot/test | plain | 9 | 0 | 39.58% | 0.00% | 0.00% | 0.000 | 21.93% | 1750.839 | 9 | 0.352 |
+| pilot-parakeet-phones-replay-v2-dev/complete | synth-coding-pilot/dev | fusion | 21 | 0 | 10.89% | 84.62% | 84.62% | 0.143 | 30.74% | — | 0 | — |
+| pilot-parakeet-phones-replay-v2-test/complete | synth-coding-pilot/test | fusion | 9 | 0 | 29.17% | 50.00% | 50.00% | 0.556 | 34.21% | — | 0 | — |
+| pilot-whisper-phones-replay-v2-dev/complete | synth-coding-pilot/dev | fusion | 21 | 0 | 12.10% | 69.23% | 69.23% | 0.286 | 28.80% | — | 0 | — |
+| pilot-whisper-phones-replay-v2-test/complete | synth-coding-pilot/test | fusion | 9 | 0 | 27.08% | 50.00% | 50.00% | 0.444 | 34.21% | — | 0 | — |
+| public12-parakeet-cpu/complete | ami-technical-test/test | aliases | 12 | 0 | 4.32% | 100.00% | 100.00% | 0.000 | 18400.00% | — | 0 | — |
+| public12-parakeet-cpu/complete | ami-technical-test/test | plain | 12 | 0 | 4.32% | 0.00% | 0.00% | 0.000 | 18400.00% | 640.918 | 12 | 0.131 |
+| public12-parakeet-cpu/complete | contextasr-english/test | aliases | 12 | 0 | 15.79% | 44.19% | 44.19% | 0.000 | 123800.00% | — | 0 | — |
+| public12-parakeet-cpu/complete | contextasr-english/test | plain | 12 | 0 | 15.79% | 39.53% | 39.53% | 0.000 | 123800.00% | 5641.501 | 12 | 0.130 |
+| public12-parakeet-cpu/complete | librispeech-test-clean/test | aliases | 12 | 0 | 1.81% | — | — | 0.000 | 38800.00% | — | 0 | — |
+| public12-parakeet-cpu/complete | librispeech-test-clean/test | plain | 12 | 0 | 1.81% | — | — | 0.000 | 38800.00% | 2047.995 | 12 | 0.172 |
 
 Quality uses canonical evaluator micro-aggregated metrics. Written and spoken references differ.
 Incomplete run rows are flushed partial measurements, not full dataset scores.
