@@ -73,6 +73,67 @@ def test_empty_acoustic_cohort_is_unmeasured_not_zero_rate(tmp_path):
     assert "0/unmeasured" in row
 
 
+def test_model_no_call_zero_is_excluded_from_client_latency(tmp_path):
+    folder = tmp_path / "resolver-models"
+    folder.mkdir()
+    key = "example/model|context_rich_resolver"
+    summary = {
+        key: {
+            "target_hits": 0,
+            "target_count": 1,
+            "term_fa_total": 0,
+            "term_fa_per_clip": 0,
+            "statuses": {"selected": 1, "no_choices_no_call": 1},
+        }
+    }
+    (folder / "dev-report.json").write_text(
+        json.dumps({"split": "dev", "summary": summary}), encoding="utf-8"
+    )
+    rows = [
+        {
+            "model": "example/model",
+            "method": "context_rich_resolver",
+            "metrics": {"word_errors": 0, "reference_words": 5},
+            "ledger_request_id": request,
+            "latency_ms": latency,
+        }
+        for request, latency in (("actual-call", 1200), (None, 0))
+    ]
+    (folder / "dev-rows.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    lines, _ = report.supplemental(tmp_path)
+    row = next(line for line in lines if "dev / example/model" in line)
+    assert "1200.00/1200.00; n=1" in row
+
+
+def test_public_replay_zero_asr_does_not_replace_historical_time(tmp_path):
+    folder = tmp_path / "public-human/full-cache-audit-v3"
+    folder.mkdir(parents=True)
+    metric = {
+        "successful": 1,
+        "cohort_records": 1,
+        "target_denominator": 0,
+        "strict": {
+            "target_hits": 0,
+            "false_terms": 0,
+            "word_errors": 0,
+            "reference_words_successful": 5,
+        },
+        "lexical_casefold": {"target_hits": 0, "false_terms": 0, "fa_per_successful_record": 0},
+    }
+    (folder / "report.json").write_text(
+        json.dumps({"datasets": {"human": {"plain": metric}}}), encoding="utf-8"
+    )
+    (folder / "outputs.jsonl").write_text(
+        json.dumps({"dataset": "human", "asr_s": 0, "source_asr_s": 1.25, "record_wall_s": 0.002}),
+        encoding="utf-8",
+    )
+    lines, _ = report.supplemental(tmp_path)
+    row = next(line for line in lines if "human / plain" in line)
+    assert "1250.00/1250.00; n=1" in row
+    assert "2.00/2.00; n=1" in row
+    assert "N/A (0 targets)" in row
+
+
 def test_reported_median_without_samples_has_no_fabricated_p95(tmp_path):
     folder = tmp_path / "decoder-real"
     folder.mkdir()

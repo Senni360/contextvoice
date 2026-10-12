@@ -70,6 +70,37 @@ def supplemental(root: Path, historical_root: Path | None = None) -> tuple[list[
         "|---|---:|---:|---:|---:|---|---|",
     ]
     sources = []
+    union_paths = sorted((root / "report-draft").glob("paired-audit-*.json"))
+    if union_paths:
+        union_path = union_paths[-1]
+        union_audit = read_json(union_path)
+        union = union_audit.get("production_dev_hints", {})
+        valid = all(
+            union.get(key)
+            for key in (
+                "full_id_set_matches_plain",
+                "context_matches_plain",
+                "asr_config_same",
+                "asr_source_same",
+                "packages_same",
+            )
+        )
+        valid = valid and all(
+            Path(source["path"]).exists() and digest(Path(source["path"])) == source["sha256"]
+            for source in union.get("sources", [])
+        )
+        if valid and union.get("fresh_pipeline_latency_ms"):
+            total = union["totals"]
+            sources.append(
+                {
+                    "path": union_path.as_posix(),
+                    "sha256": digest(union_path),
+                    "metadata": union_audit,
+                }
+            )
+            lines.append(
+                f"| Reconciled production DEV hints16 (128+292; exact config/source/dependency/context and full ID union audit) | {union['n']} | {total['target_hits']}/{total['target_count']} | {total['term_fa']}/{total['term_fa'] / union['n']:.4f} | {total['word_errors']}/{total['reference_words']} | F pooled individual requests {timing(union['fresh_pipeline_latency_ms'])} | no LLM |"
+            )
     control_path = root / "data-controls/whisper-tiny-cpu/paired-report.json"
     if control_path.exists():
         control = read_json(control_path)
@@ -258,6 +289,91 @@ def supplemental(root: Path, historical_root: Path | None = None) -> tuple[list[
             fa = sum(row["term_fa"] for row in quality)
             lines.append(
                 f"| {path.parent.name}/{path.name} / {phase} | {metric['requests']} | {metric['target_hits']}/{metric['target_count']} | {fa}/{metric['term_fa_per_request']:.4f} | {errors}/{words} | {metric['wall_p50_ms']:.2f}/{metric['wall_p95_ms']:.2f}; n={metric['requests']} | {fmt(metric.get('including_preparation_p95_ms'))} |"
+            )
+    lines.extend(
+        [
+            "",
+            "### Full verified public-human cache audit",
+            "",
+            "Execution is verified_exact_cache_replay. H ASR is recorded producer time; R paired wall is current measured cache/audit/postprocess shared by plain and aliases. No fresh400 inference or warm startup classification is inferred. Strict and lexical FA are distinct.",
+            "",
+            "| Dataset / variant | Success/cohort | Strict targets | Lexical targets | Strict FA / lexical FA per row | Micro WER | H ASR p50/p95; n | R paired wall p50/p95; n |",
+            "|---|---:|---:|---:|---:|---:|---|---|",
+        ]
+    )
+    human_path = root / "public-human/full-cache-audit-v3/report.json"
+    if human_path.exists():
+        human = read_json(human_path)
+        rows = [
+            json.loads(line)
+            for line in human_path.with_name("outputs.jsonl")
+            .read_text(encoding="utf-8-sig")
+            .splitlines()
+            if line.strip()
+        ]
+        sources.append(
+            {"path": human_path.as_posix(), "sha256": digest(human_path), "metadata": human}
+        )
+        for dataset, methods in human["datasets"].items():
+            selected = [row for row in rows if row["dataset"] == dataset]
+            historical = samples(row["source_asr_s"] * 1000 for row in selected)
+            replay = samples(row["record_wall_s"] * 1000 for row in selected)
+            for method, metric in methods.items():
+                strict, lexical = metric["strict"], metric["lexical_casefold"]
+                targets = metric["target_denominator"]
+                terms = f"{strict['target_hits']}/{targets}" if targets else "N/A (0 targets)"
+                lexical_terms = (
+                    f"{lexical['target_hits']}/{targets}" if targets else "N/A (0 targets)"
+                )
+                lines.append(
+                    f"| {dataset} / {method} | {metric['successful']}/{metric['cohort_records']} | {terms} | {lexical_terms} | {strict['false_terms']} / {lexical['false_terms']}/{lexical['fa_per_successful_record']:.5f} | {strict['word_errors']}/{strict['reference_words_successful']} | {timing(historical)} | {timing(replay)} |"
+                )
+        analysis_path = human_path.with_name("analysis.json")
+        if analysis_path.exists():
+            analysis = read_json(analysis_path)
+            warm = analysis["warm_asr"]
+            lines.extend(
+                [
+                    "",
+                    f"Stopped duplicate fresh diagnostic: {analysis['independent_fresh_subset_records']} successful source records (excluded from full audit timing); cold model load {analysis['cold_model_load_s'] * 1000:.2f} ms, n=1; first ASR {analysis['first_call_asr_s'][0] * 1000:.2f} ms, n=1; warm ASR {warm['p50_s'] * 1000:.2f}/{warm['p95_s'] * 1000:.2f} ms, n={warm['count']}; warm RTF {analysis['warm_asr_rtf']:.5f}. Shared CPU load; no full400 fresh latency inference.",
+                ]
+            )
+    lines.extend(
+        [
+            "",
+            "### Frozen exposed model comparison",
+            "",
+            "These providers see saved lexical candidates and a previously exposed TEST set. Invalid response fallback is preservation, not semantic success. C samples are original client calls with ledger IDs; no-call rows are excluded. Missing TEST reports remain absent, not zero.",
+            "",
+            "| Split / model / inventory | Rows | Terms | FA total/per row | Micro WER | C p50/p95; n | Statuses |",
+            "|---|---:|---:|---:|---:|---|---|",
+        ]
+    )
+    for path in sorted((root / "resolver-models").glob("*-report.json")):
+        model_report = read_json(path)
+        rows_path = path.with_name(path.name.replace("-report.json", "-rows.jsonl"))
+        if not rows_path.exists():
+            continue
+        model_rows = [
+            json.loads(line)
+            for line in rows_path.read_text(encoding="utf-8-sig").splitlines()
+            if line.strip()
+        ]
+        sources.append({"path": path.as_posix(), "sha256": digest(path), "metadata": model_report})
+        for method_key, metric in model_report["summary"].items():
+            model, method = method_key.split("|", 1)
+            selected = [
+                row for row in model_rows if row["model"] == model and row["method"] == method
+            ]
+            errors = sum(row["metrics"]["word_errors"] for row in selected)
+            words = sum(row["metrics"]["reference_words"] for row in selected)
+            calls = {
+                row["ledger_request_id"]: row.get("latency_ms")
+                for row in selected
+                if row.get("ledger_request_id")
+            }
+            lines.append(
+                f"| {model_report['split']} / {model} / {method} | {len(selected)} | {metric['target_hits']}/{metric['target_count']} | {metric['term_fa_total']}/{metric['term_fa_per_clip']:.4f} | {errors}/{words} | {timing(samples(calls.values()))} | {json.dumps(metric['statuses'], sort_keys=True)} |"
             )
     lines.extend(
         [

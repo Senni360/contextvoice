@@ -1,6 +1,6 @@
 # ContextVoice — evidence-backed sprint DRAFT
 
-**Status: 2026-10-12, 19:31 CEST. Research and integration are active. Build stop is
+**Status: 2026-10-12, 19:53 CEST. Research and integration are active. Build stop is
 21:20; the lead owns final reconciliation, worker closure and push by 21:40. This
 document does not certify sprint completion.** The [evidence inventory](results/REPORT_EVIDENCE.md)
 records local artifact fingerprints, configs, denominators and timing coverage.
@@ -22,6 +22,10 @@ phones alike. WER improves 815/1603→636/1603, but remains 39.68%; FA rises 8�
 including 10 new false terms. **All 107 net target gains are formatting, with zero
 phone-dependent changes.** This is useful identifier recovery with a remaining
 accuracy/insertion tradeoff, not evidence of equivalent gains on human coding speech.
+With **production** context on the same 171 clips, aliases and phones recover
+**52/234** versus ASR 22/234, improve WER 815/1603→765/1603, and add 4 false terms
+to 81 inherited ones. Production covers only 140/234 targets. The larger standin
+gain must remain labeled as target-selected context evidence.
 
 The next product gate is a fresh, measured warm-model HTTP path plus manual microphone,
 focus/paste and unseen human speech validation. The previous per-clip model lifetime
@@ -63,11 +67,13 @@ do not transfer the retained-session diagnostic's scores to those interfaces.
 | ContextASR English | Publisher TTS, all 120 BANK-family clips from one shard measured by Parakeet | Oracle entity lists; neither human dictation nor domain-balanced/production context. |
 | HearInContext | Publisher CosyVoice2 TTS; **320 annotation rows, 40 WAVs, 20 parents** | Contradictory interpretations share audio. Four contexts have 80 rows each; only C3 has generic targets. Cluster comparisons by parent. |
 
-Full frozen **LibriSpeech240 + AMI160** inference is complete in the baseline
-producer's `public-full-parakeet-cpu-guarded/report.json`; the public-human owner
-is auditing its existing caches, not creating independent acoustic trials.
-Its final ready marker and `docs/results/PUBLIC_HUMAN_FULL.md` remain pending.
-The earlier 12-row measurements remain separately preserved in the appendix.
+Full frozen **LibriSpeech240 + AMI160** headline evidence is the ready independent
+`public-human/full-cache-audit-v3` audit: **400 clips/800 outcomes**, exact audio,
+context, model/backend/dependency/source/config and cache payload verification,
+and 400/400 equality to each producer variant. Execution is verified cache replay,
+not new full inference. The earlier 12-row and stopped duplicate fresh measurements
+remain separate. Source `READY_PUBLIC_HUMAN_FULL.json` is true; owner document
+`docs/results/PUBLIC_HUMAN_FULL.md` awaits lead integration.
 
 Primary sources and licenses: [OpenSLR LibriSpeech](https://www.openslr.org/12/),
 [AMI](https://groups.inf.ed.ac.uk/ami/corpus/),
@@ -107,8 +113,15 @@ failures and partial runs, appears in the [complete evidence table](results/REPO
 | Same standin DEV, conservative aliases | 420 | 439/741 | 37 / .0881 | 1140/4023 | R 85.58/235.71; 420; fresh E2E unmeasured |
 | Production-context DEV, same plain ASR hypotheses | 420 | 122/741 | 217 / .5167 | 1616/4023 | R 40.35/188.66; 420; fresh E2E unmeasured |
 | Same production DEV, conservative aliases | 420 | 174/741 | 240 / .5714 | 1520/4023 | R 32.29/55.74; 420; fresh E2E unmeasured |
+| Production DEV, hints16; verified 128+292 completion | 420 | 169/741 | 188 / .4476 | 1417/4023 | F 393.22/495.88; 420, pooled individual measured requests |
 | Standin holdout171, turbo ASR | 171 | 22/234 | 8 / .0468 | 815/1603 | F ASR+phone producer 1204.14/3633.00; 171; standalone-ASR E2E unmeasured |
-| Same frozen holdout171, aliases / recognized phones | 171 | 129/234 | 18 / .1053 | 636/1603 | Cached fusion comparison; per-row postprocess timing absent; fresh fused E2E unmeasured |
+| Same frozen standin holdout, aliases / recognized phones | 171 | 129/234 | 18 / .1053 | 636/1603 | R aliases 6.68/11.68, fusion 7.93/12.93; 171 each; fresh fused E2E unmeasured |
+| Same standin holdout, hints16 | 171 | 32/234 | 1 / .0058 | 680/1603 | F 371.58/456.09; 171 |
+| Same standin holdout, hints16 + aliases / phones | 171 | 121/234 | 11 / .0643 | 528/1603 | R aliases 14.79/20.99, fusion 9.82/16.79; 171 each; fresh cumulative E2E unmeasured |
+| Production holdout, same plain ASR | 171 | 22/234 | 81 / .4737 | 815/1603 | R 7.27/12.08; 171; no new ASR |
+| Same production holdout, aliases / phones | 171 | 52/234 | 85 / .4971 | 765/1603 | R aliases 26.90/41.65, fusion 30.35/47.74; 171 each; fresh E2E unmeasured |
+| Same production holdout, hints16 | 171 | 25/234 | 101 / .5906 | 729/1603 | F 386.50/463.87; 171 |
+| Same production holdout, hints16 + aliases / phones | 171 | 48/234 | 104 / .6082 | 694/1603 | R aliases 45.93/68.02, fusion 42.80/60.51; 171 each; fresh cumulative E2E unmeasured |
 | Structural coding DEV64, turbo plain | 64 | 23/115 | 5 / .0781 | 250/599 | ASR/phones recorded; fresh full comparison unmeasured |
 | Same DEV64, constrained aliases / recognized phones | 64 | 74/115 | 7 / .1094 | 178/599 | Cache-only postprocess; per-row timing absent, fresh E2E unmeasured |
 | Controls DEV56, turbo plain | 56 | 3/10 | 0 / .0000 | 11/387 | F 347.90/1130.24; 56 |
@@ -119,14 +132,17 @@ failures and partial runs, appears in the [complete evidence table](results/REPO
 | Same tiny.en TEST, project-hinted | 69 | 15/15 | 17 / .2464 | 36/468 | Saved ASR; fresh E2E unmeasured |
 | Same tiny.en TEST, context-only candidate resolver | 69 | 12/15 | 6 / .0870 | 22/468 | C 983.83/1391.46; 69 |
 | Same tiny.en TEST, bias-supported candidate resolver | 69 | 12/15 | 10 / .1449 | 30/468 | C 970.11/1364.97; 69 |
+| Exposed tiny.en TEST, Sonnet 4.5 context-only / biased | 69 | 0/15 both | 0 / .0000 | 32/468 both | C 7162.12/8788.17 → 7075.14/7821.01; 69 each; all replies fail schema to base |
+| Same exposed TEST, DeepSeek v3.2 context-only | 69 | 4/15 | 0 / .0000 | 32/468 | C 1421.97/3363.23; 69; saved ASR |
+| Same exposed TEST, DeepSeek v3.2 bias-supported | 69 | 6/15 | 0 / .0000 | 28/468 | C 1437.57/3942.29; 69; saved ASR |
 | Exposed pilot ALL, tiny.en ASR | 30 | 12/49 | 1 / .0333 | 106/344 | H ASR; fresh E2E unmeasured |
 | Same pilot, frozen lexical / recognized-phone fusion | 30 | 31/49 | 3 / .1000 | 73/344 | Cache-only; **0/30 phone-dependent changes** |
 | Exposed pilot TEST9, tiny.en base / n-best LLM | 9 | 0/10 | 1 / .1111 | 38/96 | H ASR p50 1467.9; n=9. LLM R p50 .5, H call p50 1438; fresh E2E unmeasured |
 | Same pilot TEST, lexical candidates + LLM | 9 | 4/10 | 4 / .4444 | 30/96 | R .54/.75; n=9. H call 1133.10/1397.02; n=6; fresh E2E unmeasured |
 | Same pilot TEST, recognized phones + context + LLM | 9 | 3/10 | 3 / .3333 | 35/96 | R 75.17/152.20; n=9. H call 1361.58/6689.10; n=5; fresh E2E unmeasured |
 | Same pilot TEST, PyTorch trie zero / frozen strength2 | 9 | 0/10 both | 1/.1111 → 2/.2222 | 41/96 → 40/96 | F 968.00/2791.36 → 1236.80/1707.40; 9 each |
-| Human LibriSpeech240, Parakeet plain / conservative aliases | 240 | N/A, 0 targets | 0 / .0000 | 167/5560 both | Plain F 959.30/2609.74; aliases R 28.86/39.36; 240 each |
-| Human AMI160, Parakeet plain / conservative aliases | 160 | 0/201 strict both; lexical 198/201 both | 0 / .0000 | 276/3400 both | Plain F 730.20/1672.59; aliases R 31.43/43.83; 160 each |
+| Human LibriSpeech240, audited Parakeet plain / conservative aliases | 240 | N/A, 0 targets | 0 / .0000 | 167/5560 both | H ASR 919.32/2567.75; R paired audit 4.22/8.28; 240 each; no fresh full-run measurement |
+| Human AMI160, audited Parakeet plain / conservative aliases | 160 | 0/201 strict both; lexical 198/201 both | strict 0; lexical 1/.00625 both | 276/3400 both | H ASR 704.24/1643.86; R paired audit 5.89/11.00; 160 each; no fresh full-run measurement |
 | Oracle-TTS ContextASR120, Parakeet plain / conservative aliases | 120 | 336/888 both | 0 / .0000 | 2006/12839 both | Plain F 5140.76/6718.57; aliases R 411.23/775.90; 120 each |
 | Hear320 TTS annotations, Parakeet plain / conservative aliases | 320 | 32/66 both | 0 / .0000 | 180/2128 both | Plain F 506.74/857.39; **40**; aliases R 22.18/28.51; 320 |
 
@@ -142,6 +158,13 @@ recognition failure. The full-public conservative hypotheses match plain in all
 four datasets. ContextASR counts are per-row target labels, including labels
 that recur across utterances. [Earlier paired public evidence](results/PAIRED_ROUND2_PARAKEET_CPU.md);
 full-public arithmetic is in the [inventory](results/REPORT_EVIDENCE.md).
+The human audit preserves 441.957 seconds of recorded producer ASR (stage RTF
+0.1367) separately from 18.684 seconds of current replay/audit (RTF 0.00578).
+Producer cold/warm startup is unknown. A stopped duplicate fresh run retained
+209 matching predictions: model load 24.419 s (n=1), first ASR 11.986 s (n=1),
+warm 208 ASR RTF 0.1277 under shared CPU load. It is not full 400 latency evidence.
+AMI's one lexical false term is `DESIGN` against `DESIGNS`, already in plain;
+there are zero alias text/casefold changes or new lexical false insertions.
 
 ## What worked, what failed
 
@@ -156,7 +179,12 @@ production view recovers 52 more targets, adding 23 new false terms and retainin
 inherited ones. Its lower recovery and larger raw FA reflect both collector coverage
 and vocabulary-size differences (500 versus 100 terms/repo); do not attribute the
 raw FA difference solely to more insertions. Within each view, matched plain/alias
-comparisons remain valid. Production hinted DEV remains incomplete. The 171-row
+comparisons remain valid. Production hinted DEV is complete across disjoint 128
+and 292 batches: all 420 IDs/context hashes match plain, with identical ASR config,
+source and dependency versions. It has 169/741 hits, 188 false terms and 1417/4023
+WER; its FA comprises 53 new and 135 inherited terms, with 82 prior errors removed.
+Percentiles above use the 420 actual individual timing samples, not summed medians.
+The 171-row
 standin comparison is complete; its earlier 119-row progress was never adopted
 as the headline. Numeric policy froze at 19:02:56 CEST and the full independent
 context catalog release froze at 19:11:39 CEST, before held-out inference. Click,
@@ -164,6 +192,16 @@ pytest and rich repositories are absent from the DEV64 calibration. TEST include
 no negatives, so its negative insertion rate is unmeasured; total FA includes
 10 new and 8 inherited terms. The separate exposed control diagnostic remains
 9/15 targets, zero FA and 14/468 WER with phones/no-phones identical.
+All paired production holdout variants succeed 171/171 and retain **234 headline
+targets**, including 94 absent from production context. Available-target coverage
+is 140/234; conditional alias recovery 45/140 is a separate diagnostic, never
+substituted for 52/234 overall. Seven ASR-recovered targets are outside production
+context, so context coverage is not a hard ceiling on generic ASR recall.
+Production hints introduce 38 new false terms and retain 63, removing 18 old ones;
+standin hints introduce 0 and retain 1, removing 7. Cumulative hint+alias results
+trade lower WER for different target recovery/false alarms; no TEST configuration
+or threshold was selected from these outcomes. Source arithmetic and hashes:
+`report-draft/paired-audit-1951.json` in the [inventory](results/REPORT_EVIDENCE.md).
 
 The new constrained DEV64 cohort recovers 51 additional targets, all through format
 restoration, with **zero acoustic accepted spans or phone-dependent changes**.
@@ -190,15 +228,26 @@ default. On the exposed pilot, phone LLM 3/10 trails lexical LLM 4/10. Trie test
 recovers no targets and doubles false terms despite a one-word WER improvement.
 [Decoder evidence](results/DECODER_REAL_ROUND2.md).
 
-Candidate-only resolution improves the tiny.en held-out clean-control tradeoff,
+Candidate-only resolution improves the frozen tiny.en TEST-family clean-control tradeoff,
 but still inserts `Clause`/`Rich` into ordinary text and misses three `AuthProvider`
-targets because the lexical builder offers the shorter `Provider` span. Context-only
+targets after choosing `Provider` on a shorter `provider` span. **AuthProvider was
+offered at index 2** in the actual frozen prompt; these are choice/span-alignment
+failures, not absent-candidate evidence. Context-only
 has 3/54 negative insertion clips; bias-supported has 7/54, versus hinted ASR 17/54.
 FA totals additionally include three wrong `Provider` terms on positive clips.
 Zero out-of-choice terms does not establish correct choices. DEV-derived vetoes
 did not fire on TEST. The newer turbo controls have no decoder/LLM changes or calls;
 an LLM-named pipeline that abstains on every row is not a measured model benefit.
 [Resolver evidence](results/RESOLVER_CONTROLS.md).
+The additional fixed-prompt model comparison is complete on previously exposed
+TEST examples. Sonnet 4.5 falls back on all 138 TEST responses for schema failures;
+its zero insertions reflect base preservation, not validated semantic selection.
+DeepSeek's context-only/bias-supported variants recover 4/15 and 6/15 with zero FA
+on 54 negatives, but miss most positives. All 15 TEST targets are offered in each
+inventory; correct availability does not establish correct selection. The worker's
+offline audit reconciles 500 scored rows / 488 settled calls, $1.84768057944 on its
+tag, with zero unresolved tag reservations and no TEST retuning. These are lexical
+posthoc TTS diagnostics, not audio-phone evidence or new blind-model benchmarks.
 
 ## Latency and runtime decision
 
@@ -209,13 +258,13 @@ loaded before these request timings; startup/initialization remains separate.
 
 | Actual GPU path / context | Samples | Request p50/p95 ms | Under1500 | Quality over same 12 clips |
 |---|---:|---:|---:|---|
-| Per-clip Whisper lifetime, subsequent/fresh context | 11 | 3813.89/5529.70 | 0/11 | Full12: 2/18 terms, FA9/12, WER47/131 |
+| Per-clip Whisper lifetime, subsequent/fresh context | 11 | 3813.89/5529.70 | 0/11 | Full12: 2/18 terms, FA 9/12, WER 47/131 |
 | Per-clip Whisper, cached context | 12 | 2471.33/4465.89 | 0/12 | Same quality |
-| Per-clip Parakeet, subsequent/fresh context | 11 | 9203.56/10147.76 | 0/11 | Full12: 3/18 terms, FA8/12, WER46/131 |
+| Per-clip Parakeet, subsequent/fresh context | 11 | 9203.56/10147.76 | 0/11 | Full12: 3/18 terms, FA 8/12, WER 46/131 |
 | Per-clip Parakeet, cached context | 12 | 7182.83/8529.43 | 0/12 | Same quality |
-| Retained Whisper, subsequent/fresh context | 11 | 1115.41/3166.48 | 6/11 | Full12: 2/18, FA9/12, WER47/131 |
+| Retained Whisper, subsequent/fresh context | 11 | 1115.41/3166.48 | 6/11 | Full12: 2/18, FA 9/12, WER 47/131 |
 | Retained Whisper, cached context | 12 | 377.39/1035.48 | 11/12 | Same quality |
-| Retained Parakeet, subsequent/fresh context | 11 | 783.89/2755.56 | 7/11 | Full12: 3/18, FA8/12, WER46/131 |
+| Retained Parakeet, subsequent/fresh context | 11 | 783.89/2755.56 | 7/11 | Full12: 3/18, FA 8/12, WER 46/131 |
 | Retained Parakeet, cached context | 12 | 190.46/897.54 | 11/12 | Same quality |
 
 Including each cached-context request's measured external preparation gives p95
@@ -311,16 +360,16 @@ $env:PYTHONPATH = "$PWD\src"
 
 ## Spend, remaining gates and next steps
 
-At **19:17 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
-**$1.17412152**, including unresolved reservations. This is a moving, global ledger
+At **19:47 CEST**, authoritative shared `contextvoice.llm.spent_usd()` returned
+**$2.25649741**, including any unresolved reservations. This is a moving, global ledger
 snapshot, not the sum of workers' individually quoted subtotals. The report worker
 spent **$0**, made no model/network/install calls and added no dependencies.
 The lead must rerun authoritative accounting and close pending workers before final
 sign-off. Preserve failed/unbilled and cached-call distinctions; never reset the ledger.
 
-1. Finish production-context paired DEV/hints and eligible holdout, retaining the
-   completed 171-row standin comparison separately; reconcile coverage, actual transport
-   and missing-target scoring.
+1. Preserve the completed paired DEV/171-row holdout freezes and reconcile final
+   source/hash/latency reviews. Keep production coverage and full scoring denominators
+   separate; use a new independent corpus for improvements derived from these TEST results.
 2. Validate the merged warm-model HTTP product with request, startup, context preparation,
    lock/lifetime and cache scopes separated. Keep quality and latency on the same rows.
 3. Record manual microphone/annotated delivery/paste behavior; then collect unseen human
@@ -330,9 +379,8 @@ sign-off. Preserve failed/unbilled and cached-call distinctions; never reset the
 5. Prioritize relevant context and caching before larger decoder experiments. Preserve
    negative controls, literal spelling, WER and false-insertion tradeoffs together.
 
-Pending critical evidence at this draft: completed production-hint and production-holdout metrics;
-public-human independent audit/companion;
-resolver multi-model comparison; complete warm HTTP/web-console validation;
+Pending critical evidence at this draft: final independent source/hash/latency review
+and integration of completed owner reports; complete warm HTTP/web-console validation;
 current environment reconciliation; manual
 mic/paste and unseen human speech; final spend and worker closure. An absent measurement
 is not a zero, and unfinished artifacts remain explicitly provisional.
