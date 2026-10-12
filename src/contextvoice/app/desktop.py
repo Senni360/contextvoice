@@ -16,6 +16,7 @@ import numpy as np
 
 from contextvoice.types import SAMPLE_RATE
 
+from .clipboard import HookClipboard, WindowsClipboard
 from .pipeline import ComponentUnavailable, PipelineError, PipelineOptions, create_pipeline
 
 
@@ -78,12 +79,20 @@ class ClipboardPaster:
         *,
         foreground: Callable = foreground_target,
         copy: Callable | None = None,
+        read: Callable | None = None,
+        sequence: Callable | None = None,
+        restore: Callable | None = None,
+        clipboard: Any = None,
         paste_keys: Callable | None = None,
         keys_released: Callable = lambda: True,
         wait_seconds: float = 1.0,
     ) -> None:
         self.foreground = foreground
         self.copy = copy
+        self.read = read
+        self.sequence = sequence
+        self.restore = restore
+        self.clipboard = clipboard
         self.paste_keys = paste_keys
         self.keys_released = keys_released
         self.wait_seconds = wait_seconds
@@ -99,10 +108,18 @@ class ClipboardPaster:
             time.sleep(0.01)
         if cancelled() or not self.keys_released() or self.foreground() != target or cancelled():
             return False
-        if self.copy is None:
-            import pyperclip
-
-            self.copy = pyperclip.copy
+        if self.clipboard is None:
+            if self.copy is None:
+                self.clipboard = WindowsClipboard()
+            else:
+                # Pair an explicitly injected pyperclip.copy with its already
+                # loaded reader (including read-only review facades). Arbitrary
+                # copy-only test hooks must never read the real OS clipboard.
+                backend = sys.modules.get("pyperclip")
+                read = self.read
+                if read is None and backend and self.copy is getattr(backend, "copy", None):
+                    read = backend.paste
+                self.clipboard = HookClipboard(self.copy, read, self.sequence, self.restore)
         if self.paste_keys is None:
             from pynput.keyboard import Controller, Key
 
@@ -117,11 +134,29 @@ class ClipboardPaster:
         # Check again after importing UI dependencies and immediately before touching the clipboard.
         if self.foreground() != target or not self.keys_released() or cancelled():
             return False
-        self.copy(text)
-        if self.foreground() != target or not self.keys_released() or cancelled():
+        try:
+            change = self.clipboard.replace(text, cancelled=cancelled)
+        except Exception:  # noqa: BLE001 - unreadable/non-text clipboard must remain untouched
             return False
-        self.paste_keys()
-        return True
+        delivered = False
+        try:
+            if (
+                self.foreground() != target
+                or not self.keys_released()
+                or cancelled()
+                or not self.clipboard.owns(change)
+                or cancelled()
+            ):
+                return False
+            self.paste_keys()
+            delivered = True
+            return True
+        finally:
+            if not delivered:
+                try:
+                    self.clipboard.rollback(change)
+                except Exception:  # noqa: BLE001, S110 - unavailable clipboard: skip unsafe retry
+                    pass
 
 
 class MicrophoneRecorder:
@@ -272,9 +307,12 @@ class PushToTalk:
                 if self._closing.is_set() or self._closed:
                     return
                 self.on_result(text)
-                if self.paster and not self.paster.deliver(text, target, cancel_event=self._closing):
+                if self.paster and not self.paster.deliver(
+                    text, target, cancel_event=self._closing
+                ):
                     self.on_status(
-                        "Paste skipped: focus changed, a key is held, or the transcript is empty."
+                        "Paste skipped: shutdown, changed focus, held keys, empty text, "
+                        "or unavailable clipboard."
                     )
         except PipelineError as exc:
             self.on_status(f"Transcription unavailable: {exc}; nothing pasted.")
