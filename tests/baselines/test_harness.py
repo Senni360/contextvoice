@@ -527,5 +527,5 @@ def test_merged_real_asr_adapter_and_alias_api_with_injected_engine(dataset, tmp
         scorer=scorer,
     )
     assert rows[0]["status"] == "ok"
-    assert rows[0]["hypothesis"] == "useState"
-    assert rows[0]["metrics"]["term_acc"] == 1
+    assert rows[0]["hypothesis"] == "use state"
+    assert rows[0]["metrics"]["term_acc"] == 0

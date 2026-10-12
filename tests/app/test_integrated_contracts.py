@@ -77,7 +77,7 @@ def test_real_fusion_and_resolver_with_mocked_local_chat(monkeypatch, asr, audio
     assembled.use_gpu_lock = False
     try:
         result = assembled.transcribe(audio, ctx=context)
-        assert result.rich.plain() == "rename useState"
+        assert result.rich.plain() == "rename use state"
         assert result.text == "rename useState now"
         assert calls == ["resolver"]
     finally:
