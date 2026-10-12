@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import stat
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -431,16 +432,98 @@ def _secret_path(path: Path) -> bool:
 
 
 def _clean(text: str) -> str:
-    # Drop whole secret assignments, private-key blocks, and recognizable tokens.
+    # Redact values as spans, including nested JSON and YAML continuation blocks.
+    # Do this before tokenization/snippets, even for truncated or embedded fragments.
     text = re.sub(
         r"-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----",
         "",
         text,
         flags=re.DOTALL,
     )
-    return "\n".join(
-        _SECRET_VALUE.sub("", line) for line in text.splitlines() if not _SECRET_LINE.search(line)
-    )
+    pieces = []
+    cursor = 0
+    for match in _SECRET_LINE.finditer(text):
+        if match.start() < cursor:
+            continue
+        pieces.append(text[cursor : match.start()])
+        cursor = _secret_end(text, match.end(), match.start())
+    pieces.append(text[cursor:])
+    return _SECRET_VALUE.sub("", "".join(pieces))
+
+
+def _secret_end(text: str, start: int, key_start: int) -> int:
+    """Fail closed for unterminated quoted/container values; keep adjacent keys."""
+    line_start = text.rfind("\n", 0, key_start) + 1
+    indent = len(text[line_start:]) - len(text[line_start:].lstrip(" \t"))
+    line_end = text.find("\n", start)
+    if line_end < 0:
+        line_end = len(text)
+    head = text[start:line_end].strip()
+    pos = start
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    # YAML literal/folded scalars and nested maps/lists belong to their key.
+    if head.startswith(("|", ">")) or (
+        not head and pos < len(text) and text[pos] not in "\"'[{("
+    ):
+        end = line_end
+        for line in text[line_end:].splitlines(keepends=True):
+            if line.strip() and len(line) - len(line.lstrip(" \t")) <= indent:
+                break
+            end += len(line)
+        return end
+    stack = []
+    quote = ""
+    end = pos
+    container = pos < len(text) and text[pos] in "[{("
+    quoted = pos < len(text) and text[pos] in "\"'"
+    while end < len(text):
+        char = text[end]
+        if quote:
+            if char == "\\":
+                end += 2
+                continue
+            if text.startswith(quote, end):
+                end += len(quote)
+                quote = ""
+                if quoted and not stack:
+                    return end
+                continue
+        elif char in "\"'":
+            quote = char * 3 if text.startswith(char * 3, end) else char
+            end += len(quote)
+            continue
+        elif char in "[{(":
+            stack.append({"[": "]", "{": "}", "(": ")"}[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+            if container and not stack:
+                return end + 1
+        elif not stack and char in ",\n}\r":
+            return end
+        end += 1
+    return len(text)
+
+
+def _linked(path: Path) -> bool:
+    """Reject symlinks and every Windows reparse point, including junctions."""
+    try:
+        info = path.lstat()
+        return stat.S_ISLNK(info.st_mode) or bool(
+            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        )
+    except OSError:
+        return True
+
+
+def _safe_path(path: Path, root: Path | None = None) -> bool:
+    try:
+        if root is not None:
+            return not _linked(path) and path.resolve().is_relative_to(root)
+        # Explicit inputs and roots must not reach a file through a linked parent.
+        return not any(_linked(parent) for parent in (path.absolute(), *path.absolute().parents))
+    except (OSError, ValueError):
+        return False
 
 
 @dataclass
@@ -511,8 +594,8 @@ class _Collector:
                 self.snippets.append(excerpt)
                 self.snippets = self.snippets[-self.options.max_snippets :]
 
-    def read(self, path: Path) -> str | None:
-        if path.is_symlink() or _secret_path(path):
+    def read(self, path: Path, root: Path | None = None) -> str | None:
+        if not _safe_path(path, root) or _secret_path(path):
             return None
         budget = min(self.options.max_file_bytes, self.options.max_total_bytes - self.bytes_read)
         if budget <= 0:
@@ -582,6 +665,9 @@ def _matches(relative: str, is_dir: bool, rules: list[tuple[str, str]]) -> bool:
 def _repo(collector: _Collector, root: Path) -> None:
     if not root.is_dir():
         raise ValueError(f"repo is not a directory: {root}")
+    if not _safe_path(root):
+        raise ValueError(f"repo must not traverse a symlink or reparse point: {root}")
+    root = root.resolve()
     options = collector.options
     rules = [("", pattern) for pattern in options.ignore]
     inherited: dict[str, list[tuple[str, str]]] = {}
@@ -594,7 +680,7 @@ def _repo(collector: _Collector, root: Path) -> None:
         active = list(inherited.get(parent if parent != "." else "", rules))
         ignore_path = Path(directory) / ".gitignore"
         if ignore_path.is_file():
-            ignore_text = collector.read(ignore_path)
+            ignore_text = collector.read(ignore_path, root)
             if ignore_text:
                 active.extend(
                     (relative_dir, line.strip())
@@ -611,7 +697,7 @@ def _repo(collector: _Collector, root: Path) -> None:
             path = Path(directory) / name
             if (
                 name.lower() not in _IGNORE_DIRS
-                and not path.is_symlink()
+                and _safe_path(path, root)
                 and not _secret_path(path)
                 and not _matches(relative, True, active)
             ):
@@ -626,12 +712,12 @@ def _repo(collector: _Collector, root: Path) -> None:
             if (
                 name.lower() in _LOCK_NAMES
                 or _secret_path(path)
-                or path.is_symlink()
+                or not _safe_path(path, root)
                 or _matches(relative, False, active)
                 or path.suffix.lower() not in _TEXT_EXT
             ):
                 continue
-            content = collector.read(path)
+            content = collector.read(path, root)
             if content is None:
                 continue
             files += 1
@@ -723,7 +809,9 @@ def collect(
                         raise ValueError(
                             "invalid or truncated chat JSON; increase byte limits"
                         ) from error
-                    chat = lines
+                    # Redact before splitting plain-text turns: otherwise a
+                    # credential key is disconnected from its continuation.
+                    chat = [line for line in _clean(text).splitlines() if line.strip()]
         else:
             # Parsed inputs get the same total-byte bound as on-disk JSON.
             encoded, _ = _input_text(collector, json.dumps(chat, ensure_ascii=False))
