@@ -41,6 +41,7 @@ each dataset/variant. An interrupted run is marked interrupted and retains its p
 | `hints` | Whisper with project hints | ContextBundle; Parakeet rejected |
 | `aliases` | base ASR → fusion's deterministic unique spoken aliases (`fuse_no_phones`) | Off by default |
 | `fusion` | base ASR + phone recognizer → phonetic fusion | Off by default |
+| `acoustics` | unhinted ASR + independently recognized phones; retain ASR hypothesis | Always `None` |
 | `decoder_trie_plain` | separate OpenAI Whisper backend, zero trie strength | Always `None` |
 | `decoder_trie` | same OpenAI Whisper backend + contextual prefix trie | ContextBundle |
 | `decoder_nbest` | base ASR → NBestRescorer | Disabled under current authorization |
@@ -198,6 +199,13 @@ CUDA seeding and before every bounded batch, retaining that pause across all
 performance configurations. `coordination_pause_ms` is separate from session
 startup and row latency. Readonly replay does not seed CUDA or open model
 sessions, even when its recorded acoustic cache identity uses `device=cuda`.
+An explicit `runs/baselines-real/gpu-pause-requested.json` also pauses at each
+normal boundary until removed. Fresh CUDA runs have boundaries at most 16 rows
+apart, including ordinary calls without a warm session. Resident extensions
+require `resident_extension_complete=true` in the performance completion marker.
+The initial running cohort lacked this hook: its owner reserved a normal unlock
+with `baselines_pause.py`, then interrupted its process transport only after the
+same GPU OS lock had been acquired, preserving completed rows/cache artifacts.
 `--warm-batch-size 1..16` enters bounded `engine.session()` batches. The engine
 owns `util.gpu_lock`; phone inference keeps its own reentrant guard. Startup
 and lock wait plus total batch wall including cleanup are recorded in
@@ -249,3 +257,28 @@ default thresholds. This does not establish torch/ONNX runtime parity.
 
 GPU trie research remains blocked pending explicit later-lane authorization,
 even after the two baseline GPU flags exist. CPU tiny research is permitted.
+
+## Pinned acoustic handoffs
+
+`acoustics` is a recording producer, not a fusion method. It passes `None` to
+ASR and only audio to the phone recognizer even with `--downstream-hints`.
+`baselines_acoustic_ready.py --report <report.json> --output <ready.json>
+--expected-identity <protocol.json>` validates complete unique IDs, encoded WAV
+hashes, cache keys/payloads, unhinted inputs and exact producer implementations.
+The resulting marker lists manifest/source paths, stage cache paths, identities
+and completed IDs. Confidence is the shared `prob` field. Category labels are
+used only in the completed handoff, never by either acoustic stage.
+
+Controls TEST69 was produced after the DEV-v3 release freeze with the same ASR
+and phone StageCache identities as DEV56. ASR identity SHA256 is
+`86658bdf06375e2f73ad92008db0daab75fa073d89cb68c3451f1aa9432c0554`;
+phone identity is `bb78a9e3b8416303d6f9d5baf6c2d9639ebb31a36b180704e34a14c0dd0dd1d4`.
+`controls-test-producer-protocol.json` records the pin and policy hash. Producer
+cleanup changes on main are deferred until the acoustic cohort is finished;
+fusion/guard evaluation must use a rebased consumer, preserving this provenance.
+
+`baselines_devcohort.py` freezes full-coding DEV64 after excluding normalized
+written OR spoken overlap with any of the 30 pilot smoke rows. Its seeded
+round-robin buckets cover every repository and voice; the selection contains no
+TEST rows and does not select by recognition errors. The saved cohort policy
+records IDs, distributions, excluded overlaps and source manifest checksums.

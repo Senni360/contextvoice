@@ -113,7 +113,17 @@ def publish(report_path: Path, output: Path, expected_identity: Path | None = No
             row["id"] for row in rows if labels.get(row["id"], {}).get("category") == "positive"
         ],
         "negative_ids": [
+            row["id"]
+            for row in rows
+            if labels.get(row["id"], {}).get("category") in {"negative", "near_homophone"}
+        ],
+        "ordinary_negative_ids": [
             row["id"] for row in rows if labels.get(row["id"], {}).get("category") == "negative"
+        ],
+        "near_homophone_negative_ids": [
+            row["id"]
+            for row in rows
+            if labels.get(row["id"], {}).get("category") == "near_homophone"
         ],
         "records": records,
         "confidence_field": "prob",
