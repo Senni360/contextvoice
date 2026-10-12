@@ -192,6 +192,12 @@ from development before evaluating it. Public test is never used for tuning.
 GPU runs require both `runs/asr-gpu/gpu-complete.json` and
 `runs/phonetics-real/gpu-complete.json`; the CLI checks before inference.
 No torch fallback or environment sync is performed.
+The runner yields outside the GPU lock whenever the performance worker's
+`gpu-authorized.json` exists and `gpu-complete.json` does not. It checks before
+CUDA seeding and before every bounded batch, retaining that pause across all
+performance configurations. `coordination_pause_ms` is separate from session
+startup and row latency. Readonly replay does not seed CUDA or open model
+sessions, even when its recorded acoustic cache identity uses `device=cuda`.
 `--warm-batch-size 1..16` enters bounded `engine.session()` batches. The engine
 owns `util.gpu_lock`; phone inference keeps its own reentrant guard. Startup
 and lock wait plus total batch wall including cleanup are recorded in

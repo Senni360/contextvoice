@@ -35,6 +35,22 @@ from baselines_harness import (
     write_json,
 )
 
+PERFORMANCE_ROOT = Path("D:/contextvoice-data/runs/performance-gpu")
+
+
+def wait_for_gpu_lane(root: Path = PERFORMANCE_ROOT, *, sleep=time.sleep) -> float:
+    """Yield outside the GPU lock for the entire authorized performance episode."""
+    started = time.perf_counter()
+    announced = False
+    while (root / "gpu-authorized.json").is_file() and not (
+        root / "gpu-complete.json"
+    ).is_file():
+        if not announced:
+            print(json.dumps({"gpu_paused_until": str(root / "gpu-complete.json")}), flush=True)
+            announced = True
+        sleep(1)
+    return (time.perf_counter() - started) * 1000 if announced else 0.0
+
 
 def parser():
     p = argparse.ArgumentParser(description="Bounded $0 ContextVoice ablation harness")
@@ -219,9 +235,14 @@ def execute(args) -> int:
         cache = ExternalPhoneCache(cache_root, args.cache_mode, artifact, config.phone_model)
     else:
         cache = StageCache(cache_root, args.cache_mode)
-    torch_seeded = seed_runtime(config.seed, device=config.device)
+    inference_enabled = args.cache_mode != "readonly"
+    if config.device == "cuda" and inference_enabled:
+        wait_for_gpu_lane()
+    torch_seeded = seed_runtime(
+        config.seed, device=config.device if inference_enabled else "cpu"
+    )
     details = metadata(config)
-    details["seeds"]["torch"] = config.seed if torch_seeded else "not used for explicit CPU run"
+    details["seeds"]["torch"] = config.seed if torch_seeded else "not used: CPU or readonly replay"
     details.update(cache_root=str(cache_root), cache_mode=args.cache_mode)
     details["warm_batch_size"] = args.warm_batch_size
     details["latency_mode"] = "warm_session" if args.warm_batch_size else "ordinary_calls"
@@ -263,13 +284,18 @@ def execute(args) -> int:
                     size = args.warm_batch_size or len(dataset["records"])
                     for offset in range(0, len(dataset["records"]), size):
                         batch = dataset["records"][offset : offset + size]
+                        pause_ms = (
+                            wait_for_gpu_lane()
+                            if config.device == "cuda" and inference_enabled
+                            else 0.0
+                        )
 
                         def run_batch(batch=batch, variant=variant):
                             return run_variant(
                                 batch, variant, config, stages, cache, scorer=scorer, on_row=append
                             )
 
-                        if args.warm_batch_size:
+                        if args.warm_batch_size and inference_enabled:
                             start = time.perf_counter()
                             with stages.warm_session(variant):
                                 ready = time.perf_counter()
@@ -279,6 +305,7 @@ def execute(args) -> int:
                                     "dataset": dataset["dataset"],
                                     "variant": variant,
                                     "ids": [r.id for r in batch],
+                                    "coordination_pause_ms": pause_ms,
                                     "startup_and_lock_wait_ms": (ready - start) * 1000,
                                     "wall_including_startup_cleanup_ms": (
                                         time.perf_counter() - start
