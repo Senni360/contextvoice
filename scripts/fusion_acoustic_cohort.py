@@ -39,6 +39,81 @@ def fingerprint() -> dict:
     return values
 
 
+def pin_catalog(directory: Path, numeric_frozen_at: str) -> dict:
+    source_path = directory.parent / "freeze.json"
+    raw = source_path.read_bytes()
+    source = strict_json(raw)
+    if datetime.fromisoformat(source["frozen_at"]) >= datetime.fromisoformat(numeric_frozen_at):
+        raise ValueError("context catalog source must predate numeric DEV freeze")
+    hashes = {}
+    for path in sorted(directory.glob("*.json")):
+        checksum = byte_digest(path.read_bytes())
+        if source["asset_sha256"].get(f"contexts/{path.name}") != checksum:
+            raise ValueError("context catalog differs from pre-existing source freeze")
+        hashes[path.stem] = checksum
+    if not hashes:
+        raise ValueError("empty frozen context catalog")
+    return {
+        "directory": str(directory),
+        "source_freeze_path": str(source_path),
+        "source_freeze_sha256": byte_digest(raw),
+        "source_frozen_at_utc": source["frozen_at"],
+        "context_sha256": hashes,
+    }
+
+
+def validate_test_contexts(provenance: dict, freeze: dict) -> None:
+    expected = freeze.get("context_catalog", freeze["coding_provenance"])["context_sha256"]
+    if any(expected.get(key) != value for key, value in provenance["context_sha256"].items()):
+        raise ValueError("TEST context vocabulary differs from fixed frozen catalog")
+
+
+def release_catalog(prior: Path, catalog_dir: Path, frozen: Path, output: Path) -> dict:
+    raw = prior.read_bytes()
+    source = strict_json(raw)
+    if (
+        source.get("protocol") != "coding64-plus-original-controls46"
+        or source.get("phase") != "dev"
+    ):
+        raise ValueError("catalog release requires original coding DEV numerical freeze")
+    locked_config(source["config"])
+    original_core = {
+        key: value
+        for key, value in source["implementation_sha256"].items()
+        if key != "scripts/fusion_acoustic_cohort.py"
+    }
+    if original_core != _API["implementation_hashes"]():
+        raise ValueError("catalog release cannot change frozen fusion core")
+    catalog = pin_catalog(catalog_dir, source["frozen_at_utc"])
+    validate_test_contexts(source["coding_provenance"], {**source, "context_catalog": catalog})
+    updated = {
+        **source,
+        "context_catalog": catalog,
+        "implementation_sha256": fingerprint(),
+        "numeric_freeze_sha256": byte_digest(raw),
+        "numeric_freeze_path": str(prior),
+        "numeric_implementation_sha256": source["implementation_sha256"],
+        "release_at_utc": datetime.now(UTC).isoformat(),
+        "release_reason": "allow independent TEST repositories only against pre-existing catalog; numerical policy unchanged; no reselection",
+    }
+    _API["write_json"](frozen, updated)
+    receipt = {
+        "numeric_frozen_at_utc": source["frozen_at_utc"],
+        "release_at_utc": updated["release_at_utc"],
+        "numeric_freeze_sha256": byte_digest(raw),
+        "frozen_sha256": byte_digest(frozen.read_bytes()),
+        "context_catalog": catalog,
+        "config_unchanged": updated["config"] == source["config"],
+    }
+    _API["write_json"](output, receipt)
+    snapshot = output.parent / f"{output.stem}.catalog"
+    snapshot.mkdir(exist_ok=False)
+    for path in catalog_dir.glob("*.json"):
+        (snapshot / path.name).write_bytes(path.read_bytes())
+    (snapshot / "source-freeze.json").write_bytes(Path(catalog["source_freeze_path"]).read_bytes())
+    return receipt
+
+
 def exclusion_manifest(path: Path) -> dict:
     raw = path.read_bytes()
     rows = _API["jsonl"](raw)
@@ -285,12 +360,16 @@ def choose(trials: list[dict], no_phone: dict) -> int | None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ready", type=Path, required=True)
+    parser.add_argument("--ready", type=Path)
     parser.add_argument("--cache", type=Path, default=Path("D:/contextvoice-data/cache/baselines"))
     parser.add_argument("--controls-ready", type=Path)
     parser.add_argument("--controls-frozen", type=Path, required=True)
     parser.add_argument("--exclude-pilot-manifest", type=Path, required=True)
-    parser.add_argument("--phase", choices=("dev", "test", "controls-test"), required=True)
+    parser.add_argument(
+        "--phase", choices=("dev", "test", "controls-test", "release-catalog"), required=True
+    )
+    parser.add_argument("--prior-frozen", type=Path)
+    parser.add_argument("--context-catalog-dir", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--frozen", type=Path, required=True)
     args = parser.parse_args()
@@ -301,6 +380,24 @@ def main() -> None:
         parser.error("output/freeze exists; choose new paths")
     if args.phase == "dev" and not args.controls_ready:
         parser.error("coding DEV needs original complete controls negative constraints")
+    if args.phase == "release-catalog":
+        if not args.prior_frozen or not args.context_catalog_dir:
+            parser.error(
+                "catalog release requires existing numeric freeze and pre-existing frozen catalog"
+            )
+        import json
+
+        print(
+            json.dumps(
+                release_catalog(
+                    args.prior_frozen, args.context_catalog_dir, args.frozen, args.output
+                ),
+                indent=2,
+            )
+        )
+        return
+    if not args.ready:
+        parser.error("cache replay requires --ready")
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
     controls_raw = args.controls_frozen.read_bytes()
@@ -463,12 +560,7 @@ def main() -> None:
             raise ValueError(
                 "frozen policy, producer, context mode, controls or pilot exclusions changed"
             )
-        for key, value in provenance["context_sha256"].items():
-            if (
-                key not in freeze["coding_provenance"]["context_sha256"]
-                or freeze["coding_provenance"]["context_sha256"][key] != value
-            ):
-                raise ValueError("TEST context vocabulary differs from frozen coding DEV")
+        validate_test_contexts(provenance, freeze)
     predictions = _API["replay"](records, contexts, config, freeze["enable_acoustics"], adapter)
     methods = {"asr": asr, "no_phones": aliases, "phones": predictions}
     conditional = {
@@ -502,6 +594,12 @@ def main() -> None:
         - conditional["asr"]["target_hits"],
         "coverage_eligibility": _API["coverage_eligibility"](coding),
         "threshold_sensitivity_observed": freeze["threshold_sensitivity_observed"],
+        "context_catalog": freeze.get("context_catalog"),
+        "numeric_freeze_sha256": freeze.get("numeric_freeze_sha256"),
+        "release_at_utc": freeze.get("release_at_utc"),
+        "repositories_unseen_in_dev": sorted(
+            set(provenance["context_sha256"]) - set(freeze["coding_provenance"]["context_sha256"])
+        ),
         "spend_usd": 0,
         "paid_calls": 0,
         "independence": "pilot ALL and exposed controls TEST remain separate diagnostics; coding TEST excludes all pilot/DEV exact requests; synthetic repeated families/voices limit generalization",

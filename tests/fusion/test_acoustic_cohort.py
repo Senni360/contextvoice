@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from contextvoice.fusion.calibration import byte_digest
 from contextvoice.types import ContextBundle, Term
 
 API = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/fusion_acoustic_cohort.py"))
@@ -147,3 +148,30 @@ def test_complete_coding_export_derives_split_and_reads_frozen_sampler_policy(tm
     ready.write_text(json.dumps(marker))
     with pytest.raises(ValueError, match="checksum mismatch"):
         API["coding_bundle"](ready, cache, "dev", tmp_path / "bad-snapshot")
+
+
+def test_unseen_test_repository_requires_preexisting_frozen_vocabulary(tmp_path):
+    directory = tmp_path / "contexts"
+    directory.mkdir()
+    content = b'{"terms": []}'
+    (directory / "dev.json").write_bytes(content)
+    (directory / "test.json").write_bytes(content)
+    source = {
+        "frozen_at": "2026-10-12T15:00:00+00:00",
+        "asset_sha256": {
+            "contexts/dev.json": byte_digest(content),
+            "contexts/test.json": byte_digest(content),
+        },
+    }
+    (tmp_path / "freeze.json").write_text(json.dumps(source))
+    catalog = API["pin_catalog"](directory, "2026-10-12T17:00:00+00:00")
+    original = {"coding_provenance": {"context_sha256": {"dev": byte_digest(content)}}}
+    unseen = {"context_sha256": {"test": byte_digest(content)}}
+    with pytest.raises(ValueError, match="fixed frozen catalog"):
+        API["validate_test_contexts"](unseen, original)
+    API["validate_test_contexts"](unseen, dict(original, context_catalog=catalog))
+    (directory / "test.json").write_bytes(b'{"terms": ["changed vocabulary"]}')
+    with pytest.raises(ValueError, match="pre-existing source freeze"):
+        API["pin_catalog"](directory, "2026-10-12T17:00:00+00:00")
+    with pytest.raises(ValueError, match="predate numeric DEV freeze"):
+        API["pin_catalog"](directory, "2026-10-12T14:00:00+00:00")
