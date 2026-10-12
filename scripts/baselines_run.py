@@ -62,6 +62,10 @@ def parser():
     p.add_argument("--engine", choices=("whisper", "parakeet"), default="whisper")
     p.add_argument("--model", help="default Whisper large-v3-turbo / Parakeet TDT v3")
     p.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    p.add_argument(
+        "--context-policy", choices=("ordinary", "strict", "diagnostic"), default="ordinary"
+    )
+    p.add_argument("--experiment-label")
     p.add_argument("--compute-type")
     p.add_argument("--beam-size", type=int, default=5)
     p.add_argument("--cpu-threads", type=int, help="bounded faster-whisper CPU threads")
@@ -105,6 +109,8 @@ def execute(args) -> int:
     config = RunConfig(
         engine=args.engine,
         device=args.device,
+        context_policy=args.context_policy,
+        experiment_label=args.experiment_label,
         model=args.model
         or ("large-v3-turbo" if args.engine == "whisper" else "nemo-parakeet-tdt-0.6b-v3"),
         seed=args.seed,

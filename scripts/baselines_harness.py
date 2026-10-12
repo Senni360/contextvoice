@@ -306,6 +306,8 @@ class RunConfig:
     model: str = "large-v3-turbo"
     phone_model: str = "facebook/wav2vec2-xlsr-53-espeak-cv-ft"
     phone_backend: str = "torch"
+    context_policy: str = "ordinary"
+    experiment_label: str | None = None
     trie_model: str = "tiny.en"
     seed: int = 0
     compute_type: str | None = None
@@ -323,6 +325,10 @@ class RunConfig:
             raise ValueError("engine must be whisper/parakeet; device must be cpu/cuda")
         if self.phone_backend not in {"torch", "onnx"}:
             raise ValueError("phone_backend must be torch/onnx")
+        if self.context_policy not in {"ordinary", "strict", "diagnostic"}:
+            raise ValueError("context_policy must be ordinary/strict/diagnostic")
+        if self.context_policy == "diagnostic" and not self.experiment_label:
+            raise ValueError("diagnostic context policy requires experiment_label")
         if self.phone_backend == "onnx" and self.device != "cpu":
             raise ValueError("ONNX phone backend is CPU-only")
         if type(self.seed) is not int or type(self.beam_size) is not int or self.beam_size < 1:
@@ -876,6 +882,16 @@ def run_variant(
             row["audio_duration_s"] = float(duration)
             ctx = read_context(record.context_path)
             context_terms = [t.text for t in ctx.terms] if ctx else []
+            row["context_terms"] = list(context_terms)
+            absent = [t for t in record.target_terms if t not in context_terms]
+            row["targets_absent_from_context"] = absent
+            row["context_policy"] = config.context_policy
+            row["experiment_label"] = config.experiment_label
+            if absent and (
+                config.context_policy == "strict"
+                or (config.context_policy == "ordinary" and record.context_id is not None)
+            ):
+                raise ValueError(f"targets absent from context: {absent}")
             audio_sha = file_digest(record.audio_path)
             row["audio_sha256"] = audio_sha
             row["context_sha256"] = digest(asdict(ctx)) if ctx is not None else None
@@ -992,6 +1008,9 @@ def summarize(rows: list[dict], aggregator: Callable | None = None) -> dict:
     if aggregator is None:
         _, aggregator = metric_backend()
     summary = aggregator(rows)
+    summary["rows_with_absent_context_targets"] = sum(
+        bool(r.get("targets_absent_from_context")) for r in rows
+    )
     fresh = [r for r in rows if r["fresh_end_to_end_ms"] is not None]
     summary["fresh_end_to_end_ms"] = {
         **timing_stats([r["fresh_end_to_end_ms"] for r in fresh]),

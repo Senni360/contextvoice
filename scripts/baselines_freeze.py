@@ -45,6 +45,8 @@ def freeze(source: Path, destination: Path, *, selected_manifest: bytes | None =
         "fingerprints.json",
         "summary.json",
         "context_catalog.json",
+        "experiment-policy.json",
+        "hint-transport.json",
     ):
         if (source / name).is_file():
             shutil.copyfile(source / name, destination / name)
