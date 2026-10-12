@@ -157,7 +157,7 @@ def build_pipeline(args):
 
         def model_state(self):
             return {"loaded": self.asr.loaded, "thread_id": threading.get_ident(),
-                    "lifetime_events": self.lifetime_events}
+                    "lifetime_events": list(self.lifetime_events)}
 
         def reset_lifetime_events(self):
             self.lifetime_events.clear()

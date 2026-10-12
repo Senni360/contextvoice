@@ -123,6 +123,10 @@ def test_benchmark_session_enters_infers_releases_on_model_thread(monkeypatch):
         worker.call("begin_batch")
         worker.call("prepare_model")
         worker.call("transcribe", np.zeros(160, dtype=np.float32))
+        pipeline.lifetime_events.append({"operation": "snapshot-test", "wall_ms": 1})
+        snapshot = worker.call("model_state")
+        worker.call("reset_lifetime_events")
+        assert snapshot["lifetime_events"] == [{"operation": "snapshot-test", "wall_ms": 1}]
         released = worker.call("end_batch")
         assert released["loaded"] is False
     finally:
