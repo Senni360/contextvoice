@@ -75,7 +75,10 @@ class PhoneLexicon:
 def search(
     phones: str | PhoneSeq | Iterable[str | Phone],
     terms: PhoneLexicon | Iterable[Term] | ContextBundle,
-    *, top_k: int = 5, max_distance: float = .45, substring: bool = False,
+    *,
+    top_k: int = 5,
+    max_distance: float = 0.45,
+    substring: bool = False,
 ) -> list[PhoneMatch]:
     """Rank lexicon terms against a supplied phone span.
 
@@ -146,12 +149,20 @@ def search(
                 if begin < endpoint and distance <= max_distance:
                     first, last = original[begin], original[endpoint - 1]
                     for term, ipa in node.entries:
-                        match = PhoneMatch(term, 1.0 - distance, distance, ipa, first, last + 1,
-                                           timed[first].start if timed else None,
-                                           timed[last].end if timed else None)
+                        match = PhoneMatch(
+                            term,
+                            1.0 - distance,
+                            distance,
+                            ipa,
+                            first,
+                            last + 1,
+                            timed[first].start if timed else None,
+                            timed[last].end if timed else None,
+                        )
                         old = best.get(term.text)
                         if old is None or (match.distance, -term.weight) < (
-                            old.distance, -old.term.weight
+                            old.distance,
+                            -old.term.weight,
                         ):
                             best[term.text] = match
             # Admissible pruning: future rows cannot lower the minimum edit cost;

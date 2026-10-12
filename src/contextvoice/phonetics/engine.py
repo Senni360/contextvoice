@@ -10,14 +10,19 @@ from pathlib import Path
 
 import numpy as np
 
-from contextvoice.types import Phone, PhoneSeq, SAMPLE_RATE
+from contextvoice.types import SAMPLE_RATE, Phone, PhoneSeq
 
 DEFAULT_MODEL = "facebook/wav2vec2-xlsr-53-espeak-cv-ft"
 
 
 def decode_ctc(
-    logits: np.ndarray, id_to_phone: dict[int, str], *, blank_id: int,
-    frame_stride: float, duration: float, engine: str = "wav2vec2-espeak",
+    logits: np.ndarray,
+    id_to_phone: dict[int, str],
+    *,
+    blank_id: int,
+    frame_stride: float,
+    duration: float,
+    engine: str = "wav2vec2-espeak",
     special_ids: set[int] | None = None,
 ) -> PhoneSeq:
     """Collapse repeated CTC IDs; a blank separates two copies of a phone.
@@ -71,11 +76,16 @@ class PhonemeEngine:
     name = "wav2vec2-espeak"
 
     def __init__(
-        self, model_id: str = DEFAULT_MODEL, *, device: str = "auto",
-        cache_dir: str | Path | None = None, local_files_only: bool = False,
-        chunk_seconds: float = 20.0, gpu_timeout: float = 120.0,
+        self,
+        model_id: str = DEFAULT_MODEL,
+        *,
+        device: str = "auto",
+        cache_dir: str | Path | None = None,
+        local_files_only: bool = False,
+        chunk_seconds: float = 20.0,
+        gpu_timeout: float = 120.0,
     ):
-        if not np.isfinite(chunk_seconds) or chunk_seconds < .1:
+        if not np.isfinite(chunk_seconds) or chunk_seconds < 0.1:
             raise ValueError("chunk_seconds must be at least 0.1")
         self.model_id = model_id
         self.device = device
@@ -96,17 +106,23 @@ class PhonemeEngine:
 
         try:
             from transformers import (
-                Wav2Vec2FeatureExtractor, Wav2Vec2ForCTC, Wav2Vec2PhonemeCTCTokenizer,
+                Wav2Vec2FeatureExtractor,
+                Wav2Vec2ForCTC,
+                Wav2Vec2PhonemeCTCTokenizer,
             )
         except ImportError as exc:
             raise RuntimeError("PhonemeEngine requires torch and transformers") from exc
-        kwargs = {"cache_dir": str(self.cache_dir or MODELS_DIR / "phonetics"),
-                  "local_files_only": self.local_files_only}
+        kwargs = {
+            "cache_dir": str(self.cache_dir or MODELS_DIR / "phonetics"),
+            "local_files_only": self.local_files_only,
+        }
         extractor = Wav2Vec2FeatureExtractor.from_pretrained(self.model_id, **kwargs)
         # No text phonemization is needed for acoustic decoding. Disable tokenizer
         # G2P, which otherwise requires a separately installed eSpeak binary.
         tokenizer = Wav2Vec2PhonemeCTCTokenizer.from_pretrained(
-            self.model_id, do_phonemize=False, **kwargs,
+            self.model_id,
+            do_phonemize=False,
+            **kwargs,
         )
         model = Wav2Vec2ForCTC.from_pretrained(self.model_id, **kwargs).eval()
         self._extractor, self._tokenizer, self._model = extractor, tokenizer, model
@@ -126,6 +142,7 @@ class PhonemeEngine:
         with self._lock:
             self._load()
             import torch
+
             from contextvoice import util
 
             device = self.device
@@ -141,18 +158,23 @@ class PhonemeEngine:
                     chunk_size = int(self.chunk_seconds * SAMPLE_RATE)
                     with torch.inference_mode():
                         for offset in range(0, len(audio), chunk_size):
-                            chunk = audio[offset:offset + chunk_size]
+                            chunk = audio[offset : offset + chunk_size]
                             if len(chunk) < 400:
                                 continue
-                            inputs = self._extractor(chunk, sampling_rate=SAMPLE_RATE,
-                                                     return_tensors="pt")
+                            inputs = self._extractor(
+                                chunk, sampling_rate=SAMPLE_RATE, return_tensors="pt"
+                            )
                             inputs = {k: v.to(device) for k, v in inputs.items()}
                             output = self._model(**inputs)
                             logits = output.logits[0].float().cpu().numpy()
                             seq = decode_ctc(
-                                logits, vocab, blank_id=self._model.config.pad_token_id,
-                                frame_stride=float(stride), duration=len(chunk) / SAMPLE_RATE,
-                                engine=self.name, special_ids=set(self._tokenizer.all_special_ids),
+                                logits,
+                                vocab,
+                                blank_id=self._model.config.pad_token_id,
+                                frame_stride=float(stride),
+                                duration=len(chunk) / SAMPLE_RATE,
+                                engine=self.name,
+                                special_ids=set(self._tokenizer.all_special_ids),
                             )
                             for phone in seq.phones:
                                 phone.start += offset / SAMPLE_RATE

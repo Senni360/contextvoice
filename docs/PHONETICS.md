@@ -117,4 +117,25 @@ loading/resampling also uses soundfile/librosa. No shared-file changes required.
 
 ## Measurements
 
-Pending shared environment sync and smoke/benchmark execution; update before handoff.
+Validated on Windows using the lead's fallback Python 3.12 environment:
+
+- `pytest tests/phonetics -q`: **25 passed**, 3.15 s. Includes native G2P and
+  threaded calls (phonemizer 3.4.0, espeakng-loader 0.2.4, NumPy 2.2.6), CTC
+  timing/blank tests, CPU-only mocked CUDA lock/cleanup checks, and exhaustive
+  distance comparisons validating trie pruning over randomized phone terms.
+- Synthetic benchmark, seed 42, 1,000 ten-phone terms, 30 queries with at most
+  one voicing substitution: **30/30 top-1 correct**, **34.48 ms median search**,
+  49.99 ms maximum, 29.74 ms lexicon build. This measures phone matching only;
+  acoustic accuracy and end-to-end latency are not measured.
+- Native `g2p("useState")`: `j uː s s t eɪ t`; real G2P query "use state"
+  ranked `useState` first with similarity 1.0 over `useEffect` (0.575).
+- Ruff check/format pass; final test rerun: **25 passed**, 1.15 s.
+- Windows SAPI smoke fixture generated successfully: mono PCM16, 22,050 Hz,
+  2.809 s at `D:\contextvoice-data\runs\phonetics\smoke-sapi.wav`. The smoke
+  helper converts it to the shared 16 kHz float32 contract before recognition.
+
+Real wav2vec2/GPU inference was not run in this first handoff: the shared
+`uv sync` is still downloading the 2.6 GiB CUDA torch wheel. The fallback env
+intentionally has no torch. `phonetics_smoke.py` is ready for the GPU follow-up
+once the initial sync finishes. No extra packages were installed by this worker;
+no LLM calls or spend. Benchmark JSON is on D: under `runs/phonetics`.

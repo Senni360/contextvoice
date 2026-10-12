@@ -22,7 +22,9 @@ def _backend(language: str):
         from phonemizer.backend import EspeakBackend
         from phonemizer.backend.espeak.wrapper import EspeakWrapper
     except ImportError as exc:
-        raise RuntimeError("G2P requires phonemizer and espeakng-loader in the active venv") from exc
+        raise RuntimeError(
+            "G2P requires phonemizer and espeakng-loader in the active venv"
+        ) from exc
     library = espeakng_loader.get_library_path()
     data = espeakng_loader.get_data_path()
     EspeakWrapper.set_library(library)
@@ -33,8 +35,12 @@ def _backend(language: str):
         EspeakWrapper.set_data_path(data)
     if os.name == "nt" and not _DLL_HANDLES:
         _DLL_HANDLES.append(os.add_dll_directory(os.path.dirname(library)))
-    backend = EspeakBackend(language=language, with_stress=False,
-                            preserve_punctuation=False, language_switch="remove-flags")
+    backend = EspeakBackend(
+        language=language,
+        with_stress=False,
+        preserve_punctuation=False,
+        language_switch="remove-flags",
+    )
     _BACKENDS[language] = backend
     return backend
 
@@ -60,7 +66,11 @@ def g2p(text: str, language: str = "en-us") -> str:
     with _LOCK:
         backend = _backend(language)
         from phonemizer.separator import Separator
-        result = backend.phonemize([spoken_text(text)],
-                                   separator=Separator(phone=" ", word=" | ", syllable=""),
-                                   strip=True, njobs=1)[0]
+
+        result = backend.phonemize(
+            [spoken_text(text)],
+            separator=Separator(phone=" ", word=" | ", syllable=""),
+            strip=True,
+            njobs=1,
+        )[0]
     return " ".join(tokenize_ipa(result))

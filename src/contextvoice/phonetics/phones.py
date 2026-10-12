@@ -29,36 +29,75 @@ for _place, _manner, _unvoiced, _voiced in (
 ):
     _CONSONANTS[_unvoiced] = (_place, _manner, 0)
     _CONSONANTS[_voiced] = (_place, _manner, 1)
-_CONSONANTS.update({
-    "m": ("bilabial", "nasal", 1), "n": ("alveolar", "nasal", 1),
-    "ŋ": ("velar", "nasal", 1), "ɲ": ("palatal", "nasal", 1),
-    "l": ("alveolar", "lateral", 1), "ɫ": ("alveolar", "lateral", 1),
-    "r": ("alveolar", "rhotic", 1), "ɹ": ("alveolar", "rhotic", 1),
-    "ɾ": ("alveolar", "tap", 1), "j": ("palatal", "approximant", 1),
-    "w": ("labiovelar", "approximant", 1), "ʋ": ("labiodental", "approximant", 1),
-    "h": ("glottal", "fricative", 0), "ʔ": ("glottal", "stop", 0),
-})
+_CONSONANTS.update(
+    {
+        "m": ("bilabial", "nasal", 1),
+        "n": ("alveolar", "nasal", 1),
+        "ŋ": ("velar", "nasal", 1),
+        "ɲ": ("palatal", "nasal", 1),
+        "l": ("alveolar", "lateral", 1),
+        "ɫ": ("alveolar", "lateral", 1),
+        "r": ("alveolar", "rhotic", 1),
+        "ɹ": ("alveolar", "rhotic", 1),
+        "ɾ": ("alveolar", "tap", 1),
+        "j": ("palatal", "approximant", 1),
+        "w": ("labiovelar", "approximant", 1),
+        "ʋ": ("labiodental", "approximant", 1),
+        "h": ("glottal", "fricative", 0),
+        "ʔ": ("glottal", "stop", 0),
+    }
+)
 # (height 0=close..3=open, backness 0=front..2=back, rounded)
 _VOWELS = {
-    "i": (0, 0, 0), "y": (0, 0, 1), "ɪ": (.5, 0, 0), "ʏ": (.5, 0, 1),
-    "e": (1, 0, 0), "ø": (1, 0, 1), "ɛ": (2, 0, 0), "œ": (2, 0, 1),
-    "æ": (2.5, 0, 0), "a": (3, 0, 0), "ɑ": (3, 2, 0), "ɒ": (3, 2, 1),
-    "ɔ": (2, 2, 1), "o": (1, 2, 1), "ʊ": (.5, 2, 1), "u": (0, 2, 1),
-    "ɯ": (0, 2, 0), "ɨ": (0, 1, 0), "ʉ": (0, 1, 1), "ɵ": (1, 1, 1),
-    "ə": (1.5, 1, 0), "ɚ": (1.5, 1, 0), "ɜ": (2, 1, 0),
-    "ɝ": (2, 1, 0), "ʌ": (2, 2, 0), "ɐ": (2.5, 1, 0), "ᵻ": (.5, 1, 0),
+    "i": (0, 0, 0),
+    "y": (0, 0, 1),
+    "ɪ": (0.5, 0, 0),
+    "ʏ": (0.5, 0, 1),
+    "e": (1, 0, 0),
+    "ø": (1, 0, 1),
+    "ɛ": (2, 0, 0),
+    "œ": (2, 0, 1),
+    "æ": (2.5, 0, 0),
+    "a": (3, 0, 0),
+    "ɑ": (3, 2, 0),
+    "ɒ": (3, 2, 1),
+    "ɔ": (2, 2, 1),
+    "o": (1, 2, 1),
+    "ʊ": (0.5, 2, 1),
+    "u": (0, 2, 1),
+    "ɯ": (0, 2, 0),
+    "ɨ": (0, 1, 0),
+    "ʉ": (0, 1, 1),
+    "ɵ": (1, 1, 1),
+    "ə": (1.5, 1, 0),
+    "ɚ": (1.5, 1, 0),
+    "ɜ": (2, 1, 0),
+    "ɝ": (2, 1, 0),
+    "ʌ": (2, 2, 0),
+    "ɐ": (2.5, 1, 0),
+    "ᵻ": (0.5, 1, 0),
 }
 _MULTI = sorted(
-    {"tʃ", "dʒ", "ts", "dz", "tɕ", "dʑ", "aɪ", "aʊ", "eɪ", "oʊ", "əʊ",
-     "ɔɪ", "iə", "eə", "ʊə"}, key=len, reverse=True,
+    {"tʃ", "dʒ", "ts", "dz", "tɕ", "dʑ", "aɪ", "aʊ", "eɪ", "oʊ", "əʊ", "ɔɪ", "iə", "eə", "ʊə"},
+    key=len,
+    reverse=True,
 )
 _MODIFIERS = "ːˑʰʲʷˤ"
 
 
 def _clean(symbol: str) -> str:
-    return unicodedata.normalize("NFD", symbol).translate(str.maketrans({
-        "g": "ɡ", ":": "ː", "ˈ": None, "ˌ": None, "͡": None, "͜": None,
-    }))
+    return unicodedata.normalize("NFD", symbol).translate(
+        str.maketrans(
+            {
+                "g": "ɡ",
+                ":": "ː",
+                "ˈ": None,
+                "ˌ": None,
+                "͡": None,
+                "͜": None,
+            }
+        )
+    )
 
 
 def tokenize_ipa(ipa: str) -> tuple[str, ...]:
@@ -71,7 +110,7 @@ def tokenize_ipa(ipa: str) -> tuple[str, ...]:
     for chunk in _clean(ipa).replace("|", " ").split():
         i = 0
         while i < len(chunk):
-            if chunk[i] in ",.;!?/[](){}\"":
+            if chunk[i] in ',.;!?/[](){}"':
                 i += 1
                 continue
             if unicodedata.combining(chunk[i]) or chunk[i] in _MODIFIERS:
@@ -81,9 +120,7 @@ def tokenize_ipa(ipa: str) -> tuple[str, ...]:
                 continue
             symbol = next((p for p in _MULTI if chunk.startswith(p, i)), chunk[i])
             i += len(symbol)
-            while i < len(chunk) and (
-                unicodedata.combining(chunk[i]) or chunk[i] in _MODIFIERS
-            ):
+            while i < len(chunk) and (unicodedata.combining(chunk[i]) or chunk[i] in _MODIFIERS):
                 symbol += chunk[i]
                 i += 1
             out.append(symbol)
@@ -96,9 +133,9 @@ def phone_symbols(value: str | PhoneSeq | Iterable[str | Phone]) -> tuple[str, .
         return tokenize_ipa(value)
     if isinstance(value, PhoneSeq):
         value = value.phones
-    return tuple(p for item in value for p in tokenize_ipa(
-        item.symbol if isinstance(item, Phone) else item
-    ))
+    return tuple(
+        p for item in value for p in tokenize_ipa(item.symbol if isinstance(item, Phone) else item)
+    )
 
 
 @lru_cache(maxsize=8192)
@@ -114,23 +151,32 @@ def substitution_cost(a: str, b: str) -> float:
         return 0.12
     ca, cb = _CONSONANTS.get(base_a), _CONSONANTS.get(base_b)
     if ca and cb:
-        return min(1.0, modifiers + .4 * (ca[0] != cb[0])
-                   + .4 * (ca[1] != cb[1]) + .2 * (ca[2] != cb[2]))
+        return min(
+            1.0,
+            modifiers + 0.4 * (ca[0] != cb[0]) + 0.4 * (ca[1] != cb[1]) + 0.2 * (ca[2] != cb[2]),
+        )
     va, vb = _VOWELS.get(base_a), _VOWELS.get(base_b)
     if va and vb:
-        return min(1.0, modifiers + .45 * abs(va[0] - vb[0]) / 3
-                   + .35 * abs(va[1] - vb[1]) / 2 + .2 * (va[2] != vb[2]))
+        return min(
+            1.0,
+            modifiers
+            + 0.45 * abs(va[0] - vb[0]) / 3
+            + 0.35 * abs(va[1] - vb[1]) / 2
+            + 0.2 * (va[2] != vb[2]),
+        )
     # Compare the trajectories of diphthongs without treating them as consonants.
     if len(base_a) == len(base_b) == 2 and all(c in _VOWELS for c in base_a + base_b):
-        return min(1.0, modifiers + sum(substitution_cost(x, y)
-                                       for x, y in zip(base_a, base_b)) / 2)
+        return min(
+            1.0, modifiers + sum(substitution_cost(x, y) for x, y in zip(base_a, base_b)) / 2
+        )
     return 1.0
 
 
 def phone_distance(
     a: str | PhoneSeq | Iterable[str | Phone],
     b: str | PhoneSeq | Iterable[str | Phone],
-    *, normalized: bool = True,
+    *,
+    normalized: bool = True,
 ) -> float:
     """Weighted Levenshtein distance; normalized by the longer phone sequence.
 
@@ -142,7 +188,6 @@ def phone_distance(
     for i, x in enumerate(aa, 1):
         nxt = [float(i)]
         for j, y in enumerate(bb, 1):
-            nxt.append(min(row[j] + 1, nxt[j - 1] + 1,
-                           row[j - 1] + substitution_cost(x, y)))
+            nxt.append(min(row[j] + 1, nxt[j - 1] + 1, row[j - 1] + substitution_cost(x, y)))
         row = nxt
     return row[-1] / max(len(aa), len(bb), 1) if normalized else row[-1]
