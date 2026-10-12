@@ -381,7 +381,11 @@ async function copyText() {
     if (version !== copyVersion || state.disposed) return;
     $('copy').textContent = 'Copied';
     announce('Text copied to the clipboard.');
-  } catch { announce('Clipboard access failed. Focus the transcript, select its text, and copy it manually.', 'error'); $('transcript').focus(); }
+  } catch {
+    if (version !== copyVersion || state.disposed) return;
+    announce('Clipboard access failed. Focus the transcript, select its text, and copy it manually.', 'error');
+    $('transcript').focus();
+  }
 }
 
 function dispose() {

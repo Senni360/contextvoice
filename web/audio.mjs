@@ -166,6 +166,8 @@ export class MicrophoneCapture {
     this.stream = null;
     this.context = null;
     this.node = null;
+    this.trackListeners = new Map();
+    this.inputError = null;
   }
 
   async start() {
@@ -177,8 +179,27 @@ export class MicrophoneCapture {
     try {
       this.context = new Audio();
       if (!this.context.audioWorklet || !globalThis.AudioWorkletNode) throw new Error('AudioWorklet is unavailable. Upload a WAV or FLAC recording instead.');
+      const audioTracks = stream.getAudioTracks();
+      const checkInput = () => {
+        if (this.inputError) throw this.inputError;
+        if (this.cancelled) throw new DOMException('Recording cancelled.', 'AbortError');
+        if (!audioTracks.length || audioTracks.some(track => track.readyState !== 'live')) {
+          throw new Error('Microphone access ended. The recording was discarded.');
+        }
+      };
+      for (const track of audioTracks) {
+        const onEnded = () => {
+          if (this.cancelled || this.stopping) return;
+          this.inputError = new Error('Microphone access ended. The recording was discarded.');
+          this.cancel();
+          this.onEnded?.(this.inputError.message);
+        };
+        this.trackListeners.set(track, onEnded);
+        track.addEventListener('ended', onEnded);
+      }
+      checkInput();
       await this.context.audioWorklet.addModule(new URL('./recorder-worklet.js', import.meta.url));
-      if (this.cancelled) throw new DOMException('Recording cancelled.', 'AbortError');
+      checkInput();
       this.node = new AudioWorkletNode(this.context, 'contextvoice-recorder', { processorOptions: { maxSeconds: this.maxSeconds }, numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
       this.node.port.onmessage = ({ data }) => {
         if (this.cancelled) return;
@@ -194,14 +215,11 @@ export class MicrophoneCapture {
       this.node.onprocessorerror = () => {
         if (!this.cancelled && !this.stopping) this.onEnded?.('Microphone processing stopped unexpectedly. Try recording again.');
       };
-      for (const track of stream.getAudioTracks()) track.addEventListener('ended', () => {
-        if (!this.cancelled && !this.stopping) this.onEnded?.('Microphone access ended. The recording was discarded.');
-      });
       this.source = this.context.createMediaStreamSource(stream);
       this.source.connect(this.node);
       this.node.connect(this.context.destination); // Processor emits silence; microphone is never played back.
       await this.context.resume();
-      if (this.cancelled) throw new DOMException('Recording cancelled.', 'AbortError');
+      checkInput();
       if (this.context.state !== 'running') throw new Error('Audio input did not start. Try again or upload a recording.');
       this.sampleRate = this.context.sampleRate;
     } catch (error) {
@@ -230,6 +248,8 @@ export class MicrophoneCapture {
   }
 
   release() {
+    for (const [track, listener] of this.trackListeners) track.removeEventListener('ended', listener);
+    this.trackListeners.clear();
     this.stream?.getTracks().forEach(track => track.stop());
     this.source?.disconnect();
     this.node?.disconnect();
