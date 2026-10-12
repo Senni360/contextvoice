@@ -212,6 +212,40 @@ def test_no_timestamps_keeps_full_transcript():
     assert result.plain() == source.text
 
 
+def test_absent_phones_preserves_identifier_punctuation_and_exact_asr_text():
+    source = Transcript(
+        "Edit  index.ts!",
+        [
+            WordHyp("Edit", 0, 0.1, 0.4),
+            WordHyp("index", 0.1, 0.3, 0.4),
+            WordHyp(".", 0.3, 0.4, 0.4),
+            WordHyp("ts!", 0.4, 1, 0.4),
+        ],
+    )
+    result = ConstrainedSpanDecoder(chat_fn=reply({})).transcribe(source, None)
+    assert result.rich.plain() == source.text
+    assert result.status.startswith("abstained:")
+
+
+def test_split_identifier_fragments_stay_attached_with_phone_evidence():
+    source = Transcript(
+        "use state in index.ts!",
+        [
+            WordHyp("use", 0, 0.4, 0.4),
+            WordHyp("state", 0.4, 1, 0.4),
+            WordHyp("in", 1, 1.2, 0.99),
+            WordHyp("index", 1.2, 1.4, 0.99),
+            WordHyp(".", 1.4, 1.5, 0.99),
+            WordHyp("ts!", 1.5, 2, 0.99),
+        ],
+    )
+    ctx = ContextBundle([Term("useState", ipa="juzsteɪt")])
+    decoder = ConstrainedSpanDecoder(
+        g2p=lambda _: "", chat_fn=reply({"choices": [{"span_id": 0, "candidate_id": 1}]})
+    )
+    assert decoder.transcribe(source, phones(), ctx).rich.plain() == "useState in index.ts!"
+
+
 def test_phone_distance_normalizes_spacing_and_stress():
     assert normalized_phone_distance("j u z s t e ɪ t", "/ˈjuzsteɪt/") == 0
     assert normalized_phone_distance("", "juz") == 1

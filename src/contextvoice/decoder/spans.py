@@ -16,6 +16,7 @@ from contextvoice.types import (
     RichTranscript,
     Span,
     Transcript,
+    WordHyp,
 )
 
 from ._chat import DecoderChat, context_payload, strict_json
@@ -101,6 +102,54 @@ def _heard(span: Span) -> Candidate:
     )
 
 
+def _base_rich(transcript: Transcript, phones: PhoneSeq | None) -> RichTranscript:
+    start = transcript.words[0].start if transcript.words else 0
+    end = transcript.words[-1].end if transcript.words else 0
+    return RichTranscript(
+        [Span(transcript.text, start, end, [Candidate(transcript.text, 1)])],
+        base=transcript,
+        phones=phones,
+    )
+
+
+def _lexical_words(transcript: Transcript) -> list[WordHyp] | None:
+    """Merge aligned token fragments such as index + . + ts without adding spaces.
+
+    Failed textual alignment is insufficient evidence for safe span replacement.
+    """
+    units = []
+    cursor = 0
+    for word in transcript.words:
+        text = word.text.strip()
+        if not text:
+            continue
+        position = transcript.text.find(text, cursor)
+        if position < 0:
+            return None
+        stop = position + len(text)
+        gap = transcript.text[cursor:position]
+        if units and (not gap or not gap.isspace()):
+            previous, begin = units[-1]
+            units[-1] = (
+                replace(
+                    previous,
+                    text=transcript.text[begin:stop],
+                    end=word.end,
+                    prob=min(previous.prob, word.prob),
+                ),
+                begin,
+            )
+        else:
+            begin = position if units else 0
+            units.append((replace(word, text=transcript.text[begin:stop].strip()), begin))
+        cursor = stop
+    if not units:
+        return None
+    last, begin = units[-1]
+    units[-1] = (replace(last, text=transcript.text[begin:].strip()), begin)
+    return [word for word, _ in units]
+
+
 def build_uncertain_spans(
     transcript: Transcript,
     phones: PhoneSeq | None,
@@ -123,16 +172,14 @@ def build_uncertain_spans(
     _validate_thresholds(max_phone_distance, min_phone_confidence, max_candidates)
     if not 0 <= word_threshold <= 1 or not 1 <= max_span_words <= 16 or max_terms < 1:
         raise ValueError("invalid span grouping limits")
-    if not transcript.words:
-        return RichTranscript(
-            [Span(transcript.text, 0, 0, [Candidate(transcript.text, 1)])],
-            base=transcript,
-            phones=phones,
-        )
+    if not transcript.words or phones is None or not phones.phones:
+        return _base_rich(transcript, phones)
     g2p = g2p or _g2p
     terms = ctx.top_terms(max_terms) if ctx else []
     spans, cache = [], {}
-    words = transcript.words
+    words = _lexical_words(transcript)
+    if not words:
+        return _base_rich(transcript, phones)
     index = 0
     while index < len(words):
         end = index + 1
@@ -173,6 +220,8 @@ def build_uncertain_spans(
             span.candidates.extend(item[2] for item in ranked[: max_candidates - 1])
         spans.append(span)
         index = end
+    if not any(span.ambiguous for span in spans):
+        return _base_rich(transcript, phones)
     return RichTranscript(spans, base=transcript, phones=phones)
 
 
@@ -319,7 +368,10 @@ class ConstrainedSpanDecoder:
             min_phone_confidence=self.min_phone_confidence,
             max_candidates=self.max_candidates,
         )
-        return self.decode(rich, ctx)
+        result = self.decode(rich, ctx)
+        if result.status.startswith(("fallback:", "abstained:")):
+            result.rich = _base_rich(transcript, phones)
+        return result
 
     @staticmethod
     def _validate(text: str, requests: list[dict]) -> dict[int, int]:
