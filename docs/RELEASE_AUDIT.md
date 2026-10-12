@@ -45,14 +45,19 @@ It rejects personal absolute paths embedded in those UI assets.
 and one 100 ms synthetic WAV through an injected fake ASR. It checks lazy health,
 context refresh, console redirects/CSP/traversal, literal browser origins,
 duplicate/malformed authority headers, and bearer-token enforcement. A process
-audit hook rejects socket connections and unexpected environment-file reads.
+audit hook rejects socket connections and unexpected environment-file reads
+(only Windows asyncio's internal loopback wake-up socketpair is exempt).
 CLI help and `doctor --json --metadata-only` are exercised through each installed
 executable; raw doctor/key output is not printed or stored.
 
 Pre-UI evidence: `pre-ui-check-2/report.json` at D: built a 177,988-byte wheel with
 70 members / 69 hashed RECORD entries. Both installation modes passed in 14.342 s.
 There were no packaged UI assets at that revision (`2bb0f48`); no asset claim applies.
-18 offline adversarial artifact/planner tests passed. Final UI evidence is pending.
+22 offline adversarial artifact/planner tests passed. The updated pre-UI probe
+also passes with guarded access and 18 verified ContextVoice module paths per
+installation (`pre-ui-check-4/report.json`, 7.554 s). `/docs` and `/redoc` are 404,
+`/openapi.json` is 200, and the optional Whisper research adapter imports lazily
+without loading Whisper or any model. Final UI evidence is pending.
 
 ## Limits
 
@@ -70,6 +75,7 @@ the audit does not run it. Wheel metadata declares generic torch/torchaudio and
 does not carry uv's index selection. A plain pip wheel install therefore does
 not independently guarantee CUDA 12.8: use the locked uv installation route and
 documented runtime ownership repair. Borrowed dependencies do not establish a
-clean, independently resolved full install. No fresh dependency resolution,
+clean, independently resolved full install. `uv lock --check --offline` validates
+the checked-in lock without changing it. No fresh dependency resolution,
 GPU availability, native DLL/session readiness, inference quality, browser
 execution or optional research backend execution is measured.

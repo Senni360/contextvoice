@@ -103,6 +103,26 @@ def test_asset_absolute_user_path_rejected(tmp_path):
         audit_wheel(wheel(project), project)
 
 
+@pytest.mark.parametrize(
+    "reference", ["./missing.mjs", "https://cdn.example/app.mjs", "../private.mjs"]
+)
+def test_unavailable_or_external_static_dependency_rejected(tmp_path, reference):
+    project = make_project(tmp_path)
+    (project / "web/console.js").write_text(f'import {{ value }} from "{reference}";')
+    with pytest.raises(ValueError, match="UI static dependency"):
+        audit_wheel(wheel(project), project)
+
+
+def test_normalized_metadata_specifiers_and_extra_quotes(tmp_path):
+    project = make_project(tmp_path)
+    artifact = wheel(project)
+    with zipfile.ZipFile(artifact) as archive:
+        value = archive.read("contextvoice-0.1.0.dist-info/METADATA")
+    value = value.replace(b">=3.12,<3.13", b"<3.13,>=3.12").replace(b'"research"', b"'research'")
+    result = audit_wheel(wheel(project, {"contextvoice-0.1.0.dist-info/METADATA": value}), project)
+    assert result["passed"]
+
+
 def test_source_lock_and_gpu_last_planner():
     result = source_contract(PROJECT)
     assert result["locked"]["torch"].endswith("+cu128")

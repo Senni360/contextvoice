@@ -13,12 +13,35 @@ import re
 import tomllib
 import zipfile
 from email.parser import BytesParser
+from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
 
 
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
+
+
+def asset_references(name: str, payload: bytes) -> list[str]:
+    """Find static HTML/ES module/worklet/CSS references, without running JS."""
+    text = payload.decode("utf-8")
+    references = []
+
+    class Parser(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            for key, value in attrs:
+                if value and (key == "src" or (tag == "link" and key == "href")):
+                    references.append(value)
+
+    if name.endswith(".html"):
+        Parser().feed(text)
+    elif name.endswith((".js", ".mjs")):
+        references.extend(re.findall(r"\bfrom\s*['\"]([^'\"]+)['\"]", text))
+        references.extend(re.findall(r"\bnew\s+URL\(\s*['\"]([^'\"]+)['\"]", text))
+    elif name.endswith(".css"):
+        references.extend(re.findall(r"url\(\s*['\"]?([^'\"\s)]+)", text))
+    return references
 
 
 def source_contract(project: Path) -> dict:
@@ -185,8 +208,38 @@ def audit_wheel(wheel: Path, project: Path, *, require_assets: bool = True) -> d
                     "Personal absolute path embedded in UI asset",
                 )
                 assets.append(relative)
-            require(any(name.endswith(".js") for name in assets), "No packaged local JavaScript")
+            require(
+                any(name.endswith((".js", ".mjs")) for name in assets),
+                "No packaged local JavaScript",
+            )
             require(any(name.endswith(".css") for name in assets), "No packaged local CSS")
+            require(
+                {
+                    name.removeprefix("contextvoice/web/")
+                    for name in names
+                    if name.startswith("contextvoice/web/") and not name.endswith("/")
+                }
+                == set(assets),
+                "Wheel contains unexpected/stale UI assets",
+            )
+            references = 0
+            for asset in assets:
+                if not asset.endswith((".html", ".js", ".mjs", ".css")):
+                    continue
+                for reference in asset_references(asset, archive.read(f"contextvoice/web/{asset}")):
+                    parsed = urlsplit(reference)
+                    if parsed.scheme == "data":
+                        continue
+                    require(
+                        not parsed.scheme and not parsed.netloc and not parsed.path.startswith("/"),
+                        "UI static dependency is not relative/local",
+                    )
+                    target = PurePosixPath(asset).parent / unquote(parsed.path)
+                    require(".." not in target.parts, "UI static dependency leaves asset directory")
+                    require(str(target) in assets, "Referenced UI static dependency missing")
+                    references += 1
+        else:
+            references = 0
         return {
             "passed": True,
             "wheel": wheel.name,
@@ -195,6 +248,7 @@ def audit_wheel(wheel: Path, project: Path, *, require_assets: bool = True) -> d
             "members": len(names),
             "record_hashed": hashed,
             "assets": assets,
+            "local_asset_references": references,
             "asset_claim": "VERIFIED" if require_assets else "NOT_TESTED",
             **declaration,
         }

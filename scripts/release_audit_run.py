@@ -101,6 +101,8 @@ def main() -> int:
         "new_dependencies": [],
         "shared_venv_mutated": False,
     }
+    run_command([uv, "lock", "--check", "--offline"], env=env, cwd=project)
+    report["lock_check"] = "PASS_OFFLINE"
     run_command(
         [
             uv,
@@ -194,6 +196,10 @@ def main() -> int:
             "borrowed_dependencies": str(SHARED_SITE),
         }
     report["installations"] = installations
+    if not args.allow_no_ui:
+        assert installations["wheel"]["console_csp"] == installations["source"]["console_csp"]
+        assert installations["wheel"]["served_assets"] == installations["source"]["served_assets"]
+        report["source_wheel_static_policy_parity"] = "PASS"
     report["elapsed_seconds"] = round(time.perf_counter() - started, 3)
     report["passed"] = True
     (run / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

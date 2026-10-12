@@ -6,6 +6,7 @@ import argparse
 import io
 import json
 import os
+import socket
 import sys
 from importlib import metadata
 from pathlib import Path
@@ -17,7 +18,15 @@ def probe(expected_root: Path, *, require_assets: bool) -> dict:
 
     def forbid_external_access(event, arguments):
         if event == "socket.connect":
-            raise AssertionError("Release probe must remain offline")
+            # Windows asyncio implements its internal wake-up socketpair with a
+            # loopback connect. Permit only that stdlib call site, not API traffic.
+            socketpair = getattr(socket, "_fallback_socketpair", None)
+            internal_pair = (
+                socketpair is not None and sys._getframe(1).f_code is socketpair.__code__
+            )
+            assert internal_pair and arguments[1][0] in {"127.0.0.1", "::1"}, (
+                "Release probe must remain offline"
+            )
         if event == "open" and isinstance(arguments[0], (str, bytes)):
             path = Path(os.fsdecode(arguments[0]))
             if path.name.startswith(".env") or path.suffix == ".env":
@@ -48,9 +57,12 @@ def probe(expected_root: Path, *, require_assets: bool) -> dict:
 
     from contextvoice.app import server
     from contextvoice.app.pipeline import PipelineOptions
+    from contextvoice.decoder.whisper_adapter import WhisperLogitsAdapter
     from contextvoice.types import Transcript
 
     assert Path(server.__file__).resolve().is_relative_to(root)
+    adapter = WhisperLogitsAdapter(device="cpu")
+    assert adapter._model is None and "whisper" not in sys.modules
     calls = {"loads": 0, "transcribe": 0}
 
     class Engine:
@@ -73,8 +85,12 @@ def probe(expected_root: Path, *, require_assets: bool) -> dict:
     app = server.create_app(options=options)
     app.state.pipeline.use_gpu_lock = False
     checked = 0
+    observed_csp = None
     with TestClient(app, base_url="http://localhost:8765") as client:
         assert client.get("/health").status_code == 200
+        assert client.get("/docs").status_code == client.get("/redoc").status_code == 404
+        schema = client.get("/openapi.json")
+        assert schema.status_code == 200 and "/transcribe" in schema.json()["paths"]
         assert calls == {"loads": 0, "transcribe": 0}
         if require_assets:
             assert client.get("/console", follow_redirects=False).status_code == 307
@@ -84,6 +100,7 @@ def probe(expected_root: Path, *, require_assets: bool) -> dict:
             assert response.headers["x-frame-options"] == "DENY"
             assert response.headers["x-content-type-options"] == "nosniff"
             csp = response.headers["content-security-policy"]
+            observed_csp = csp
             assert "default-src 'self'" in csp and "connect-src 'self'" in csp
             assert "unsafe-inline" not in csp and "frame-ancestors 'none'" in csp
             for asset in sorted(console.rglob("*")):
@@ -168,6 +185,10 @@ def probe(expected_root: Path, *, require_assets: bool) -> dict:
         "loaded_contextvoice_modules": len(loaded),
         "python": sys.version.split()[0],
         "offline_connect_guard": True,
+        "interactive_docs": "DISABLED",
+        "openapi": "PASS",
+        "research_entrypoint": "LAZY_IMPORT_ONLY",
+        "console_csp": observed_csp,
     }
 
 
