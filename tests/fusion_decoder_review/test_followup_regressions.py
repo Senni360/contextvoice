@@ -181,9 +181,6 @@ def test_decoder_import_and_abstention_without_optional_acoustic_packages():
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.xfail(
-    strict=True, reason="R8: raw grouping admits deleting acoustically present negation"
-)
 def test_raw_group_cannot_remove_covered_negation():
     source = Transcript(
         "not use state",
@@ -199,7 +196,6 @@ def test_raw_group_cannot_remove_covered_negation():
     assert result.rich.plain().startswith("not ")
 
 
-@pytest.mark.xfail(strict=True, reason="R9: selected raw group deletes internal punctuation")
 def test_raw_choice_cannot_swallow_internal_clause_separator():
     source = Transcript(
         '"use; state"', [WordHyp('"use;', 0, 0.5, 0.2), WordHyp('state"', 0.5, 1, 0.2)]

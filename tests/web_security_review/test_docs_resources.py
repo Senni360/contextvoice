@@ -21,7 +21,6 @@ class Resources(HTMLParser):
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc"])
-@pytest.mark.xfail(strict=True, reason="R1: default API docs import third-party code without CSP")
 def test_api_documentation_resources_stay_local(boundary_app, path):
     build, pipeline, _ = boundary_app
     with TestClient(build(), base_url="http://127.0.0.1:8765") as client:

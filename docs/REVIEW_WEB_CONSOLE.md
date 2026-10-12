@@ -1,5 +1,30 @@
 # Independent web console review — 2026-10-12
 
+## Lead closure integration — 2026-10-12 20:16 CEST (18:16 UTC)
+
+**Partial closure: the three console findings below remain open.** Review tip
+`cdf879f` and its preceding independent test commit are preserved as ancestors
+on `w/review-closure`. Exact discovered scope is `tests/web_review`, rather
+than `tests/web_console_review`; its files and test assertions are retained.
+
+Independent Node rerun: **10 passed, 1 TODO, zero unmarked failures**. The TODO
+still executes and reports **Missing expected rejection** for a microphone
+track ending during `audioWorklet.addModule()`. It was deliberately retained.
+Scoped independent pytest across decoder/security/console: **114 passed,
+2 Windows symlink skips in 4.28 s**; scoped Ruff lint/format passed. Logs:
+`D:/contextvoice-data/runs/review-closure/{pytest-final,node-final}.txt`.
+
+Owner fix `8536fa6` exists on `w/web-hardening`, but is not an ancestor of
+main `36d3e9f` or this closure branch at this timestamp. Lead action: merge the
+owner fix into main, sync this branch, then rerun the intact Node assertion;
+remove its TODO only after it passes. Verify placeholder contrast and stale
+clipboard rejection against the integrated fix before closing those findings.
+The historical score, browser and packaged-wheel measurements are unchanged.
+No new browser, model/GPU/cloud, real mic or OS clipboard use, dependencies or
+production edits in this integration; spend **$0**.
+
+## Historical independent review (preserved)
+
 Implementation integrity **passes**: the recording workbench expresses the incumbent
 paper/ink/green Operate system, with native inputs, numbered task stages, local preparation,
 read-only server options, reviewable alternatives, and explicit Copy. Keep that identity.
