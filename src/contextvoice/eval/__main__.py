@@ -23,6 +23,23 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--limit", type=int)
     run.add_argument("--input-mode", choices=["audio", "utterance"], default="audio")
     run.add_argument(
+        "--context-policy", choices=["ordinary", "strict", "diagnostic"], default="ordinary"
+    )
+    run.add_argument("--experiment-label")
+    run.add_argument(
+        "--cache-mode", choices=["unknown", "fresh", "cached", "mixed"], default="unknown"
+    )
+    run.add_argument("--startup-mode", choices=["unknown", "cold", "warm"], default="unknown")
+    run.add_argument(
+        "--execution-mode", choices=["unknown", "model", "scripted", "replay"], default="unknown"
+    )
+    run.add_argument("--pipeline-id")
+    run.add_argument(
+        "--benchmark-eligibility",
+        choices=["unknown", "eligible", "fixture", "ineligible"],
+        default="unknown",
+    )
+    run.add_argument(
         "--gpu-lock", action="store_true", help="hold shared GPU lock during each call"
     )
     run.add_argument("--output-dir")
@@ -35,6 +52,9 @@ def main(argv: list[str] | None = None) -> int:
     aggregate.add_argument("reports", nargs="+")
     aggregate.add_argument("--name", default="aggregate")
     aggregate.add_argument("--output-dir")
+    aggregate.add_argument(
+        "--pooling-policy", choices=["repeated_runs", "disjoint_shards"], default="repeated_runs"
+    )
     args = parser.parse_args(argv)
     try:
         if args.command == "validate":
@@ -50,10 +70,25 @@ def main(argv: list[str] | None = None) -> int:
             for part in attribute.split("."):
                 pipeline = getattr(pipeline, part)
             report = evaluate(
-                dataset, pipeline, name=args.name, input_mode=args.input_mode, gpu=args.gpu_lock
+                dataset,
+                pipeline,
+                name=args.name,
+                input_mode=args.input_mode,
+                gpu=args.gpu_lock,
+                context_policy=args.context_policy,
+                experiment_label=args.experiment_label,
+                provenance={
+                    "cache_mode": args.cache_mode,
+                    "startup_mode": args.startup_mode,
+                    "execution_mode": args.execution_mode,
+                    "benchmark_eligibility": args.benchmark_eligibility,
+                    **({"pipeline_id": args.pipeline_id} if args.pipeline_id else {}),
+                },
             )
         else:
-            report = aggregate_reports(args.reports, name=args.name)
+            report = aggregate_reports(
+                args.reports, name=args.name, pooling_policy=args.pooling_policy
+            )
         json_path, md_path = write_report(report, args.output_dir)
         print(
             json.dumps(
