@@ -1,0 +1,1 @@
+{"summary":"Offline evaluation fixture; audio is silence, not a speech benchmark.","snippets":[],"terms":[{"text":"useState","kind":"identifier"},{"text":"AuthProvider.tsx","kind":"file"},{"text":"parseURL","kind":"identifier"},{"text":"Redux","kind":"proper_noun"}]}

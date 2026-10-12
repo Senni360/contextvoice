@@ -42,8 +42,6 @@ def load_audio(path: Path):
 
 
 def _text(result: Any) -> tuple[str, dict[str, float]]:
-    from contextvoice.types import RichTranscript, Transcript
-
     stages = {}
     if isinstance(result, PipelineOutput):
         for name, value in result.stage_latencies_ms.items():
@@ -58,6 +56,8 @@ def _text(result: Any) -> tuple[str, dict[str, float]]:
         result = result.transcript
     if isinstance(result, str):
         return result, stages
+    from contextvoice.types import RichTranscript, Transcript
+
     if isinstance(result, Transcript):
         if not isinstance(result.text, str):
             raise TypeError("Transcript.text must be a string")
