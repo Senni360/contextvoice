@@ -41,10 +41,18 @@ class PipelineWorker:
         try:
             return await asyncio.shield(future)
         except asyncio.CancelledError:
-            try:
-                await asyncio.shield(future)
-            finally:
-                raise
+            # Every shield can itself be cancelled. Keep admission held through
+            # any number of cancellations until the native job actually ends.
+            while not future.done():
+                try:
+                    await asyncio.shield(future)
+                except asyncio.CancelledError:
+                    continue
+                except Exception:  # noqa: BLE001 - cancellation wins over a native job failure
+                    break
+            if not future.cancelled():
+                future.exception()  # Retrieve a failed job's exception even after cancellation.
+            raise
 
     def close(self) -> None:
         with self._lock:

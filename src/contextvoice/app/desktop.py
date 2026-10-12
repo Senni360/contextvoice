@@ -88,13 +88,16 @@ class ClipboardPaster:
         self.keys_released = keys_released
         self.wait_seconds = wait_seconds
 
-    def deliver(self, text: str, target: FocusTarget | None) -> bool:
-        if not text.strip() or target is None:
+    def deliver(
+        self, text: str, target: FocusTarget | None, *, cancel_event: threading.Event | None = None
+    ) -> bool:
+        cancelled = cancel_event.is_set if cancel_event is not None else lambda: False
+        if cancelled() or not text.strip() or target is None:
             return False
         deadline = time.monotonic() + self.wait_seconds
-        while not self.keys_released() and time.monotonic() < deadline:
+        while not cancelled() and not self.keys_released() and time.monotonic() < deadline:
             time.sleep(0.01)
-        if not self.keys_released() or self.foreground() != target:
+        if cancelled() or not self.keys_released() or self.foreground() != target or cancelled():
             return False
         if self.copy is None:
             import pyperclip
@@ -112,10 +115,10 @@ class ClipboardPaster:
 
             self.paste_keys = paste_keys
         # Check again after importing UI dependencies and immediately before touching the clipboard.
-        if self.foreground() != target:
+        if self.foreground() != target or not self.keys_released() or cancelled():
             return False
         self.copy(text)
-        if self.foreground() != target or not self.keys_released():
+        if self.foreground() != target or not self.keys_released() or cancelled():
             return False
         self.paste_keys()
         return True
@@ -217,10 +220,11 @@ class PushToTalk:
         self._timer: threading.Timer | None = None
         self._future: Future | None = None
         self._closed = False
+        self._closing = threading.Event()
 
     def press(self) -> bool:
         with self._lock:
-            if self._closed or self.state != "idle":
+            if self._closing.is_set() or self._closed or self.state != "idle":
                 return False
             self.target = self.foreground() if self.paster else None
             try:
@@ -237,7 +241,7 @@ class PushToTalk:
 
     def release(self) -> bool:
         with self._lock:
-            if self._closed or self.state != "recording":
+            if self._closing.is_set() or self._closed or self.state != "recording":
                 return False
             if self._timer:
                 self._timer.cancel()
@@ -253,7 +257,7 @@ class PushToTalk:
                 self.on_status("Recording was empty; nothing sent.")
                 return
             with self._lock:
-                if self._closed:
+                if self._closing.is_set() or self._closed:
                     return
             result = self.transcribe(audio, sample_rate)
             if callable(getattr(result, "format", None)) and not isinstance(result, str):
@@ -265,10 +269,10 @@ class PushToTalk:
 
                 text = RICH_SYSTEM_NOTE.rstrip() + "\n\n" + text
             with self._lock:
-                if self._closed:
+                if self._closing.is_set() or self._closed:
                     return
                 self.on_result(text)
-                if self.paster and not self._closed and not self.paster.deliver(text, target):
+                if self.paster and not self.paster.deliver(text, target, cancel_event=self._closing):
                     self.on_status(
                         "Paste skipped: focus changed, a key is held, or the transcript is empty."
                     )
@@ -288,6 +292,9 @@ class PushToTalk:
             future.result(timeout=timeout)
 
     def close(self) -> None:
+        # Delivery holds _lock across its modifier wait. Publish shutdown before
+        # acquiring it so an in-progress delivery can observe the request.
+        self._closing.set()
         with self._lock:
             self._closed = True
             if self._timer:
