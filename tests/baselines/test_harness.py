@@ -498,3 +498,34 @@ def test_merged_eval_integration_metrics_failure_coverage(dataset, tmp_path):
     )
     cached = h.summarize(replay, aggregator)
     assert cached["term_acc"] == 1 and cached["fresh_end_to_end_ms"]["count"] == 0
+
+
+def test_merged_real_asr_adapter_and_alias_api_with_injected_engine(dataset, tmp_path):
+    pytest.importorskip("contextvoice.fusion")
+    scorer, _ = h.metric_backend()
+
+    class Engine:
+        supports_context = True
+
+        def transcribe(self, audio, ctx):
+            assert ctx is None
+            return Transcript("use state", engine="injected-asr")
+
+    class RealAliases(h.RealStages):
+        def _engine(self, key):
+            assert key == "asr"
+            return Engine()
+
+    records, _ = h.load_records(dataset)
+    rows = h.run_variant(
+        records[:1],
+        "aliases",
+        h.RunConfig(),
+        RealAliases(h.RunConfig()),
+        h.StageCache(tmp_path / "merged-alias-cache"),
+        loader=fake_loader,
+        scorer=scorer,
+    )
+    assert rows[0]["status"] == "ok"
+    assert rows[0]["hypothesis"] == "useState"
+    assert rows[0]["metrics"]["term_acc"] == 1
