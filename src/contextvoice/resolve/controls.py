@@ -30,7 +30,7 @@ service providers, geographic state preferences, and literal clicking on a house
 Coding surroundings alone do not turn every ordinary word into a project name.
 Use canonical names when the sentence actually refers to that entity or library.
 Never repair unrelated ASR errors, add words, or infer a new request.
-Return exactly {"choices":[integer,...]} in slot order. No other fields or text.
+Return exactly one JSON object {"choices":[integer,...]} in slot order. No other fields or text.
 """
 
 TOKEN = re.compile(r"\w+(?:['’]\w+)*", re.UNICODE)
