@@ -420,15 +420,18 @@ class CollectOptions:
     max_term_chars: int = 100
     ignore: tuple[str, ...] = ()
     include_generated: bool = False
+    enrich_pronunciations: bool = False
 
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
-            if name not in {"ignore", "include_generated"} and (
+            if name not in {"ignore", "include_generated", "enrich_pronunciations"} and (
                 isinstance(value, bool) or not isinstance(value, int) or value < 0
             ):
                 raise ValueError(f"{name} must be a nonnegative integer")
         if not isinstance(self.include_generated, bool):
             raise TypeError("include_generated must be a boolean")
+        if not isinstance(self.enrich_pronunciations, bool):
+            raise TypeError("enrich_pronunciations must be a boolean")
 
 
 def spoken_forms(text: str) -> list[str]:
@@ -1098,4 +1101,9 @@ def collect(
             )
     if repo is not None:
         _repo(collector, Path(repo))
-    return collector.bundle()
+    bundle = collector.bundle()
+    if collector.options.enrich_pronunciations:
+        from .pronunciation import enrich_context
+
+        bundle = enrich_context(bundle)
+    return bundle
