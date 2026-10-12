@@ -54,6 +54,7 @@ def fixture(tmp_path):
         snapshot / "snapshot.json",
         {
             "source_manifest_sha256": ablation.sha(source / "manifest.jsonl"),
+            "source_fingerprints_sha256": ablation.sha(source / "fingerprints.json"),
             "implementation_hashes": {},
             "collector_options": {},
             "repos": [],
@@ -163,3 +164,12 @@ def test_diagnostic_eval_keeps_missing_targets(tmp_path):
     assert calls == [["ActualAPI"]]
     assert result["utterances"][0]["status"] == "ok"
     assert result["utterances"][0]["targets_absent_from_context"] == ["MissingAPI"]
+
+
+def test_actual_hint_transport_records_character_truncation():
+    ctx = ContextBundle([Term(f"LongIdentifier{i:02d}" + "x" * 60) for i in range(64)])
+    transported = ablation.hint_transport({"repo": ctx})["repo"]
+    assert transported["top16"]["truncated"] is False
+    assert transported["top64"]["truncated"] is True
+    assert transported["top64"]["hotword_chars"] == 1500
+    assert len(transported["top64"]["fully_transported_terms"]) < 64

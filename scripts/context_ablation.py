@@ -115,6 +115,29 @@ def coverage(rows, contexts):
     return result
 
 
+def hint_transport(contexts):
+    """Inspect actual Whisper hotword truncation without loading any ASR model."""
+    from contextvoice.asr.whisper import context_hints
+
+    result = {}
+    for cid, ctx in contexts.items():
+        result[cid] = {}
+        for n in (16, 64):
+            prompt, hotwords = context_hints(ctx, n)
+            selected = list(
+                dict.fromkeys(t.text.strip() for t in ctx.top_terms(n) if t.text.strip())
+            )
+            transported = (hotwords or "").split(", ")
+            result[cid][f"top{n}"] = {
+                "hotword_chars": len(hotwords or ""),
+                "prompt_chars": len(prompt or ""),
+                "selected_terms": len(selected),
+                "fully_transported_terms": [t for t in selected if t in transported],
+                "truncated": ", ".join(selected) != (hotwords or ""),
+            }
+    return result
+
+
 def collect_child(repo, backend):
     # Import cost is excluded from collection time; parent also reports process wall time.
     start = time.perf_counter()
@@ -223,6 +246,10 @@ def snapshot(source, pilot, repos, output, repeats=3):
             name: {"production": coverage(group, contexts), "standin": coverage(group, standins)}
             for name, group in groups.items()
         },
+        "hint_transport": {
+            "production": hint_transport(contexts),
+            "standin": hint_transport(standins),
+        },
         "missing_targets": [
             {
                 "id": r["id"],
@@ -264,6 +291,8 @@ def build_view(source, snapshot_dir, output):
     report = json.loads((snapshot_dir / "snapshot.json").read_text(encoding="utf-8"))
     if sha(source / "manifest.jsonl") != report["source_manifest_sha256"]:
         raise ValueError("Snapshot/source manifest mismatch")
+    if sha(source / "fingerprints.json") != report["source_fingerprints_sha256"]:
+        raise ValueError("Snapshot/source frozen fingerprint mismatch")
     rows = [
         json.loads(line)
         for line in (source / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
@@ -309,6 +338,18 @@ def build_view(source, snapshot_dir, output):
         )
     # Identical manifest bytes preserve every reference, target, source, and split.
     shutil.copyfile(source / "manifest.jsonl", temporary / "manifest.jsonl")
+    context_ids = sorted({r["context_id"] for r in rows})
+    write_json(
+        temporary / "hint-transport.json",
+        {
+            "production": hint_transport(
+                {cid: load_context(temporary / "contexts" / f"{cid}.json") for cid in context_ids}
+            ),
+            "standin": hint_transport(
+                {cid: load_context(source / "contexts" / f"{cid}.json") for cid in context_ids}
+            ),
+        },
+    )
     (temporary / "bindings.jsonl").write_text(
         "".join(json.dumps(b, sort_keys=True) + "\n" for b in bindings), encoding="utf-8"
     )
@@ -322,6 +363,7 @@ def build_view(source, snapshot_dir, output):
             "snapshot": str(snapshot_dir),
             "snapshot_sha256": sha(snapshot_dir / "snapshot.json"),
             "implementation_hashes": report["implementation_hashes"],
+            "view_builder_sha256": sha(Path(__file__)),
             "collector_options": report["collector_options"],
             "repos": report["repos"],
             "audio_materialization": links,
