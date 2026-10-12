@@ -17,7 +17,13 @@ import numpy as np
 from contextvoice.types import SAMPLE_RATE
 
 from .clipboard import HookClipboard, WindowsClipboard
-from .pipeline import ComponentUnavailable, PipelineError, PipelineOptions, create_pipeline
+from .pipeline import (
+    ComponentUnavailable,
+    PipelineError,
+    PipelineOptions,
+    create_pipeline,
+    validate_duration_limit,
+)
 
 
 @dataclass(frozen=True)
@@ -161,8 +167,7 @@ class ClipboardPaster:
 
 class MicrophoneRecorder:
     def __init__(self, *, device: str | int | None = None, max_seconds: float = 30) -> None:
-        if max_seconds <= 0:
-            raise ValueError("max_seconds must be positive")
+        validate_duration_limit(max_seconds, name="max_seconds")
         self.device = device
         self.max_frames = int(max_seconds * SAMPLE_RATE)
         self.stream: Any = None
@@ -236,8 +241,7 @@ class PushToTalk:
         output: str = "plain",
         include_system_note: bool = False,
     ) -> None:
-        if max_seconds <= 0:
-            raise ValueError("max_seconds must be positive")
+        validate_duration_limit(max_seconds, name="max_seconds")
         _validate_output(output, include_system_note)
         self.recorder = recorder
         self.transcribe = transcribe
@@ -438,6 +442,7 @@ def run_desktop(
     include_system_note: bool = False,
 ) -> None:
     _validate_output(output, include_system_note)
+    validate_duration_limit(max_seconds, name="max-seconds")
     if server_url and options and options.keep_model_loaded:
         raise PipelineError("With --server-url, enable --warm-model on contextvoice serve instead.")
     if sys.platform != "win32":
@@ -446,8 +451,6 @@ def run_desktop(
         from pynput import keyboard
     except ImportError as exc:
         raise ComponentUnavailable("Desktop hotkeys require pynput.") from exc
-    if max_seconds <= 0:
-        raise PipelineError("max-seconds must be positive")
     try:
         required = set(keyboard.HotKey.parse(hotkey))
     except ValueError as exc:
