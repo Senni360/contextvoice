@@ -149,3 +149,32 @@ def test_cpu_provider_is_explicit(monkeypatch, tmp_path):
     monkeypatch.setattr(kokoro_onnx.Kokoro, "from_session", lambda *args: None)
     assert KokoroCPU(tmp_path).providers == ["CPUExecutionProvider"]
     assert captures["providers"] == ["CPUExecutionProvider"]
+
+
+def test_resume_after_tts_failure_preserves_completed_clip(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "model.py").write_text("class BaseModel: pass")
+    json_write(tmp_path / "runs/data-synth/assets.json", {
+        "repos": [{"name": "alpha", "path": str(repo), "commit": "abc", "split": "dev"}],
+        "tts": {}})
+    class TTS:
+        calls = 0
+        def create(self, text, voice, speed):
+            self.calls += 1
+            if self.calls == 2:
+                raise RuntimeError("simulated interruption")
+            return np.sin(np.arange(2400) * .05).astype(np.float32), 24000
+    def requests(context, count, **kwargs):
+        return [{"text": f"Please update BaseModel to handle case {i} correctly.",
+                 "target_terms": ["BaseModel"]} for i in range(count)]
+    engine = TTS()
+    dataset = tmp_path / "dataset"
+    with pytest.raises(RuntimeError, match="simulated interruption"):
+        build_dataset(tmp_path, dataset, per_repo=2, tts=engine, request_generator=requests)
+    first_clip = (dataset / "audio/synth-alpha-0000.wav").read_bytes()
+    assert len((dataset / "manifest.jsonl").read_text().splitlines()) == 1
+    assert build_dataset(tmp_path, dataset, per_repo=2, tts=engine,
+                         request_generator=requests)["utterances"] == 2
+    assert engine.calls == 3
+    assert (dataset / "audio/synth-alpha-0000.wav").read_bytes() == first_clip
