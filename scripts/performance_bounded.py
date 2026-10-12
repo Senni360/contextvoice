@@ -23,6 +23,11 @@ def main():
         runner_args = runner_args[1:]
     if args.timeout < 1 or not runner_args:
         parser.error("Require positive timeout and runner arguments after --")
+    if "--output" not in runner_args or runner_args.index("--output") + 1 >= len(runner_args):
+        parser.error("Provide --output followed by a new report path")
+    report_path = output_path(runner_args[runner_args.index("--output") + 1])
+    if report_path.exists():
+        parser.error("Refuse replacing or modifying an existing report")
     worktree = Path(__file__).resolve().parents[1]
     environment = os.environ.copy()
     temporary = output_path(OUTPUT / "tmp" / "placeholder").parent
@@ -48,16 +53,24 @@ def main():
             stderr=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:
+        if report_path.is_file():
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            report.update(
+                {
+                    "status": "timed_out",
+                    "native_release_verified": False,
+                    "external_process_wall_ms": (time.perf_counter() - started) * 1000,
+                }
+            )
+            report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         print("Batch terminated at external deadline; native release verification is pending.")
         return 124
     external_ms = (time.perf_counter() - started) * 1000
-    if "--output" in runner_args:
-        report_path = output_path(runner_args[runner_args.index("--output") + 1])
-        if report_path.is_file():
-            report = json.loads(report_path.read_text(encoding="utf-8"))
-            report["external_process_wall_ms"] = external_ms
-            report["external_returncode"] = child.returncode
-            report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    if report_path.is_file():
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        report["external_process_wall_ms"] = external_ms
+        report["external_returncode"] = child.returncode
+        report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"External process wall: {external_ms:.1f} ms")
     return child.returncode
 

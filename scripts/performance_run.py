@@ -328,10 +328,14 @@ def run(args, report):
                     )
         report["summary"] = summarize(records)
     finally:
+        cleanup_errors = []
         if end_batch:
             start = time.perf_counter()
-            report["release"] = worker.call("end_batch")
-            report["release"]["wall_ms"] = (time.perf_counter() - start) * 1000
+            try:
+                report["release"] = worker.call("end_batch")
+                report["release"]["wall_ms"] = (time.perf_counter() - start) * 1000
+            except Exception as exc:  # noqa: BLE001 - continue shutdown without provider payloads
+                cleanup_errors.append(type(exc).__name__)
         if client:
             client.close()
         if server:
@@ -339,8 +343,14 @@ def run(args, report):
             thread.join(30)
             report["server_shutdown_complete"] = not thread.is_alive()
             listener.close()
-        worker.close()
+        try:
+            worker.close()
+        except Exception as exc:  # noqa: BLE001 - retain cleanup failure type only
+            cleanup_errors.append(type(exc).__name__)
         report["worker_closed"] = worker._closed
+        if cleanup_errors:
+            report["cleanup_error_types"] = cleanup_errors
+            raise RuntimeError("Benchmark cleanup failed")
 
 
 def write_report(path, report):
@@ -398,6 +408,7 @@ def main():
         "revision": revision,
         "selection_sha256": sha256(args.selection),
         "records": [],
+        "status": "running",
         "paid_calls": 0,
         "microphone_calls": 0,
         "paste_calls": 0,
