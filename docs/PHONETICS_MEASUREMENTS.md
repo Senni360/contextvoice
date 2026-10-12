@@ -57,8 +57,10 @@ CUDA is rejected until `runs/asr-gpu/gpu-complete.json` exists. Every engine CUD
 call already acquires the shared GPU lock and frees VRAM before releasing it.
 
 Artifacts in `<device>/phones/<id>.json` contain model-emitted IPA tokens,
-CTC frame-run start/end/confidence, duration, model revision and latency, with
-no reference text or target terms. They are serialized before context matching.
+CTC frame-run start/end/confidence, duration, model ID/revision, the full model
+and inference configuration, encoded-WAV SHA-256, configuration SHA-256, and
+explicit audio-load/phonetics stage latencies, with no reference text or target
+terms. They are serialized before context matching.
 `<device>/matches/` contains matches generated exclusively from acoustic phones
 and the existing context JSON; references are then consulted separately under
 `<device>/diagnostics/`. A repeated first clip measures warm inference separately
@@ -76,7 +78,11 @@ target recall is a diagnostic retrieval measure, not final TermAcc or TermFA.
 
 Initial state: the shared CUDA torch environment is still installing; no torch
 is installed in the fallback environment, and no fallback torch was added.
-Real acoustic quality/latency remain pending that prerequisite.
+Real acoustic quality/latency remain pending that prerequisite. Per the lead's
+GPU schedule, ASR runs first, followed by a 10-clip phonetics CUDA smoke.
+After successful CUDA completion and model cleanup, the runner writes
+`runs/phonetics-real/gpu-complete.json` so heavy baseline GPU batches can start.
+It refuses to publish a CUDA handoff after fewer than five clips.
 
 ## Reproduce
 
@@ -90,9 +96,11 @@ $phoneticsPython = 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe'
 # Once shared torch is ready; CPU does not require opening the CUDA gate:
 $phoneticsPython = 'D:\contextvoice-data\venv\Scripts\python.exe'
 & $phoneticsPython scripts/phonetics_pilot.py --device cpu --limit 30
+# Once the ASR completion gate exists:
+& $phoneticsPython scripts/phonetics_pilot.py --device cuda --limit 10
 ```
 
-Offline tests: **37 passed, 1.29 s**; Ruff check/format passed. Added meaningful
-PER S/D/I, length normalization, and timing-sanity tests. Runtime CTC fixes
+Offline tests: **38 passed, 1.16 s**; Ruff check/format passed. Added meaningful
+PER S/D/I, length normalization, timing-sanity and local-only loader/G2P tests. Runtime CTC fixes
 discard word delimiters/whitespace and reject nonfinite stride/duration. No
 changes to shared contracts, configuration, dependencies or main.

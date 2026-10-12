@@ -76,6 +76,40 @@ def test_construct_and_empty_input_never_load_model():
     assert engine._model is None
 
 
+def test_local_model_loading_disables_tokenizer_g2p_and_reuses_weights(monkeypatch, tmp_path):
+    calls = []
+    model = SimpleNamespace(eval=lambda: "eval-model")
+
+    def component(name, value):
+        def load(model_id, **kwargs):
+            calls.append((name, model_id, kwargs))
+            return value
+
+        return SimpleNamespace(from_pretrained=load)
+
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        SimpleNamespace(
+            Wav2Vec2FeatureExtractor=component("extractor", "extractor"),
+            Wav2Vec2PhonemeCTCTokenizer=component("tokenizer", "tokenizer"),
+            Wav2Vec2ForCTC=component("model", model),
+        ),
+    )
+    engine = PhonemeEngine("local-checkpoint", cache_dir=tmp_path, local_files_only=True)
+    engine._load()
+    engine._load()
+    assert len(calls) == 3
+    assert all(kwargs["local_files_only"] for _, _, kwargs in calls)
+    assert all(kwargs["cache_dir"] == str(tmp_path) for _, _, kwargs in calls)
+    assert calls[1][2]["do_phonemize"] is False
+    assert (engine._extractor, engine._tokenizer, engine._model) == (
+        "extractor",
+        "tokenizer",
+        "eval-model",
+    )
+
+
 @pytest.mark.parametrize("fail", [False, True])
 def test_cuda_transfer_and_inference_are_locked_and_release_weights(monkeypatch, fail):
     import contextvoice
