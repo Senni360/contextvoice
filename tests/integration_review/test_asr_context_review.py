@@ -5,13 +5,12 @@ and an in-memory guard, never CUDA or the shared GPU lock.
 """
 
 import builtins
-import importlib.util
+import importlib
 import json
 import os
 import subprocess
 import sys
 from contextlib import contextmanager
-from pathlib import Path
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -23,7 +22,6 @@ from contextvoice.asr.whisper import context_hints
 from contextvoice.context import CollectOptions, collect, spoken_forms, to_dict
 
 
-@pytest.mark.xfail(strict=True, reason="R1: Windows junctions escape repository bounds")
 @pytest.mark.skipif(os.name != "nt", reason="Windows junction reproduction")
 def test_repo_rejects_directory_junction(tmp_path):
     root = tmp_path / "repo"
@@ -46,7 +44,6 @@ def test_repo_rejects_directory_junction(tmp_path):
         os.rmdir(link)
 
 
-@pytest.mark.xfail(strict=True, reason="R2: multiline secret values survive line redaction")
 @pytest.mark.parametrize(
     "payload",
     [
@@ -71,6 +68,7 @@ def test_auto_cpu_does_not_require_torch(monkeypatch, engine_cls):
         return original_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", guarded_import)
+    monkeypatch.setitem(sys.modules, "ctranslate2", NS(get_cuda_device_count=lambda: 0))
     monkeypatch.setitem(sys.modules, "faster_whisper", NS(WhisperModel=lambda *a, **k: NS()))
     monkeypatch.setitem(
         sys.modules, "onnxruntime", NS(get_available_providers=lambda: ["CPUExecutionProvider"])
@@ -133,9 +131,6 @@ def test_word_conversion_failure_releases_backend_inside_lock(monkeypatch):
     assert state["destroyed_under_lock"] is True
 
 
-@pytest.mark.xfail(
-    strict=True, reason="R5: frequent prose eliminates coding names from bounded hints"
-)
 def test_frequent_prose_does_not_remove_identifier_from_hints():
     bundle = collect(
         markdown="documentation " * 50 + "useState", options=CollectOptions(max_terms=1)
@@ -144,7 +139,6 @@ def test_frequent_prose_does_not_remove_identifier_from_hints():
     assert hints == "useState"
 
 
-@pytest.mark.xfail(strict=True, reason="R6: generated/minified files need default exclusion")
 def test_generated_assets_do_not_supply_terms(tmp_path):
     (tmp_path / "bundle.min.js").write_text("GeneratedReviewNoise " * 20, encoding="utf-8")
     (tmp_path / "api.generated.ts").write_text("GeneratedReviewNoise " * 20, encoding="utf-8")
@@ -154,7 +148,6 @@ def test_generated_assets_do_not_supply_terms(tmp_path):
     assert "GeneratedReviewNoise" not in result
 
 
-@pytest.mark.xfail(strict=True, reason="R8: alphabetic traversal spends file cap before source")
 def test_bounded_repo_collection_prioritizes_source_over_docs(tmp_path):
     (tmp_path / "docs").mkdir()
     (tmp_path / "src").mkdir()
@@ -233,17 +226,7 @@ def test_collected_forms_match_with_real_offline_g2p(spoken, expected):
     assert found and found[0].text == expected
 
 
-@pytest.mark.xfail(strict=True, reason="R7: app drops auto and instantiates CUDA-default engines")
 def test_app_lazy_adapter_preserves_auto_device(monkeypatch):
-    own_root = Path(__file__).resolve().parents[2]
-    source = own_root / "src/contextvoice/app/pipeline.py"
-    if not source.is_file():
-        source = own_root.parent / "app/src/contextvoice/app/pipeline.py"
-    if not source.is_file():
-        pytest.skip("App source not merged or available in sibling worktree")
-    spec = importlib.util.spec_from_file_location("review_app_pipeline", source)
-    module = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, spec.name, module)
-    spec.loader.exec_module(module)
+    module = importlib.import_module("contextvoice.app.pipeline")
     monkeypatch.setattr(module, "_symbol", lambda targets: lambda device="cuda": NS(device=device))
     assert module._LazyEngine(["contextvoice.asr:WhisperEngine"], "auto")._get().device == "auto"
