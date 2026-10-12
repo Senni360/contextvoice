@@ -95,7 +95,15 @@ returns the original PhoneSeq indices for a multicharacter IPA token.
 The optional ONNX test injects ORT, validates exact per-chunk normalization
 and float32 contiguous feeds, CPU-only provider selection, one cached session,
 short-input lazy behavior, timestamps and release, while prohibiting torch
-import. It runs once the phonetics-real adapter is merged into this worktree.
+import. It is skipped on current main because the adapter is not merged yet.
+Separately, loading only the candidate module source from
+`git show w/phonetics-real:src/contextvoice/phonetics/onnx_engine.py` into an
+in-memory `contextvoice.phonetics.onnx_engine` module makes the same targeted
+test pass: **1 passed in 0.13 s**. This uses mocked ORT, no native session/model
+construction, and no filesystem source edits. The candidate is `efccc56`.
+Loading that candidate's `engine.py` in memory and rerunning both A1 cases
+unmasked reproduces **1/2 live tensors** at unlock (**2 intended failures in
+0.23 s**); the newly added workspace cleanup does not close A1.
 
 ## Independent saved-evidence audit
 
@@ -148,5 +156,8 @@ $env:PYTHONIOENCODING='utf-8'
 Pre-phonetics-merge reviewer tests: **48 passed, 1 skipped, 6 strict xfailed**.
 All six new xfails were run unmasked: **1/2 live mocked CUDA tensors at unlock**
 and **four missing confidence errors**, with the intended assertions checked.
-The final combined result and reviewed main revision are recorded below after
-the final rebase/check.
+Final combined run on main **`ddf06fb`**: **276 passed, 2 skipped, 6 strict
+xfailed in 3.39 s**. Skips are the existing unprivileged Windows symlink test
+and the not-yet-merged ONNX module (separately checked as described above).
+Ruff check and format check both pass. Branch changes remain exclusively
+within the four assigned paths. No remaining original-review xfails.
