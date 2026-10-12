@@ -9,7 +9,9 @@ import pytest
 from contextvoice.app.pipeline import Pipeline
 
 
-def test_real_collector_and_whisper_contract_without_model_or_network(tmp_path, audio):
+@pytest.mark.parametrize("hints", [False, True])
+def test_real_collector_and_whisper_contract_without_model_or_network(tmp_path, audio, hints):
+    from contextvoice.app import PipelineOptions
     asr = pytest.importorskip("contextvoice.asr")
     pytest.importorskip("contextvoice.context")
     (tmp_path / "AuthProvider.tsx").write_text(
@@ -31,12 +33,17 @@ def test_real_collector_and_whisper_contract_without_model_or_network(tmp_path, 
     engine = asr.WhisperEngine(
         device="cpu", backend_factory=lambda *args, **kwargs: OfflineWhisperBackend()
     )
-    pipeline = Pipeline(engine, use_gpu_lock=False)
+    pipeline = Pipeline(engine, options=PipelineOptions(asr_hints=hints), use_gpu_lock=False)
     try:
         result = pipeline.transcribe(audio, repo=tmp_path)
         assert result.text == "rename useState"
         assert "useState" in {term.text for term in result.context.terms}
-        assert "useState" in calls[0]["hotwords"]
+        if hints:
+            assert "useState" in calls[0]["hotwords"]
+            assert "useState" in calls[0]["initial_prompt"]
+        else:
+            assert calls[0]["hotwords"] is None
+            assert calls[0]["initial_prompt"] is None
         assert result.rich.base.engine == "whisper"
     finally:
         engine.close()

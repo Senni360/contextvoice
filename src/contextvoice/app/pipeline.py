@@ -59,8 +59,14 @@ class PipelineOptions:
     allow_cloud: bool = False
     device: str = "auto"
     context_max_age: float = 30.0
+    asr_hints: bool = False
+    fusion_mode: str = "conservative"
 
     def validate(self) -> None:
+        if not isinstance(self.asr_hints, bool):
+            raise PipelineError("asr_hints must be a boolean")
+        if self.fusion_mode not in {"conservative", "identifier_dictation"}:
+            raise PipelineError("fusion_mode must be conservative or identifier_dictation")
         if (
             (self.decoder != "none" or self.resolver != "none")
             and not self.model.startswith("ollama/")
@@ -212,7 +218,11 @@ class _LazyEngine:
             self.instance = _invoke(constructor, {"device": self.device})
         return self.instance
 
-    def transcribe(self, audio: np.ndarray, ctx: ContextBundle) -> Transcript:
+    @property
+    def supports_context(self) -> bool:
+        return _supports_asr_context(self._get())
+
+    def transcribe(self, audio: np.ndarray, ctx: ContextBundle | None = None) -> Transcript:
         return self._get().transcribe(audio, ctx)
 
     def recognize(self, audio: np.ndarray) -> PhoneSeq:
@@ -224,6 +234,25 @@ class _LazyEngine:
             if callable(close):
                 close()
             self.instance = None
+
+
+def _supports_asr_context(engine: ASREngine) -> bool:
+    declared = getattr(engine, "supports_context", None)
+    if declared is not None:
+        return bool(declared)
+    # Custom engines can advertise support through their context-aware contract.
+    parameters = inspect.signature(engine.transcribe).parameters
+    return "ctx" in parameters
+
+
+def _builtin_fusion(transcript, phones, ctx, *, mode: str):
+    function = _symbol(["contextvoice.fusion:fuse", "contextvoice.fusion.matcher:fuse"])
+    config_type = _symbol(["contextvoice.fusion:FusionConfig", "contextvoice.fusion.config:FusionConfig"])
+    if "mode" in inspect.signature(config_type).parameters:
+        return function(transcript, phones, ctx, config=config_type(mode=mode))
+    if mode != "conservative":
+        raise ComponentUnavailable("identifier_dictation requires the fusion policy branch to be merged.")
+    return function(transcript, phones, ctx)
 
 
 class Pipeline:
@@ -362,7 +391,16 @@ class Pipeline:
         else:
             lock = contextlib.nullcontext()
         with lock:
-            transcript = stage("asr", lambda: self.asr.transcribe(samples, ctx))
+            asr_context = None
+            stage_status["asr_hints"] = "disabled"
+            if self.options.asr_hints:
+                if _supports_asr_context(self.asr):
+                    asr_context = ctx
+                    stage_status["asr_hints"] = "enabled"
+                else:
+                    stage_status["asr_hints"] = "unsupported"
+                    warnings.append("Selected ASR engine does not support context hints; hints skipped.")
+            transcript = stage("asr", lambda: self.asr.transcribe(samples, asr_context))
             if not isinstance(transcript, Transcript):
                 raise PipelineError("ASR engine must return Transcript")
 
@@ -432,8 +470,9 @@ class Pipeline:
             fusion = self.fusion
             if fusion is None and self.auto_fusion:
                 try:
-                    fusion = _symbol(
-                        ["contextvoice.fusion:fuse", "contextvoice.fusion.matcher:fuse"]
+                    _symbol(["contextvoice.fusion:fuse", "contextvoice.fusion.matcher:fuse"])
+                    fusion = lambda transcript, phones, ctx: _builtin_fusion(
+                        transcript, phones, ctx, mode=self.options.fusion_mode
                     )
                 except ComponentUnavailable as exc:
                     warnings.append(str(exc) + " Returning unmodified ASR text.")
@@ -558,11 +597,8 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         phonetic = _LazyEngine(phone_targets, options.device)
     fusion = None
     if options.fusion == "phonetic":
-        fusion = _lazy_function(["contextvoice.fusion:fuse", "contextvoice.fusion.matcher:fuse"])
-        # Fusion's guaranteed public interface is positional; give the lazy adapter named values.
-        lazy_fusion = fusion
-        fusion = lambda transcript, phones, ctx: lazy_fusion(
-            transcript=transcript, phones=phones, ctx=ctx
+        fusion = lambda transcript, phones, ctx: _builtin_fusion(
+            transcript, phones, ctx, mode=options.fusion_mode
         )
     elif ":" in options.fusion:
         lazy_fusion = _lazy_function([options.fusion])

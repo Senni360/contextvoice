@@ -11,10 +11,8 @@ Always select this checkout's source with `PYTHONPATH`; the editable installatio
 in the shared environment points at the lead checkout.
 
 ```powershell
-$env:PYTHONPATH = 'C:\Users\senni\contextvoice-wt\app-integration\src'
+$env:PYTHONPATH = 'C:\Users\senni\contextvoice-wt\app-polish\src'
 $python = 'D:\contextvoice-data\venv\Scripts\python.exe'
-# While the shared sync finishes, use the authorized CPU fallback instead:
-# $python = 'D:\contextvoice-data\lead-check-venv\Scripts\python.exe'
 & $python -m contextvoice.cli transcribe audio.wav --repo .
 & $python -m contextvoice.cli transcribe audio.wav --repo . --output annotated
 & $python -m contextvoice.cli transcribe audio.wav --repo . --output json
@@ -24,11 +22,33 @@ The installed entry point is also `contextvoice transcribe audio.wav --repo .`.
 `--output-file result.json` writes UTF-8. Warnings go to stderr, keeping stdout
 valid JSON. `--markdown PLAN.md` is repeatable; `--chat chat.json` adds a chat export.
 
-The default is local Whisper, no phoneme model, automatic fusion when available,
+The default is local Whisper with **ASR hints off**, no phoneme model, automatic fusion when available,
 no decoder, and no resolver. ASR is required: an unmerged ASR component produces an
 actionable error instead of a fabricated transcript. If the context collector or
 automatic fusion is missing, transcription continues with a visible warning.
 An explicitly selected optional component must be available.
+
+Repository/markdown/chat context is still collected and cached for fusion,
+annotations, and explicitly selected decoding/resolution. Only the context passed
+to ASR changes: `engine.transcribe(audio, None)` by default. `--asr-hints` opts
+into passing the bundle to a supporting engine; `--no-asr-hints` explicitly disables
+it. Parakeet declares `supports_context=False`, so it receives `None` even with
+the opt-in and the pipeline reports an unsupported-hints warning. Default Parakeet
+use produces no context/hotword warning. Custom engines can declare
+`supports_context` or accept the shared `ctx` parameter.
+
+This default follows the measured tiny.en CPU controls in `docs/CONTROLS.md`:
+project hotwords recognized 21/25 positive terms but inserted project terms in
+38/100 negatives; no hints recognized 3/25 positives with 0/100 negative insertions.
+Those are synthetic tiny-model results, not a measurement of turbo, Parakeet,
+fusion, or human dictation.
+
+Built-in fusion uses `--fusion-mode conservative` by default. With the fusion
+policy update merged, ambiguous “use state” and “click house” keep the heard
+reading first and offer identifiers as annotations. `--fusion-mode identifier_dictation`
+explicitly selects that owner's identifier policy. It requires a `FusionConfig`
+with a `mode` field; an older fusion checkout reports an actionable error for
+that explicit selection. Custom fusion functions retain their own policy.
 
 ```powershell
 & $python -m contextvoice.cli transcribe audio.wav --repo . `
@@ -86,11 +106,19 @@ Invalid audio/output receives 422, excessive encoded size 413, unavailable
 components 503, and unexpected engine/provider errors a generic 500. Raw provider
 exceptions are not echoed because they may contain credentials or context.
 Engine choices and cloud permission are fixed by the server, not request data.
+ASR hints and fusion mode are also server-owned: use
+`create_app(options=PipelineOptions(asr_hints=True))` or `serve --asr-hints` to
+opt in. `/health` includes `engines.asr_hints` and `engines.fusion_mode`.
+The JSON result's `stage_status.asr_hints` reports `disabled`, `enabled`, or
+`unsupported`. Request query parameters cannot override the hint policy.
 
 ## Windows push-to-talk
 
 ```powershell
 & $python -m contextvoice.cli desktop --repo .
+# Recommended for a coding agent: preserve alternatives in the delivered text.
+& $python -m contextvoice.cli desktop --repo . --output annotated
+& $python -m contextvoice.cli desktop --repo . --output annotated --include-system-note
 & $python -m contextvoice.cli desktop --repo . --paste
 # Reuse the configured server:
 & $python -m contextvoice.cli desktop --server-url http://127.0.0.1:8765 --repo . --paste
@@ -113,6 +141,31 @@ are ignored. The default desktop mode accesses neither clipboard nor focus APIs.
 The server client allows loopback URLs by default; sending audio to a remote URL
 requires `--allow-remote`. Bearer tokens come from `CONTEXTVOICE_API_TOKEN` (or
 `--token-env OTHER_VAR`). HTTP redirects are disabled.
+
+Desktop `--output plain|annotated` defaults to plain, preserving existing behavior.
+Annotated output is recommended for a coding agent because it keeps uncertainty
+visible. `--include-system-note` requires annotated output and prefixes exactly
+`contextvoice.resolve.RICH_SYSTEM_NOTE`, the format interpretation note. It does
+not add the resolver's instruction to reconstruct a request or call an LLM.
+The same selected text prints and, only with `--paste`, reaches the clipboard.
+The remote client requests the selected text format; for a JSON response it
+selects `text` (falling back to `plain`) or `annotated` without losing alternatives.
+The server's ASR/fusion/cloud settings remain authoritative for remote desktop use.
+
+## Runtime inventory
+
+```powershell
+& $python -m contextvoice.cli doctor --metadata-only
+& $python -m contextvoice.cli doctor --json --metadata-only
+# Equivalent standalone entry point after the runtime-doctor branch is merged:
+& $python -m contextvoice.doctor --json --metadata-only
+```
+
+The CLI lazily delegates to the separately owned doctor's `main(argv)`; it does
+not load the app pipeline. `--metadata-only` skips torch/ORT imports. Inventory
+does not prove model readiness. If that module is absent, the command reports
+that the runtime-doctor branch must be integrated. See `docs/RUNTIME.md` when
+available for installation and asset instructions.
 
 ## Injection and dependency contracts
 
