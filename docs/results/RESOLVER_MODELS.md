@@ -97,8 +97,80 @@ DEV, not a new generalization claim.
 
 ### TEST69
 
-The unchanged TEST stage is in progress. Final paired results and ledger
-reconciliation will be recorded after it completes.
+| Model / inventory | TermAcc | Negative insertions | FA total / clip | Micro WER | Median ms | Call cost | Invalid schema / calls |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| GPT-4.1-mini / Context (original) | 12/15 (80%) | 3/54 | 6 / 0.0870 | 4.701% | 983.8 | $0.03214240 | 0/69 |
+| GPT-4.1-mini / Biased (original) | 12/15 (80%) | 7/54 | 10 / 0.1449 | 6.410% | 970.1 | $0.02908080 | 0/69 |
+| Sonnet 4.5 / Context | 0/15 (0%) | 0/54 | 0 / 0.0000 | 6.838% | 7,162.1 | $0.51119100 | 69/69 |
+| Sonnet 4.5 / Biased | 0/15 (0%) | 0/54 | 0 / 0.0000 | 6.838% | 7,075.1 | $0.51662700 | 69/69 |
+| DeepSeek V3.2 / Context | 4/15 (26.667%) | 0/54 | 0 / 0.0000 | 6.838% | 1,422.0 | $0.01264041 | 0/69 |
+| DeepSeek V3.2 / Biased | 6/15 (40%) | 0/54 | 0 / 0.0000 | 5.983% | 1,437.6 | $0.01223636 | 0/69 |
+
+No TEST no-call clips: every new model/inventory dispatched 69 calls. Saved
+unhinted ASR was 0/15, 0/54 negative insertions, FA 0, WER 6.838%; saved
+project-biased ASR was 15/15, 17/54 negative insertions, FA 17/69, WER 7.692%.
+Neither baseline was rerun.
+
+**Sonnet:** all 138 TEST responses failed the strict frozen JSON schema.
+All scored outputs equal the base, and 72 responses used the complete
+256-token output allowance. These paid schema failures explain both zero
+insertions and zero positive corrections. This measures incompatibility with
+the frozen prompt/API/schema contract, not a general ranking of Sonnet's
+semantic ability. No alternate API settings or response extraction was tried.
+
+**DeepSeek:** all 138 TEST responses passed schema. It preserved all 54
+negative clips for each inventory, selected option zero for all five
+`useState` targets, and missed five/four `AuthProvider` targets in
+context/biased respectively. The context inventory corrected four
+`Clickhouse` spellings to `ClickHouse`, with no normalized WER reduction.
+It retained `Inspect the orders table and click House` as base. The biased
+inventory corrected that additional `ClickHouse` phrase and one complete
+`auth provider` span to `AuthProvider`; unrelated `and`/`in` ASR errors remain.
+Both inventories retained all three short `off provider` / `off the provider`
+auth clips despite the available index-2 `AuthProvider` option. All target
+spellings are offered, but semantic selection remains conservative and
+span-boundary limitations remain. Neither model invoked a TEST veto.
+
+Relative to the original context-only GPT-4.1-mini, DeepSeek removed 3/54
+negative insertions and all six false terms, but lost eight target hits and
+worsened WER from 4.701% to 6.838%. With biased candidates it removed 7/54
+negative insertions and all ten false terms, but lost six target hits; WER
+improved from 6.410% to 5.983%. These are precision/recall tradeoffs, not an
+across-metric improvement. Neither alternative improves frozen target recall.
+
+### Cost, latency, and offline reconciliation
+
+Total new spend: **$1.84768057944** on `resolver-models` (cap $3), comprising
+Sonnet **$1.80365400** and DeepSeek **$0.04402657944**. DEV cost
+$0.79498581; TEST cost $1.05269476944. The independent audit verifies **500
+scored rows**, **488 settled requests**, **zero rejected requests**, **zero
+unresolved reservations**, and **zero estimated provider costs**. There were
+no transport, availability, or budget errors/skips. All returned model IDs
+match the requested IDs. The global ledger total at audit was $2.25649741444,
+below the unchanged $20 cap. Original GPT-4.1-mini costs are a separate tag.
+
+TEST original successful client-call latency ranges: Sonnet Context
+5,191.4–9,983.7 ms, Sonnet Biased 5,455.3–9,956.9 ms; DeepSeek Context
+948.4–11,113.9 ms, DeepSeek Biased 948.8–11,839.3 ms. Medians are in the
+tables; full original timing values are in the rows. All primary rows came
+from fresh calls/no-call decisions, with no client inference-cache reuse.
+
+The offline audit replays every response through the unchanged frozen parser,
+vetoes, and reconstruction code; independently recomputes metrics and
+summaries; checks exact prompts and immutable sources; verifies plan timestamp
+preceded every reservation; and reconciles per-request model, tag, usage,
+status, and cost to the ledger. `candidate-coverage.json` confirms all 10 DEV
+and 15 TEST targets are available in each inventory. A separate actual DEV
+cache-resume check reused 224 saved rows with transport disabled, preserved
+original latency/cost/ledger IDs, and rejected a corrupted request before any
+call. Its records are in `offline-cache-check/result.json`.
+
+Artifacts under `D:/contextvoice-data/runs/resolver-models/`:
+`plan.json`, `{dev,test}-report.json`, `{dev,test}-rows.jsonl`, `audit.json`,
+`candidate-coverage.json`, and `offline-cache-check/`. New row SHA256 values:
+
+- DEV: `ca1bbf9329d2daf00cef57c815a720517e072694fe41b20cdfc0256ad44057fc`.
+- TEST: `ae06d0072447cbaff9f46d8bba32e22273fbb83b1498734d463265ab5ea8d31e`.
 
 TermAcc uses exact case-sensitive bounded target matches. TermFA counts
 distinct false terms from the same fixed 16-term inventory used by the original
