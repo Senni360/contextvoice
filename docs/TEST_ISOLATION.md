@@ -84,6 +84,39 @@ $validation = Join-Path 'D:/contextvoice-data/runs/test-temp' ([guid]::NewGuid()
 & D:/contextvoice-data/venv/Scripts/python.exe -m ruff check tests/conftest.py tests/test_harness_isolation
 ```
 
-Full suite results and duration profile are recorded below after validation.
 No new dependencies, hardware/model calls, inference, provider spend, installs,
 or network requests are needed by the isolation tests.
+
+### Full offline validation, 2026-10-12
+
+Exactly one full required suite run, on isolation commit `97a5d7a` rebased onto
+main `2bb0f48`: **1368 passed, 1 skipped in 98.57 seconds**. Command:
+`python -m pytest -m 'not gpu and not network' --durations=10 --basetemp <unique D: run>/pytest`.
+The larger count includes tests newly merged into main before this run.
+
+Top ten call durations (seconds):
+
+```text
+21.50 data_controls/test_controls.py::test_full_fake_build_and_pair_scoring
+ 7.93 data_review/test_adversarial.py::test_read_only_inventory_when_local_public_data_available
+ 3.81 test_harness_isolation/test_lock_isolation.py::test_cold_pytest_import_order_markers_teardown_and_process_namespaces
+ 2.93 context_ablation/test_token_transport.py::test_audit_is_separate_reproducible_and_preserves_frozen_inputs
+ 2.76 app/test_pipeline.py::test_audio_is_resampled_to_contract
+ 2.36 eval_review/test_metrics_and_failures.py::test_empty_reference_insertion_uses_corpus_reference_denominator
+ 2.12 data_synth/test_synth.py::test_cpu_provider_is_explicit
+ 1.55 acoustic_review/test_hint_budget.py::test_actual_bpe_combined_budget_and_native_prefix[False-0]
+ 1.53 data_controls/test_controls.py::test_build_resume_strict_manifests_and_audio_hashes
+ 1.26 data_public/test_provenance.py::test_retrospective_dry_run_apply_and_backup_preserve_artifacts
+```
+
+Owned-file Ruff passed. Repository-wide `ruff check .` reported **30 existing
+findings across 13 unowned files**. Every reported file's worktree blob matched
+its main blob; no lint rules were changed or ignored. Those findings require
+their owners' changes if a clean repository-wide Ruff run is required.
+
+Full logs are under
+`D:/contextvoice-data/runs/test-temp/test-lock-isolation-validation-2b10dbe8-b964-4114-8449-48e060c0f468/`
+(`pytest.log`, `ruff.log`). The lower elapsed time is an observation, not a
+controlled attribution to lock isolation: audit durations, caches, concurrent
+workload, and the test set differ from the lead's earlier run. No actual
+production mutex was deliberately acquired or held to simulate contention.
