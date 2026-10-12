@@ -1,0 +1,85 @@
+"""Offline replay of every model response through the unchanged frozen validator."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter
+from dataclasses import asdict
+from pathlib import Path
+from unittest.mock import patch
+
+from resolve_model_compare import (
+    FROZEN,
+    OUTPUT,
+    audit,
+    fixed_limits,
+    read_json,
+    read_rows,
+    requests,
+)
+
+from contextvoice import llm
+from contextvoice.data.controls import write_json
+from contextvoice.resolve.controls import resolve_choices
+
+
+def replay_row(row, evidence, ctx, limits):
+    """Use saved raw text only; the transport mock forbids paid replay calls."""
+    if row["status"] in ("selected", "invalid_response_base_fallback", "no_choices_no_call"):
+        saved = llm.ChatResult(
+            text=row["raw"],
+            model=row.get("returned_model", row["model"]),
+            cost_usd=row["cost_usd"],
+            latency_ms=row["latency_ms"],
+            usage=row.get("usage", {}),
+        )
+        with patch.object(llm, "chat", return_value=saved) as mocked:
+            result = resolve_choices(evidence, ctx, row["model"], limits=limits)
+        if mocked.call_count != (0 if row["status"] == "no_choices_no_call" else 1):
+            raise ValueError("offline replay call/no-call mismatch")
+        for key, value in asdict(result).items():
+            if row.get(key) != value:
+                raise ValueError(f"offline frozen response replay mismatch: {key}")
+    else:
+        if row["hypothesis"] != row["base"] or row["raw"] or row["choices"]:
+            raise ValueError("failed/skipped call did not preserve base")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--frozen", type=Path, default=FROZEN)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    args = parser.parse_args()
+    # Independently reconciles fixed source hashes, exact prompts, metrics, and ledger.
+    audit(args.frozen, args.output)
+    freeze = read_json(args.frozen / "freeze.json")
+    counts = Counter()
+    for split in ("dev", "test"):
+        cases = {
+            (source["id"], source["method"]): (evidence, ctx)
+            for source, evidence, ctx, _ in requests(split, args.frozen, freeze)
+        }
+        for row in read_rows(args.output / f"{split}-rows.jsonl"):
+            replay_row(row, *cases[row["id"], row["method"]], fixed_limits(freeze))
+            counts[row["status"]] += 1
+    result = read_json(args.output / "audit.json")
+    result["offline_frozen_response_replays"] = sum(counts.values())
+    result["replayed_statuses"] = dict(counts)
+    result["replay_note"] = (
+        "No HTTP, ASR, GPU, or paid calls; exact frozen parser/veto/reconstruction replay."
+    )
+    write_json(args.output / "audit.json", result)
+    print(
+        json.dumps(
+            {
+                k: result[k]
+                for k in ("offline_frozen_response_replays", "replayed_statuses", "tag_cost_usd")
+            },
+            indent=2,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
