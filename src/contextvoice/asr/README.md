@@ -28,6 +28,9 @@ local CTranslate2 model directory. `model_dir` is the download cache root,
 default `D:\contextvoice-data\models\whisper`.
 The default turbo model automatically reuses the complete local directory
 populated by `asr_download.py`/`asr_smoke.py --download-only`.
+`cpu_threads=2` bounds CTranslate2 CPU inference. `device="auto"` lazily resolves
+the backend capability and actual CUDA availability before selecting compute
+type; CPU-only backends do not import Torch or acquire the GPU lock.
 
 Weighted top terms become deduplicated written-form `hotwords` (1500 characters).
 The context summary (500 characters) and terms become `initial_prompt` (2000
@@ -35,6 +38,13 @@ characters). Hints are probabilistic; the adapter never rewrites output to force
 an identifier. Spoken forms/snippets are not used in this first implementation.
 Word confidence is the backend's actual `word.probability`, with its actual
 start/end alignment. It is not a calibrated correctness probability.
+Before inference, the model tokenizer caps the combined prompt/hotwords at
+192 BPE tokens, reserving eight prefix and 248 decoded-speech positions within
+Whisper's 448-position window. Small hints keep their existing strings. Large
+hints use summary-only initial_prompt (at most 48 tokens), then greedily select
+complete terms in weight order for hotwords. Oversized terms are skipped;
+identifiers are never clipped mid-term. `engine.hint_diagnostics` records
+configured/effective terms and actual token counts; smoke/pilot reports include it.
 
 Public backend call: `WhisperModel.transcribe(audio, language=...,
 beam_size=..., temperature=0.0, initial_prompt=..., hotwords=...,
@@ -51,9 +61,15 @@ Constructor: `ParakeetEngine(model="nemo-parakeet-tdt-0.6b-v3", *,
 device="cuda", quantization=None, model_dir=None, chunk_seconds=20.0,
 lock_timeout=-1, backend_factory=None)`. Default local model directory:
 `D:\contextvoice-data\models\parakeet`. `device="cpu"` explicitly selects
-CPU; `device="auto"` lets ORT choose. CUDA requires onnxruntime-gpu. CUDA
+CPU; `device="auto"` resolves available CUDA hardware/providers. CUDA requires onnxruntime-gpu. CUDA
 provider availability is checked, but ORT itself may fall back on provider
 initialization errors; inspect ORT logs before claiming GPU measurements.
+CUDA uses a bounded cuDNN workspace, heuristic convolution selection and
+`kSameAsRequested` arena growth. The default maximum-workspace/arena policy
+exhausted the RTX 3060 during the first real Parakeet CUDA smoke.
+Auto now resolves CPU/CUDA before loading and supplies explicit providers.
+Optional `cpu_threads` sets ORT intra-op threads (inter-op is one); the smoke
+and pilot scripts use two. The adapter default leaves ORT's thread policy intact.
 
 Public calls: `onnx_asr.load_model(model, path=..., quantization=...,
 providers=...).with_timestamps().recognize(audio, sample_rate=16000)`.
@@ -84,8 +100,11 @@ References: [official usage](https://github.com/istupakov/onnx-asr/blob/main/doc
 ## GPU lifetime and timing
 
 Every GPU model load, inference and release uses `contextvoice.util.gpu_lock()`;
-`auto` also locks. Default CUDA/auto calls release the native backend before the
+`auto` locks only when resolved to CUDA. Default CUDA calls release the native backend before the
 lock exits, including on failure. CPU models cache until `close()`.
+Failure cleanup closes Whisper's segment iterator and drops result references.
+Backend traceback frames are removed before context-manager exit can retain
+them; exception notes preserve their textual stack locations and messages.
 For warm latency or a short batch, use `with engine.session(): ...`; the model
 remains loaded and the GPU lock remains held until the outer session exits.
 Sessions are nestable on the same thread. Methods serialize access per instance.
@@ -115,6 +134,13 @@ command processes engines sequentially, reports three warm runs, and compares
 one contextual call. Use `--engines whisper`/`parakeet` or `--device cpu`.
 All unit tests inject fake backends, need no GPU/network/model files, and verify
 lock lifetime, lazy loading, confidence/timestamp conversion and fallbacks.
+`asr_smoke.py --device cuda --clip-seconds 5 --gpu-complete <D: marker path>`
+publishes the completion marker atomically only after both engines return real
+speech, CUDA preflight and backend diagnostics pass, and models are released.
+Keep `--output` separate: it contains partial/failure diagnostics while running.
+`asr_gpu_retry.py --wait-seconds 1200` watches both sync logs and package presence,
+waits for active UV sync processes to finish, then launches that gated smoke.
+It only reads installation state and performs no installation or model download.
 
 Dependencies already declared by the lead: faster-whisper, onnx-asr[gpu,hub],
 onnxruntime-gpu, torch, numpy, python-dotenv, filelock; soundfile and scipy

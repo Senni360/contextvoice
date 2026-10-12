@@ -85,8 +85,12 @@ class ParakeetEngine(LazyEngine):
         chunk_seconds: float = 20.0,
         lock_timeout: float = -1,
         backend_factory: Callable | None = None,
+        cpu_threads: int | None = None,
     ):
         super().__init__(device, lock_timeout)
+        if cpu_threads is not None and cpu_threads < 1:
+            raise ValueError("cpu_threads must be positive")
+        self.cpu_threads = cpu_threads
         if not math.isfinite(chunk_seconds) or not 0 < chunk_seconds <= 30:
             raise ValueError("chunk_seconds must be in (0, 30]")
         self.model = model
@@ -96,18 +100,38 @@ class ParakeetEngine(LazyEngine):
         self._backend_factory = backend_factory
         self._warned_context = False
 
+    def _detect_device(self) -> str:
+        if self._backend_factory is not None:
+            return "cpu"
+        import onnxruntime as ort
+
+        if "CUDAExecutionProvider" not in ort.get_available_providers():
+            return "cpu"
+        try:
+            import torch
+        except ImportError:
+            return "cpu"
+        return "cuda" if torch.cuda.is_available() else "cpu"
+
     def _load_backend(self):
         factory = self._backend_factory
+        options = {}
         if factory is None:
             import onnxruntime as ort
 
-            if self.device != "cpu":
+            if self.cpu_threads is not None:
+                session_options = ort.SessionOptions()
+                session_options.intra_op_num_threads = self.cpu_threads
+                session_options.inter_op_num_threads = 1
+                options["sess_options"] = session_options
+
+            if self.effective_device == "cuda":
                 import torch  # noqa: F401
 
                 if hasattr(ort, "preload_dlls"):
                     ort.preload_dlls()
             if (
-                self.device == "cuda"
+                self.effective_device == "cuda"
                 and "CUDAExecutionProvider" not in ort.get_available_providers()
             ):
                 raise RuntimeError(
@@ -118,9 +142,18 @@ class ParakeetEngine(LazyEngine):
             factory = onnx_asr.load_model
         providers = {
             "cpu": ["CPUExecutionProvider"],
-            "cuda": ["CUDAExecutionProvider", "CPUExecutionProvider"],
-            "auto": None,
-        }[self.device]
+            "cuda": [
+                (
+                    "CUDAExecutionProvider",
+                    {
+                        "cudnn_conv_use_max_workspace": "0",
+                        "cudnn_conv_algo_search": "HEURISTIC",
+                        "arena_extend_strategy": "kSameAsRequested",
+                    },
+                ),
+                "CPUExecutionProvider",
+            ],
+        }[self.effective_device]
         # Do not create model_dir first: onnx-asr treats an existing path as an
         # offline model directory. A missing path is downloaded on first load.
         backend = factory(
@@ -128,6 +161,7 @@ class ParakeetEngine(LazyEngine):
             path=str(self.model_dir),
             quantization=self.quantization,
             providers=providers,
+            **options,
         )
         if not hasattr(backend, "with_timestamps"):
             warnings.warn("onnx-asr backend has no timestamps; returning text only", RuntimeWarning)
@@ -148,18 +182,28 @@ class ParakeetEngine(LazyEngine):
             )
             self._warned_context = True
         with self._call() as start:
-            self._ensure_backend()
-            texts, words = [], []
-            chunk_size = max(1, int(self.chunk_seconds * SAMPLE_RATE))
-            for first in range(0, len(a), chunk_size):
-                chunk = a[first : first + chunk_size]
-                result = self._backend.recognize(chunk, sample_rate=SAMPLE_RATE)
+            try:
+                return self._transcribe(a, start)
+            except BaseException as error:
+                self._clear_failed_backend_frames(error)
+                raise
+
+    def _transcribe(self, a, start):
+        self._ensure_backend()
+        texts, words = [], []
+        chunk_size = max(1, int(self.chunk_seconds * SAMPLE_RATE))
+        for first in range(0, len(a), chunk_size):
+            chunk = a[first : first + chunk_size]
+            result = self._backend.recognize(chunk, sample_rate=SAMPLE_RATE)
+            try:
                 texts.append((result if isinstance(result, str) else result.text).strip())
                 if not isinstance(result, str):
                     words.extend(timestamped_words(result, duration(chunk), first / SAMPLE_RATE))
-            return Transcript(
-                text=" ".join(t for t in texts if t),
-                words=words,
-                engine=self.name,
-                latency_ms=(time.perf_counter() - start) * 1000,
-            )
+            finally:
+                result = None
+        return Transcript(
+            text=" ".join(t for t in texts if t),
+            words=words,
+            engine=self.name,
+            latency_ms=(time.perf_counter() - start) * 1000,
+        )
