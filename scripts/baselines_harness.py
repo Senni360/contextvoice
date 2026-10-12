@@ -7,6 +7,7 @@ import hashlib
 import importlib
 import json
 import math
+import os
 import platform
 import random
 import re
@@ -990,6 +991,14 @@ def metadata(config: RunConfig) -> dict:
         "seeds": {"python": config.seed, "numpy": config.seed, "torch": "set_on_import_by_cli"},
         "python": sys.version,
         "platform": platform.platform(),
+        "cpu": {
+            "processor": os.environ.get("PROCESSOR_IDENTIFIER", platform.processor()),
+            "logical_cores": os.cpu_count(),
+        },
+        "thread_limits": {
+            name: os.environ.get(name)
+            for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+        },
         "executable": sys.executable,
         "worktree": str(root),
         "git_commit": git("rev-parse", "HEAD"),
@@ -1004,17 +1013,19 @@ def metadata(config: RunConfig) -> dict:
     }
 
 
-def seed_runtime(seed: int):
+def seed_runtime(seed: int, *, device: str = "cpu"):
     random.seed(seed)
     import numpy as np
 
     np.random.seed(seed % (2**32))
-    # Avoid importing/loading torch for manifest validation or CPU fake tests.
-    try:
-        import torch
-    except ImportError:
+    # CPU ONNX/CTranslate2 runs must not initialize or seed the shared GPU.
+    if device != "cuda":
         return False
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
+    from contextvoice.util import gpu_lock
+
+    with gpu_lock():
+        import torch
+
+        torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
     return True

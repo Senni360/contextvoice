@@ -369,7 +369,7 @@ def test_cli_fake_complete_run_checkpoint(dataset, tmp_path, monkeypatch):
     output = tmp_path / "report"
     monkeypatch.setattr(cli, "metric_backend", lambda: (Metric, aggregate))
     monkeypatch.setattr(cli, "metadata", lambda c: {"seeds": {}})
-    monkeypatch.setattr(cli, "seed_runtime", lambda seed: False)
+    monkeypatch.setattr(cli, "seed_runtime", lambda seed, **kwargs: False)
     monkeypatch.setattr(cli, "RealStages", FakeStages)
     real_run = cli.run_variant
     monkeypatch.setattr(cli, "run_variant", lambda *a, **kw: real_run(*a, loader=fake_loader, **kw))

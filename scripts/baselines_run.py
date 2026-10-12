@@ -196,9 +196,9 @@ def execute(args) -> int:
     cache_root = d_path(args.cache)
     output.mkdir(parents=True, exist_ok=False)
     cache = StageCache(cache_root, args.cache_mode)
-    torch_seeded = seed_runtime(config.seed)
+    torch_seeded = seed_runtime(config.seed, device=config.device)
     details = metadata(config)
-    details["seeds"]["torch"] = config.seed if torch_seeded else "unavailable"
+    details["seeds"]["torch"] = config.seed if torch_seeded else "not used for explicit CPU run"
     details.update(cache_root=str(cache_root), cache_mode=args.cache_mode)
     details["warm_batch_size"] = args.warm_batch_size
     details["latency_mode"] = "warm_session" if args.warm_batch_size else "ordinary_calls"
