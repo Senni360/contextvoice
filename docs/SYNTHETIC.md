@@ -126,7 +126,22 @@ fallback environment. It has 30 utterances, 161.323 seconds of audio, eight voic
 All 30 WAV hashes and physical audio checks passed. Audio occupies 5,163,666 bytes.
 The offline suite currently has 22 passing tests, including interrupted TTS recovery
 and coverage of all four conditions for each voice.
-The full dataset's final measured results will be recorded here after completion.
+The full v2 corpus completed and was audited on 2026-10-12 at approximately 17:38:
+600 utterances (420 dev / 180 test), 60 per repository, 2936.951 seconds of audio
+(48.95 minutes), and 94,008,826 WAV bytes. Each of eight voices has 75 clips and
+every voice has all four conditions; each condition has 150 clips globally.
+It contains 985 target occurrences and 543 distinct target strings. There are no
+identical written requests shared across dev/test. All 600 WAV hashes, physical
+audio checks, exact target/context checks, and frozen corpus bindings passed.
+Total tag spend including reservations/settlements was $0.0547016 (cap $5).
+
+Generation used `standin` throughout, with main base `da50a07` and the v2 audio
+generator from commit `4685eb1`; later commits add auditing and immutable bindings.
+All outputs remain on D:, and only worker-owned code/docs/tests changed.
+No project dependency changes are required: the scaffold already includes Kokoro,
+soundfile, numpy, and scipy through librosa. The authorized fallback environment
+received kokoro-onnx 0.6.1, onnxruntime 1.31.0, flatbuffers 25.12.19, and protobuf
+7.36.2. No torch or shared CUDA environment changes were made by this worker.
 
 Runtime counts/durations are written to each dataset's `validation.json` and the
 durable progress file. ASR accuracy and human speech realism are not measured by
