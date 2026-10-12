@@ -11,12 +11,17 @@ import io
 import json
 import math
 import re
+import shutil
+import sys
 import tarfile
 import time
 import urllib.request
+import uuid
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
+from functools import wraps
+from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -71,10 +76,100 @@ def hf_url(repo: str, path: str, revision: str = "main") -> str:
 
 
 def safe_relative(path: str) -> str:
-    p = PurePosixPath(path.replace("\\", "/"))
+    raw = path.replace("\\", "/")
+    if ".." in raw.split("/"):
+        raise ValueError(f"Unsafe relative path: {path!r}")
+    p = PurePosixPath(raw)
     if p.is_absolute() or not p.parts or any(x in {"..", "."} or ":" in x for x in p.parts):
         raise ValueError(f"Unsafe relative path: {path!r}")
+    for part in p.parts:
+        if (
+            part.endswith((".", " "))
+            or any(ord(c) < 32 or c in '<>"|?*' for c in part)
+            or part.split(".")[0].upper() in {"CON", "PRN", "AUX", "NUL"}
+            or re.fullmatch(r"(?:COM|LPT)[1-9]", part.split(".")[0], re.IGNORECASE)
+        ):
+            raise ValueError(f"Unsafe relative path: {path!r}")
     return p.as_posix()
+
+
+def dataset_file(root: Path, relative: str) -> Path:
+    path = root / safe_relative(relative)
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Dataset path resolves outside its root")
+    return path
+
+
+def require_fresh_root(root: Path) -> None:
+    if root.exists() and (not root.is_dir() or any(root.iterdir())):
+        raise FileExistsError("Dataset output already exists; choose a fresh output directory")
+
+
+def atomic_build(builder):
+    """Publish a validated directory only; never overwrite existing artifacts."""
+
+    @wraps(builder)
+    def build(root: Path, *args, **kwargs):
+        root = Path(root).resolve()
+        require_fresh_root(root)
+        root.parent.mkdir(parents=True, exist_ok=True)
+        staging = root.with_name(root.name + ".building-" + uuid.uuid4().hex)
+        try:
+            result = builder(staging, *args, **kwargs)
+            require_fresh_root(root)
+            if root.exists():
+                root.rmdir()  # Only an empty output directory is allowed.
+            staging.rename(root)
+            return result
+        finally:
+            # Resolve and check the cleanup target before any recursive deletion.
+            if staging.exists() and staging.resolve().parent == root.parent:
+                shutil.rmtree(staging)
+
+    return build
+
+
+def unique_keys(values: Iterable[str], label: str) -> None:
+    seen = set()
+    for value in values:
+        key = value.casefold()  # Destinations must also be unique on Windows.
+        if key in seen:
+            raise ValueError(f"Duplicate {label}: {value!r}")
+        seen.add(key)
+
+
+def archive_identity(member: tarfile.TarInfo, seen: set[str]) -> str:
+    name = "." if member.isdir() and member.name in {".", "./"} else safe_relative(member.name)
+    if not member.isfile() and not member.isdir():
+        raise ValueError("Archive links and special members are not supported")
+    key = name.casefold()
+    if key in seen:
+        raise ValueError(f"Duplicate archive member: {name!r}")
+    seen.add(key)
+    return name
+
+
+def strict_json(value: str) -> Any:
+    def pairs(items):
+        result = {}
+        for key, item in items:
+            if key in result:
+                raise ValueError(f"duplicate JSON key: {key}")
+            result[key] = item
+        return result
+
+    def reject_constant(value):
+        raise ValueError(f"Non-finite JSON number: {value}")
+
+    def finite_float(value):
+        result = float(value)
+        if not math.isfinite(result):
+            raise ValueError("Non-finite JSON number")
+        return result
+
+    return json.loads(
+        value, object_pairs_hook=pairs, parse_constant=reject_constant, parse_float=finite_float
+    )
 
 
 def slug(value: str) -> str:
@@ -121,13 +216,18 @@ def read_jsonl(path: Path) -> Iterable[dict[str, Any]]:
     with Path(path).open(encoding="utf-8") as stream:
         for line in stream:
             if line.strip():
-                yield json.loads(line)
+                row = strict_json(line)
+                if not isinstance(row, dict):
+                    raise ValueError("JSONL row must be an object")
+                yield row
 
 
 def write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + ".part")
-    part.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    part.write_text(
+        json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
     part.replace(path)
 
 
@@ -135,7 +235,7 @@ def write_jsonl(path: Path, rows: Iterable[dict[str, Any]]) -> None:
     part = path.with_name(path.name + ".part")
     with part.open("w", encoding="utf-8", newline="\n") as stream:
         for row in rows:
-            stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+            stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
     part.replace(path)
 
 
@@ -192,6 +292,8 @@ def convert_audio(source: Any, destination: Path) -> float:
     import soundfile as sf
     from scipy.signal import resample_poly
 
+    if destination.exists():
+        raise FileExistsError("Converted audio destination already exists")
     audio, rate = sf.read(source, dtype="float32", always_2d=True)
     mono = audio.mean(axis=1)
     if not len(mono) or not np.isfinite(mono).all():
@@ -206,6 +308,34 @@ def convert_audio(source: Any, destination: Path) -> float:
     return len(mono) / 16000
 
 
+def conversion_runtime() -> dict[str, str]:
+    import soundfile as sf
+
+    return {
+        "python": sys.version.split()[0],
+        **{name: version(name) for name in ("numpy", "scipy", "soundfile")},
+        "libsndfile": sf.__libsndfile_version__,
+        "algorithm": "float32 channel mean; scipy.resample_poly; libsndfile PCM16 WAV 16kHz",
+    }
+
+
+def converted_record(source: bytes | Path, destination: Path) -> dict[str, Any]:
+    started = time.perf_counter()
+    duration = convert_audio(
+        io.BytesIO(source) if isinstance(source, bytes) else source, destination
+    )
+    elapsed = time.perf_counter() - started
+    return {
+        "duration_seconds": duration,
+        "source_audio_sha256": (
+            hashlib.sha256(source).hexdigest() if isinstance(source, bytes) else file_hash(source)
+        ),
+        "output_audio_sha256": file_hash(destination),
+        "conversion_seconds": elapsed,
+        "conversion_runtime": conversion_runtime(),
+    }
+
+
 def finish(
     root: Path,
     rows: list[dict[str, Any]],
@@ -214,6 +344,9 @@ def finish(
 ) -> dict[str, Any]:
     if not rows:
         raise ValueError("No usable clips; refusing to publish empty manifest")
+    unique_keys((r["id"] for r in rows), "manifest ID/destination")
+    if [r["id"] for r in rows] != [r["id"] for r in records]:
+        raise ValueError("Manifest and provenance record IDs must align")
     write_jsonl(root / "records.jsonl", records)
     write_jsonl(root / "manifest.jsonl", rows)
     speakers = {r["speaker"] for r in rows}
@@ -225,6 +358,8 @@ def finish(
             "target_occurrences": sum(len(r["target_terms"]) for r in rows),
             "audio_seconds": sum(r["duration_seconds"] for r in records),
             "manifest_sha256": file_hash(root / "manifest.jsonl"),
+            "records_sha256": file_hash(root / "records.jsonl"),
+            "conversion_runtime": conversion_runtime(),
             "audio_format": "mono PCM16 WAV, 16000 Hz",
             "spoken_policy": "Empty: no independent spoken-form ground truth supplied upstream.",
         }
@@ -245,6 +380,7 @@ def validate(root: Path) -> dict[str, Any]:
     import soundfile as sf
 
     seen = set()
+    rows = []
     unique_audio = {}
     seconds = 0.0
     targets = 0
@@ -262,7 +398,9 @@ def validate(root: Path) -> dict[str, Any]:
         cid = safe_relative(row["context_id"])
         if "/" in cid:
             raise ValueError("Context ID must be a filename stem")
-        ctx = json.loads((root / "contexts" / f"{cid}.json").read_text(encoding="utf-8"))
+        ctx = strict_json(dataset_file(root, f"contexts/{cid}.json").read_text(encoding="utf-8"))
+        if not isinstance(ctx, dict):
+            raise TypeError("ContextBundle must be an object")
         if set(ctx) != {"summary", "snippets", "terms"}:
             raise ValueError("Invalid ContextBundle keys")
         if (
@@ -274,7 +412,13 @@ def validate(root: Path) -> dict[str, Any]:
             raise ValueError("Invalid context summary/snippets")
         ctx_terms = set()
         for term in ctx["terms"]:
-            if set(term) != {"text", "spoken_forms", "weight", "kind", "source"}:
+            if not isinstance(term, dict) or set(term) != {
+                "text",
+                "spoken_forms",
+                "weight",
+                "kind",
+                "source",
+            }:
                 raise ValueError("Invalid Term keys")
             if (
                 not isinstance(term["text"], str)
@@ -282,6 +426,7 @@ def validate(root: Path) -> dict[str, Any]:
                 or not isinstance(term["spoken_forms"], list)
                 or any(not isinstance(s, str) for s in term["spoken_forms"])
                 or not isinstance(term["weight"], (int, float))
+                or isinstance(term["weight"], bool)
                 or not math.isfinite(term["weight"])
                 or term["weight"] < 0
                 or term["kind"]
@@ -298,7 +443,9 @@ def validate(root: Path) -> dict[str, Any]:
             for t in row["target_terms"]
         ):
             raise ValueError("Targets must occur in both context and reference")
-        info = sf.info(root / safe_relative(row["audio"]))
+        if len(set(row["target_terms"])) != len(row["target_terms"]):
+            raise ValueError("Duplicate target terms")
+        info = sf.info(dataset_file(root, row["audio"]))
         if (info.samplerate, info.channels, info.format, info.subtype) != (
             16000,
             1,
@@ -311,8 +458,10 @@ def validate(root: Path) -> dict[str, Any]:
         seconds += info.duration
         unique_audio[row["audio"]] = info.duration
         targets += len(row["target_terms"])
+        rows.append(row)
     if not seen:
         raise ValueError("Empty manifest")
+    _validate_sidecars(root, rows, unique_audio)
     return {
         "clips": len(seen),
         "audio_seconds": seconds,
@@ -322,15 +471,76 @@ def validate(root: Path) -> dict[str, Any]:
     }
 
 
+def _validate_sidecars(root: Path, rows: list[dict[str, Any]], durations: dict[str, float]) -> None:
+    records_path = root / "records.jsonl"
+    hashes = {}
+    if records_path.exists():
+        records = list(read_jsonl(records_path))
+        if [r.get("id") for r in records] != [r["id"] for r in rows]:
+            raise ValueError("Manifest and provenance record IDs must align")
+        for row, record in zip(rows, records, strict=True):
+            duration = record.get("duration_seconds")
+            if (
+                not isinstance(duration, (int, float))
+                or isinstance(duration, bool)
+                or not math.isfinite(duration)
+                or abs(duration - durations[row["audio"]]) > 1 / 16000
+            ):
+                raise ValueError("Sidecar duration differs from audio")
+            for key in (
+                "source_audio_sha256",
+                "source_archive_sha256",
+                "source_parquet_sha256",
+                "source_metadata_sha256",
+                "output_audio_sha256",
+            ):
+                digest = record.get(key)
+                if digest is not None and (
+                    not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)
+                ):
+                    raise ValueError("Invalid sidecar SHA256")
+            if "output_audio_sha256" in record:
+                path = row["audio"]
+                if path not in hashes:
+                    hashes[path] = file_hash(dataset_file(root, path))
+                if record["output_audio_sha256"] != hashes[path]:
+                    raise ValueError("Sidecar output hash differs from audio")
+            elapsed = record.get("conversion_seconds")
+            if elapsed is not None and (
+                not isinstance(elapsed, (int, float))
+                or isinstance(elapsed, bool)
+                or not math.isfinite(elapsed)
+                or elapsed < 0
+            ):
+                raise ValueError("Invalid conversion runtime seconds")
+    provenance_path = root / "provenance.json"
+    if provenance_path.exists():
+        provenance = strict_json(provenance_path.read_text(encoding="utf-8"))
+        if not isinstance(provenance, dict):
+            raise TypeError("Provenance must be an object")
+        for key, path in (
+            ("manifest_sha256", root / "manifest.jsonl"),
+            ("records_sha256", records_path),
+        ):
+            if key in provenance and (not path.exists() or provenance[key] != file_hash(path)):
+                raise ValueError("Provenance hash differs from dataset file")
+
+
+@atomic_build
 def build_librispeech(root: Path, archive: Path, *, limit: int = 240) -> dict[str, Any]:
     """Speaker round-robin subset of original test-clean, preserving original references."""
     if limit < 1:
         raise ValueError("limit must be positive")
+    archive_sha256 = file_hash(archive)
     root.mkdir(parents=True, exist_ok=True)
     write_json(root / "contexts" / "none.json", context())
     groups: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
     with tarfile.open(archive, "r:gz") as tar:
-        members = {m.name: m for m in tar if m.isfile()}
+        members, archive_seen = {}, set()
+        for member in tar:
+            name = archive_identity(member, archive_seen)
+            if member.isfile():
+                members[name] = member
         for name in sorted(members):
             if name.endswith(".trans.txt") and "/test-clean/" in name:
                 stream = tar.extractfile(members[name])
@@ -347,12 +557,11 @@ def build_librispeech(root: Path, archive: Path, *, limit: int = 240) -> dict[st
             if len(selected) >= limit:
                 break
         rows, records = [], []
+        unique_keys((uid for uid, _, _ in selected), "source ID/destination")
         for original, text, directory in selected:
             uid = "libri-" + original
             member = members[f"{directory}/{original}.flac"]
-            duration = convert_audio(
-                io.BytesIO(tar.extractfile(member).read()), root / f"audio/{uid}.wav"
-            )
+            conversion = converted_record(tar.extractfile(member).read(), root / f"audio/{uid}.wav")
             rows.append(
                 manifest_row(
                     uid, text, "none", [], "librispeech-test-clean", original.split("-")[0]
@@ -363,7 +572,8 @@ def build_librispeech(root: Path, archive: Path, *, limit: int = 240) -> dict[st
                     "id": uid,
                     "upstream_id": original,
                     "archive_member": member.name,
-                    "duration_seconds": duration,
+                    "source_archive_sha256": archive_sha256,
+                    **conversion,
                     "source_split": "test-clean",
                 }
             )
@@ -378,7 +588,7 @@ def build_librispeech(root: Path, archive: Path, *, limit: int = 240) -> dict[st
             "license": "CC-BY-4.0",
             "license_url": "https://creativecommons.org/licenses/by/4.0/",
             "attribution": "Vassil Panayotov, Guoguo Chen, Daniel Povey, Sanjeev Khudanpur; LibriSpeech (2015).",
-            "archive_sha256": file_hash(archive),
+            "archive_sha256": archive_sha256,
             "selection": f"Sorted speaker round robin; first {limit} clips",
             "context_policy": "Empty context; WER sanity only, no target terms.",
         },
@@ -400,6 +610,7 @@ def hear_adapter(row: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     return record, ctx
 
 
+@atomic_build
 def build_hearincontext(
     root: Path,
     metadata: Path,
@@ -419,29 +630,37 @@ def build_hearincontext(
     # Hash ordering avoids selecting only the first semantic category.
     parents = sorted(grouped, key=lambda x: hashlib.sha256(x.encode()).hexdigest())[:groups]
     chosen = [r for p in parents for r in grouped[p]]
+    unique_keys(("hear-" + slug(r["example_id"]) for r in chosen), "source ID/destination")
+    jobs = {}
+    for row in chosen:
+        path = safe_relative(row["audio"])
+        if path in jobs and jobs[path] != row["audio_sha256"]:
+            raise ValueError("Conflicting hashes for shared source audio")
+        jobs[path] = row["audio_sha256"]
+    unique_keys(jobs, "source audio path")
+    destinations = {path: "audio/" + path for path in jobs}
+    unique_keys(destinations.values(), "audio destination")
     root.mkdir(parents=True, exist_ok=True)
-    jobs = {safe_relative(r["audio"]): r["audio_sha256"] for r in chosen}
 
-    def fetch(item: tuple[str, str]) -> tuple[str, float]:
+    def fetch(item: tuple[str, str]) -> tuple[str, dict[str, Any]]:
         path, digest = item
         source = download(hf_url(HEAR_REPO, path, revision), cache / path, sha256=digest)
-        destination = "audio/" + Path(path).name
-        duration = convert_audio(source, root / destination)
-        return path, duration
+        return path, converted_record(source, root / destinations[path])
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        durations = dict(pool.map(fetch, jobs.items()))
+        conversions = dict(pool.map(fetch, jobs.items()))
     rows, records = [], []
     for upstream in chosen:
         row, ctx = hear_adapter(upstream)
-        row["audio"] = "audio/" + Path(upstream["audio"]).name
+        source_path = safe_relative(upstream["audio"])
+        row["audio"] = destinations[source_path]
         write_json(root / "contexts" / f"{row['context_id']}.json", ctx)
         rows.append(row)
         records.append(
             {
                 "id": row["id"],
                 "upstream": upstream,
-                "duration_seconds": durations[upstream["audio"]],
+                **conversions[source_path],
             }
         )
     return finish(
@@ -466,6 +685,7 @@ def build_hearincontext(
     )
 
 
+@atomic_build
 def build_ami(
     root: Path, parquet: Path, *, limit: int = 160, extra_parquets: Iterable[Path] = ()
 ) -> dict[str, Any]:
@@ -485,12 +705,14 @@ def build_ami(
             kind="jargon",
         ),
     )
-    rows, records = [], []
+    rows, records, selected = [], [], []
     sources = [parquet, *extra_parquets]
     batches = (
-        batch for source in sources for batch in pq.ParquetFile(source).iter_batches(batch_size=32)
+        (source, batch)
+        for source in sources
+        for batch in pq.ParquetFile(source).iter_batches(batch_size=32)
     )
-    for batch in batches:
+    for source, batch in batches:
         for upstream in batch.to_pylist():
             text = upstream["text"]
             targets = [t for t in AMI_TERMS if contains_term(text, t)]
@@ -503,30 +725,36 @@ def build_ami(
             info = sf.info(blob)
             if not 2.0 <= info.duration <= 25.0:
                 continue
-            blob.seek(0)
             original = str(
                 upstream.get(
                     "audio_id", upstream.get("utterance_id", upstream.get("id", audio["path"]))
                 )
             )
             uid = "ami-" + slug(original)
-            duration = convert_audio(blob, root / f"audio/{uid}.wav")
-            speaker = str(upstream.get("speaker_id", "unknown"))
-            rows.append(manifest_row(uid, text, "remote-control", targets, "ami-ihm-test", speaker))
-            fields = {k: v for k, v in upstream.items() if k != "audio"}
-            records.append(
-                {
-                    "id": uid,
-                    "upstream": fields,
-                    "source_audio_path": audio["path"],
-                    "duration_seconds": duration,
-                    "source_split": "test",
-                }
-            )
-            if len(rows) >= limit:
+            selected.append((source, upstream, uid, targets))
+            if len(selected) >= limit:
                 break
-        if len(rows) >= limit:
+        if len(selected) >= limit:
             break
+    unique_keys((uid for _, _, uid, _ in selected), "source ID/destination")
+    source_hashes = {str(p): file_hash(p) for p in sources}
+    for source, upstream, uid, targets in selected:
+        text, audio = upstream["text"], upstream["audio"]
+        conversion = converted_record(audio["bytes"], root / f"audio/{uid}.wav")
+        speaker = str(upstream.get("speaker_id", "unknown"))
+        rows.append(manifest_row(uid, text, "remote-control", targets, "ami-ihm-test", speaker))
+        fields = {k: v for k, v in upstream.items() if k != "audio"}
+        records.append(
+            {
+                "id": uid,
+                "upstream": fields,
+                "source_audio_path": audio["path"],
+                "source_parquet": str(source),
+                "source_parquet_sha256": source_hashes[str(source)],
+                **conversion,
+                "source_split": "test",
+            }
+        )
     return finish(
         root,
         rows,
@@ -538,7 +766,7 @@ def build_ami(
             "license": "CC-BY-4.0",
             "license_url": "https://groups.inf.ed.ac.uk/ami/corpus/license.shtml",
             "attribution": "AMI project consortium; Jean Carletta et al., The AMI Meeting Corpus (2005).",
-            "parquet_sha256": {p.name: file_hash(p) for p in sources},
+            "parquet_sha256": source_hashes,
             "selection": f"First {limit} test utterances in shard order with fixed task jargon and duration 2-25s",
             "context_policy": "Manually fixed task vocabulary, not upstream bias lists; no per-utterance oracle entity extraction.",
             "reference_policy": "Unchanged upstream uppercase text; fixed vocabulary uses the same uppercase scoring form.",
@@ -546,6 +774,22 @@ def build_ami(
     )
 
 
+class HashingReader:
+    """Hash exactly the archive bytes consumed, including TAR read-ahead."""
+
+    def __init__(self, stream):
+        self.stream = stream
+        self.digest = hashlib.sha256()
+        self.bytes_read = 0
+
+    def read(self, size=-1):
+        chunk = self.stream.read(size)
+        self.digest.update(chunk)
+        self.bytes_read += len(chunk)
+        return chunk
+
+
+@atomic_build
 def build_contextasr(
     root: Path,
     metadata: Path,
@@ -563,51 +807,28 @@ def build_contextasr(
     if limit < 1:
         raise ValueError("limit must be positive")
     wanted = set(domains)
+    source_rows = list(read_jsonl(metadata))
+    # Basename fallback is required by the publisher's flattened TARs. It is
+    # safe only when the entire metadata table, before domain filtering, is unique.
+    source_paths = [safe_relative(r["audio"]) for r in source_rows]
+    unique_keys(source_paths, "source audio path")
+    unique_keys((PurePosixPath(p).name for p in source_paths), "source audio basename")
+    unique_keys(("contextasr-" + slug(r["uniq_id"]) for r in source_rows), "source ID/destination")
     metadata_rows = {
-        Path(r["audio"]).name: r
-        for r in read_jsonl(metadata)
-        if not wanted or r["domain_label"] in wanted
+        PurePosixPath(path).name: row
+        for path, row in zip(source_paths, source_rows, strict=True)
+        if not wanted or row["domain_label"] in wanted
     }
     root.mkdir(parents=True, exist_ok=True)
     remote = isinstance(archive, str) and archive.startswith("https://")
+    archive_sha256 = None if remote else file_hash(Path(archive))
     rows, records = [], []
-    with (
-        (
-            urllib.request.urlopen(archive, timeout=60) if remote else Path(archive).open("rb")
-        ) as stream,
-        tarfile.open(fileobj=stream, mode="r|*") as tar,
-    ):
-        for member in tar:
-            if not member.isfile() or Path(member.name).name not in metadata_rows:
-                continue
-            upstream = metadata_rows[Path(member.name).name]
-            uid = "contextasr-" + slug(upstream["uniq_id"])
-            terms = upstream["entity_list"]
-            ctx = context(
-                terms,
-                summary=upstream["domain_label"],
-                source="ContextASR-Bench:provided-entity-list",
-                kind="proper_noun",
-            )
-            write_json(root / "contexts" / f"{uid}.json", ctx)
-            duration = convert_audio(
-                io.BytesIO(tar.extractfile(member).read()), root / f"audio/{uid}.wav"
-            )
-            rows.append(
-                manifest_row(
-                    uid, upstream["text"], uid, terms, "contextasr-speech-english", "not-provided"
-                )
-            )
-            records.append(
-                {
-                    "id": uid,
-                    "upstream": upstream,
-                    "archive_member": member.name,
-                    "duration_seconds": duration,
-                }
-            )
-            if len(rows) >= limit:
-                break
+    with urllib.request.urlopen(archive, timeout=60) if remote else Path(archive).open("rb") as raw:
+        stream = HashingReader(raw)
+        with tarfile.open(fileobj=stream, mode="r|*") as tar:
+            _read_contextasr(tar, root, metadata_rows, limit, rows, records)
+    for record in records:
+        record["source_archive_sha256"] = archive_sha256
     return finish(
         root,
         rows,
@@ -620,9 +841,53 @@ def build_contextasr(
             "attribution": "He Wang et al., ContextASR-Bench: A Massive Contextual Speech Recognition Benchmark (2025).",
             "metadata_sha256": file_hash(metadata),
             "archive": str(archive),
+            "archive_sha256": archive_sha256,
+            "archive_stream_sha256": stream.digest.hexdigest(),
+            "archive_stream_bytes_read": stream.bytes_read,
+            "archive_stream_hash_scope": "Consumed prefix including TAR read-ahead; not a full remote archive hash",
             "selection": f"First {limit} matching WAV members in shard order; domains={sorted(wanted)}",
             "context_policy": "Upstream fine-grained entity_list: oracle hints, not real user project context.",
             "synthetic_audio": True,
             "speaker_policy": "Speaker IDs not supplied upstream.",
         },
     )
+
+
+def _read_contextasr(tar, root, metadata_rows, limit, rows, records):
+    archive_seen, selected_basenames = set(), set()
+    for member in tar:
+        name = archive_identity(member, archive_seen)
+        basename = PurePosixPath(name).name
+        if not member.isfile() or basename not in metadata_rows:
+            continue
+        if basename.casefold() in selected_basenames:
+            raise ValueError("Duplicate selected archive basename")
+        selected_basenames.add(basename.casefold())
+        upstream = metadata_rows[basename]
+        if name not in {basename, safe_relative(upstream["audio"])}:
+            raise ValueError("Archive path does not match source metadata or flattened layout")
+        uid = "contextasr-" + slug(upstream["uniq_id"])
+        terms = upstream["entity_list"]
+        ctx = context(
+            terms,
+            summary=upstream["domain_label"],
+            source="ContextASR-Bench:provided-entity-list",
+            kind="proper_noun",
+        )
+        write_json(root / "contexts" / f"{uid}.json", ctx)
+        conversion = converted_record(tar.extractfile(member).read(), root / f"audio/{uid}.wav")
+        rows.append(
+            manifest_row(
+                uid, upstream["text"], uid, terms, "contextasr-speech-english", "not-provided"
+            )
+        )
+        records.append(
+            {
+                "id": uid,
+                "upstream": upstream,
+                "archive_member": member.name,
+                **conversion,
+            }
+        )
+        if len(rows) >= limit:
+            break
