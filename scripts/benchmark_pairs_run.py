@@ -342,10 +342,15 @@ def paired_metrics(rows, parents, seed, draws):
 
 def build_report(dataset, reports, *, benchmark, allow_unpaired=False, seed=42, draws=5000,
                  scripted=False):
+    if benchmark not in {"hearincontext", "ami"}:
+        raise ValueError("unsupported benchmark")
+    if draws <= 0:
+        raise ValueError("bootstrap draws must be positive")
     source, inventory = load_dataset(dataset, benchmark)
     loaded = load_reports(reports, dataset)
     output = {"kind": "benchmark_pairs", "schema_version": 1,
               "created_at": datetime.now(UTC).isoformat(), "benchmark": benchmark,
+              "scorer_sha256": sha256(__file__),
               "measurement": "SCRIPTED_TEST_ARTIFACT_NOT_ASR" if scripted else "scored_eval_outputs",
               "dataset": inventory, "case_policy": CASE_POLICY,
               "bootstrap": {"unit": "parent_group", "seed": seed, "draws": draws,
