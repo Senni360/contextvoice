@@ -195,9 +195,12 @@ class PushToTalk:
         on_result: Callable = print,
         on_status: Callable = lambda text: print(text, file=sys.stderr),
         max_seconds: float = 30,
+        output: str = "plain",
+        include_system_note: bool = False,
     ) -> None:
         if max_seconds <= 0:
             raise ValueError("max_seconds must be positive")
+        _validate_output(output, include_system_note)
         self.recorder = recorder
         self.transcribe = transcribe
         self.foreground = foreground
@@ -205,6 +208,8 @@ class PushToTalk:
         self.on_result = on_result
         self.on_status = on_status
         self.max_seconds = max_seconds
+        self.output = output
+        self.include_system_note = include_system_note
         self.state = "idle"
         self.target: FocusTarget | None = None
         self._lock = threading.RLock()
@@ -251,9 +256,18 @@ class PushToTalk:
                 if self._closed:
                     return
             result = self.transcribe(audio, sample_rate)
-            text = result.text if hasattr(result, "text") else str(result)
-            self.on_result(text)
+            if callable(getattr(result, "format", None)) and not isinstance(result, str):
+                text = result.format(self.output)
+            else:
+                text = result.text if hasattr(result, "text") else str(result)
+            if self.include_system_note and text.strip():
+                from contextvoice.resolve import RICH_SYSTEM_NOTE
+
+                text = RICH_SYSTEM_NOTE.rstrip() + "\n\n" + text
             with self._lock:
+                if self._closed:
+                    return
+                self.on_result(text)
                 if self.paster and not self._closed and not self.paster.deliver(text, target):
                     self.on_status(
                         "Paste skipped: focus changed, a key is held, or the transcript is empty."
@@ -284,6 +298,13 @@ class PushToTalk:
         self._executor.shutdown(wait=True, cancel_futures=True)
 
 
+def _validate_output(output: str, include_system_note: bool = False) -> None:
+    if output not in {"plain", "annotated"}:
+        raise PipelineError("Desktop output must be plain or annotated")
+    if include_system_note and output != "annotated":
+        raise PipelineError("--include-system-note requires --output annotated")
+
+
 class RemoteTranscriber:
     def __init__(
         self,
@@ -294,7 +315,9 @@ class RemoteTranscriber:
         chat: str | None = None,
         token: str | None = None,
         allow_remote: bool = False,
+        output: str = "plain",
     ) -> None:
+        _validate_output(output)
         parsed = urlparse(base_url)
         if (
             parsed.scheme not in {"http", "https"}
@@ -308,7 +331,8 @@ class RemoteTranscriber:
                 "Remote server requires explicit --allow-remote; audio and context will leave this machine"
             )
         self.url = base_url.rstrip("/") + "/transcribe"
-        self.params = [("output", "plain")]
+        self.output = output
+        self.params = [("output", output)]
         if repo:
             self.params.append(("repo", repo))
         self.params.extend(("markdown", path) for path in markdown or [])
@@ -336,6 +360,19 @@ class RemoteTranscriber:
         )
         if not 200 <= response.status_code < 300:
             raise PipelineError(f"Transcription server returned HTTP {response.status_code}")
+        if response.headers.get("content-type", "").split(";", 1)[0].lower() == "application/json":
+            try:
+                payload = response.json()
+                text = (
+                    payload.get("text", payload.get("plain"))
+                    if self.output == "plain"
+                    else payload.get("annotated")
+                )
+            except (ValueError, AttributeError) as exc:
+                raise PipelineError("Transcription server returned invalid JSON") from exc
+            if not isinstance(text, str):
+                raise PipelineError(f"Transcription server omitted the {self.output} output field")
+            return text
         return response.text
 
 
@@ -352,7 +389,10 @@ def run_desktop(
     server_url: str | None = None,
     token: str | None = None,
     allow_remote: bool = False,
+    output: str = "plain",
+    include_system_note: bool = False,
 ) -> None:
+    _validate_output(output, include_system_note)
     if sys.platform != "win32":
         raise PipelineError("The desktop hotkey/paste client currently supports Windows only")
     try:
@@ -382,6 +422,7 @@ def run_desktop(
             chat=chat,
             token=token,
             allow_remote=allow_remote,
+            output=output,
         )
     else:
         # Prepare before listening; repeated clips reuse context up to its age bound.
@@ -407,6 +448,8 @@ def run_desktop(
         transcribe,
         paster=ClipboardPaster(keys_released=keys_released) if paste else None,
         max_seconds=max_seconds,
+        output=output,
+        include_system_note=include_system_note,
     )
 
     def on_press(key):
@@ -433,12 +476,18 @@ def run_desktop(
         f"{'Paste enabled for the original focus.' if paste else 'Results print here; use --paste to enable delivery.'}",
         file=sys.stderr,
     )
-    listener = keyboard.Listener(on_press=on_press, on_release=on_release)
+    listener = None
     try:
+        listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         with listener:
             listener.join()
     finally:
-        listener.stop()
-        controller.close()
-        if worker:
-            worker.close()
+        try:
+            if listener:
+                listener.stop()
+        finally:
+            try:
+                controller.close()
+            finally:
+                if worker:
+                    worker.close()

@@ -130,7 +130,7 @@ def test_invalid_audio_is_rejected_before_engine_call(pipeline, asr, audio, sr):
 def test_injected_context_bypasses_collection(pipeline, asr, audio, context):
     pipeline.collector = lambda **kwargs: pytest.fail("must not collect")
     result = pipeline.transcribe(audio, ctx=context, repo="repo")
-    assert asr.calls[0][1] is context
+    assert asr.calls[0][1] is None
     assert result.context is context
 
 

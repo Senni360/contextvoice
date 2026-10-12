@@ -54,7 +54,8 @@ def main():
         verified.append(payload["id"])
     assert len(verified) == run["clips"]
     clip = json.loads((source / "phones/synth-pytest-0001.json").read_text(encoding="utf-8"))
-    pilot = json.loads((OUTPUT / "pilot-tiny.json").read_text(encoding="utf-8"))
+    # Keep replay anchored to the measured integration pilot, not a later rerun.
+    pilot = json.loads((ROOT / "runs/app-integration/pilot-tiny.json").read_text(encoding="utf-8"))
     assert Path(pilot["audio"]).resolve() == Path(clip["audio"]).resolve()
     assert pilot["duration_s"] == clip["duration_s"]
     baseline = pilot["routes"][0]["result"]

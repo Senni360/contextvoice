@@ -10,9 +10,21 @@ import sys
 def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--asr", default="whisper", help="whisper, parakeet, or module:EngineClass")
     parser.add_argument(
+        "--asr-hints",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Opt in to ASR context hints (may insert unspoken identifiers; default off)",
+    )
+    parser.add_argument(
         "--phonetic", "--phonetics", default="none", help="none, wav2vec2, or module:EngineClass"
     )
     parser.add_argument("--fusion", default="auto", help="none, auto, phonetic, or module:function")
+    parser.add_argument(
+        "--fusion-mode",
+        choices=["conservative", "identifier_dictation"],
+        default="conservative",
+        help="Policy for built-in fusion",
+    )
     parser.add_argument(
         "--decoder", default="none", help="none, rescore, decode, or module:function"
     )
@@ -47,6 +59,9 @@ def build_parser() -> argparse.ArgumentParser:
         prog="contextvoice", description="Local-first context-aware voice alpha"
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    doctor = commands.add_parser("doctor", help="Inspect runtime inventory without model inference")
+    doctor.add_argument("--json", action="store_true", help="Emit the inventory as JSON")
+    doctor.add_argument("--metadata-only", action="store_true", help="Skip torch and ORT imports")
     transcribe = commands.add_parser("transcribe", help="Transcribe an audio file")
     transcribe.add_argument("audio")
     _context(transcribe)
@@ -79,6 +94,12 @@ def build_parser() -> argparse.ArgumentParser:
     _engines(desktop)
     _context(desktop)
     desktop.add_argument("--hotkey", default="<ctrl>+<alt>+<space>")
+    desktop.add_argument("--output", "--format", choices=["plain", "annotated"], default="plain")
+    desktop.add_argument(
+        "--include-system-note",
+        action="store_true",
+        help="Prefix annotated output with the rich-format interpretation note",
+    )
     desktop.add_argument(
         "--paste",
         action="store_true",
@@ -98,6 +119,34 @@ def build_parser() -> argparse.ArgumentParser:
 
 def app(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "doctor":
+        try:
+            from contextvoice.doctor import main
+
+            flags = []
+            if args.json:
+                flags.append("--json")
+            if args.metadata_only:
+                flags.append("--metadata-only")
+            return main(flags)
+        except ModuleNotFoundError as exc:
+            if exc.name != "contextvoice.doctor":
+                print(
+                    "contextvoice: runtime doctor dependency unavailable. See docs/RUNTIME.md.",
+                    file=sys.stderr,
+                )
+            else:
+                print(
+                    "contextvoice: runtime doctor is not merged yet. Use python -m contextvoice.doctor after integration; see docs/APP.md.",
+                    file=sys.stderr,
+                )
+            return 2
+        except Exception:  # noqa: BLE001 - inventories can include private environment paths
+            print(
+                "contextvoice: runtime doctor failed; inspect its configuration locally.",
+                file=sys.stderr,
+            )
+            return 1
     try:
         from contextvoice.app.pipeline import PipelineError, PipelineOptions, create_pipeline
 
@@ -158,6 +207,8 @@ def app(argv: list[str] | None = None) -> int:
                 server_url=args.server_url,
                 token=os.environ.get(args.token_env),
                 allow_remote=args.allow_remote,
+                output=args.output,
+                include_system_note=args.include_system_note,
             )
         return 0
     except KeyboardInterrupt:
