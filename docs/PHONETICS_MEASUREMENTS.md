@@ -144,6 +144,13 @@ contains aggregate measurements. CPU completion does **not** publish the GPU
 handoff marker. GPU latency, Torch/ONNX parity, human-speech accuracy and
 negative-control false alarms remain unmeasured at this point.
 
+`scripts/phonetics_compare.py` pairs saved backend predictions by utterance ID
+and verifies equal encoded-audio SHA-256 before comparing token streams and
+boundaries. It uses no text/reference IPA. A self-check over the 30 completed
+CPU files reports 30/30 identical streams and zero edits; this verifies the
+artifact reader, not cross-runtime parity. Once CUDA outputs exist, run the
+default comparison to write `onnx-torch-parity.json`.
+
 ## Reproduce
 
 ```powershell

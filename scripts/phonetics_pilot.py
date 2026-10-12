@@ -9,7 +9,7 @@ import platform
 import time
 from dataclasses import asdict
 from datetime import UTC, datetime
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +34,18 @@ def distribution(values):
         "p95": float(np.percentile(values, 95)),
         "max": max(values),
     }
+
+
+def package_versions(packages):
+    result = {}
+    for package in packages:
+        try:
+            result[package] = version(package)
+        except PackageNotFoundError:
+            if package != "onnxruntime":
+                raise
+            result[package] = version("onnxruntime-gpu")
+    return result
 
 
 def main():
@@ -121,7 +133,7 @@ def main():
         "threads": args.threads,
         "platform": platform.platform(),
         "python": platform.python_version(),
-        "versions": {p: version(p) for p in packages},
+        "versions": package_versions(packages),
         "dataset": str(args.dataset),
         "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
         "clips": len(records),
