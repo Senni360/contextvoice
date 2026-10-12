@@ -27,6 +27,7 @@ class CTranslate2NBestAdapter:
         num_hypotheses: int = 5,
         use_hints: bool = False,
         word_timestamps: bool = True,
+        cpu_threads: int = 2,
         model=None,
         tokenizer=None,
     ):
@@ -35,6 +36,9 @@ class CTranslate2NBestAdapter:
         self.model_name, self.device = model_name, device
         self.beam_size, self.num_hypotheses = beam_size, num_hypotheses
         self.use_hints, self.word_timestamps = use_hints, word_timestamps
+        if type(cpu_threads) is not int or not 1 <= cpu_threads <= 2:
+            raise ValueError("cpu_threads must be 1 or 2")
+        self.cpu_threads = cpu_threads
         self._model, self._tokenizer = model, tokenizer
 
     def transcribe(self, audio, ctx: ContextBundle | None = None) -> Transcript:
@@ -56,7 +60,7 @@ class CTranslate2NBestAdapter:
                     self.model_name,
                     device=self.device,
                     compute_type="int8" if self.device == "cpu" else "float16",
-                    cpu_threads=4,
+                    cpu_threads=self.cpu_threads,
                     download_root=str(MODELS_DIR / "faster-whisper"),
                 )
             model = self._model

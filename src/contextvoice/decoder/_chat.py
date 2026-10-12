@@ -48,16 +48,25 @@ class DecoderChat:
         *,
         chat_fn: Callable | None = None,
         budget_usd: float = 4.0,
+        tag: str = "decoder",
     ):
         if not (math.isfinite(budget_usd) and 0 < budget_usd <= 4):
             raise ValueError("decoder budget must be in (0, 4]")
         self.model, self.chat_fn = model, chat_fn
         self.budget_usd = budget_usd
+        if (
+            not isinstance(tag, str)
+            or not tag
+            or len(tag) > 64
+            or not all(c.isalnum() or c in "-_" for c in tag)
+        ):
+            raise ValueError("invalid decoder spend tag")
+        self.tag = tag
 
     def __call__(self, messages: list[dict], *, max_tokens: int = 1024) -> Any:
         kwargs = {
             "model": self.model,
-            "tag": "decoder",
+            "tag": self.tag,
             "temperature": 0.0,
             "max_tokens": max_tokens,
             "json_mode": True,
@@ -77,7 +86,7 @@ class DecoderChat:
         return llm.chat(messages, **kwargs)
 
 
-def decoder_spent_usd(ledger: Path | None = None) -> float:
+def decoder_spent_usd(ledger: Path | None = None, *, tag: str = "decoder") -> float:
     if ledger is None:
         from contextvoice.llm import LEDGER
 
@@ -88,7 +97,7 @@ def decoder_spent_usd(ledger: Path | None = None) -> float:
     for line in ledger.read_text(encoding="utf-8").splitlines():
         try:
             row = strict_json(line)
-            if row.get("tag") == "decoder":
+            if row.get("tag") == tag:
                 cost = float(row.get("cost_usd", 0))
                 # Hardened shared ledger has positive reservations and signed
                 # settlement/rejection adjustments. Their net is recorded spend.

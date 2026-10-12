@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 import unicodedata
 from collections.abc import Callable
@@ -55,15 +56,38 @@ def _g2p(text: str) -> str:
     return g2p(text)
 
 
-def _observed(span: Span, phones: PhoneSeq | None, min_confidence: float) -> str | None:
-    if phones is None or not (math.isfinite(span.start) and math.isfinite(span.end)):
+def _observed(
+    span: Span,
+    phones: PhoneSeq | None,
+    min_confidence: float,
+    min_coverage: float = 0.5,
+    *,
+    min_phones: int = 2,
+) -> str | None:
+    if phones is None or not (
+        math.isfinite(span.start) and math.isfinite(span.end) and 0 <= span.start < span.end
+    ):
         return None
-    values = phones.slice(span.start, span.end)
-    if len(values) < 2:
+    if any(
+        not math.isfinite(p.start) or not math.isfinite(p.end) or not 0 <= p.start < p.end
+        for p in phones.phones
+    ):
+        return None
+    if any(right.start < left.end for left, right in zip(phones.phones, phones.phones[1:])):
+        return None
+    # Match fusion's midpoint policy; overlap alone can import neighboring phones.
+    values = sorted(
+        (p for p in phones.phones if span.start <= (p.start + p.end) / 2 < span.end),
+        key=lambda p: (p.start, p.end),
+    )
+    if len(values) < min_phones:
         return None
     if any(not math.isfinite(p.prob) or not 0 <= p.prob <= 1 for p in values):
         return None
     if sum(p.prob for p in values) / len(values) < min_confidence:
+        return None
+    coverage = sum(min(span.end, p.end) - max(span.start, p.start) for p in values)
+    if coverage / (span.end - span.start) < min_coverage:
         return None
     ipa = " ".join(p.symbol for p in values)
     return ipa if ipa.strip() else None
@@ -120,6 +144,27 @@ def _lexical_words(transcript: Transcript) -> list[WordHyp] | None:
 
     Failed textual alignment is insufficient evidence for safe span replacement.
     """
+    # Complete lexical-stream identity is necessary; repeated labels cannot
+    # justify treating missing untimed text as punctuation or neighboring words.
+    lexical = lambda text: re.findall(r"\w+", text, flags=re.UNICODE)
+    if lexical(transcript.text) != [
+        part for word in transcript.words for part in lexical(word.text)
+    ]:
+        return None
+    if any(
+        not math.isfinite(w.start)
+        or not math.isfinite(w.end)
+        or not 0 <= w.start <= w.end
+        or not math.isfinite(w.prob)
+        or not 0 <= w.prob <= 1
+        for w in transcript.words
+    ):
+        return None
+    if any(
+        right.start < left.start or right.end < left.end
+        for left, right in zip(transcript.words, transcript.words[1:])
+    ):
+        return None
     units = []
     cursor = 0
     for word in transcript.words:
@@ -163,6 +208,7 @@ def build_uncertain_spans(
     word_threshold: float = 0.75,
     max_phone_distance: float = 0.45,
     min_phone_confidence: float = 0.45,
+    min_phone_coverage: float = 0.50,
     max_span_words: int = 4,
     max_candidates: int = 8,
     max_terms: int = 96,
@@ -173,6 +219,8 @@ def build_uncertain_spans(
     may provide better boundaries, including fusion's multiword term candidates.
     """
     _validate_thresholds(max_phone_distance, min_phone_confidence, max_candidates)
+    if not 0 <= min_phone_coverage <= 1:
+        raise ValueError("phone coverage must be in [0,1]")
     if not 0 <= word_threshold <= 1 or not 1 <= max_span_words <= 16 or max_terms < 1:
         raise ValueError("invalid span grouping limits")
     if not transcript.words or phones is None or not phones.phones:
@@ -183,7 +231,15 @@ def build_uncertain_spans(
     words = _lexical_words(transcript)
     if not words:
         return _base_rich(transcript, phones)
-    index = 0
+    offsets, cursor = [], 0
+    for word in words:
+        position = transcript.text.find(word.text, cursor)
+        if position < 0:
+            return _base_rich(transcript, phones)
+        stop = position + len(word.text)
+        offsets.append((position, stop))
+        cursor = stop
+    index, cursor = 0, 0
     while index < len(words):
         end = index + 1
         uncertain = words[index].prob < word_threshold
@@ -196,7 +252,17 @@ def build_uncertain_spans(
             ):
                 end += 1
         group = words[index:end]
-        heard = " ".join(w.text.strip() for w in group)
+        left, right = offsets[index][0], offsets[end - 1][1]
+        # Replace lexical cores only; quotes, commas and layout stay outside.
+        while left < right and not (
+            transcript.text[left].isalnum() or transcript.text[left] == "_"
+        ):
+            left += 1
+        while right > left and not (
+            transcript.text[right - 1].isalnum() or transcript.text[right - 1] == "_"
+        ):
+            right -= 1
+        heard = transcript.text[left:right]
         confidence = min(w.prob for w in group)
         span = Span(
             heard,
@@ -204,7 +270,20 @@ def build_uncertain_spans(
             group[-1].end,
             [Candidate(heard, max(0.0, min(1.0, confidence)), source="asr")],
         )
-        observed = _observed(span, phones, min_phone_confidence) if uncertain else None
+        observed = (
+            _observed(span, phones, min_phone_confidence, min_phone_coverage) if uncertain else None
+        )
+        if observed and any(
+            not _observed(
+                Span(w.text, w.start, w.end),
+                phones,
+                min_phone_confidence,
+                min_phone_coverage,
+                min_phones=1,
+            )
+            for w in group
+        ):
+            observed = None
         if observed:
             ranked = []
             seen = {heard}
@@ -221,11 +300,25 @@ def build_uncertain_spans(
                     ranked.append((value, -max(0, min(4, weight)), candidate))
             ranked.sort(key=lambda item: item[:2])
             span.candidates.extend(item[2] for item in ranked[: max_candidates - 1])
-        spans.append(span)
+        if span.ambiguous:
+            if cursor < left:
+                gap = transcript.text[cursor:left]
+                spans.append(Span(gap, span.start, span.start, [Candidate(gap, 1)]))
+            spans.append(span)
+            cursor = right
+        else:
+            text = transcript.text[cursor : offsets[end - 1][1]]
+            spans.append(replace(span, heard=text, candidates=[Candidate(text, confidence)]))
+            cursor = offsets[end - 1][1]
         index = end
     if not any(span.ambiguous for span in spans):
         return _base_rich(transcript, phones)
-    return RichTranscript(spans, base=transcript, phones=phones)
+    if cursor < len(transcript.text):
+        text = transcript.text[cursor:]
+        spans.append(Span(text, 0, 0, [Candidate(text, 1)]))
+    from contextvoice.fusion.result import FusedTranscript
+
+    return FusedTranscript(spans, base=transcript, phones=phones)
 
 
 def _validate_thresholds(max_distance, min_confidence, max_candidates):
@@ -259,11 +352,14 @@ class ConstrainedSpanDecoder:
         distance: Callable = normalized_phone_distance,
         max_phone_distance: float = 0.45,
         min_phone_confidence: float = 0.45,
+        min_phone_coverage: float = 0.50,
         max_candidates: int = 8,
         max_spans: int = 12,
         **chat_options,
     ):
         _validate_thresholds(max_phone_distance, min_phone_confidence, max_candidates)
+        if not 0 <= min_phone_coverage <= 1:
+            raise ValueError("phone coverage must be in [0,1]")
         if not 1 <= max_spans <= 32:
             raise ValueError("max_spans must be in [1,32]")
         self.chat = DecoderChat(model, chat_fn=chat_fn, **chat_options)
@@ -273,17 +369,20 @@ class ConstrainedSpanDecoder:
             min_phone_confidence,
         )
         self.max_candidates, self.max_spans = max_candidates, max_spans
+        self.min_phone_coverage = min_phone_coverage
 
     def decode(self, rich: RichTranscript, ctx: ContextBundle | None = None) -> SpanDecodeResult:
         start = time.perf_counter()
         safe_spans, requests, cache = [], [], {}
         for idx, span in enumerate(rich.spans):
-            if not span.ambiguous:
+            if not span.ambiguous or span.best != span.heard:
                 safe_spans.append(replace(span, candidates=[replace(c) for c in span.candidates]))
                 continue
             heard = _heard(span)
             allowed, distances = [heard], {heard.text: None}
-            observed = _observed(span, rich.phones, self.min_phone_confidence)
+            observed = _observed(
+                span, rich.phones, self.min_phone_confidence, self.min_phone_coverage
+            )
             if observed and len(requests) < self.max_spans:
                 for candidate in span.candidates:
                     if not candidate.text or candidate.text in distances:
@@ -310,6 +409,12 @@ class ConstrainedSpanDecoder:
         safe = replace(rich, spans=safe_spans)
         result = SpanDecodeResult(safe)
         if not requests:
+            result.rich = replace(
+                rich,
+                spans=[
+                    replace(s, candidates=[replace(c) for c in s.candidates]) for s in rich.spans
+                ],
+            )
             result.status = "abstained:no_admissible_choices"
             result.latency_ms = (time.perf_counter() - start) * 1000
             return result
@@ -353,6 +458,12 @@ class ConstrainedSpanDecoder:
                 )
             result.status = "selected"
         except Exception as exc:  # noqa: BLE001 -- provider errors must retain heard spans.
+            result.rich = replace(
+                rich,
+                spans=[
+                    replace(s, candidates=[replace(c) for c in s.candidates]) for s in rich.spans
+                ],
+            )
             result.status = f"fallback:{type(exc).__name__}"
         finally:
             result.latency_ms = (time.perf_counter() - start) * 1000
@@ -361,6 +472,7 @@ class ConstrainedSpanDecoder:
     def transcribe(
         self, transcript: Transcript, phones: PhoneSeq | None, ctx: ContextBundle | None = None
     ) -> SpanDecodeResult:
+        began = time.perf_counter()
         rich = build_uncertain_spans(
             transcript,
             phones,
@@ -369,11 +481,11 @@ class ConstrainedSpanDecoder:
             distance=self.distance,
             max_phone_distance=self.max_phone_distance,
             min_phone_confidence=self.min_phone_confidence,
+            min_phone_coverage=self.min_phone_coverage,
             max_candidates=self.max_candidates,
         )
         result = self.decode(rich, ctx)
-        if result.status.startswith(("fallback:", "abstained:")):
-            result.rich = _base_rich(transcript, phones)
+        result.latency_ms = (time.perf_counter() - began) * 1000
         return result
 
     @staticmethod
