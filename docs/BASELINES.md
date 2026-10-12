@@ -269,6 +269,28 @@ The resulting marker lists manifest/source paths, stage cache paths, identities
 and completed IDs. Confidence is the shared `prob` field. Category labels are
 used only in the completed handoff, never by either acoustic stage.
 
+`--pinned-producer-source <ZIP> --producer-protocol <JSON>` selects an explicit
+archive of this worker's native acoustic source. It independently reconstructs
+both source fingerprints, verifies the source archive and shared contracts,
+and requires identical model/settings/dependency fields before loading anything.
+The private module namespace leaves this worktree's `PYTHONPATH`, current fusion
+policy and evaluator intact. Reports distinguish actual acoustic producer hashes
+from current consumer hashes. Default runs continue to invalidate caches after
+source changes; a pinned run actually executes the declared original code.
+Decoder variants cannot use this native-source pin. Aliases/fusion use the current
+guard implementation with the pinned acoustic recordings.
+
+`--settings-freeze <published-DEV-JSON>` requires matching effective fusion
+settings and snapshots the numeric policy/hash before measurement. Full171 TEST
+uses the separate coding DEV64 freeze and repository-vocabulary release. Its
+ID/request/audio exclusion audit is in `full-heldout-eligibility.json`; test
+contexts are fixed from the original full600 freeze, not tuned on TEST output.
+
+GPU coordination also honors an active authorized warm-HTTP episode until its
+completion marker. A valid timezone-aware `expires_at` automatically releases
+an abandoned grant/pause; malformed expiry remains paused. This is checked
+outside native inference, never while holding an engine session.
+
 Controls TEST69 was produced after the DEV-v3 release freeze with the same ASR
 and phone StageCache identities as DEV56. ASR identity SHA256 is
 `86658bdf06375e2f73ad92008db0daab75fa073d89cb68c3451f1aa9432c0554`;

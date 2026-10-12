@@ -65,9 +65,10 @@ def wait_for_gpu_lane(
         if not (root / "resident-extension-authorized.json").is_file():
             return True
         try:
+            completion = json.loads(marker.read_text(encoding="utf-8"))
             return (
-                json.loads(marker.read_text(encoding="utf-8")).get("resident_extension_complete")
-                is True
+                isinstance(completion, dict)
+                and completion.get("resident_extension_complete") is True
             )
         except (OSError, json.JSONDecodeError):
             return False
@@ -78,6 +79,8 @@ def wait_for_gpu_lane(
             return False
         try:
             grant = json.loads(authorization.read_text(encoding="utf-8"))
+            if not isinstance(grant, dict):
+                return True
             return grant.get("authorized") is True and not has_expired(grant)
         except (OSError, json.JSONDecodeError):
             return True  # A grant being written must not race a model acquisition.
@@ -214,12 +217,12 @@ def execute(args) -> int:
     if bool(args.pinned_producer_source) != bool(args.producer_protocol):
         raise ValueError("pinned producer source and protocol must be provided together")
     if args.pinned_producer_source and (
-        set(variants) - {"plain", "hints", "acoustics"}
+        set(variants) - {"plain", "hints", "acoustics", "aliases", "fusion"}
         or config.cpu_threads is not None
         or config.phone_backend != "torch"
     ):
         raise ValueError(
-            "pinned source is native acoustic-only; no fusion/decoder/thread overrides"
+            "pinned source supports native acoustics/current fusion; no decoder/thread overrides"
         )
     settings = None
     if args.settings_freeze:
@@ -322,7 +325,8 @@ def execute(args) -> int:
     output.mkdir(parents=True, exist_ok=False)
     if settings:
         settings_copy = output / "artifacts" / "dev-settings.json"
-        write_json(settings_copy, settings)
+        settings_copy.parent.mkdir(parents=True, exist_ok=True)
+        settings_copy.write_bytes(settings_path.read_bytes())
     if args.external_phone_cache:
         if config.phone_backend != "onnx" or config.phone_options:
             raise ValueError("external phones require --phone-backend onnx and no phone-options")
@@ -375,7 +379,9 @@ def execute(args) -> int:
     if args.pinned_producer_source:
         details["consumer_component_source_sha256"] = dict(details["component_source_sha256"])
         details["component_source_sha256"]["asr"] = stages.identity("asr")["implementation"]
-        details["component_source_sha256"]["phonetics"] = stages.identity("phones")["implementation"]
+        details["component_source_sha256"]["phonetics"] = stages.identity("phones")[
+            "implementation"
+        ]
     report = {
         "schema_version": SCHEMA,
         "kind": "baseline_run",
