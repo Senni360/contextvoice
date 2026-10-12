@@ -92,6 +92,74 @@ may continue. The UI states this and uses health to determine server readiness.
 
 ## Offline verification
 
-Verification commands and measured results are recorded below after review.
-All fixtures and artifacts belong under `D:/contextvoice-data/runs/web-console`.
-No models, GPU, actual microphone input, or real clipboard are used in review.
+Run from `C:/Users/senni/contextvoice-wt/web-console` in PowerShell:
+
+```powershell
+$env:PYTHONPATH='C:/Users/senni/contextvoice-wt/web-console/src'
+$env:PYTHONPYCACHEPREFIX='D:/contextvoice-data/runs/web-console/pycache'
+$env:RUFF_CACHE_DIR='D:/contextvoice-data/runs/web-console/ruff-cache'
+& D:/contextvoice-data/venv/Scripts/python.exe -m pytest tests/web -q -p no:cacheprovider
+& D:/contextvoice-data/venv/Scripts/python.exe -m ruff check tests/web
+& D:/contextvoice-data/venv/Scripts/python.exe -m ruff format --check tests/web
+node --test tests/web/audio.test.mjs tests/web/protocol.test.mjs
+Get-ChildItem web/*.mjs,web/*.js,tests/web/*.mjs | ForEach-Object { node --check $_.FullName }
+```
+
+Standalone **mock API** preview (never starts the app or loads a model):
+
+```powershell
+& D:/contextvoice-data/venv/Scripts/python.exe tests/web/serve_mock.py --port 8877 --write-fixtures
+```
+
+Open `http://127.0.0.1:8877/console/` in the T3 collaborative preview.
+The mock applies the same strict CSP, DENY and nosniff headers as the integration
+brief. `--write-fixtures` optionally uses the existing `soundfile` dependency to
+write a synthetic FLAC under D:; omit it for a standard-library-only mock server.
+The `/fixture.wav` route always serves a generated one-second stereo 48 kHz tone.
+
+For the real DOM/Web Audio checks, evaluate these promises in the mock page:
+
+```javascript
+await (await import('/checks.mjs')).runDOMChecks();
+await (await import('/checks.mjs')).runSyntheticMicChecks();
+```
+
+The microphone check replaces `getUserMedia` with synthetic oscillator streams;
+the DOM check replaces clipboard writes with a collector. Neither uses real
+microphone input or the system clipboard. The microphone check dispatches
+pagehide at the end to verify cleanup: reload the page before further review.
+The fixture API supports only synthetic test data, explicit failure modes,
+and bounded delays. Its model output/timing is a fixture, never measured ASR.
+
+Measured on 2026-10-12:
+
+- **17/17 Node tests passed**, including RIFF/PCM correctness, clipping,
+  metadata limits, stereo downmix, worklet sample bounds/silent output, late
+  permission cancellation, context cleanup, query/body/401/cancel contracts.
+- Scoped pytest **1 passed** (runs those 17 Node tests); Ruff check and format
+  check passed. All **7 JS files** passed `node --check`.
+- **26/26 DOM checks passed** at 1280 px, 390 px and 320 px widths. Native
+  keyboard radio switching and select ArrowDown/Enter worked with visible focus.
+- **5/5 synthetic microphone checks passed**; all **3 capture AudioContexts
+  closed** and all **3 capture streams ended** after Stop, Cancel and pagehide.
+- Real OfflineAudioContext resampling: one-second 48 kHz tone became exactly
+  **16,000 frames / 32,044 bytes**, mono 16 kHz PCM16. A 440 Hz input measured
+  **440.51 Hz** by positive zero crossings in the middle 15,800 output samples.
+  Both generated WAV and **34,119-byte stereo 48 kHz FLAC** uploads prepared
+  successfully in the reviewed Helium browser.
+- Contrast ratios against the panel surface: main text **13.82:1**, muted text
+  **5.80:1**, green text **8.11:1**, input boundary **3.55:1**. No inline script
+  or style nodes/attributes. Reduced-motion CSS disables animation/transitions.
+- Console inspection found only expected HTTP 401/503 fixture error messages;
+  no uncaught JS or CSP errors. No horizontal overflow at 320/390/1280 px.
+
+Evidence: `D:/contextvoice-data/runs/web-console/browser-report.json`,
+`desktop.png`, `mobile.png`, and `synthetic.flac` (all mock/synthetic artifacts).
+Spend **$0**. No installs, model calls, GPU work, real dictation, or real clipboard
+writes. No new dependencies: production is vanilla browser JS; tests use Node
+built-ins and Python stdlib (optional FLAC fixture uses existing soundfile).
+
+Live end-to-end ASR accuracy/latency and actual microphone hardware behavior are
+**not measured**. Browser-specific FLAC support and custom unreported backend
+limits remain practical constraints. Backend origin/auth/mount/packaging work
+belongs to web-bridge and the lead; this branch makes no backend edits.

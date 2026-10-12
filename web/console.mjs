@@ -3,7 +3,7 @@ import { apiPath, requestJSON, healthLimits, verifyHealth, verifyResult, outputT
 
 const $ = id => document.getElementById(id);
 const audioTools = new AudioTools();
-const state = { phase: 'idle', health: null, audio: null, result: null, selections: new Map(), operation: null, capture: null, healthRequest: null, disposed: false };
+const state = { phase: 'idle', health: null, audio: null, result: null, resultState: 'AWAITING AUDIO', selections: new Map(), operation: null, capture: null, healthRequest: null, disposed: false };
 let timerFrame = 0;
 let recordingDeadline = 0;
 let recordingStarted = 0;
@@ -41,7 +41,7 @@ function renderControls() {
   $('record-indicator').classList.toggle('active', recording);
   $('transcript-surface').setAttribute('aria-busy', String(state.phase === 'transcribing'));
   $('audio-state').textContent = ({ permission: 'MIC PERMISSION', recording: 'RECORDING', reading: 'PREPARING', preparing: 'PREPARING' })[state.phase] ?? (state.audio ? 'AUDIO READY' : 'NO AUDIO');
-  if (!state.result) $('result-state').textContent = state.phase === 'transcribing' ? 'PROCESSING' : 'AWAITING AUDIO';
+  if (!state.result) $('result-state').textContent = state.phase === 'transcribing' ? 'PROCESSING' : state.resultState;
   $('copy').disabled = !state.result || !outputText(state.result, format(), state.selections);
   const { maxSeconds, maxBytes, reported } = limits();
   $('upload-limit').textContent = `up to ${Number(maxSeconds.toFixed(2))} seconds / ${Number((maxBytes / 1024 / 1024).toFixed(1))} MiB`;
@@ -55,6 +55,7 @@ function renderControls() {
 
 function resetResult() {
   state.result = null;
+  state.resultState = 'AWAITING AUDIO';
   state.selections.clear();
   copyVersion++;
   $('transcript').textContent = '';
@@ -78,6 +79,7 @@ function setAudio(audio) {
   $('audio-summary').hidden = !audio;
   $('audio-name').textContent = audio?.name ?? '';
   $('audio-detail').textContent = audio ? `${audio.duration.toFixed(2)} s / MONO / 16 kHz / PCM16 / ${(audio.bytes.byteLength / 1024).toFixed(1)} KiB` : '';
+  if (audio) $('upload-note').textContent = 'Converted in this browser to mono, 16 kHz WAV.';
   renderControls();
 }
 
@@ -214,6 +216,7 @@ async function loadFile() {
   const file = $('audio-file').files[0];
   if (!file || busy()) return;
   const controller = beginOperation('reading');
+  $('upload-note').textContent = 'Preparing this file locally…';
   setAudio(null);
   announce('Preparing audio in this browser…');
   try {
@@ -221,8 +224,8 @@ async function loadFile() {
     if (controller.signal.aborted || state.operation !== controller) return;
     setAudio({ ...audio, name: file.name });
     announce('Audio prepared locally. Press Transcribe to send it.');
-  } catch (error) { if (!controller.signal.aborted) announce(error.message, 'error'); }
-  finally { $('audio-file').value = ''; finishOperation(controller); }
+  } catch (error) { if (!controller.signal.aborted) { $('upload-note').textContent = error.message; announce(error.message, 'error'); } }
+  finally { if (state.operation === controller) $('audio-file').value = ''; finishOperation(controller); }
 }
 
 function stopTimer() {
@@ -246,11 +249,12 @@ async function record() {
   const controller = beginOperation('permission');
   const capture = new MicrophoneCapture({
     maxSeconds: limits().maxSeconds,
-    onLevel: value => { $('audio-level').value = value; },
+    onLevel: value => { if (state.phase === 'recording') $('audio-level').value = value; },
     onLimit: () => { if (state.phase === 'recording') void stopRecording(true); },
-    onEnded: message => { cancelRecording(); announce(message, 'error'); },
+    onEnded: message => { cancelRecording(); $('record-note').textContent = message; announce(message, 'error'); },
   });
   state.capture = capture;
+  $('record-note').textContent = 'Waiting for microphone permission. Cancel to discard this attempt.';
   $('elapsed').textContent = '00:00';
   announce('Waiting for microphone permission. You can cancel at any time.');
   try {
@@ -268,6 +272,7 @@ async function record() {
     capture.cancel();
     if (!controller.signal.aborted) {
       const message = error.name === 'NotAllowedError' ? 'Microphone permission was denied. Allow access and try again, or upload a recording.' : error.name === 'NotFoundError' ? 'No microphone was found. Connect one or upload a recording.' : error.message;
+      $('record-note').textContent = message;
       announce(message, 'error');
     }
     if (state.capture === capture) state.capture = null;
@@ -293,7 +298,10 @@ async function stopRecording(atLimit = false) {
   } catch (error) { if (!controller.signal.aborted) announce(error.message, 'error'); }
   finally {
     if (state.capture === capture) state.capture = null;
-    $('record-note').textContent = 'Microphone access starts only when you press Record.';
+    if (state.operation === controller) {
+      $('record-note').textContent = 'Microphone access starts only when you press Record.';
+      $('audio-level').value = 0;
+    }
     if (finishOperation(controller)) $('transcribe').disabled ? $('record').focus() : $('transcribe').focus();
   }
 }
@@ -321,6 +329,12 @@ function cancelOperation() {
   state.operation = null;
   state.phase = 'idle';
   stopTimer();
+  if (phase === 'transcribing') state.resultState = 'REQUEST CANCELLED';
+  if (phase === 'preparing') {
+    $('record-note').textContent = 'Microphone access starts only when you press Record.';
+    $('elapsed').textContent = '00:00';
+  }
+  if (phase === 'reading') $('upload-note').textContent = 'Preparation cancelled. Choose a recording to try again.';
   renderControls();
   if (phase === 'refreshing') $('context-status').textContent = 'Refresh cancelled · server may still be working';
   announce(['transcribing', 'refreshing'].includes(phase) ? 'Request cancelled in this browser. The server may still be processing. Its health readout will show when it is ready.' : 'Audio preparation cancelled. Nothing was sent.');
@@ -339,7 +353,7 @@ async function transcribe() {
     if (controller.signal.aborted || state.operation !== controller) return;
     displayResult(result, repo);
     announce(result.plain.trim() ? 'Transcript received. Review wording, then copy when ready.' : 'The API returned an empty transcript. No speech text to copy.');
-  } catch (error) { if (!controller.signal.aborted) { $('result-state').textContent = 'REQUEST FAILED'; announce(error.message, 'error'); } }
+  } catch (error) { if (!controller.signal.aborted) { state.resultState = 'REQUEST FAILED'; announce(error.message, 'error'); } }
   finally { if (finishOperation(controller)) void checkHealth(); }
 }
 

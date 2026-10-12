@@ -93,7 +93,7 @@ export async function resampleWav(samples, sourceRate, { signal, maxSeconds = MA
   if (sourceRate !== SAMPLE_RATE) {
     const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
     if (!Offline) throw new Error('This browser does not support offline audio resampling. Use a current browser on localhost.');
-    const offline = new Offline(1, Math.min(SAMPLE_RATE * maxSeconds, Math.round(duration * SAMPLE_RATE)), SAMPLE_RATE);
+    const offline = new Offline(1, Math.max(1, Math.min(Math.floor(SAMPLE_RATE * maxSeconds), Math.round(duration * SAMPLE_RATE))), SAMPLE_RATE);
     const buffer = offline.createBuffer(1, samples.length, sourceRate);
     buffer.copyToChannel(samples, 0);
     const source = offline.createBufferSource();
@@ -191,7 +191,9 @@ export class MicrophoneCapture {
         if (data.finished) this.finishFlush?.();
         if (data.limit) this.onLimit?.();
       };
-      this.node.onprocessorerror = () => this.onEnded?.('Microphone processing stopped unexpectedly. Try recording again.');
+      this.node.onprocessorerror = () => {
+        if (!this.cancelled && !this.stopping) this.onEnded?.('Microphone processing stopped unexpectedly. Try recording again.');
+      };
       for (const track of stream.getAudioTracks()) track.addEventListener('ended', () => {
         if (!this.cancelled && !this.stopping) this.onEnded?.('Microphone access ended. The recording was discarded.');
       });

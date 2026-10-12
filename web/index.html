@@ -53,6 +53,7 @@
         </section>
 
         <div class="submit-area"><button id="transcribe" class="button primary" type="button" disabled>Transcribe audio <span aria-hidden="true">↗</span></button><button id="cancel-request" class="text-button" type="button" hidden>Cancel request</button><p class="caption" id="submit-note">Choose audio to begin. Sending is always explicit.</p></div>
+        <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
       </div>
 
       <section class="panel transcript-panel" aria-labelledby="transcript-heading">
@@ -66,7 +67,6 @@
       </section>
     </main>
 
-    <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
     <section class="service-panel" aria-labelledby="service-heading"><div class="service-title"><h2 id="service-heading">Service readout</h2><span id="health-time" class="caption">No verified response yet</span></div><div class="service-grid"><div><span class="small-label">ENDPOINT</span><span id="endpoint" class="service-value"></span></div><div><span class="small-label">PROCESSING</span><span id="policy" class="service-value">Unknown</span></div><div><span class="small-label">MODEL RESIDENCY</span><span id="residency" class="service-value">Not reported</span></div><div><span class="small-label">SERVER ACTIVITY</span><span id="server-busy" class="service-value">Unknown</span></div></div><details><summary>Server options</summary><dl id="server-options"><dt>Status</dt><dd>No health response yet</dd></dl></details></section>
     <footer><span>CONTEXTVOICE <span aria-hidden="true">/</span> LOCAL BROWSER COMPANION</span><span>Audio stays in memory until you send it.</span></footer>
   </div>
