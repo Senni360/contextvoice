@@ -1,4 +1,4 @@
-"""Offline review checks. Known defects are strict xfails until the lead fixes them."""
+"""Offline independent review regressions, including the resolved lead fixes."""
 
 import json
 import os

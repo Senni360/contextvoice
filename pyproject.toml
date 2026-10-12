@@ -60,6 +60,7 @@ line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--import-mode=importlib"
 markers = [
   "gpu: requires a GPU and downloaded acoustic models",
   "network: requires external network services or downloads",
