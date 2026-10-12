@@ -9,8 +9,18 @@ import pytest
 import soundfile as sf
 
 from contextvoice.data.public import (
-    build_contextasr, build_librispeech, contains_term, context, convert_audio,
-    hear_adapter, manifest_row, safe_relative, validate, write_json, write_jsonl,
+    build_ami,
+    build_contextasr,
+    build_librispeech,
+    contains_term,
+    context,
+    convert_audio,
+    hear_adapter,
+    manifest_row,
+    safe_relative,
+    validate,
+    write_json,
+    write_jsonl,
 )
 
 
@@ -29,7 +39,9 @@ def tar_member(tar, name, payload):
     tar.addfile(member, io.BytesIO(payload))
 
 
-@pytest.mark.parametrize("path", ["../bad.wav", "/root.wav", "C:/x.wav", "audio/../../bad.wav", "\\\\host\\share"])
+@pytest.mark.parametrize(
+    "path", ["../bad.wav", "/root.wav", "C:/x.wav", "audio/../../bad.wav", "\\\\host\\share"]
+)
 def test_reject_unsafe_paths(path):
     with pytest.raises(ValueError):
         safe_relative(path)
@@ -51,9 +63,15 @@ def test_conversion_preserves_duration_and_signal(tmp_path):
 
 @pytest.mark.parametrize("condition", ["C0", "C1", "U"])
 def test_implicit_context_never_leaks_scoring_annotations(condition):
-    upstream = {"example_id": "a::" + condition, "context": "A bakery order.",
-                "branch_word": "flour", "all_group_candidates": ["flower", "flour"],
-                "condition": condition, "reference_text": "Add flour.", "speaker": "s"}
+    upstream = {
+        "example_id": "a::" + condition,
+        "context": "A bakery order.",
+        "branch_word": "flour",
+        "all_group_candidates": ["flower", "flour"],
+        "condition": condition,
+        "reference_text": "Add flour.",
+        "speaker": "s",
+    }
     row, ctx = hear_adapter(upstream)
     assert ctx["terms"] == [] and row["target_terms"] == []
     assert ctx["snippets"] == ["A bakery order."]
@@ -61,9 +79,16 @@ def test_implicit_context_never_leaks_scoring_annotations(condition):
 
 
 def test_explicit_context_uses_only_supplied_target():
-    row, ctx = hear_adapter({"example_id": "a::C3", "context": "The ingredient is flour.",
-                            "branch_word": "flour", "condition": "C3",
-                            "reference_text": "Add flour.", "speaker": "s"})
+    row, ctx = hear_adapter(
+        {
+            "example_id": "a::C3",
+            "context": "The ingredient is flour.",
+            "branch_word": "flour",
+            "condition": "C3",
+            "reference_text": "Add flour.",
+            "speaker": "s",
+        }
+    )
     assert row["target_terms"] == ["flour"]
     assert ctx["terms"][0]["text"] == "flour"
 
@@ -73,8 +98,11 @@ def test_librispeech_balances_speakers_and_preserves_reference(tmp_path):
     with tarfile.open(archive, "w:gz") as tar:
         for speaker in ["1", "2"]:
             directory = f"LibriSpeech/test-clean/{speaker}/10"
-            tar_member(tar, directory + f"/{speaker}-10.trans.txt",
-                       f"{speaker}-10-0001 EXACT UPSTREAM TEXT\n{speaker}-10-0002 SECOND\n".encode())
+            tar_member(
+                tar,
+                directory + f"/{speaker}-10.trans.txt",
+                f"{speaker}-10-0001 EXACT UPSTREAM TEXT\n{speaker}-10-0002 SECOND\n".encode(),
+            )
             for idx in ["0001", "0002"]:
                 tar_member(tar, f"{directory}/{speaker}-10-{idx}.flac", audio_bytes(format="FLAC"))
     root = tmp_path / "out"
@@ -86,8 +114,13 @@ def test_librispeech_balances_speakers_and_preserves_reference(tmp_path):
 
 
 def test_contextasr_preserves_supplied_bias_list_filters_absent_targets(tmp_path):
-    upstream = {"uniq_id": "original", "audio": "audio/original.wav", "text": "Use Kubernetes.",
-                "domain_label": "technology", "entity_list": ["Kubernetes", "absent"]}
+    upstream = {
+        "uniq_id": "original",
+        "audio": "audio/original.wav",
+        "text": "Use Kubernetes.",
+        "domain_label": "technology",
+        "entity_list": ["Kubernetes", "absent"],
+    }
     metadata = tmp_path / "metadata.jsonl"
     write_jsonl(metadata, [upstream])
     archive = tmp_path / "audio.tar"
@@ -116,4 +149,63 @@ def test_validator_rejects_extra_keys_and_targets_outside_context(tmp_path):
     row["target_terms"] = ["absent"]
     write_jsonl(tmp_path / "manifest.jsonl", [row])
     with pytest.raises(ValueError, match="Targets"):
+        validate(tmp_path)
+
+
+def test_ami_preserves_uppercase_reference_and_real_source_id(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    payload = audio_bytes()  # Extend to 3s so it passes the useful duration filter.
+    data, rate = sf.read(io.BytesIO(payload))
+    buf = io.BytesIO()
+    sf.write(buf, np.tile(data, 3), rate, format="WAV", subtype="PCM_16")
+    upstream = {
+        "audio_id": "AMI_MEETING_SPEAKER_1",
+        "meeting_id": "meeting",
+        "text": "USE THE REMOTE CONTROL AND LCD",
+        "speaker_id": "speaker",
+        "audio": {"bytes": buf.getvalue(), "path": "original.wav"},
+    }
+    parquet = tmp_path / "ami.parquet"
+    pq.write_table(pa.Table.from_pylist([upstream]), parquet)
+    root = tmp_path / "out"
+    result = build_ami(root, parquet, limit=1)
+    row = json.loads((root / "manifest.jsonl").read_text())
+    assert row["text"] == upstream["text"] and row["speaker"] == "speaker"
+    assert row["id"] == "ami-AMI_MEETING_SPEAKER_1"
+    assert "REMOTE CONTROL" in row["target_terms"] and "LCD" in row["target_terms"]
+    assert result["clips"] == 1
+
+
+def test_context_deserializes_into_shared_contract():
+    from contextvoice.types import ContextBundle, Term
+
+    value = context(["Kubernetes"], summary="Software project", snippets=["provided history"])
+    bundle = ContextBundle(
+        terms=[Term(**t) for t in value["terms"]],
+        summary=value["summary"],
+        snippets=value["snippets"],
+    )
+    assert bundle.top_terms(1)[0].text == "Kubernetes"
+    assert bundle.snippets == ["provided history"]
+
+
+def test_validator_rejects_duplicate_ids(tmp_path):
+    convert_audio(io.BytesIO(audio_bytes()), tmp_path / "audio/x.wav")
+    write_json(tmp_path / "contexts/c.json", context())
+    row = manifest_row("x", "reference", "c", [], "fixture", "speaker")
+    write_jsonl(tmp_path / "manifest.jsonl", [row, row])
+    with pytest.raises(ValueError, match="Duplicate"):
+        validate(tmp_path)
+
+
+def test_validator_rejects_stereo_source_wav(tmp_path):
+    (tmp_path / "audio").mkdir()
+    (tmp_path / "audio/x.wav").write_bytes(audio_bytes(channels=2))
+    write_json(tmp_path / "contexts/c.json", context())
+    write_jsonl(
+        tmp_path / "manifest.jsonl", [manifest_row("x", "reference", "c", [], "fixture", "speaker")]
+    )
+    with pytest.raises(ValueError, match="mono"):
         validate(tmp_path)
