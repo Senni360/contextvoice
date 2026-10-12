@@ -457,6 +457,18 @@ def test_cpu_threads_change_cache_identity():
     assert h.digest(a) != h.digest(b)
 
 
+def test_phone_backend_has_separate_cache_identity_and_device_contract():
+    a = h.RealStages(h.RunConfig()).identity("phones")
+    b = h.RealStages(h.RunConfig(phone_backend="onnx", phone_options={"threads": 2})).identity(
+        "phones"
+    )
+    assert h.digest(a) != h.digest(b)
+    with pytest.raises(ValueError, match="CPU-only"):
+        h.RunConfig(device="cuda", phone_backend="onnx")
+    with pytest.raises(ValueError):
+        h.RunConfig(phone_options={"threads": 2})
+
+
 def test_base_hypothesis_survives_aliases(dataset, tmp_path):
     rows = run(dataset, tmp_path, "aliases", FakeStages())
     assert rows[0]["base_transcript"]["text"] == "use state"

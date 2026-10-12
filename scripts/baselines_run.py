@@ -77,6 +77,7 @@ def parser():
         help="apply ASR hints before aliases/fusion (Whisper only)",
     )
     p.add_argument("--phone-model", default="facebook/wav2vec2-xlsr-53-espeak-cv-ft")
+    p.add_argument("--phone-backend", choices=("torch", "onnx"), default="torch")
     p.add_argument("--trie-model", default="tiny.en")
     p.add_argument("--trie-strength", type=float, default=2.0)
     for stage in ("asr", "phone", "fusion"):
@@ -104,6 +105,7 @@ def execute(args) -> int:
         cpu_threads=args.cpu_threads,
         downstream_hints=args.downstream_hints,
         phone_model=args.phone_model,
+        phone_backend=args.phone_backend,
         trie_model=args.trie_model,
         trie_strength=args.trie_strength,
         asr_options=strict_json(args.asr_options),

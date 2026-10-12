@@ -163,8 +163,9 @@ audio file or perform ASR. Evidence with manifest hashes and seeded selected IDs
 The merged canonical evaluator is covered by a fake-stage integration test, including
 failure coverage, failed-target denominator, written/spoken WER and cache latency exclusion.
 Future NBest/span/resolver composition is exercised only with fake injected stages; the
-production LLM policy block remains in place. No transcription quality or GPU performance
-numbers have been measured.
+production LLM policy block remains in place. At that validation-only checkpoint no
+transcription quality or GPU performance numbers had been measured. Current real
+measurements are in `docs/results/BASELINES_REAL.md`.
 
 ## Real measurement campaign
 
@@ -206,3 +207,25 @@ without reconstructing a downstream hypothesis or accessing scoring truth.
 `scripts/baselines_progress.py` refreshes `runs/baselines-real/progress.md`
 from flushed partial logs, including actual counts, quality, latency coverage
 and $0 cost. These rows are measurements of supplied audio, not offline fakes.
+
+Full synth completed at 17:38 CEST and was frozen under `freeze-wave2-full/`:
+600 rows (420 dev / 180 test), manifest SHA256
+`20513913139e37001bd2be92efa020168636ba518ca1e3431f187dbca641460d`.
+`scripts/baselines_holdout.py` derives `holdout-wave2/synth-coding/`, excluding
+any full test request matching either written or spoken requests in ALL pilot
+rows after conservative punctuation/case normalization. It retained **171 test
+rows**, excluded **9 overlaps**, preserved labels, and wrote IDs/hashes/policy.
+No held-out inference is allowed before saving fixed development settings.
+
+Four controls manifests (none/unrelated/project/homophones; 250 clips each,
+shared paired audio) are frozen separately under `freeze-controls/`. Their
+scoring-only metadata sidecars are copied for paired analysis; models receive
+only the selected audio and declared context, never category/branch labels.
+
+`--phone-backend onnx --phone-model <local-pinned-model-dir> --phone-options
+'{"threads":2}'` selects the merged optional `OnnxPhonemeEngine` CPU adapter.
+It is CPU-only and has distinct backend/dependency/source cache identities from
+the default torch phone recognizer. It requires no torch installation in the
+fallback. Do not import a component worker's checkout to obtain this adapter;
+wait for its main merge and rebase. Treat ONNX export parity as a separate
+limitation, never label those measurements as torch/CUDA phonetic inference.

@@ -304,6 +304,7 @@ class RunConfig:
     device: str = "cpu"
     model: str = "large-v3-turbo"
     phone_model: str = "facebook/wav2vec2-xlsr-53-espeak-cv-ft"
+    phone_backend: str = "torch"
     trie_model: str = "tiny.en"
     seed: int = 0
     compute_type: str | None = None
@@ -319,6 +320,10 @@ class RunConfig:
     def __post_init__(self):
         if self.engine not in {"whisper", "parakeet"} or self.device not in {"cpu", "cuda"}:
             raise ValueError("engine must be whisper/parakeet; device must be cpu/cuda")
+        if self.phone_backend not in {"torch", "onnx"}:
+            raise ValueError("phone_backend must be torch/onnx")
+        if self.phone_backend == "onnx" and self.device != "cpu":
+            raise ValueError("ONNX phone backend is CPU-only")
         if type(self.seed) is not int or type(self.beam_size) is not int or self.beam_size < 1:
             raise ValueError("seed must be integer and beam_size positive")
         if self.cpu_threads is not None and (
@@ -335,7 +340,12 @@ class RunConfig:
         )
         for options, allowed in (
             (self.asr_options, asr_allowed),
-            (self.phone_options, {"local_files_only", "chunk_seconds", "gpu_timeout"}),
+            (
+                self.phone_options,
+                {"threads", "chunk_seconds"}
+                if self.phone_backend == "onnx"
+                else {"local_files_only", "chunk_seconds", "gpu_timeout"},
+            ),
             (
                 self.fusion_options,
                 {
@@ -448,12 +458,13 @@ class RealStages:
         if stage == "phones":
             return {
                 "model": config.phone_model,
+                "backend": config.phone_backend,
                 "device": config.device,
                 "options": config.phone_options,
                 "seed": config.seed,
                 "implementation": implementation_digest("phonetics"),
                 "dependencies": dependency_versions(
-                    ("numpy", "torch", "transformers", "soundfile", "librosa")
+                    ("numpy", "torch", "transformers", "onnxruntime", "soundfile", "librosa")
                 ),
             }
         return {
@@ -487,9 +498,16 @@ class RealStages:
                 engine_type = WhisperEngine if c.engine == "whisper" else ParakeetEngine
                 engine = engine_type(model=c.model, device=c.device, **options)
             elif key == "phones":
-                from contextvoice.phonetics import PhonemeEngine
+                if c.phone_backend == "onnx":
+                    from contextvoice.phonetics.onnx_engine import OnnxPhonemeEngine
 
-                engine = PhonemeEngine(model_id=c.phone_model, device=c.device, **c.phone_options)
+                    engine = OnnxPhonemeEngine(model_dir=c.phone_model, **c.phone_options)
+                else:
+                    from contextvoice.phonetics import PhonemeEngine
+
+                    engine = PhonemeEngine(
+                        model_id=c.phone_model, device=c.device, **c.phone_options
+                    )
             else:
                 from contextvoice.decoder.whisper_adapter import WhisperLogitsAdapter
 
