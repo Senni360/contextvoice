@@ -58,7 +58,7 @@ class ParakeetFake:
         return self.result
 
 
-def test_whisper_lazy_context_and_actual_probabilities(audio):
+def test_whisper_lazy_context_and_actual_probabilities(audio, tmp_path):
     calls = []
     fake = WhisperFake()
 
@@ -66,7 +66,7 @@ def test_whisper_lazy_context_and_actual_probabilities(audio):
         calls.append((args, kwargs))
         return fake
 
-    engine = WhisperEngine(device="cpu", backend_factory=factory)
+    engine = WhisperEngine(device="cpu", backend_factory=factory, model_dir=tmp_path / "models")
     assert not engine.loaded and not calls
     ctx = ContextBundle(terms=[Term("useState", weight=0.9)], summary="React hooks")
     result = engine.transcribe(audio, ctx)
