@@ -16,7 +16,9 @@ from contextvoice.phonetics import PhonemeEngine
 
 
 @pytest.mark.parametrize("engine_cls", [WhisperEngine, ParakeetEngine])
-def test_warm_session_serializes_competing_threads_and_destroys_under_guard(monkeypatch, engine_cls):
+def test_warm_session_serializes_competing_threads_and_destroys_under_guard(
+    monkeypatch, engine_cls
+):
     state = {"depth": 0, "loads": 0, "destroyed": [], "calls": []}
     attempted, completed = threading.Event(), threading.Event()
 
@@ -73,7 +75,9 @@ def test_warm_session_serializes_competing_threads_and_destroys_under_guard(monk
     assert state["depth"] == 0 and len(set(state["calls"])) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="A1: phonetics exception traceback retains CUDA input/output")
+@pytest.mark.xfail(
+    strict=True, reason="A1: phonetics exception traceback retains CUDA input/output"
+)
 @pytest.mark.parametrize("failure", ["inference", "decode"])
 def test_phonetics_failure_frees_tensor_references_before_unlock(monkeypatch, failure):
     state = {"locked": False, "live": 0, "live_at_unlock": None, "devices": []}

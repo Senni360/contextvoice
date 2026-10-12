@@ -1,5 +1,61 @@
 # ASR + context integration review
 
+## Round-2 update: original findings closed
+
+Worker `review-asr-phones2` restored only the original `tests/integration_review/`
+and this document from `w/review-asr-context`, then rebased onto main ASR merge
+`9098a98`. All **22 original review cases now pass**, with all **11** former
+strict xfails converted to ordinary regression tests after actual XPASS proof.
+No production edit, new dependency, model inference, paid call or GPU job.
+The history below records what was wrong at the original revision and does
+not describe current blockers.
+
+- Main's context hardening passes junction containment, JSON/YAML multiline
+  sentinel redaction, identifier priority, generated-file default filtering,
+  and source-first bounded traversal.
+- Main's ASR repair passes CPU-only automatic device selection without torch,
+  compatible Whisper compute type, and suspended-generator conversion-error
+  backend destruction inside the GPU guard. The CPU-only test now explicitly
+  mocks zero CTranslate2 CUDA devices, rather than relying on this CUDA host.
+- Main's app forwards `auto`; the regression imports the merged own-worktree
+  module with its correct package context, avoiding a stale sibling import.
+- Existing native offline G2P/search still identifies **7/7** written terms.
+
+Run with shared `D:\contextvoice-data\venv\Scripts\python.exe`,
+`PYTHONPATH=C:\Users\senni\contextvoice-wt\review-asr-phones2\src`:
+
+```powershell
+& D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/integration_review -q -p no:cacheprovider --basetemp=D:\contextvoice-data\runs\review-asr-phones2\pytest-integration
+& D:\contextvoice-data\venv\Scripts\python.exe tests/integration_review/measure_context.py
+```
+
+The original measurement runner was preserved, changing its output destination
+to `D:\contextvoice-data\runs\review-asr-phones2\clone-measurements.json`.
+New CPU-only collection measurements use the same three serial timing runs
+per clone and a separate fourth tracemalloc run. Default collection budgets,
+uncontrolled OS/disk caches and contention; no transcription accuracy claim.
+Current median wall ms / Python allocation peak MiB:
+
+- click **563.02 / 3.32**; express **254.01 / 1.61**.
+- fastapi **1,040.16 / 5.36**; flask **491.79 / 3.51**.
+- pydantic **2,035.56 / 9.66**; pytest **971.31 / 6.26**.
+- requests **277.58 / 2.69**; rich **904.64 / 4.92**.
+- vite **1,762.14 / 8.51**; zod **1,202.11 / 20.78**.
+
+All clones return 500 retained terms. FastAPI now reads **252** documents
+instead of exhausting the original 1,000-file cap with mostly docs. Vite
+`defineConfig` ranks **3** instead of **65**; Zod `safeParse` ranks **2** instead
+of **11**. Ranking improvements are directly observed, but the runs are not
+paired controlled latency benchmarks. Identifier-shaped top-64 counts are
+only a spelling proxy; the low Zod count does not mean its lowercase code
+symbols are prose. Cold collection can still cost seconds; merged context
+caching is therefore useful for interactive use.
+
+New acoustic counterexamples, actual BPE-budget checks, saved-data validation,
+and cold/warm timing limits are recorded in [REVIEW_ACOUSTIC2.md](REVIEW_ACOUSTIC2.md).
+
+## Original review history (all R1–R8 now closed)
+
 Worker: `review-asr-context`, branch `w/review-asr-context`. Reviewed merged
 ASR/context at `2ccdeac`. Only review tests and this report are changed.
 Offline, synthetic inputs, no paid calls, no actual GPU, no new dependencies.

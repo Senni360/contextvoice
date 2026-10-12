@@ -60,7 +60,7 @@ def main():
             }
         )
         print(json.dumps(rows[-1]))
-    output = Path(r"D:\contextvoice-data\runs\review-asr-context\clone-measurements.json")
+    output = Path(r"D:\contextvoice-data\runs\review-asr-phones2\clone-measurements.json")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
 

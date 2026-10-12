@@ -1,4 +1,4 @@
-"""Offline review regressions; strict xfails are actionable component-owner fixes.
+"""Offline original-review regressions; former xfails now prove merged fixes.
 
 Only synthetic secret sentinels are used. GPU lifetime checks use fake backends
 and an in-memory guard, never CUDA or the shared GPU lock.
@@ -57,7 +57,6 @@ def test_multiline_secret_values_are_redacted(payload):
     assert "SyntheticReviewSecretValue" not in json.dumps(to_dict(bundle))
 
 
-@pytest.mark.xfail(strict=True, reason="R3: auto CPU imports torch before selecting device")
 @pytest.mark.parametrize("engine_cls", [WhisperEngine, ParakeetEngine])
 def test_auto_cpu_does_not_require_torch(monkeypatch, engine_cls):
     original_import = builtins.__import__
@@ -79,7 +78,6 @@ def test_auto_cpu_does_not_require_torch(monkeypatch, engine_cls):
     engine_cls(device="auto")._load_backend()
 
 
-@pytest.mark.xfail(strict=True, reason="R3: auto defaults to CPU-incompatible float16")
 def test_auto_whisper_uses_cpu_compatible_compute(monkeypatch):
     @contextmanager
     def guard(**kwargs):
@@ -94,9 +92,6 @@ def test_auto_whisper_uses_cpu_compatible_compute(monkeypatch):
     WhisperEngine(device="auto", backend_factory=cpu_factory).transcribe(np.zeros(16, np.float32))
 
 
-@pytest.mark.xfail(
-    strict=True, reason="R4: conversion failure retains suspended generator past GPU unlock"
-)
 def test_word_conversion_failure_releases_backend_inside_lock(monkeypatch):
     state = {"depth": 0, "destroyed_under_lock": None}
 
