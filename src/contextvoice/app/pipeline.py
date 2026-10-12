@@ -25,6 +25,8 @@ from contextvoice.types import (
     as_mono16k,
 )
 
+from .context_cache import ContextCache
+
 
 class PipelineError(RuntimeError):
     """An actionable application error, safe to show to a local user."""
@@ -56,6 +58,7 @@ class PipelineOptions:
     model: str = "ollama/qwen2.5:3b"
     allow_cloud: bool = False
     device: str = "auto"
+    context_max_age: float = 30.0
 
     def validate(self) -> None:
         if (
@@ -196,8 +199,7 @@ class _LazyEngine:
     def _get(self) -> Any:
         if self.instance is None:
             constructor = _symbol(self.targets)
-            kwargs = {} if self.device == "auto" else {"device": self.device}
-            self.instance = _invoke(constructor, kwargs)
+            self.instance = _invoke(constructor, {"device": self.device})
         return self.instance
 
     def transcribe(self, audio: np.ndarray, ctx: ContextBundle) -> Transcript:
@@ -253,6 +255,38 @@ class Pipeline:
         self.use_gpu_lock = use_gpu_lock
         self.auto_context = auto_context
         self.auto_fusion = auto_fusion
+        self.context_cache = ContextCache(self.options.context_max_age)
+
+    def clear_context(self) -> None:
+        self.context_cache.clear()
+
+    def prepare_context(
+        self, *, repo=None, markdown=None, chat=None, refresh=False, warnings=None
+    ) -> tuple[ContextBundle, str]:
+        collector = self.collector
+        if collector is None and self.auto_context and (repo or markdown or chat):
+            try:
+                collector = _symbol(
+                    ["contextvoice.context:collect", "contextvoice.context.collect:collect"]
+                )
+            except ComponentUnavailable as exc:
+                if warnings is not None:
+                    warnings.append(str(exc) + " Using empty context.")
+        if collector is None:
+            return ContextBundle(), "empty"
+        try:
+            return self.context_cache.get(
+                collector,
+                lambda: _invoke(
+                    collector, {"repo": repo, "markdown": markdown or [], "chat": chat}
+                ),
+                repo=repo,
+                markdown=markdown,
+                chat=chat,
+                refresh=refresh,
+            )
+        except TypeError as exc:
+            raise PipelineError("Context collector must return ContextBundle") from exc
 
     def transcribe_file(self, path: str | Path, **kwargs: Any) -> PipelineResult:
         audio, sample_rate = read_audio(path)
@@ -282,6 +316,7 @@ class Pipeline:
         repo: str | Path | None = None,
         markdown: list[str | Path] | None = None,
         chat: str | Path | None = None,
+        refresh_context: bool = False,
     ) -> PipelineResult:
         started = time.perf_counter()
         timings: dict[str, float] = {}
@@ -296,29 +331,18 @@ class Pipeline:
 
         samples = stage("audio", lambda: normalize_audio(audio, sample_rate))
         if ctx is None:
-            collector = self.collector
-            if collector is None and self.auto_context and (repo or markdown or chat):
-                try:
-                    collector = _symbol(
-                        ["contextvoice.context:collect", "contextvoice.context.collect:collect"]
-                    )
-                except ComponentUnavailable as exc:
-                    warnings.append(str(exc) + " Using empty context.")
-            ctx = (
-                stage(
-                    "context",
-                    lambda: _invoke(
-                        collector,
-                        {
-                            "repo": repo,
-                            "markdown": markdown or [],
-                            "chat": chat,
-                        },
-                    ),
-                )
-                if collector
-                else ContextBundle()
+            ctx, stage_status["context"] = stage(
+                "context",
+                lambda: self.prepare_context(
+                    repo=repo,
+                    markdown=markdown,
+                    chat=chat,
+                    refresh=refresh_context,
+                    warnings=warnings,
+                ),
             )
+        else:
+            stage_status["context"] = "provided"
         if not isinstance(ctx, ContextBundle):
             raise PipelineError("Context collector must return ContextBundle")
         if self.use_gpu_lock:
@@ -427,6 +451,7 @@ class Pipeline:
         return PipelineResult(rich, ctx, timings, warnings, resolved, stage_status)
 
     def close(self) -> None:
+        self.clear_context()
         # Only release engines assembled here; injected engines stay caller-owned.
         from contextvoice.util import gpu_lock
 
@@ -539,5 +564,8 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         decoder=decoder,
         resolver=resolver,
         options=options,
+        use_gpu_lock=options.device != "cpu"
+        or options.decoder != "none"
+        or options.resolver != "none",
         auto_fusion=options.fusion == "auto",
     )

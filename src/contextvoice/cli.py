@@ -26,6 +26,12 @@ def _engines(parser: argparse.ArgumentParser) -> None:
         help="Allow the selected decoder/resolver to send context to a cloud model",
     )
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
+    parser.add_argument(
+        "--context-max-age",
+        type=float,
+        default=30,
+        help="Maximum context age in seconds; 0 disables reuse",
+    )
 
 
 def _context(parser: argparse.ArgumentParser) -> None:
@@ -49,6 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--output", "--format", choices=["plain", "annotated", "json"], default="plain"
     )
     transcribe.add_argument("--output-file", help="Write UTF-8 result instead of stdout")
+    transcribe.add_argument(
+        "--refresh-context", action="store_true", help="Force context collection"
+    )
 
     serve = commands.add_parser("serve", help="Run the local FastAPI server")
     _engines(serve)
@@ -102,7 +111,11 @@ def app(argv: list[str] | None = None) -> int:
             pipeline = create_pipeline(options)
             try:
                 result = pipeline.transcribe_file(
-                    args.audio, repo=args.repo, markdown=args.markdown, chat=args.chat
+                    args.audio,
+                    repo=args.repo,
+                    markdown=args.markdown,
+                    chat=args.chat,
+                    refresh_context=args.refresh_context,
                 )
                 text = result.format(args.output)
                 if args.output_file:
