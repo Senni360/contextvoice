@@ -16,7 +16,14 @@ from contextvoice.config import MODELS_DIR, RUNS_DIR
 
 def package_versions():
     result = {}
-    for package in ["faster-whisper", "ctranslate2", "onnx-asr", "onnxruntime", "onnxruntime-gpu", "torch"]:
+    for package in [
+        "faster-whisper",
+        "ctranslate2",
+        "onnx-asr",
+        "onnxruntime",
+        "onnxruntime-gpu",
+        "torch",
+    ]:
         try:
             result[package] = version(package)
         except PackageNotFoundError:
@@ -44,13 +51,21 @@ def read_audio(path: Path, clip_seconds: float | None = None):
 def backend_diagnostics(engine):
     if engine.name == "whisper":
         model = engine._backend.model
-        return {"device": model.device, "compute_type": model.compute_type, "device_index": model.device_index}
+        return {
+            "device": model.device,
+            "compute_type": model.compute_type,
+            "device_index": model.device_index,
+        }
     asr = getattr(engine._backend, "asr", None)
-    return {
-        key: value.get_providers()
-        for key, value in vars(asr).items()
-        if callable(getattr(value, "get_providers", None))
-    } if asr is not None else {}
+    return (
+        {
+            key: value.get_providers()
+            for key, value in vars(asr).items()
+            if callable(getattr(value, "get_providers", None))
+        }
+        if asr is not None
+        else {}
+    )
 
 
 def make_engine(name: str, device: str, whisper_model: str = "large-v3-turbo"):
@@ -58,7 +73,7 @@ def make_engine(name: str, device: str, whisper_model: str = "large-v3-turbo"):
 
     if name == "whisper":
         return WhisperEngine(model=whisper_model, device=device, lock_timeout=120)
-    return ParakeetEngine(device=device, lock_timeout=120)
+    return ParakeetEngine(device=device, lock_timeout=120, cpu_threads=2)
 
 
 def download(engines: list[str]):
@@ -122,8 +137,11 @@ def main():
     ctx = ContextBundle(terms=[Term("useState"), Term("AuthProvider")], summary="React unit tests")
     if args.context:
         data = json.loads(args.context.read_text(encoding="utf-8"))
-        ctx = ContextBundle(terms=[Term(**t) for t in data.get("terms", [])],
-                            summary=data.get("summary", ""), snippets=data.get("snippets", []))
+        ctx = ContextBundle(
+            terms=[Term(**t) for t in data.get("terms", [])],
+            summary=data.get("summary", ""),
+            snippets=data.get("snippets", []),
+        )
     report = {
         "audio": str(args.audio),
         "duration_s": clip_duration,
@@ -147,8 +165,13 @@ def main():
             with engine.session():
                 session_load_ms = (time.perf_counter() - load_started) * 1000
                 providers = backend_diagnostics(engine)
-                if args.device == "cuda" and name == "parakeet" and (
-                    not providers or any("CUDAExecutionProvider" not in p for p in providers.values())
+                if (
+                    args.device == "cuda"
+                    and name == "parakeet"
+                    and (
+                        not providers
+                        or any("CUDAExecutionProvider" not in p for p in providers.values())
+                    )
                 ):
                     raise RuntimeError(f"Parakeet silently fell back from CUDA: {providers}")
                 engine.transcribe(waveform)  # warm-up before measured runs

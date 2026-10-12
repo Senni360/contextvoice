@@ -32,6 +32,7 @@ class LazyEngine:
         if device not in {"cpu", "cuda", "auto"}:
             raise ValueError("device must be cpu, cuda, or auto")
         self.device = device
+        self._effective_device = None
         self.lock_timeout = lock_timeout
         self._backend = None
         self._mutex = RLock()
@@ -41,8 +42,22 @@ class LazyEngine:
     def loaded(self) -> bool:
         return self._backend is not None
 
+    @property
+    def effective_device(self) -> str:
+        """Resolve auto lazily, before choosing the GPU guard or loading a model."""
+        if self._effective_device is None:
+            self._effective_device = self._detect_device() if self.device == "auto" else self.device
+        return self._effective_device
+
+    def _detect_device(self) -> str:
+        raise NotImplementedError
+
     def _gpu_guard(self):
-        return util.gpu_lock(timeout=self.lock_timeout) if self.device != "cpu" else nullcontext()
+        return (
+            util.gpu_lock(timeout=self.lock_timeout)
+            if self.effective_device == "cuda"
+            else nullcontext()
+        )
 
     def _load_backend(self):
         raise NotImplementedError
@@ -59,8 +74,10 @@ class LazyEngine:
 
     def close(self) -> None:
         """Release the model. Reuse after close lazily loads a fresh backend."""
-        with self._mutex, self._gpu_guard():
-            self._release()
+        with self._mutex:
+            if self._backend is not None:
+                with self._gpu_guard():
+                    self._release()
 
     @contextmanager
     def session(self):
@@ -93,7 +110,7 @@ class LazyEngine:
                 self._clear_failed_backend_frames(error)
                 raise
             finally:
-                if self.device != "cpu" and not self._session_depth:
+                if self.effective_device == "cuda" and not self._session_depth:
                     self._release()
 
     @staticmethod
@@ -104,7 +121,14 @@ class LazyEngine:
         seen = set()
         while error is not None and id(error) not in seen:
             seen.add(id(error))
+            if error.__traceback__ is not None:
+                stack = "".join(traceback.format_tb(error.__traceback__))
+                error.add_note("ASR stack before releasing backend references:\n" + stack)
             traceback.clear_frames(error.__traceback__)
+            # Python 3.12 generator frames can still own their function's
+            # closure cells after clear_frames(), retaining the native model.
+            # Keep textual stack locations in a note and discard those frames.
+            error.__traceback__ = None
             error = error.__cause__ or error.__context__
 
     def _empty(self) -> Transcript:

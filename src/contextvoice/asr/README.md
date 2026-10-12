@@ -28,6 +28,9 @@ local CTranslate2 model directory. `model_dir` is the download cache root,
 default `D:\contextvoice-data\models\whisper`.
 The default turbo model automatically reuses the complete local directory
 populated by `asr_download.py`/`asr_smoke.py --download-only`.
+`cpu_threads=2` bounds CTranslate2 CPU inference. `device="auto"` lazily resolves
+the backend capability and actual CUDA availability before selecting compute
+type; CPU-only backends do not import Torch or acquire the GPU lock.
 
 Weighted top terms become deduplicated written-form `hotwords` (1500 characters).
 The context summary (500 characters) and terms become `initial_prompt` (2000
@@ -35,6 +38,9 @@ characters). Hints are probabilistic; the adapter never rewrites output to force
 an identifier. Spoken forms/snippets are not used in this first implementation.
 Word confidence is the backend's actual `word.probability`, with its actual
 start/end alignment. It is not a calibrated correctness probability.
+Before inference, the model tokenizer further caps each of prompt/hotwords at
+96 tokens. This keeps their combined decoder prefix below Whisper's 448-position
+window and reserves space for decoded speech. Low-ranked hints may be omitted.
 
 Public backend call: `WhisperModel.transcribe(audio, language=...,
 beam_size=..., temperature=0.0, initial_prompt=..., hotwords=...,
@@ -54,6 +60,9 @@ lock_timeout=-1, backend_factory=None)`. Default local model directory:
 CPU; `device="auto"` lets ORT choose. CUDA requires onnxruntime-gpu. CUDA
 provider availability is checked, but ORT itself may fall back on provider
 initialization errors; inspect ORT logs before claiming GPU measurements.
+Auto now resolves CPU/CUDA before loading and supplies explicit providers.
+Optional `cpu_threads` sets ORT intra-op threads (inter-op is one); the smoke
+and pilot scripts use two. The adapter default leaves ORT's thread policy intact.
 
 Public calls: `onnx_asr.load_model(model, path=..., quantization=...,
 providers=...).with_timestamps().recognize(audio, sample_rate=16000)`.
@@ -84,8 +93,11 @@ References: [official usage](https://github.com/istupakov/onnx-asr/blob/main/doc
 ## GPU lifetime and timing
 
 Every GPU model load, inference and release uses `contextvoice.util.gpu_lock()`;
-`auto` also locks. Default CUDA/auto calls release the native backend before the
+`auto` locks only when resolved to CUDA. Default CUDA calls release the native backend before the
 lock exits, including on failure. CPU models cache until `close()`.
+Failure cleanup closes Whisper's segment iterator and drops result references.
+Backend traceback frames are removed before context-manager exit can retain
+them; exception notes preserve their textual stack locations and messages.
 For warm latency or a short batch, use `with engine.session(): ...`; the model
 remains loaded and the GPU lock remains held until the outer session exits.
 Sessions are nestable on the same thread. Methods serialize access per instance.

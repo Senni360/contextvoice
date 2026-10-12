@@ -25,6 +25,30 @@ def context_hints(ctx: ContextBundle | None, max_terms: int = 64) -> tuple[str |
     return prompt, hotwords
 
 
+def bounded_hints(tokenizer, prompt, hotwords):
+    """Budget both public hints together, leaving space for decoded speech.
+
+    faster-whisper independently truncates each hint to 223 tokens and then
+    concatenates them. Two full hints overflow the 448-position decoder.
+    """
+    if tokenizer is None:
+        return prompt, hotwords
+
+    def trim(value):
+        if not value:
+            return None
+        ids = tokenizer.encode(" " + value.strip()).ids
+        if len(ids) <= 96:
+            return value
+        for count in range(96, 0, -1):
+            candidate = tokenizer.decode(ids[:count]).strip()
+            if len(tokenizer.encode(" " + candidate).ids) <= 96:
+                return candidate or None
+        return None
+
+    return trim(prompt), trim(hotwords)
+
+
 class WhisperEngine(LazyEngine):
     """Lazy large-v3-turbo. Input is mono float32 16 kHz; output is Transcript.
 
@@ -51,12 +75,15 @@ class WhisperEngine(LazyEngine):
         max_context_terms: int = 64,
         lock_timeout: float = -1,
         backend_factory: Callable | None = None,
+        cpu_threads: int = 2,
     ):
         super().__init__(device, lock_timeout)
         if beam_size < 1 or max_context_terms < 0:
             raise ValueError("beam_size must be positive and max_context_terms nonnegative")
+        if cpu_threads < 1:
+            raise ValueError("cpu_threads must be positive")
         self.model = model
-        self.compute_type = compute_type or ("int8" if device == "cpu" else "float16")
+        self.compute_type = compute_type
         self.language = language
         self.beam_size = beam_size
         self.vad_filter = vad_filter
@@ -64,6 +91,20 @@ class WhisperEngine(LazyEngine):
         self.local_files_only = local_files_only
         self.max_context_terms = max_context_terms
         self._backend_factory = backend_factory
+        self.cpu_threads = cpu_threads
+
+    def _detect_device(self) -> str:
+        if self._backend_factory is not None:
+            return "cpu"
+        import ctranslate2
+
+        if not ctranslate2.get_cuda_device_count():
+            return "cpu"
+        try:
+            import torch
+        except ImportError:
+            return "cpu"
+        return "cuda" if torch.cuda.is_available() else "cpu"
 
     def _load_backend(self):
         model = self.model
@@ -73,17 +114,19 @@ class WhisperEngine(LazyEngine):
         factory = self._backend_factory
         if factory is None:
             # On Windows, importing torch loads its bundled CUDA/cuDNN DLLs.
-            if self.device != "cpu":
+            if self.effective_device == "cuda":
                 import torch  # noqa: F401
             from faster_whisper import WhisperModel
 
             factory = WhisperModel
         return factory(
             model,
-            device=self.device,
-            compute_type=self.compute_type,
+            device=self.effective_device,
+            compute_type=self.compute_type
+            or ("int8" if self.effective_device == "cpu" else "float16"),
             download_root=str(self.model_dir),
             local_files_only=self.local_files_only,
+            cpu_threads=self.cpu_threads,
         )
 
     def transcribe(self, audio: np.ndarray, ctx: ContextBundle | None = None) -> Transcript:
@@ -92,20 +135,38 @@ class WhisperEngine(LazyEngine):
             return self._empty()
         prompt, hotwords = context_hints(ctx, self.max_context_terms)
         with self._call() as start:
-            segments, _info = self._ensure_backend().transcribe(
-                a,
-                language=self.language,
-                beam_size=self.beam_size,
-                temperature=0.0,
-                initial_prompt=prompt,
-                hotwords=hotwords,
-                word_timestamps=True,
-                vad_filter=self.vad_filter,
-                condition_on_previous_text=False,
-            )
-            text_parts, words = [], []
-            # The backend returns a generator: inference and timing finish here,
-            # while the GPU lock is still held.
+            # The helper unwinds before _call clears failed traceback frames.
+            # An executing transcribe frame cannot be cleared and can retain
+            # backend references on the interpreter's evaluation stack.
+            try:
+                return self._transcribe(a, prompt, hotwords, start)
+            except BaseException as error:
+                # Clear before contextlib.__exit__ copies the traceback into
+                # an active frame while throwing it into the guard generator.
+                self._clear_failed_backend_frames(error)
+                raise
+
+    def _transcribe(self, a, prompt, hotwords, start):
+        self._ensure_backend()
+        prompt, hotwords = bounded_hints(
+            getattr(self._backend, "hf_tokenizer", None), prompt, hotwords
+        )
+        segments, _info = self._ensure_backend().transcribe(
+            a,
+            language=self.language,
+            beam_size=self.beam_size,
+            temperature=0.0,
+            initial_prompt=prompt,
+            hotwords=hotwords,
+            word_timestamps=True,
+            vad_filter=self.vad_filter,
+            condition_on_previous_text=False,
+        )
+        text_parts, words = [], []
+        # The backend returns a generator: inference and timing finish here,
+        # while the GPU lock is still held.
+        segment = word = None
+        try:
             for segment in segments:
                 text_parts.append(segment.text.strip())
                 for word in segment.words or []:
@@ -118,10 +179,18 @@ class WhisperEngine(LazyEngine):
                                 prob=float(word.probability),
                             )
                         )
-            del segments
-            return Transcript(
-                text=" ".join(p for p in text_parts if p),
-                words=words,
-                engine=self.name,
-                latency_ms=(time.perf_counter() - start) * 1000,
-            )
+        finally:
+            try:
+                close = getattr(segments, "close", None)
+                if close is not None:
+                    close()
+            finally:
+                # Current transcribe frame cannot be cleared by traceback.clear_frames.
+                # Drop every result/iterator reference before _call releases the lock.
+                segments = segment = word = _info = close = None
+        return Transcript(
+            text=" ".join(p for p in text_parts if p),
+            words=words,
+            engine=self.name,
+            latency_ms=(time.perf_counter() - start) * 1000,
+        )
