@@ -7,6 +7,7 @@ import hashlib
 import importlib
 import json
 import math
+import os
 import platform
 import random
 import re
@@ -17,6 +18,7 @@ import time
 import uuid
 from collections import Counter
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from functools import partial
@@ -30,6 +32,7 @@ VARIANTS = (
     "hints",
     "aliases",
     "fusion",
+    "acoustics",
     "decoder_nbest",
     "decoder_spans",
     "decoder_trie_plain",
@@ -303,10 +306,14 @@ class RunConfig:
     device: str = "cpu"
     model: str = "large-v3-turbo"
     phone_model: str = "facebook/wav2vec2-xlsr-53-espeak-cv-ft"
+    phone_backend: str = "torch"
+    context_policy: str = "ordinary"
+    experiment_label: str | None = None
     trie_model: str = "tiny.en"
     seed: int = 0
     compute_type: str | None = None
     beam_size: int = 5
+    cpu_threads: int | None = None
     downstream_hints: bool = False
     asr_options: dict = field(default_factory=dict)
     phone_options: dict = field(default_factory=dict)
@@ -317,8 +324,22 @@ class RunConfig:
     def __post_init__(self):
         if self.engine not in {"whisper", "parakeet"} or self.device not in {"cpu", "cuda"}:
             raise ValueError("engine must be whisper/parakeet; device must be cpu/cuda")
+        if self.phone_backend not in {"torch", "onnx"}:
+            raise ValueError("phone_backend must be torch/onnx")
+        if self.context_policy not in {"ordinary", "strict", "diagnostic"}:
+            raise ValueError("context_policy must be ordinary/strict/diagnostic")
+        if self.context_policy == "diagnostic" and not self.experiment_label:
+            raise ValueError("diagnostic context policy requires experiment_label")
+        if self.phone_backend == "onnx" and self.device != "cpu":
+            raise ValueError("ONNX phone backend is CPU-only")
         if type(self.seed) is not int or type(self.beam_size) is not int or self.beam_size < 1:
             raise ValueError("seed must be integer and beam_size positive")
+        if self.cpu_threads is not None and (
+            type(self.cpu_threads) is not int or not 1 <= self.cpu_threads <= 64
+        ):
+            raise ValueError("cpu_threads must be an integer in [1,64]")
+        if self.cpu_threads is not None and self.device != "cpu":
+            raise ValueError("cpu_threads is restricted to explicit CPU runs")
         if not math.isfinite(self.trie_strength) or not 0 <= self.trie_strength <= 10:
             raise ValueError("trie_strength must be in [0,10]")
         # These options are bounded JSON settings, never arbitrary injected backends.
@@ -329,7 +350,12 @@ class RunConfig:
         )
         for options, allowed in (
             (self.asr_options, asr_allowed),
-            (self.phone_options, {"local_files_only", "chunk_seconds", "gpu_timeout"}),
+            (
+                self.phone_options,
+                {"threads", "chunk_seconds"}
+                if self.phone_backend == "onnx"
+                else {"local_files_only", "chunk_seconds", "gpu_timeout"},
+            ),
             (
                 self.fusion_options,
                 {
@@ -343,12 +369,15 @@ class RunConfig:
                     "min_phones",
                     "max_phone_distance",
                     "min_lexical_similarity",
+                    "min_word_count_similarity",
                     "min_acoustic_gain",
                     "min_candidate_score",
                     "min_replace_score",
                     "ambiguity_margin",
                     "max_alternatives",
                     "exact_mappings",
+                    "mode",
+                    "ambiguous_spoken_forms",
                 },
             ),
         ):
@@ -368,6 +397,10 @@ def validate_variant(variant: str, config: RunConfig):
         raise ValueError(f"unknown variant: {variant}")
     if variant in LLM_VARIANTS:
         raise UnavailableVariant(f"{variant} disabled: lead must separately authorize LLM work")
+    if variant.startswith("decoder_trie") and config.device == "cuda":
+        raise UnavailableVariant(
+            "PyTorch trie GPU needs explicit later-lane authorization; CPU tiny permitted"
+        )
     if config.engine == "parakeet" and (variant == "hints" or config.downstream_hints):
         raise UnavailableVariant("Parakeet is contextless; hints cannot be passed or measured")
     if variant.startswith("decoder_trie") and config.engine != "whisper":
@@ -421,6 +454,7 @@ class RealStages:
                 "device": config.device,
                 "compute_type": config.compute_type,
                 "beam_size": config.beam_size,
+                "cpu_threads": config.cpu_threads,
                 "options": config.asr_options,
                 "seed": config.seed,
                 "implementation": implementation_digest("asr"),
@@ -441,12 +475,13 @@ class RealStages:
         if stage == "phones":
             return {
                 "model": config.phone_model,
+                "backend": config.phone_backend,
                 "device": config.device,
                 "options": config.phone_options,
                 "seed": config.seed,
                 "implementation": implementation_digest("phonetics"),
                 "dependencies": dependency_versions(
-                    ("numpy", "torch", "transformers", "soundfile", "librosa")
+                    ("numpy", "torch", "transformers", "onnxruntime", "soundfile", "librosa")
                 ),
             }
         return {
@@ -470,12 +505,37 @@ class RealStages:
                 options = dict(c.asr_options)
                 if c.engine == "whisper":
                     options.update(compute_type=c.compute_type, beam_size=c.beam_size)
+                    if c.cpu_threads is not None:
+                        # Harness-owned fixed configuration, never a CLI callback.
+                        from faster_whisper import WhisperModel
+
+                        options["backend_factory"] = partial(
+                            WhisperModel, cpu_threads=c.cpu_threads, num_workers=1
+                        )
+                elif c.cpu_threads is not None:
+                    import onnx_asr
+                    import onnxruntime as ort
+
+                    session_options = ort.SessionOptions()
+                    session_options.intra_op_num_threads = c.cpu_threads
+                    session_options.inter_op_num_threads = 1
+                    session_options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+                    options["backend_factory"] = partial(
+                        onnx_asr.load_model, sess_options=session_options
+                    )
                 engine_type = WhisperEngine if c.engine == "whisper" else ParakeetEngine
                 engine = engine_type(model=c.model, device=c.device, **options)
             elif key == "phones":
-                from contextvoice.phonetics import PhonemeEngine
+                if c.phone_backend == "onnx":
+                    from contextvoice.phonetics.onnx_engine import OnnxPhonemeEngine
 
-                engine = PhonemeEngine(model_id=c.phone_model, device=c.device, **c.phone_options)
+                    engine = OnnxPhonemeEngine(model_dir=c.phone_model, **c.phone_options)
+                else:
+                    from contextvoice.phonetics import PhonemeEngine
+
+                    engine = PhonemeEngine(
+                        model_id=c.phone_model, device=c.device, **c.phone_options
+                    )
             else:
                 from contextvoice.decoder.whisper_adapter import WhisperLogitsAdapter
 
@@ -502,15 +562,21 @@ class RealStages:
 
     def aliases(self, transcript, ctx):
         from contextvoice.fusion import fuse_no_phones
+
+        return fuse_no_phones(transcript, ctx, config=self.fusion_config())
+
+    def fusion_config(self):
         from contextvoice.fusion.config import FusionConfig
 
-        return fuse_no_phones(transcript, ctx, config=FusionConfig(**self.config.fusion_options))
+        options = copy.deepcopy(self.config.fusion_options)
+        if "ambiguous_spoken_forms" in options:
+            options["ambiguous_spoken_forms"] = tuple(options["ambiguous_spoken_forms"])
+        return FusionConfig(**options)
 
     def fusion(self, transcript, phones, ctx):
         from contextvoice.fusion import fuse
-        from contextvoice.fusion.config import FusionConfig
 
-        return fuse(transcript, phones, ctx, config=FusionConfig(**self.config.fusion_options))
+        return fuse(transcript, phones, ctx, config=self.fusion_config())
 
     def decoder_nbest(self, transcript, ctx):
         # Adapter is ready for a separately authorized round. Current CLI never enables it.
@@ -533,6 +599,22 @@ class RealStages:
         from contextvoice.resolve import resolve
 
         return resolve(rich, ctx, model="ollama/qwen2.5:3b")
+
+    @contextmanager
+    def warm_session(self, variant):
+        """ASR sessions own the shared GPU lock; phones retain their own guard."""
+        key = (
+            "trie"
+            if variant == "decoder_trie"
+            else "trie_plain"
+            if variant == "decoder_trie_plain"
+            else "asr"
+        )
+        engine = self._engine(key)
+        if not hasattr(engine, "session"):
+            raise ValueError(f"{key} has no bounded session API")
+        with engine.session():
+            yield
 
     def close(self):
         for engine in self.engines.values():
@@ -666,6 +748,95 @@ def output_text(result) -> str:
     raise TypeError("unsupported pipeline output")
 
 
+class ExternalPhoneCache(StageCache):
+    """Replay a frozen acoustic-only producer artifact; never claim fresh inference."""
+
+    def __init__(self, root, mode, source: Path, model_id: str):
+        super().__init__(root, mode)
+        raw = source.read_bytes()
+        self.source_sha256 = hashlib.sha256(raw).hexdigest()
+        self.source_path = str(source.resolve())
+        self.by_audio = {}
+        allowed = {
+            "id",
+            "audio",
+            "audio_sha256",
+            "audio_sha256_format",
+            "duration_s",
+            "device",
+            "model_id",
+            "model_revision",
+            "model_config_sha256",
+            "config",
+            "stage_latency_ms",
+            "model_file",
+            "model_sha256",
+            "phones",
+            "cold_first_ms",
+        }
+        for line in raw.decode("utf-8").splitlines():
+            item = strict_json(line)
+            if item.keys() - allowed or item["model_id"] != model_id:
+                raise ValueError("external phones must be acoustic-only and match --phone-model")
+            if item["device"] != "cpu" or item["config"]["backend"] != "onnx":
+                raise ValueError("external phone artifact must declare CPU ONNX")
+            if item["audio_sha256_format"] != "encoded WAV file bytes":
+                raise ValueError("external cache requires encoded-WAV SHA256")
+            checksum = item["audio_sha256"]
+            if not re.fullmatch(r"[0-9a-f]{64}", checksum):
+                raise ValueError("invalid external audio SHA256")
+            phones_from_dict(item["phones"])
+            elapsed = item["stage_latency_ms"]["phonetics"]
+            if isinstance(elapsed, bool) or not math.isfinite(elapsed) or elapsed < 0:
+                raise ValueError("invalid external historical phone timing")
+            if checksum in self.by_audio:
+                old = self.by_audio[checksum]["phones"]
+                if (
+                    old["phones"] != item["phones"]["phones"]
+                    or old["engine"] != item["phones"]["engine"]
+                ):
+                    raise ValueError("conflicting phone predictions for same encoded audio")
+            self.by_audio[checksum] = item
+        if not self.by_audio:
+            raise ValueError("empty external phone cache")
+
+    def get(self, stage, identity, audio_sha, context, produce):
+        if stage != "phones":
+            return super().get(stage, identity, audio_sha, context, produce)
+        if context is not None:
+            raise ValueError("phone replay never consumes context")
+        start = time.perf_counter()
+        if audio_sha not in self.by_audio:
+            raise FileNotFoundError("external phone cache has no matching encoded-WAV SHA256")
+        item = self.by_audio[audio_sha]
+        value = phones_from_dict(copy.deepcopy(item["phones"]))
+        provenance = {
+            key: item[key]
+            for key in (
+                "model_id",
+                "model_revision",
+                "model_sha256",
+                "model_config_sha256",
+                "config",
+                "device",
+            )
+        }
+        return value, {
+            "cache_hit": True,
+            "key": digest(
+                {"artifact": self.source_sha256, "audio": audio_sha, "consumer_identity": identity}
+            ),
+            "current_wall_ms": (time.perf_counter() - start) * 1000,
+            "observed_stage_wall_ms": None,
+            "historical_stage_wall_ms": item["stage_latency_ms"]["phonetics"],
+            "historical_created_at": None,
+            "source": "external_acoustic_cache_replay; producer CPU ONNX; no current inference",
+            "source_artifact_sha256": self.source_sha256,
+            "source_provenance": provenance,
+            "includes_engine_gpu_wait": False,
+        }
+
+
 def run_variant(
     records: list[Record],
     variant: str,
@@ -721,6 +892,16 @@ def run_variant(
             row["audio_duration_s"] = float(duration)
             ctx = read_context(record.context_path)
             context_terms = [t.text for t in ctx.terms] if ctx else []
+            row["context_terms"] = list(context_terms)
+            absent = [t for t in record.target_terms if t not in context_terms]
+            row["targets_absent_from_context"] = absent
+            row["context_policy"] = config.context_policy
+            row["experiment_label"] = config.experiment_label
+            if absent and (
+                config.context_policy == "strict"
+                or (config.context_policy == "ordinary" and record.context_id is not None)
+            ):
+                raise ValueError(f"targets absent from context: {absent}")
             audio_sha = file_digest(record.audio_path)
             row["audio_sha256"] = audio_sha
             row["context_sha256"] = digest(asdict(ctx)) if ctx is not None else None
@@ -746,6 +927,7 @@ def run_variant(
                 active, stages.identity(active), audio_sha, hint_ctx, produce
             )
             row["stages"][first_stage] = timing
+            row["base_transcript"] = asdict(transcript)
             row["cache_replay"] = timing["cache_hit"]
             result = transcript
             if variant == "aliases":
@@ -753,20 +935,21 @@ def run_variant(
                 start = clock()
                 result = stages.aliases(copy.deepcopy(transcript), copy.deepcopy(ctx))
                 row["stage_latencies_ms"][active] = (clock() - start) * 1000
-            elif variant in {"fusion", "decoder_spans", "resolver"}:
+            elif variant in {"acoustics", "fusion", "decoder_spans", "resolver"}:
                 active = "phones"
                 phones, timing = cache.get(
                     active, stages.identity(active), audio_sha, None, partial(stages.phones, audio)
                 )
                 row["stages"][active] = timing
                 row["cache_replay"] |= timing["cache_hit"]
-                active = "fusion"
-                start = clock()
-                result = stages.fusion(
-                    copy.deepcopy(transcript), copy.deepcopy(phones), copy.deepcopy(ctx)
-                )
-                row["stage_latencies_ms"][active] = (clock() - start) * 1000
-                if variant != "fusion":
+                if variant != "acoustics":
+                    active = "fusion"
+                    start = clock()
+                    result = stages.fusion(
+                        copy.deepcopy(transcript), copy.deepcopy(phones), copy.deepcopy(ctx)
+                    )
+                    row["stage_latencies_ms"][active] = (clock() - start) * 1000
+                if variant in {"decoder_spans", "resolver"}:
                     active = variant
                     start = clock()
                     if variant == "decoder_spans":
@@ -836,6 +1019,9 @@ def summarize(rows: list[dict], aggregator: Callable | None = None) -> dict:
     if aggregator is None:
         _, aggregator = metric_backend()
     summary = aggregator(rows)
+    summary["rows_with_absent_context_targets"] = sum(
+        bool(r.get("targets_absent_from_context")) for r in rows
+    )
     fresh = [r for r in rows if r["fresh_end_to_end_ms"] is not None]
     summary["fresh_end_to_end_ms"] = {
         **timing_stats([r["fresh_end_to_end_ms"] for r in fresh]),
@@ -928,6 +1114,14 @@ def metadata(config: RunConfig) -> dict:
         "seeds": {"python": config.seed, "numpy": config.seed, "torch": "set_on_import_by_cli"},
         "python": sys.version,
         "platform": platform.platform(),
+        "cpu": {
+            "processor": os.environ.get("PROCESSOR_IDENTIFIER", platform.processor()),
+            "logical_cores": os.cpu_count(),
+        },
+        "thread_limits": {
+            name: os.environ.get(name)
+            for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+        },
         "executable": sys.executable,
         "worktree": str(root),
         "git_commit": git("rev-parse", "HEAD"),
@@ -942,17 +1136,19 @@ def metadata(config: RunConfig) -> dict:
     }
 
 
-def seed_runtime(seed: int):
+def seed_runtime(seed: int, *, device: str = "cpu"):
     random.seed(seed)
     import numpy as np
 
     np.random.seed(seed % (2**32))
-    # Avoid importing/loading torch for manifest validation or CPU fake tests.
-    try:
-        import torch
-    except ImportError:
+    # CPU ONNX/CTranslate2 runs must not initialize or seed the shared GPU.
+    if device != "cuda":
         return False
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
+    from contextvoice.util import gpu_lock
+
+    with gpu_lock():
+        import torch
+
+        torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
     return True

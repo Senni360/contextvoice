@@ -1,10 +1,17 @@
+import copy
 import json
 from dataclasses import asdict
+from pathlib import Path
 
+import baselines_freeze as freezing
 import baselines_harness as h
+import baselines_holdout as holdout
+import baselines_report as reporting
 import baselines_run as cli
 import numpy as np
 import pytest
+from baselines_acoustic_ready import publish
+from baselines_devcohort import select_dev
 
 from contextvoice.types import Phone, PhoneSeq, Transcript, WordHyp
 
@@ -365,7 +372,7 @@ def test_cli_fake_complete_run_checkpoint(dataset, tmp_path, monkeypatch):
     output = tmp_path / "report"
     monkeypatch.setattr(cli, "metric_backend", lambda: (Metric, aggregate))
     monkeypatch.setattr(cli, "metadata", lambda c: {"seeds": {}})
-    monkeypatch.setattr(cli, "seed_runtime", lambda seed: False)
+    monkeypatch.setattr(cli, "seed_runtime", lambda seed, **kwargs: False)
     monkeypatch.setattr(cli, "RealStages", FakeStages)
     real_run = cli.run_variant
     monkeypatch.setattr(cli, "run_variant", lambda *a, **kw: real_run(*a, loader=fake_loader, **kw))
@@ -439,6 +446,36 @@ def test_stage_options_cannot_inject_models_or_labels():
         h.RunConfig(phone_options={"target_terms": ["truth"]})
     with pytest.raises(ValueError):
         h.RunConfig(decoder_options={"model": "paid-model"})
+
+
+@pytest.mark.parametrize("threads", [0, -1, True, 65, 1.5])
+def test_cpu_threads_are_bounded(threads):
+    with pytest.raises(ValueError, match="cpu_threads"):
+        h.RunConfig(cpu_threads=threads)
+
+
+def test_cpu_threads_change_cache_identity():
+    a = h.RealStages(h.RunConfig(cpu_threads=2)).identity("asr")
+    b = h.RealStages(h.RunConfig(cpu_threads=3)).identity("asr")
+    assert h.digest(a) != h.digest(b)
+
+
+def test_phone_backend_has_separate_cache_identity_and_device_contract():
+    a = h.RealStages(h.RunConfig()).identity("phones")
+    b = h.RealStages(h.RunConfig(phone_backend="onnx", phone_options={"threads": 2})).identity(
+        "phones"
+    )
+    assert h.digest(a) != h.digest(b)
+    with pytest.raises(ValueError, match="CPU-only"):
+        h.RunConfig(device="cuda", phone_backend="onnx")
+    with pytest.raises(ValueError):
+        h.RunConfig(phone_options={"threads": 2})
+
+
+def test_base_hypothesis_survives_aliases(dataset, tmp_path):
+    rows = run(dataset, tmp_path, "aliases", FakeStages())
+    assert rows[0]["base_transcript"]["text"] == "use state"
+    assert rows[0]["hypothesis"] == "useState"
 
 
 @pytest.mark.parametrize("variant", ["decoder_nbest", "decoder_spans", "resolver"])
@@ -529,3 +566,239 @@ def test_merged_real_asr_adapter_and_alias_api_with_injected_engine(dataset, tmp
     assert rows[0]["status"] == "ok"
     assert rows[0]["hypothesis"] == "use state"
     assert rows[0]["metrics"]["term_acc"] == 0
+
+
+def test_frozen_manifest_and_context_survive_source_append(dataset, tmp_path):
+    destination = tmp_path / "snapshot"
+    info = freezing.freeze(dataset.parent, destination)
+    frozen = (destination / "manifest.jsonl").read_bytes()
+    context = destination / "contexts" / "repo-react.json"
+    with dataset.open("a") as handle:
+        handle.write("{}\n")
+    (dataset.parent / "contexts" / "repo-react.json").write_text("{}")
+    assert (destination / "manifest.jsonl").read_bytes() == frozen
+    assert json.loads(context.read_text())["summary"] == "project vocabulary"
+    assert info["records"] == 6
+    assert info["manifest_sha256"] == h.file_digest(destination / "manifest.jsonl")
+    with pytest.raises(FileExistsError):
+        freezing.freeze(dataset.parent, destination)
+
+
+def test_full_holdout_excludes_all_pilot_splits_and_spoken_overlap():
+    pilot = [{"text": "Use FooBar", "spoken": "use foo bar", "split": "test"}]
+    rows = [
+        {"id": "written", "text": "USE `FooBar`!", "spoken": "changed", "split": "test"},
+        {"id": "spoken", "text": "different", "spoken": "Use foo-bar", "split": "test"},
+        {"id": "dev", "text": "newdev", "spoken": "newdev", "split": "dev"},
+        {"id": "unseen", "text": "newtest", "spoken": "newtest", "split": "test"},
+    ]
+    selected, excluded = holdout.select_holdout(rows, pilot)
+    assert [r["id"] for r in selected] == ["unseen"]
+    assert [r["id"] for r in excluded] == ["written", "spoken"]
+
+
+def test_external_phone_cache_is_hash_matched_and_never_fresh(dataset, tmp_path):
+    records, _ = h.load_records(dataset)
+    source = tmp_path / "phones.jsonl"
+    item = {
+        "id": "acoustic-id",
+        "audio_sha256": h.file_digest(records[0].audio_path),
+        "audio_sha256_format": "encoded WAV file bytes",
+        "device": "cpu",
+        "model_id": "pinned-onnx",
+        "model_revision": "revision",
+        "model_sha256": "weights",
+        "model_config_sha256": "config",
+        "config": {"backend": "onnx", "threads": 4},
+        "stage_latency_ms": {"phonetics": 1234.0},
+        "phones": asdict(PhoneSeq([Phone("u", 0, 0.5, 0.9)], "onnx", 1234.0)),
+    }
+    source.write_text(json.dumps(item), encoding="utf-8")
+    cache = h.ExternalPhoneCache(tmp_path / "cache", "readwrite", source, "pinned-onnx")
+    rows = h.run_variant(
+        records[:1], "fusion", h.RunConfig(), FakeStages(), cache, loader=fake_loader, scorer=Metric
+    )
+    assert rows[0]["status"] == "ok"
+    assert rows[0]["stages"]["phones"]["cache_hit"]
+    assert rows[0]["stages"]["phones"]["observed_stage_wall_ms"] is None
+    assert rows[0]["fresh_end_to_end_ms"] is None
+    with pytest.raises(FileNotFoundError, match="SHA256"):
+        cache.get("phones", {}, "other-audio", None, lambda: pytest.fail("must not infer"))
+    item["reference"] = "TRUTH_ONLY"
+    source.write_text(json.dumps(item), encoding="utf-8")
+    with pytest.raises(ValueError, match="acoustic-only"):
+        h.ExternalPhoneCache(tmp_path / "cache", "readwrite", source, "pinned-onnx")
+
+
+def test_diagnostic_context_retains_unavailable_targets_and_denominator(dataset, tmp_path):
+    context = dataset.parent / "contexts" / "repo-react.json"
+    context.write_text(
+        json.dumps({"terms": [], "summary": "independent project"}), encoding="utf-8"
+    )
+    records, _ = h.load_records(dataset)
+    strict = h.run_variant(
+        records[:1],
+        "plain",
+        h.RunConfig(),
+        FakeStages(),
+        h.StageCache(tmp_path / "strict"),
+        loader=fake_loader,
+        scorer=Metric,
+    )
+    assert strict[0]["status"] == "error"
+    config = h.RunConfig(
+        context_policy="diagnostic", experiment_label="production_context_ablation"
+    )
+    diagnostic = h.run_variant(
+        records[:1],
+        "plain",
+        config,
+        FakeStages(),
+        h.StageCache(tmp_path / "diagnostic"),
+        loader=fake_loader,
+    )
+    assert diagnostic[0]["status"] == "ok"
+    assert diagnostic[0]["target_terms"] == ["useState"]
+    assert diagnostic[0]["targets_absent_from_context"] == ["useState"]
+    summary = h.summarize(diagnostic)
+    assert summary["attempted_target_count"] == 1
+    assert summary["targets_absent_from_context"] == 1
+    assert summary["rows_with_absent_context_targets"] == 1
+    with pytest.raises(ValueError, match="experiment_label"):
+        h.RunConfig(context_policy="diagnostic")
+
+
+def test_hear_pairs_keep_both_interpretations_and_parent_groups(dataset, tmp_path):
+    # One waveform can fit two references: C0 gets one right, explicit C3 gets both.
+    records, _ = h.load_records(dataset)
+    template = h.run_variant(
+        records[:1],
+        "plain",
+        h.RunConfig(),
+        FakeStages(),
+        h.StageCache(tmp_path / "cache"),
+        loader=fake_loader,
+    )[0]
+    rows, sidecar = [], {}
+    for branch in ("right", "write"):
+        for condition in ("C0", "C1", "U", "C3"):
+            row = copy.deepcopy(template)
+            row["id"] = f"{branch}-{condition}"
+            row["hypothesis"] = branch if condition == "C3" else "right"
+            rows.append(row)
+            sidecar[row["id"]] = {
+                "upstream": {
+                    "parent_id": "one-paired-parent",
+                    "case_id": branch,
+                    "tts_gender": "female",
+                    "condition": condition,
+                    "branch_word": branch,
+                }
+            }
+    result = reporting.hear_summaries(rows, sidecar)
+    assert result["conditions"]["C0"]["branch_recall"] == 0.5
+    assert result["conditions"]["C3"]["branch_recall"] == 1
+    delta = result["paired_conditions"]["C3-C0"]
+    assert delta["parent_groups"] == 1 and delta["matched_branch_voice_pairs"] == 2
+    assert delta["mean_parent_branch_recall_delta"] == 0.5
+    assert delta["improved"] == 1 and delta["regressed"] == 0
+
+
+def test_acoustic_producer_is_unhinted_and_never_calls_fusion(dataset, tmp_path):
+    records, _ = h.load_records(dataset)
+    stages = FakeStages()
+    rows = h.run_variant(
+        records[:1],
+        "acoustics",
+        h.RunConfig(downstream_hints=True),
+        stages,
+        h.StageCache(tmp_path / "cache"),
+        loader=fake_loader,
+    )
+    assert rows[0]["status"] == "ok"
+    assert rows[0]["hypothesis"] == rows[0]["base_transcript"]["text"]
+    assert rows[0]["asr_context_applied"] is False
+    assert set(rows[0]["stages"]) == {"asr", "phones"}
+    assert stages.calls == [("asr", False), ("phones", False)]
+
+
+def test_acoustic_handoff_checks_completeness_and_payload_hash(dataset, tmp_path):
+    records, _ = h.load_records(dataset)
+    cache_root = tmp_path / "cache"
+    rows = h.run_variant(
+        records,
+        "acoustics",
+        h.RunConfig(),
+        FakeStages(),
+        h.StageCache(cache_root),
+        loader=fake_loader,
+    )
+    source = tmp_path / "acoustics.jsonl"
+    source.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+    report = tmp_path / "report.json"
+    report.write_text(
+        json.dumps(
+            {
+                "status": "complete",
+                "plan": {"datasets": [{"manifest": str(dataset)}]},
+                "results": [{"records": str(source)}],
+                "metadata": {"cache_root": str(cache_root)},
+            }
+        ),
+        encoding="utf-8",
+    )
+    marker = publish(report, tmp_path / "ready.json")
+    assert marker["clips"] == 6
+    assert len(marker["cache_paths"]["phones"]) == 6
+    path = Path(marker["cache_paths"]["phones"][0])
+    envelope = json.loads(path.read_text())
+    envelope["result"]["engine"] = "tampered"
+    path.write_text(json.dumps(envelope))
+    with pytest.raises(ValueError, match="invalid acoustic envelope"):
+        publish(report, tmp_path / "tampered.json")
+    source.write_text("\n".join(json.dumps(row) for row in rows[:-1]), encoding="utf-8")
+    with pytest.raises(ValueError, match="incomplete acoustic cohort"):
+        publish(report, tmp_path / "incomplete.json")
+
+
+def test_nonpilot_dev_selection_excludes_cross_field_overlap_and_test():
+    pilot = [{"text": "Pilot written", "spoken": "Pilot spoken", "split": "test"}]
+    full = [
+        {
+            "id": "overlap",
+            "text": "Pilot spoken!",
+            "spoken": "other",
+            "split": "dev",
+            "context_id": "a",
+            "speaker": "voice",
+        },
+        {"id": "test", "text": "unseen", "split": "test"},
+        *[
+            {
+                "id": f"d{i}",
+                "text": f"request {i}",
+                "split": "dev",
+                "context_id": f"repo{i % 2}",
+                "speaker": f"voice{i % 2}",
+            }
+            for i in range(8)
+        ],
+    ]
+    selected, excluded = select_dev(full, pilot, 4, 42)
+    assert excluded == ["overlap"]
+    assert {row["context_id"] for row in selected} == {"repo0", "repo1"}
+    assert all(row["split"] == "dev" for row in selected)
+    assert select_dev(list(reversed(full)), pilot, 4, 42)[0] == selected
+
+
+def test_frozen_policy_json_preserves_conservative_semantics():
+    options = {
+        "mode": "conservative",
+        "ambiguous_spoken_forms": ["use state", "click house"],
+        "min_word_count_similarity": 0.75,
+    }
+    config = h.RunConfig(fusion_options=options)
+    native = h.RealStages(config).fusion_config()
+    assert native.mode == "conservative"
+    assert native.ambiguous_spoken_forms == ("use state", "click house")
+    assert options["ambiguous_spoken_forms"] == ["use state", "click house"]
