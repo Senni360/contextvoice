@@ -20,7 +20,13 @@ this document. Shared contracts are unchanged.
    with `RichTranscript` candidates or generates them from adjacent ASR words
    below confidence 0.75. Terms must match the overlapping acoustic phone span
    within normalized distance 0.45. At least two recognized phones and mean phone
-   confidence 0.45 are required. The heard ASR string is always candidate 0. The
+   confidence 0.45 are required, with midpoint selection, valid chronological
+   nonoverlapping intervals and default union coverage 0.50. Every replaced raw
+   word requires local evidence. Complete lexical-stream alignment and exact
+   character offsets prevent deleting untimed repeated words or punctuation.
+   Incoming accepted term-first rich spans are preserved; heard-first suggestions
+   remain suggestions on abstention or malformed replies. The heard ASR string
+   is candidate 0 for newly requested choices. The
    LLM receives only admissible candidate IDs and can choose or abstain, not write
    words. Responses are validated against the exact per-span allowlist. Noisy
    phones, missing G2P/IPA, and unavailable components lead to ASR abstention.
@@ -228,18 +234,23 @@ selects the first N manifest rows after split filtering and records failures.
 
 ## Operational limits and integration
 
-- All LLM model calls use **only** `contextvoice.llm.chat`, `tag="decoder"`,
+- All LLM model calls use **only** `contextvoice.llm.chat`, default `tag="decoder"`,
   `budget_usd=4` (or a smaller caller cap). Shared price-based reservations and
-  serialization include this worker's prior rounds. Local Ollama is free and
+  serialization include this worker's prior rounds. Round two explicitly uses
+  `tag="decoder-real"` and a separate $4 cap. Wrappers accept `tag=` and
+  `budget_usd=`. Local Ollama is free and
   every local model call holds `util.gpu_lock`; this includes waiting in stage
   latency. Acoustic GPU loading, decoding, and cleanup also hold that lock.
 - The shared client uses main's `.env`; code neither prints nor commits secrets.
   Errors report class names only. Runtime/model/tokenizer caches and result files
   go to `D:/contextvoice-data`. Package/model imports are lazy.
-- `chat_fn=` is an offline-test seam. Production must leave it unset so the shared
-  client accounts for paid calls. Strict JSON rejects prose, markdown, duplicate
+- `chat_fn=` supports offline tests and bounded experimental request replay. A
+  live injected callback must still call the shared client with its fixed tag/cap;
+  the round-two runner enforces that and reports cache hits explicitly.
+  Strict JSON rejects prose, markdown, duplicate
   keys, unknown fields, missing entries and out-of-range IDs. Entire malformed
-  choice batches fall back to heard ASR spans.
+  choice batches preserve incoming rich candidate order. Accepted term-first
+  fusion spans remain accepted; heard-first suggestions remain suggestions.
 - N-best cannot recover a term missing from every hypothesis. Phonetic choice
   cannot recover a term absent from candidate/context lists or credible acoustic
   evidence. Exact candidate membership prevents invented strings, **not** wrong
@@ -260,9 +271,72 @@ selects the first N manifest rows after split filtering and records failures.
   Fallback environment installed `faster-whisper==1.2.1` and transitive packages;
   it is already in `pyproject.toml`. **Optional new dependency for logits adapter:
   `openai-whisper`**. Do not install torch into the CPU fallback or manipulate the
-  in-progress shared sync. No shared-file changes requested.
+  shared sync. Round two installed the optional dependency only after the shared
+  environment completed: `openai-whisper==20250625`, `more-itertools==11.1.0`,
+  `tiktoken==0.14.0`. No shared-file changes requested.
 
 Follow-up: evaluate recorded real acoustic phone spans from phonetics/fusion,
 compare real beam n-best vs prompted Whisper vs trie logits, and tune score/phone
 thresholds on dev before scoring held-out test sets. First-round fixtures are
 deliberately too small and too curated to establish an accuracy win.
+
+## Round two: actual recognized phones and same-backend trie
+
+Full evidence, every variant/dataset metric, source ablations, provenance hashes
+and limitations are in [DECODER_REAL_ROUND2.md](results/DECODER_REAL_ROUND2.md).
+The frozen research phone method recovers 3/10 pilot test terms, versus 2/10
+phone-only, 4/10 no-phone context LLM and 0/10 baseline/n-best. It does not beat
+the no-phone method; false terms remain. Production's conservative 50% coverage
+default abstains on all 30 sparse-CTC pilot records. Research coverage (15%) was
+tuned only on dev and does not replace that default. Trie strength 2 recovers
+0/10 test terms, the same as zero strength, and increases false terms 1→2.
+
+Use the completed shared Python, always importing this worktree:
+
+```powershell
+Set-Location C:/Users/senni/contextvoice-wt/decoder-real
+$env:PYTHONPATH = "$PWD/src"
+$env:PYTHONPYCACHEPREFIX = 'D:/contextvoice-data/cache/decoder-real-pycache'
+$env:OMP_NUM_THREADS = '2'
+$env:MKL_NUM_THREADS = '2'
+$env:UV_CACHE_DIR = 'D:/contextvoice-data/venv-cache'
+$env:UV_LINK_MODE = 'copy'
+$python = 'D:/contextvoice-data/venv/Scripts/python.exe'
+$run = 'D:/contextvoice-data/runs/decoder-real'
+$pilot = 'D:/contextvoice-data/datasets/synth-coding-pilot/manifest.jsonl'
+$phones = 'D:/contextvoice-data/runs/phonetics-real/cpu-onnx'
+
+# True CT2 beam alternatives, two threads, resumable; no reference in decoding.
+& $python scripts/decoder_cache_nbest.py --manifest $pilot --output "$run/pilot-nbest.jsonl"
+
+# Dev-only policy freeze, then untouched test scoring. All live model calls use
+# shared llm.chat, tag decoder-real, budget_usd=4; exact cache replay is explicit.
+& $python scripts/decoder_round2.py --manifest $pilot --hypotheses "$run/pilot-nbest.jsonl" --phones $phones --stage tune --split dev --frozen "$run/phone-frozen-canonical.json" --output "$run/pilot-phone-dev-canonical.json"
+& $python scripts/decoder_round2.py --manifest $pilot --hypotheses "$run/pilot-nbest.jsonl" --phones $phones --stage score --split test --frozen "$run/phone-frozen-canonical.json" --output "$run/pilot-phone-test-final.json"
+
+# Controlled same-checkpoint PyTorch CPU comparison. GPU needs a separately
+# authorized lead lane; do not use --lead-scheduled without that authorization.
+& $python scripts/decoder_trie_protocol.py --download-only
+& $python scripts/decoder_trie_protocol.py --manifest $pilot --stage tune --split dev --device cpu --frozen "$run/trie-frozen.json" --output "$run/trie-dev.json"
+& $python scripts/decoder_trie_protocol.py --manifest $pilot --stage score --split test --device cpu --frozen "$run/trie-frozen.json" --output "$run/trie-test.json"
+
+# Actual app contracts on real WAVs, with independent recorded acoustic stages.
+& $python scripts/decoder_app_replay.py --manifest $pilot --hypotheses "$run/pilot-nbest.jsonl" --phones $phones --output "$run/app-pilot-test.json"
+& $python scripts/decoder_context_replay.py --dataset D:/contextvoice-data/datasets/coding-controls --hypotheses "$run/controls-nbest.jsonl" --output "$run/controls-four-contexts-test.json"
+& $python -m pytest tests/decoder tests/app -q -o cache_dir=D:/contextvoice-data/cache/decoder-real-pytest --basetemp "$run/pytest-reproduce"
+```
+
+The report generator reads final source artifacts, including both pilot final
+reports, control test final report, the 12-row phone-control subset and app
+replays. `--stage score --split dev` recreates `pilot-phone-dev-final.json` with
+the frozen policy, without retuning. `--phones` requires every selected row to
+have a matching independent sidecar; incomplete acoustic coverage is reported
+as failure rather than silently counted as successful phonetic accuracy.
+No-phone control runs omit `--phones`; their missing-phone abstention is labelled.
+Source-selected phone-control subset manifest and selection policy are stored
+at `D:/contextvoice-data/runs/decoder-real/controls-phone-subset/`.
+
+Final reports expose per-stage current wall time, cache-event counts and separate
+original model-call p50 values. Cached API responses are not fresh API latency;
+recorded ASR/phone timing is historical, and app replay is not fresh end-to-end
+inference. No held-out result is chosen from a test-only parameter sweep.

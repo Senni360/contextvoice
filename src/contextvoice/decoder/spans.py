@@ -472,6 +472,7 @@ class ConstrainedSpanDecoder:
     def transcribe(
         self, transcript: Transcript, phones: PhoneSeq | None, ctx: ContextBundle | None = None
     ) -> SpanDecodeResult:
+        began = time.perf_counter()
         rich = build_uncertain_spans(
             transcript,
             phones,
@@ -484,6 +485,7 @@ class ConstrainedSpanDecoder:
             max_candidates=self.max_candidates,
         )
         result = self.decode(rich, ctx)
+        result.latency_ms = (time.perf_counter() - began) * 1000
         return result
 
     @staticmethod

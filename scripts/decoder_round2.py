@@ -174,7 +174,7 @@ def main():
         parser.error("local GPU LLM scheduling has not been authorized")
     frozen = None
     if args.stage == "score":
-        frozen = json.loads(args.frozen.read_text())
+        frozen = json.loads(args.frozen.read_text(encoding="utf-8"))
         if frozen["model"] != args.model or frozen["tuning_split"] != "dev":
             parser.error("frozen model/dev provenance mismatch")
     cached = CachedChat(args.cache)

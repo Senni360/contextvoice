@@ -91,7 +91,7 @@ def main():
     torch.set_num_threads(2)
     torch.set_num_interop_threads(1)
     selected = [r for r in read_jsonl(args.manifest) if r.get("split") == args.split][: args.limit]
-    frozen = json.loads(args.frozen.read_text()) if args.stage == "score" else None
+    frozen = json.loads(args.frozen.read_text(encoding="utf-8")) if args.stage == "score" else None
     if frozen and args.split == "test" and set(frozen["dev_ids"]) & {r["id"] for r in selected}:
         parser.error("test overlaps tuning IDs")
     strengths = [0.0, 0.5, 1.0, 2.0] if not frozen else sorted({0.0, frozen["strength"]})

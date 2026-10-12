@@ -27,7 +27,9 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     done = set()
     if args.output.exists():
-        done = {json.loads(line)["id"] for line in args.output.read_text().splitlines()}
+        done = {
+            json.loads(line)["id"] for line in args.output.read_text(encoding="utf-8").splitlines()
+        }
     selected = [
         json.loads(line) for line in args.manifest.read_text(encoding="utf-8-sig").splitlines()
     ]

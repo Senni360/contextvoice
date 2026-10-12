@@ -54,8 +54,11 @@ class DecoderChat:
             raise ValueError("decoder budget must be in (0, 4]")
         self.model, self.chat_fn = model, chat_fn
         self.budget_usd = budget_usd
-        if not isinstance(tag, str) or not tag or len(tag) > 64 or not all(
-            c.isalnum() or c in "-_" for c in tag
+        if (
+            not isinstance(tag, str)
+            or not tag
+            or len(tag) > 64
+            or not all(c.isalnum() or c in "-_" for c in tag)
         ):
             raise ValueError("invalid decoder spend tag")
         self.tag = tag
