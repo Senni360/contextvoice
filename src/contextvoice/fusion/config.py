@@ -23,8 +23,11 @@ class FusionConfig:
     ambiguity_margin: float = 0.06
     max_alternatives: int = 3
     exact_mappings: bool = True
+    mode: str = "conservative"
 
     def __post_init__(self) -> None:
+        if self.mode not in ("conservative", "identifier_dictation"):
+            raise ValueError("mode must be conservative or identifier_dictation")
         for name in ("max_span_words", "max_terms", "min_phones", "max_alternatives"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:

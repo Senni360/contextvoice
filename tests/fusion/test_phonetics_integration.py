@@ -11,7 +11,7 @@ phonetics = pytest.importorskip("contextvoice.phonetics")
 @pytest.mark.parametrize(
     "heard,spoken,written,expected",
     [
-        ("cloud", "claude", "Claude", "Claude"),
+        ("cloud", "claude", "Claude", "cloud"),
         ("off provider", "auth provider", "AuthProvider", "AuthProvider"),
         ("cue", "queue", "Queue", "cue"),
     ],
