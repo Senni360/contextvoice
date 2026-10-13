@@ -141,7 +141,8 @@ def main() -> None:
         builder = proposal_builder(freeze["proposals"], freeze.get("generator_freeze"))
         rows, loaded = load_hard_rows(freeze["inputs"], split="test")
         check_publication(rows, freeze.get("publication"))
-        allowed = freeze.get("publication", {}).get("published", {}).get("speaker_overlap_ids", [])
+        published_record = (freeze.get("publication") or {}).get("published", {})
+        allowed = published_record.get("speaker_overlap_ids", [])
         require_heldout(rows, model.metadata["dev_identities"], allowed_speaker_overlap=allowed)
         if not rows:
             raise ValueError("no eligible TEST rows; no score published")
@@ -157,7 +158,7 @@ def main() -> None:
         report["prior_safety_regression"] = replay(seen, model, proposal_builder=builder) if seen else None
         report["later_unseen_rows"] = replay(later, model, proposal_builder=builder) if later else None
         report["test_scope"] = "prior controls are NONBLIND safety regression; later lexical rows scored separately"
-        if freeze.get("publication", {}).get("published", {}).get("schema") == "contextvoice.hard_human.source_split.v1":
+        if published_record.get("schema") == "contextvoice.hard_human.source_split.v1":
             report["test_scope"] = "source-disjoint balanced REPLAY, all known sources; not unseen blind"
         report["allowed_speaker_overlap_ids"] = allowed
     else:
