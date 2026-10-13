@@ -3,7 +3,10 @@
 import hashlib
 import json
 import sqlite3
+import threading
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -100,10 +103,15 @@ def provider(root, **kwargs):
     return T3ContextProvider(root, snapshot_dir=parent / "snapshots", **kwargs)
 
 
-def test_v2_paths_messages_touched_files_and_terms(tmp_path):
+def test_v2_paths_messages_touched_files_and_terms(tmp_path, monkeypatch):
     root = tmp_path / "t3"
     _, db = database(root)
-    thread(db, worktreePath=r"C:\repo-wt", title="Improve `AuthProvider`")
+    thread(
+        db,
+        worktreePath=r"C:\repo-wt",
+        title="Improve `AuthProvider`",
+        ignoredState="UnrelatedPayload" * 10000,
+    )
     message(db, "a", text="Use `useAuthState`.", created="2026-10-13T14:00:00Z")
     message(
         db, "b", text="Update HTTPClient too.", role="assistant", created="2026-10-13T14:01:00Z"
@@ -132,6 +140,13 @@ def test_v2_paths_messages_touched_files_and_terms(tmp_path):
     )
     db.commit()
     db.close()
+    original_loads = json.loads
+
+    def bounded_loads(value):
+        assert "ignoredState" not in value, "do not decode whole thread payloads in Python"
+        return original_loads(value)
+
+    monkeypatch.setattr(t3.json, "loads", bounded_loads)
     with provider(root) as p:
         result = p.snapshot()
     assert result.thread_id == "parent"
@@ -279,9 +294,9 @@ def test_wal_append_during_copy_is_a_consistent_prefix(tmp_path, monkeypatch):
     original = t3._copy_prefix
     appended = False
 
-    def append_after_copy(source, target, size):
+    def append_after_copy(source, target, size, *, check):
         nonlocal appended
-        original(source, target, size)
+        original(source, target, size, check=check)
         if source.name.endswith("-wal") and not appended:
             appended = True
             message(db, "after", text="AfterCopyTerm", created="2026-10-13T14:02:00Z")
@@ -521,8 +536,198 @@ def test_one_shot_collection_and_snapshot_destination_guard(tmp_path):
     assert not (root / "snapshots").exists()
 
 
+def test_stalled_chunk_times_out_without_sql_or_stale_context_and_recovers(tmp_path, monkeypatch):
+    root = tmp_path / "t3"
+    source, db = database(root)
+    thread(db)
+    message(db)
+    db.commit()
+    db.close()
+    with provider(root, snapshot_timeout=1.0) as p:
+        assert p.snapshot().thread_id == "parent"
+        # Force a multi-chunk recopy of a changed source, not cache reuse.
+        with sqlite3.connect(source) as db:
+            db.execute("CREATE TABLE unused(data BLOB)")
+            db.execute("INSERT INTO unused VALUES(zeroblob(3145728))")
+        before = hashlib.sha256(source.read_bytes()).hexdigest()
+        clock = [0.0]
+        original_open = Path.open
+        reads = []
+
+        class SlowRead:
+            def __init__(self, stream):
+                self.stream = stream
+
+            def __enter__(self):
+                self.stream.__enter__()
+                return self
+
+            def __exit__(self, *args):
+                return self.stream.__exit__(*args)
+
+            def read(self, size):
+                reads.append(size)
+                clock[0] += 0.6
+                return self.stream.read(size)
+
+        def slow_open(path, *args, **kwargs):
+            stream = original_open(path, *args, **kwargs)
+            return SlowRead(stream) if path == source and args == ("rb",) else stream
+
+        def forbid_sql(*args, **kwargs):
+            pytest.fail("interrupted copy must not open SQLite")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(t3, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
+            patch.setattr(Path, "open", slow_open)
+            patch.setattr(t3.sqlite3, "connect", forbid_sql)
+            result = p.snapshot()
+        assert result.warnings == ["snapshot_timeout"]
+        assert result.selection == "unavailable" and result.messages == []
+        assert result.context.terms == [] and result.revision == ""
+        assert not result.cache_hit and p._base is None
+        assert reads == [1048576, 1048576]
+        assert result.timings["copy_ms"] == result.timings["total_ms"] == 1200.0
+        assert before == hashlib.sha256(source.read_bytes()).hexdigest()
+        # An interrupted partial base cannot be reused as a valid snapshot.
+        recovered = p.snapshot()
+        assert recovered.thread_id == "parent" and not recovered.cache_hit
+
+
+def test_retry_budget_is_global_not_reset_per_copy(tmp_path, monkeypatch):
+    root = tmp_path / "t3"
+    _, db = database(root)
+    thread(db)
+    db.commit()
+    db.close()
+    clock = [0.0]
+    original = t3._signature
+    calls = []
+
+    def churn(path):
+        calls.append(path)
+        clock[0] += 0.4
+        sig = original(path)
+        return (*sig[:-1], len(calls))
+
+    monkeypatch.setattr(t3, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
+    monkeypatch.setattr(t3, "_signature", churn)
+    with provider(root, copy_attempts=100, snapshot_timeout=1.0) as p:
+        result = p.snapshot()
+    assert len(calls) == 3  # second attempt stops before its copy
+    assert result.warnings == ["snapshot_timeout"]
+    assert result.context.terms == []
+    assert result.timings["total_ms"] == 1200.0
+
+
+def test_close_signals_before_lock_and_drains_copy_and_queued_snapshot(tmp_path, monkeypatch):
+    root = tmp_path / "t3"
+    source, db = database(root)
+    thread(db)
+    db.commit()
+    db.close()
+    before = (source.stat().st_mtime_ns, hashlib.sha256(source.read_bytes()).hexdigest())
+    entered, release = threading.Event(), threading.Event()
+    original = t3._copy_prefix
+
+    def blocked_copy(source, target, size, *, check):
+        entered.set()
+        assert release.wait(2)
+        original(source, target, size, check=check)
+
+    def forbid_sql(*args, **kwargs):
+        pytest.fail("cancelled copy must not open SQLite")
+
+    monkeypatch.setattr(t3, "_copy_prefix", blocked_copy)
+    monkeypatch.setattr(t3.sqlite3, "connect", forbid_sql)
+    p = provider(root, snapshot_timeout=None)
+    results = []
+    worker = threading.Thread(target=lambda: results.append(p.snapshot()))
+    queued = threading.Thread(target=lambda: results.append(p.snapshot()))
+    closer = threading.Thread(target=p.close)
+    try:
+        worker.start()
+        assert entered.wait(2)
+        directory = Path(p._temp.name)
+        queued.start()
+        closer.start()
+        assert p._closed.wait(1), "close must signal while snapshot owns the lock"
+    finally:
+        release.set()
+        for task in (worker, queued, closer):
+            if task.ident is not None:
+                task.join(2)
+        p.close()
+    assert not any(task.is_alive() for task in (worker, queued, closer))
+    assert len(results) == 2
+    assert all(result.warnings == ["snapshot_cancelled"] for result in results)
+    assert not directory.exists() and p._temp is None
+    assert p.snapshot().warnings == ["snapshot_cancelled"]
+    p.close()  # idempotent
+    assert before == (source.stat().st_mtime_ns, hashlib.sha256(source.read_bytes()).hexdigest())
+
+
+@pytest.mark.parametrize("stop", ["timeout", "cancel"])
+def test_sql_progress_interrupts_costly_query_on_private_copy(tmp_path, monkeypatch, stop):
+    root = tmp_path / "t3"
+    source, db = database(root)
+    thread(db)
+    db.commit()
+    db.close()
+    before = (source.stat().st_mtime_ns, hashlib.sha256(source.read_bytes()).hexdigest())
+    cancelled = threading.Event()
+    original = sqlite3.connect
+    connections, progress_calls = [], []
+
+    class CheckedConnection(sqlite3.Connection):
+        def set_progress_handler(self, callback, instructions):
+            assert instructions == 1000
+
+            def progress():
+                progress_calls.append(True)
+                if stop == "cancel":
+                    cancelled.set()
+                return callback()
+
+            super().set_progress_handler(progress, instructions)
+
+    def guard(path, *args, **kwargs):
+        assert "snapshots" in str(path) and "mode=ro" in str(path)
+        connections.append(path)
+        return original(path, *args, factory=CheckedConnection, **kwargs)
+
+    def expensive_read(db):
+        assert db.execute("PRAGMA query_only").fetchone()[0] == 1
+        db.execute(
+            "WITH RECURSIVE counter(x) AS (VALUES(0) UNION ALL "
+            "SELECT x+1 FROM counter WHERE x<100000000) SELECT sum(x) FROM counter"
+        ).fetchone()
+        pytest.fail("query must be interrupted")
+
+    monkeypatch.setattr(t3.sqlite3, "connect", guard)
+    with provider(root, snapshot_timeout=0.1 if stop == "timeout" else None) as p:
+        monkeypatch.setattr(p, "_read", expensive_read)
+        started = time.perf_counter()
+        result = p.snapshot(cancel_event=cancelled)
+        assert time.perf_counter() - started < 2.0
+        assert result.warnings == [
+            "snapshot_timeout" if stop == "timeout" else "snapshot_cancelled"
+        ]
+        assert result.context.terms == [] and result.messages == []
+        assert connections and progress_calls
+        if stop == "cancel":
+            assert p.snapshot(cancel_event=cancelled).warnings == ["snapshot_cancelled"]
+            cancelled.clear()
+        monkeypatch.undo()
+        p.snapshot_timeout = 25.0
+        assert p.snapshot().thread_id == "parent"
+    assert before == (source.stat().st_mtime_ns, hashlib.sha256(source.read_bytes()).hexdigest())
+
+
 @pytest.mark.parametrize(
-    "kwargs", [{"max_messages": -1}, {"max_files": True}, {"copy_attempts": 0}, {"thread_id": ""}]
+    "kwargs",
+    [{"max_messages": -1}, {"max_files": True}, {"copy_attempts": 0}, {"thread_id": ""}]
+    + [{"snapshot_timeout": value} for value in (True, 0, -1, float("nan"), float("inf"), "25")],
 )
 def test_invalid_options(kwargs):
     with pytest.raises(ValueError):

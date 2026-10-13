@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import sqlite3
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Literal, Self
@@ -98,22 +100,65 @@ class _CopyChanged(OSError):
     pass
 
 
+class _SnapshotStopped(Exception):
+    def __init__(self, code: str) -> None:
+        self.code = code
+
+
+class _SnapshotBudget:
+    def __init__(
+        self,
+        started: float,
+        timeout: float | None,
+        closed: threading.Event,
+        cancelled: threading.Event | None,
+    ) -> None:
+        self.deadline = None if timeout is None else started + timeout
+        self.closed = closed
+        self.cancelled = cancelled
+
+    def check(self) -> None:
+        if self.closed.is_set() or (self.cancelled is not None and self.cancelled.is_set()):
+            raise _SnapshotStopped("snapshot_cancelled")
+        if self.deadline is not None and time.perf_counter() >= self.deadline:
+            raise _SnapshotStopped("snapshot_timeout")
+
+    def progress(self) -> int:
+        # SQLite callbacks must return interruption, not raise an exception that
+        # sqlite3 would replace with an opaque OperationalError.
+        try:
+            self.check()
+        except _SnapshotStopped:
+            return 1
+        return 0
+
+
 def _signature(path: Path) -> tuple[int, int, int, int, int]:
     info = path.stat()
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
-def _copy_prefix(source: Path, target: Path, size: int) -> None:
+def _copy_prefix(
+    source: Path,
+    target: Path,
+    size: int,
+    *,
+    check: Callable[[], None],
+) -> None:
     # Ordinary read handles only. In particular, do not use sqlite3.backup on
     # the source, copy its -shm file or obtain SQLite locks there.
+    check()
     with source.open("rb") as src, target.open("wb") as dst:
         remaining = size
         while remaining:
+            check()
             block = src.read(min(1024 * 1024, remaining))
+            check()
             if not block:
                 raise _CopyChanged("short_read")
             dst.write(block)
             remaining -= len(block)
+    check()
 
 
 def _wal_state(path: Path) -> tuple[bytes, int] | None:
@@ -122,16 +167,6 @@ def _wal_state(path: Path) -> tuple[bytes, int] | None:
             return stream.read(32), os.fstat(stream.fileno()).st_size
     except FileNotFoundError:
         return None
-
-
-def _json(value: object) -> dict:
-    if not isinstance(value, str):
-        return {}
-    try:
-        result = json.loads(value)
-    except (ValueError, RecursionError):
-        return {}
-    return result if isinstance(result, dict) else {}
 
 
 def _columns(db: sqlite3.Connection, table: str) -> set[str]:
@@ -150,6 +185,8 @@ class T3ContextProvider:
 
     ``root`` accepts ~/.t3, its userdata directory, or a database filename.
     ``snapshot_dir`` defaults to CONTEXTVOICE_DATA/runs/s2-t3/snapshots (D:).
+    ``snapshot_timeout`` is one cooperative time budget in seconds per snapshot;
+    None disables the deadline. close() permanently cancels pending snapshots.
     Retain the provider across requests; call close() at server shutdown.
     """
 
@@ -165,6 +202,7 @@ class T3ContextProvider:
         max_files: int = 64,
         max_terms: int = 256,
         copy_attempts: int = 3,
+        snapshot_timeout: float | None = 25.0,
     ) -> None:
         for name, value in {
             "max_messages": max_messages,
@@ -180,6 +218,13 @@ class T3ContextProvider:
             raise ValueError("copy_attempts must be positive")
         if thread_id is not None and (not isinstance(thread_id, str) or not thread_id.strip()):
             raise ValueError("thread_id must be a nonempty string")
+        if snapshot_timeout is not None and (
+            isinstance(snapshot_timeout, bool)
+            or not isinstance(snapshot_timeout, (int, float))
+            or not math.isfinite(snapshot_timeout)
+            or snapshot_timeout <= 0
+        ):
+            raise ValueError("snapshot_timeout must be finite and positive, or None")
         self.root = Path(root).expanduser() if root is not None else Path.home() / ".t3"
         self.thread_id = thread_id
         data = Path(os.environ.get("CONTEXTVOICE_DATA", r"D:\contextvoice-data"))
@@ -192,18 +237,29 @@ class T3ContextProvider:
         self.max_files = max_files
         self.max_terms = max_terms
         self.copy_attempts = copy_attempts
+        self.snapshot_timeout = snapshot_timeout
         self._temp: tempfile.TemporaryDirectory | None = None
         self._base: tuple[Path, tuple] | None = None
         self._copy_reused = False
         self._lock = threading.RLock()
+        self._closed = threading.Event()
+        self._budget: _SnapshotBudget | None = None
 
     def close(self) -> None:
-        """Delete private copies, which may contain sensitive source data."""
+        """Cancel/drain snapshots and delete private copies; terminal/idempotent.
+
+        Signal before waiting for the lock so an active copy/query can stop.
+        """
+        self._closed.set()
         with self._lock:
             if self._temp is not None:
                 self._temp.cleanup()
             self._temp = None
             self._base = None
+
+    def _check(self) -> None:
+        if self._budget is not None:
+            self._budget.check()
 
     def __enter__(self) -> Self:
         return self
@@ -223,6 +279,7 @@ class T3ContextProvider:
         return databases[:1]
 
     def _copy(self, source: Path) -> Path:
+        self._check()
         source = source.resolve()
         output_root = self.snapshot_dir.resolve()
         # A caller cannot accidentally direct snapshot writes into T3 state.
@@ -241,11 +298,15 @@ class T3ContextProvider:
         wal = Path(str(source) + "-wal")
         target_wal = Path(str(target) + "-wal")
         for _ in range(self.copy_attempts):
+            self._check()
             before = _signature(source)
             self._copy_reused = self._base == (source, before)
             if not self._copy_reused:
-                _copy_prefix(source, target, before[2])
+                # Invalidate before writing: a cancelled partial recopy must
+                # never be mistaken for the last validated base copy.
                 self._base = None
+                _copy_prefix(source, target, before[2], check=self._check)
+            self._check()
             # SQLite's shared-memory index belongs only to the private copy and
             # must be rebuilt after changing the WAL; never copy source -shm.
             Path(str(target) + "-shm").unlink(missing_ok=True)
@@ -253,7 +314,8 @@ class T3ContextProvider:
             first = _wal_state(wal)
             try:
                 if first is not None and first[1]:
-                    _copy_prefix(wal, target_wal, first[1])
+                    _copy_prefix(wal, target_wal, first[1], check=self._check)
+                self._check()
                 after = _signature(source)
                 last = _wal_state(wal)
                 # Appending frames is safe. A checkpoint changing the DB, WAL
@@ -264,6 +326,7 @@ class T3ContextProvider:
                     else (first[0] == last[0] and last[1] >= first[1])
                 )
                 copied_header = _wal_state(target_wal)
+                self._check()
                 valid_header = (
                     first is None
                     or not first[1]
@@ -277,66 +340,108 @@ class T3ContextProvider:
             self._base = None
         raise _CopyChanged("source_changed_during_copy")
 
-    def snapshot(self) -> T3ThreadSnapshot:
+    def snapshot(self, *, cancel_event: threading.Event | None = None) -> T3ThreadSnapshot:
         """Return sanitized, bounded context, or an empty snapshot with codes.
 
         Expected unavailable/busy/corrupt source failures do not crash dictation.
+        Set cancel_event to stop this call; timeout/cancel return fixed codes.
         Invalid constructor options and unsafe output paths raise ValueError.
         """
-        with self._lock:
-            started = time.perf_counter()
-            copy_ms, read_ms = 0.0, 0.0
-            warnings: list[str] = []
-            sources = self._databases()
-            if not sources:
-                return self._finish(
-                    T3ThreadSnapshot(warnings=["database_not_found"]), started, copy_ms, read_ms
-                )
-            for source in sources:
-                try:
-                    stage = time.perf_counter()
-                    try:
-                        target = self._copy(source)
-                    finally:
-                        copy_ms += (time.perf_counter() - stage) * 1000
-                    stage = time.perf_counter()
-                    try:
-                        db = sqlite3.connect(target.as_uri() + "?mode=ro", uri=True, timeout=0)
-                        try:
-                            db.row_factory = sqlite3.Row
-                            db.execute("PRAGMA query_only=ON")
-                            result = self._read(db)
-                        finally:
-                            db.close()
-                    finally:
-                        read_ms += (time.perf_counter() - stage) * 1000
-                    if result.thread_id is not None:
-                        result.warnings = warnings + result.warnings
-                        result.cache_hit = self._copy_reused
-                        result.cache_status = (
-                            "wal_refresh" if self._copy_reused else "database_copy"
-                        )
-                        return self._finish(result, started, copy_ms, read_ms)
-                    warnings.extend(result.warnings)
-                except _CopyChanged:
-                    warnings.append("snapshot_busy")
-                    break
-                except sqlite3.Error:
-                    # Never report DB error text, SQL payloads or message bodies.
-                    warnings.append("database_unreadable")
-                    self._base = None
-                    break
-                except OSError:
-                    warnings.append("snapshot_io_error")
-                    self._base = None
-                    break
-                except MemoryError:
-                    warnings.append("snapshot_resource_error")
-                    self._base = None
-                    break
+        started = time.perf_counter()
+        budget = _SnapshotBudget(started, self.snapshot_timeout, self._closed, cancel_event)
+        # Queue time counts too. Do not let concurrent callers wait unboundedly
+        # behind a copy; close() and caller cancellation are observed here.
+        acquired = False
+        try:
+            while not acquired:
+                budget.check()
+                wait = 0.05
+                if budget.deadline is not None:
+                    wait = min(wait, max(0.0, budget.deadline - time.perf_counter()))
+                acquired = self._lock.acquire(timeout=wait)
+            budget.check()
+            self._budget = budget
+            return self._snapshot(started)
+        except _SnapshotStopped as stopped:
+            return self._finish(T3ThreadSnapshot(warnings=[stopped.code]), started, 0.0, 0.0)
+        finally:
+            if acquired:
+                self._budget = None
+                self._lock.release()
+
+    def _snapshot(self, started: float) -> T3ThreadSnapshot:
+        copy_ms, read_ms = 0.0, 0.0
+        warnings: list[str] = []
+        sources = self._databases()
+        self._check()
+        if not sources:
             return self._finish(
-                T3ThreadSnapshot(warnings=list(dict.fromkeys(warnings))), started, copy_ms, read_ms
+                T3ThreadSnapshot(warnings=["database_not_found"]), started, copy_ms, read_ms
             )
+        for source in sources:
+            try:
+                self._check()
+                stage = time.perf_counter()
+                try:
+                    target = self._copy(source)
+                finally:
+                    copy_ms += (time.perf_counter() - stage) * 1000
+                stage = time.perf_counter()
+                try:
+                    self._check()
+                    db = sqlite3.connect(target.as_uri() + "?mode=ro", uri=True, timeout=0)
+                    try:
+                        assert self._budget is not None
+                        db.set_progress_handler(self._budget.progress, 1000)
+                        db.row_factory = sqlite3.Row
+                        db.execute("PRAGMA query_only=ON")
+                        result = self._read(db)
+                        self._check()
+                    finally:
+                        db.close()
+                finally:
+                    read_ms += (time.perf_counter() - stage) * 1000
+                if result.thread_id is not None:
+                    result.warnings = warnings + result.warnings
+                    result.cache_hit = self._copy_reused
+                    result.cache_status = "wal_refresh" if self._copy_reused else "database_copy"
+                    result = self._finish(result, started, copy_ms, read_ms)
+                    self._check()
+                    return result
+                warnings.extend(result.warnings)
+            except _SnapshotStopped as stopped:
+                warnings = [stopped.code]
+                self._base = None
+                break
+            except _CopyChanged:
+                warnings.append("snapshot_busy")
+                break
+            except sqlite3.Error:
+                # Never report DB error text, SQL payloads or message bodies.
+                try:
+                    self._check()
+                except _SnapshotStopped as stopped:
+                    warnings = [stopped.code]
+                else:
+                    warnings.append("database_unreadable")
+                self._base = None
+                break
+            except OSError:
+                warnings.append("snapshot_io_error")
+                self._base = None
+                break
+            except MemoryError:
+                warnings.append("snapshot_resource_error")
+                self._base = None
+                break
+        try:
+            self._check()
+        except _SnapshotStopped as stopped:
+            warnings = [stopped.code]
+            self._base = None
+        return self._finish(
+            T3ThreadSnapshot(warnings=list(dict.fromkeys(warnings))), started, copy_ms, read_ms
+        )
 
     def _finish(
         self, result: T3ThreadSnapshot, started: float, copy_ms: float, read_ms: float
@@ -383,26 +488,31 @@ class T3ContextProvider:
                 where.append(f"{_json_field('$.parentThreadId')} IS NULL")
             where.append("thread_id NOT LIKE 'thread:delegated-task:%'")
         clause = " WHERE " + " AND ".join(where) if where else ""
+        fields = ["thread_id", "project_id", "updated_at"]
+        fields.append("substr(title,1,4096) AS title" if "title" in columns else "NULL AS title")
+        # Thread payloads can contain large unrelated state. Extract bounded
+        # selection/path metadata in SQLite instead of materializing SELECT *
+        # and decoding the entire JSON document in Python.
+        for name, json_name, limit in (
+            ("worktree_path", "worktreePath", 2048),
+            ("last_visited_at", "lastVisitedAt", 128),
+            ("settled_at", "settledAt", 128),
+            ("settled_override", "settledOverride", 128),
+            ("latest_user_message_at", "latestUserMessageAt", 128),
+        ):
+            expression = name if name in columns else "NULL"
+            if v2:
+                expression = f"COALESCE({_json_field('$.' + json_name)},{expression})"
+            fields.append(f"substr({expression},1,{limit}) AS {name}")
         # Bound metadata traversal. Explicit IDs still use the primary-key index.
         rows = db.execute(
-            f"SELECT * FROM {table}{clause} ORDER BY updated_at DESC,thread_id DESC LIMIT 256",
+            f"SELECT {','.join(fields)} FROM {table}{clause} ORDER BY updated_at DESC,thread_id DESC LIMIT 256",
             parameters,
         )
         candidates = []
         for row in rows:
+            self._check()
             data = dict(row)
-            payload = _json(data.get("payload_json")) if v2 else {}
-            data.update(
-                {
-                    "worktree_path": payload.get("worktreePath", data.get("worktree_path")),
-                    "last_visited_at": payload.get("lastVisitedAt"),
-                    "settled_at": payload.get("settledAt", data.get("settled_at")),
-                    "settled_override": payload.get(
-                        "settledOverride", data.get("settled_override")
-                    ),
-                    "snoozed_until": payload.get("snoozedUntil", data.get("snoozed_until")),
-                }
-            )
             if self.thread_id is not None:
                 return data
             # settledOverride='unsettled' overrides an old settledAt marker.
@@ -419,6 +529,7 @@ class T3ContextProvider:
         message_table = _V2 + "messages" if v2 else "projection_thread_messages"
         has_messages = {"thread_id", "role", "created_at"} <= _columns(db, message_table)
         for data in preferred:
+            self._check()
             if has_messages:
                 row = db.execute(
                     f"SELECT created_at FROM {message_table} WHERE thread_id=? AND role='user' ORDER BY created_at DESC LIMIT 1",
@@ -440,6 +551,7 @@ class T3ContextProvider:
         )
 
     def _read(self, db: sqlite3.Connection) -> T3ThreadSnapshot:
+        self._check()
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         for v2 in (True, False):
             table = _V2 + "threads" if v2 else "projection_threads"
@@ -464,14 +576,18 @@ class T3ContextProvider:
         )
         if {"project_id", "workspace_root"} <= _columns(db, "projection_projects"):
             row = db.execute(
-                "SELECT workspace_root FROM projection_projects WHERE project_id=?",
+                "SELECT substr(workspace_root,1,2048) FROM projection_projects WHERE project_id=?",
                 (thread["project_id"],),
             ).fetchone()
             result.workspace_root = _sanitize(row[0]) or None if row else None
         result.project_path = result.worktree_path or result.workspace_root
+        self._check()
         result.messages = self._messages(db, result, v2)
+        self._check()
         result.touched_files = self._files(db, result, v2)
+        self._check()
         result.context = self._context(result)
+        self._check()
         return result
 
     def _messages(
@@ -493,6 +609,7 @@ class T3ContextProvider:
         )
         messages, remaining = [], self.max_total_message_chars
         for row in rows:
+            self._check()
             text = _sanitize(row["text"])
             limit = min(self.max_message_chars, remaining)
             if len(text) > limit and "messages_truncated" not in result.warnings:
@@ -527,6 +644,7 @@ class T3ContextProvider:
                 f"SELECT substr({field_name},1,131072) FROM {table} WHERE thread_id=? ORDER BY {order} DESC LIMIT 8",
                 (result.thread_id,),
             ):
+                self._check()
                 try:
                     files = json.loads(row[0]) if isinstance(row[0], str) else []
                 except (ValueError, RecursionError):
@@ -538,6 +656,7 @@ class T3ContextProvider:
                     )
         clean = []
         for path in paths:
+            self._check()
             if not isinstance(path, str) or not path or len(path) > 2048:
                 continue
             path = _sanitize(path).strip()
