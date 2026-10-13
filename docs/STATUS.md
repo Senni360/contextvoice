@@ -1,4 +1,12 @@
-# Status
+# Sprint 2 status
+
+- **2026-10-13 16:15 CEST:** Sprint 2 running from `34f2c40`, with 14 GPT-6.1 Sol workers in isolated `w/s2-*` worktrees. Priority: T3 live context, real human technical speech, ranked context, then models/cloud ASR, decisions/training and latency/UX. Build stop 21:30; final REPORT2/STATUS merged and pushed by 21:50.
+- Starting authoritative OpenRouter ledger: **$2.25649741444**; sprint additional target <= $15, total cap $20. OpenRouter key present; OpenAI key absent (backend will be implemented and skipped). CUDA available. Initial paid-call caps: models $3, cloud $4, decision $0.75; others $0.
+- Baseline offline suite running; failures observed before sprint changes and being diagnosed. Sprint 1 remains historical: production synthetic holdout 52/234 target hits versus raw 22/234; no new human coding/live-context quality claims yet.
+- T3 data and installed app are read-only. Models, data, snapshots and experiments stay on D:. Separate T3 mic-button clone is a stretch and must use isolated runtime state.
+- Active worker/task registry: [SPRINT2_WORKERS.json](SPRINT2_WORKERS.json). No sprint 2 measurements ready yet.
+
+## Historical sprint 1 status
 
 - 20:09 CEST: Main 4ab1adc includes the local browser console and wheel assets;
   latest full offline suite: 1405 passed, one Windows privilege skip. Independent
