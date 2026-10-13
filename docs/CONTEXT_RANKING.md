@@ -159,3 +159,44 @@ latency claim follows from them. A real CPU model smoke returned two finite
 768-dimensional unit vectors in 17.8 s including imports/model loading
 (`model-smoke.json`). A CUDA Click indexing pass succeeded before the shared GPU
 became busy; the interrupted multi-repo CUDA run is not a full coverage result.
+
+## Recovery measurements and cache-only operation
+
+`ContextRanker(cache_only=True, device="cpu", cache_path=...)` permits only
+prepared vectors. Missing vectors produce lexical fallback with
+`fallback_reason="MissingEmbeddings"`, `cache_hits` and `cache_misses`; the
+encoder is never called and its model is never loaded. Unchanged fallback results
+are cached too. SQLite `data_version` invalidates these results when another
+connection extends the index. CLI `--cache-only --cpu-threads 2` sets NumPy/Torch
+thread limits before imports. Use an independent cache copy per worker. New
+comparison outputs summarize actual backends and fallbacks as well as the
+requested backend; a completed output file does not imply complete embedding.
+
+The completed `embedding-final-readme-5000/coverage.json` is **mixed backend**:
+Click and Express used EmbeddingGemma; eight repositories fell back to lexical
+after GPU-lock timeouts. Its eligible171 coverage remains inventory196/234,
+selected/transported top16 and top64 both7/234. Existing paired cached Whisper
+replay at `runs/s2-eval/readme171-embedding-v1/summary.json` uses the frozen171 IDs
+and original full production FA inventory: ranked16/64 both22/234, FA81,
+WER815/1603; production64 reaches40/234, FA75, WER781/1603; full500 reaches52/234,
+FA85, WER765/1603. Raw is22/234, FA81. This is a negative repo-README
+postprocessing result, with no measured ASR hint benefit or live-thread claim.
+
+`runs/s2-ranking/recovery-cpu-cache-v2/statistics.json` measures an independent
+snapshot containing8,192 vectors of768 dimensions. Express has all2,137 needed
+vectors; Click has2,530 misses after LRU eviction. Only Express uses embedding
+in this snapshot's ten-repo replay. First CPU rankings took775–2,219 ms;
+five unchanged samples per repository took3.8–25.7 ms, including cached lexical
+fallbacks. Torch was not imported; encoded vectors/model jobs/GPU jobs/spend are
+zero. These are rank-only samples excluding collection, ASR and HTTP.
+
+`runs/s2-ranking/hard-human-v000-prior-lexical-v1` freezes lexical selections
+using each independently supplied summary plus its last8 complete prior snippets.
+Weights remain unchanged; no DEV/TEST tuning occurred. On the provisional five
+genuine lexical DEV misses, inventory covers5/5, top16 hints2/5, top64 hints5/5.
+Cached raw/full/rank16/rank64 fusion all recover0/5, FA0, WER18/85. Across all19
+DEV clips, all variants score12/21, FA0, WER56/320. The unchanged policy on13
+TEST control/formatting clips scores13/16, FA0, WER26/283 for every variant;
+there are no hard TEST clips in v000. Coverage alone has not yielded a correction
+gain. The set is error-conditioned and provisional, with publisher captions,
+not independently listened references; no population-accuracy claim follows.
