@@ -68,9 +68,9 @@ try {
     if (!(Test-Path -LiteralPath $vp)) { throw 'Dependencies are missing. Run -Action Setup.' }
     $env:PATH = "$fork\node_modules\.bin;$env:PATH"
     if ($Action -eq 'Check') {
-        & $vp test run apps/web/src/lib/contextVoiceAudio.test.ts apps/web/vite/contextVoice.test.ts
+        & $vp test run apps/web/src/lib/contextVoiceAudio.test.ts apps/web/src/lib/contextVoiceContext.test.ts apps/web/vite/contextVoice.test.ts
         Assert-Exit 'Focused tests'
-        & $vp lint apps/web/src/components/chat/ChatComposer.tsx apps/web/src/components/chat/ContextVoiceMic.tsx apps/web/src/lib/contextVoiceAudio.ts apps/web/src/lib/contextVoiceAudio.test.ts apps/web/vite.config.ts apps/web/vite/contextVoice.ts apps/web/vite/contextVoice.test.ts
+        & $vp lint apps/web/src/components/ChatView.tsx apps/web/src/components/chat/ChatComposer.tsx apps/web/src/components/chat/ContextVoiceMic.tsx apps/web/src/lib/contextVoiceAudio.ts apps/web/src/lib/contextVoiceAudio.test.ts apps/web/src/lib/contextVoiceContext.ts apps/web/src/lib/contextVoiceContext.test.ts apps/web/vite.config.ts apps/web/vite/contextVoice.ts apps/web/vite/contextVoice.test.ts
         Assert-Exit 'Focused lint'
         & $vp run --filter '@t3tools/web' typecheck
         Assert-Exit 'Web typecheck'
