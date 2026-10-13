@@ -68,6 +68,12 @@ def test_standalone_manifest_audio_and_atomic_ready(tmp_path, monkeypatch):
     reuse_summary = pool.build_pool(reused, [], sources=(source,), reuse_pool=root)
     assert reuse_summary["manifest_sha256"] == summary["manifest_sha256"]
     assert (reused / "contexts" / (rows.utterances[1].context_id + ".json")).read_bytes() == rows.utterances[1].context_path.read_bytes()
+    revised_source = replace(source, vocabulary=("Anaconda", "Python", "begins"))
+    revised = tmp_path / "revised"
+    pool.build_pool(revised, [], sources=(revised_source,), reuse_pool=root)
+    first_ctx = json.loads(next((revised / "contexts").glob("*.json")).read_text())
+    assert not first_ctx["terms"]  # Current caption's Anaconda/begins never enter.
+    assert "begins" in json.loads((revised / "manifest.jsonl").read_text().splitlines()[0])["target_terms"]
     with pytest.raises(ValueError, match="definition differs"):
         pool.build_pool(tmp_path / "changed", [], sources=(replace(source, abstract="Changed."),), reuse_pool=root)
     with pytest.raises(FileExistsError):
