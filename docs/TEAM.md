@@ -19,6 +19,10 @@ You are one of several GPT agents building ContextVoice in parallel. Read
   and list it under "new deps" in your summary. Do not run `uv sync`.
 - Tests: `pytest tests/<area>` must pass without network and without GPU where possible
   (mark GPU/network tests with `@pytest.mark.gpu` / `@pytest.mark.network`).
+- On Windows, put pytest temporary files on D: too: use
+  `--basetemp D:\contextvoice-data\tmp\<your-name>-<run>` with a unique path per
+  worker/run. Some storage-contract tests intentionally reject outputs on C:.
+  Never share a basetemp directory across concurrent pytest processes.
 
 ## Storage, GPU, money
 - Every model, dataset, cache or large output goes under `D:\contextvoice-data\` (models/, datasets/,
