@@ -327,4 +327,42 @@ text and this public sample context. Both recording tracks ended, neither run se
 a provider message, and the page had no horizontal overflow. All owned tabs and
 services stopped at **20:41:50**, releasing the GPU before 20:45.
 Full real JSON/audio/health/browser evidence remains on D: under `corrected-preview-*`
-and `corrected-generative-*`. A fresh final run from merged main remains pending.
+and `corrected-generative-*`. The earlier preview screenshot is retained on D:;
+the repository screenshot now contains the fresh main result below.
+
+## Final merged-main demo — 2026-10-13, 20:55–20:57
+
+Native imports used **only `C:\Users\senni\contextvoice\src`**, main `b0e29c5`
+(research integration `ae984e2`). The fresh process used the explicit public-fixture
+Sol preset, including `--generative-mode full`; health confirmed Whisper CUDA,
+hints, code-suggestions, acoustic verification, warm-model, generative resolver,
+`openai/gpt-6.1-sol`, and `allow_cloud=true`. The default launcher still selects
+the best local preset without cloud. The physical-microphone main commands above
+are definitive; physical human capture itself remains unverified.
+
+The same selected native thread again supplied **3 prior messages / 5 terms**.
+Native `plain` was **`rename you State in AuthProvider.`**; native `text`/`resolved`
+and the actual unedited composer were **`Rename useState in AuthProvider.`**
+(**2/2 exact identifier terms**, one generated-speech utterance). The response
+returned two actual experimental `generative_rewrite` decisions:
+`rename → Rename` and `you State → useState`, each with `probability=null`.
+The review highlighted both returned heard spans and showed the actual choices.
+Confidence is unknown; no alternatives or certainty were fabricated.
+
+Resolver status **`ok`**, **6570.3 ms**; ASR **669.4 ms**; fusion **1248.0 ms**;
+total pipeline **8505.8 ms**; browser audio HTTP **8645.8 ms**; Stop → editable
+composer **8816.5 ms**. Acoustic verification reported
+`fallback:unsupported_local_edit_or_input` (**17.8 ms**) and preserved the resolved
+text, with its warning visible. These are single warm-run observations, not a
+latency distribution or physical-microphone benchmark.
+
+The final [reviewed screenshot](results/t3-mic-corrected-context.png) is
+**1280×800 / 295,350 bytes**. Actual native audio was **43,200 samples / mono
+16 kHz / 2.7 seconds**, peak **0.5952**. Audio remained on loopback; only recognized
+text and this public prior context went to the explicitly opted-in Sol adapter.
+The recording track ended. There were **0 console errors during the final run**,
+no horizontal overflow, no manual transcript edit, and **no Send/provider turn**.
+All owned tabs/services stopped and ports 8765/7733/15773/8778 were free at
+**20:57:35**, releasing the GPU before the revised 21:10 limit.
+Full actual context/request/pipeline/browser/health/audio evidence is on D: under
+`corrected-main-*`; the observer did not modify results or responses.
