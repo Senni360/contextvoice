@@ -8,14 +8,16 @@ tariffs remain refused by the shared guard. No new dependencies or GPU use.
 ```python
 from contextvoice.asr.fast_audio import FastAudioEngine, repair_crop
 
-engine = FastAudioEngine("google/gemini-2.5-flash-lite", allow_cloud=True)
+engine = FastAudioEngine("google/gemini-2.5-flash-lite", allow_cloud=True,
+                         prompt="full", max_context_terms=48)
 full = engine.transcribe(mono_float32_16k_audio, ranked_context)
 # Optional: raw is a SAVED local Transcript with genuine word times.
 repaired, details = repair_crop(engine, mono_float32_16k_audio, raw, ranked_context)
 ```
 
 `full` prompt uses bounded summary/48 terms; `short` uses 16 ranked terms and a
-short instruction. `crop` transcribes at most one uncertain span with +/- one
+short instruction; `--max-terms 48` tests a compact prompt with broader ranked
+coverage. `crop` transcribes at most one uncertain span with +/- one
 second of audio, expanding to complete words and two anchor words on each side.
 The frozen code suggestion generator supplies uncertainty, with a low-confidence
 word fallback. No reference labels enter selection, prompts or crop decisions.
@@ -67,8 +69,10 @@ structured_outputs and temperature. USD per million text input/audio input/outpu
 - `google/gemini-3.8-flash`: 0.75 / 0.75 / 3.75; low effort.
 
 The shared guard checks endpoint tariffs too, including higher priority rates.
-It keeps existing known-priced routing; no service-tier override. `ChatResult`
-currently does not expose provider/service tier, so result fields are null rather
-than inferred. Two initial short runs used the pre-a23e177 held-lock guard;
+It keeps existing known-priced routing; no service-tier override. The root's
+4f67aee update exposes HTTP request latency and safe provider/service-tier labels;
+new runs record them separately from full client latency, leaving missing values
+null. Observed TEST routes include Google AI Studio/flex for 3.1 Lite and
+Google/default for 2.5 Lite. Two initial short runs used the pre-a23e177 held-lock guard;
 their `guard-version.json` preserves that label and their contention tails.
 Later processes use the atomic-reservation guard and record its source hash.
