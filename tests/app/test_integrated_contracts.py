@@ -9,6 +9,44 @@ import pytest
 from contextvoice.app.pipeline import Pipeline
 
 
+def test_hybrid_receives_routing_context_without_local_hints_or_outer_gpu_lock(audio):
+    from contextvoice.app import PipelineOptions
+    from contextvoice.asr.hybrid import HybridEngine
+    from contextvoice.types import ContextBundle, Term, Transcript, WordHyp
+
+    calls = []
+
+    class Local:
+        def transcribe(self, samples, ctx):
+            calls.append(("local", ctx))
+            return Transcript("clank", words=[WordHyp("clank", 0, 0.1, 0.1)])
+
+    class Cloud:
+        def transcribe(self, samples, ctx):
+            calls.append(("cloud", ctx))
+            return Transcript("Clang")
+
+    ctx = ContextBundle(terms=[Term("Clang")])
+    engine = HybridEngine(Local(), Cloud(), allow_cloud=True)
+    options = PipelineOptions(asr="hybrid", allow_cloud=True, asr_hints=False, fusion="none")
+    pipeline = Pipeline(engine, options=options, use_gpu_lock=True)
+    assert not pipeline.use_gpu_lock
+    result = pipeline.transcribe(audio, ctx=ctx)
+    assert result.text == "Clang" and result.stage_status["asr_hints"] == "routing_only"
+    assert result.stage_status["hybrid_cloud"] == "ok"
+    assert calls == [("local", None), ("cloud", ctx)]
+
+
+def test_hybrid_requires_cloud_opt_in_and_rejects_retained_cuda_sessions():
+    from contextvoice.app import PipelineOptions
+    from contextvoice.app.pipeline import CloudNotAllowed, PipelineError
+
+    with pytest.raises(CloudNotAllowed):
+        PipelineOptions(asr="hybrid").validate()
+    with pytest.raises(PipelineError):
+        PipelineOptions(asr="hybrid", allow_cloud=True, keep_model_loaded=True).validate()
+
+
 @pytest.mark.parametrize("hints", [False, True])
 def test_real_collector_and_whisper_contract_without_model_or_network(tmp_path, audio, hints):
     from contextvoice.app import PipelineOptions
