@@ -3,7 +3,7 @@
 import json
 import sys
 import threading
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from types import ModuleType, SimpleNamespace
 
 import httpx
@@ -176,6 +176,8 @@ def test_cli_has_t3_options(command):
     arguments = [command] + (["clip.wav"] if command == "transcribe" else [])
     args = build_parser().parse_args([*arguments, "--follow-t3", "--t3-thread", "exact"])
     assert args.follow_t3 and args.t3_thread == "exact"
+    assert args.context_ranking == "none" and args.context_top_k == 64
+    assert args.decision == "none" and args.decision_model is None
 
 
 def test_cli_live_json_uses_delayed_collector_and_redacts_chat(
@@ -207,10 +209,14 @@ def test_remote_desktop_forwards_t3_flags_with_safe_audio_request(monkeypatch, a
         return httpx.Response(200, text="dictated", headers={"Content-Type": "text/plain"})
 
     monkeypatch.setattr(httpx, "post", post)
-    transcribe = RemoteTranscriber("http://127.0.0.1:8765", t3_thread="exact")
+    transcribe = RemoteTranscriber(
+        "http://127.0.0.1:8765", t3_thread="exact", context_ranking="lexical", context_top_k=12
+    )
     assert transcribe(audio, 16000) == "dictated"
     assert ("follow_t3", "true") in captured["params"]
     assert ("t3_thread", "exact") in captured["params"]
+    assert ("context_ranking", "lexical") in captured["params"]
+    assert ("context_top_k", "12") in captured["params"]
     assert captured["follow_redirects"] is False
 
 
@@ -356,3 +362,176 @@ def test_optional_server_warmup_runs_once_before_serving(monkeypatch, pipeline):
 def test_server_warmup_requires_retained_model(pipeline):
     with pytest.raises(ValueError, match="--warm-model"):
         create_app(pipeline, warmup=True)
+
+
+def test_automatic_live_repo_is_cached_and_explicit_repo_overrides(pipeline):
+    provider = FakeProvider()
+    calls = []
+    pipeline.collector = lambda **kwargs: (
+        calls.append(kwargs) or ContextBundle(terms=[Term("ProjectOnly")])
+    )
+    live = LiveT3Context(follow_t3=True, provider_factory=provider)
+    for _ in range(2):
+        bundle, _ = live.prepare(pipeline)
+        assert {term.text for term in bundle.terms} == {"AuthProvider", "ProjectOnly"}
+    assert len(calls) == 1
+    assert calls[0]["repo"] == "D:/projects/current-worktree"
+    live.prepare(pipeline, repo="explicit-repo")
+    assert calls[-1]["repo"] == "explicit-repo"
+    live.close()
+    assert provider.closed == 1
+
+
+class FakeRanker:
+    def __init__(self):
+        self.constructed = []
+        self.calls = []
+        self.last_stats = SimpleNamespace(backend="lexical", fallback_reason=None)
+
+    def __call__(self, **kwargs):
+        self.constructed.append(kwargs)
+        return self
+
+    def rank_context(self, ctx, **kwargs):
+        self.calls.append((ctx, kwargs))
+        return ContextBundle(
+            terms=ctx.terms[: kwargs["top_k"]], snippets=ctx.snippets, summary=ctx.summary
+        )
+
+
+def test_ranking_uses_union_and_prior_messages_and_is_delayed_cpu_service(pipeline):
+    provider, ranker = FakeProvider(), FakeRanker()
+    provider.snapshot_original = provider.snapshot
+
+    def snapshot():
+        result = provider.snapshot_original()
+        result.messages = [SimpleNamespace(role="user", text="recent useEffect discussion")]
+        result.revision = "stable-content-revision"
+        return result
+
+    provider.snapshot = snapshot
+    pipeline.collector = lambda **kwargs: ContextBundle(terms=[Term("ProjectOnly")])
+    live = LiveT3Context(
+        thread_id="exact",
+        provider_factory=provider,
+        context_ranking="embedding",
+        context_top_k=1,
+        ranker_factory=ranker,
+    )
+    assert provider.calls == ranker.constructed == []
+    for _ in range(2):
+        bundle, metadata = live.prepare(pipeline)
+        assert len(bundle.terms) == 1
+    assert ranker.constructed == [{"backend": "embedding", "device": "cpu"}]
+    assert [term.text for term in ranker.calls[0][0].terms] == ["AuthProvider", "ProjectOnly"]
+    assert ranker.calls[0][1] == {
+        "query": "",
+        "top_k": 1,
+        "recent_messages": ["recent useEffect discussion"],
+        "recent_files": ["src/auth.py"],
+    }
+    assert metadata["ranking"] == "embedding"
+    assert metadata["ranking_backend"] == "lexical"
+    assert metadata["candidate_term_count"] == 2 and metadata["term_count"] == 1
+    assert metadata["revision"] == "stable-content-revision"
+    assert "recent useEffect discussion" not in json.dumps(metadata)
+    live.close()
+
+
+def test_default_ranking_none_never_constructs_ranker_or_truncates(pipeline):
+    provider = FakeProvider()
+    pipeline.collector = lambda **kwargs: ContextBundle(terms=[Term("ProjectOnly")])
+    live = LiveT3Context(
+        thread_id="exact",
+        provider_factory=provider,
+        context_top_k=0,
+        ranker_factory=lambda **kwargs: pytest.fail("ranking opt-in required"),
+    )
+    bundle, metadata = live.prepare(pipeline)
+    assert len(bundle.terms) == 2
+    assert metadata["ranking"] == "none"
+    live.close()
+
+
+def test_http_ranker_shared_across_thread_overrides_and_request_top_k(pipeline, wav_bytes):
+    providers, ranker = [], FakeRanker()
+
+    def factory(**kwargs):
+        provider = FakeProvider()
+        providers.append(provider)
+        return provider(**kwargs)
+
+    with TestClient(
+        create_app(
+            pipeline,
+            follow_t3=True,
+            context_ranking="lexical",
+            context_top_k=1,
+            t3_provider_factory=factory,
+            context_ranker_factory=ranker,
+        )
+    ) as client:
+        for thread in ("a", "a", "b", "b"):
+            assert post_audio(client, wav_bytes, f"?t3_thread={thread}").status_code == 200
+        zero = post_audio(client, wav_bytes, "?t3_thread=a&context_top_k=0").json()
+        invalid = post_audio(client, wav_bytes, "?context_ranking=unknown")
+        negative = post_audio(client, wav_bytes, "?context_top_k=-1")
+    assert ranker.constructed == [{"backend": "lexical", "device": "cpu"}]
+    assert zero["context_metadata"]["term_count"] == 0
+    assert invalid.status_code == negative.status_code == 422
+    assert all(provider.closed == 1 for provider in providers)
+
+
+def test_repo_collection_runs_on_model_owner_when_live_server_is_used(pipeline, wav_bytes):
+    calls = []
+    pipeline.collector = lambda **kwargs: (
+        calls.append(threading.current_thread().name) or ContextBundle()
+    )
+    with TestClient(
+        create_app(pipeline, follow_t3=True, t3_provider_factory=FakeProvider())
+    ) as client:
+        assert post_audio(client, wav_bytes).status_code == 200
+    assert len(calls) == 1 and calls[0].startswith("contextvoice-model")
+
+
+def test_cli_forwards_decision_policy_and_artifact_to_updated_options(monkeypatch):
+    import uvicorn
+
+    import contextvoice.app.pipeline as pipeline_module
+    from contextvoice.app import server
+
+    @dataclass(frozen=True)
+    class UpdatedOptions(PipelineOptions):
+        decision: str = "none"
+        decision_model: str | None = None
+
+        def validate(self):
+            pass  # This fixture verifies CLI wiring, independent of artifact validation.
+
+    seen = []
+    monkeypatch.setattr(pipeline_module, "PipelineOptions", UpdatedOptions)
+    monkeypatch.setattr(
+        server, "create_app", lambda **kwargs: seen.append(kwargs["options"]) or "app"
+    )
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: None)
+    assert app(["serve", "--decision", "trained", "--decision-model", "D:/model.json"]) == 0
+    assert seen[0].decision == "trained" and seen[0].decision_model == "D:/model.json"
+
+
+def test_cli_refuses_cloud_llm_decision_before_component_calls(monkeypatch, capsys):
+    import contextvoice.app.pipeline as pipeline_module
+
+    @dataclass(frozen=True)
+    class UpdatedOptions(PipelineOptions):
+        decision: str = "none"
+        decision_model: str | None = None
+
+        def validate(self):
+            pass
+
+    monkeypatch.setattr(pipeline_module, "PipelineOptions", UpdatedOptions)
+    monkeypatch.setattr(
+        pipeline_module, "create_pipeline", lambda options: pytest.fail("must not construct")
+    )
+    assert app(["transcribe", "unused.wav", "--decision", "llm", "--model", "cloud/model"]) == 2
+    assert "--allow-cloud" in capsys.readouterr().err

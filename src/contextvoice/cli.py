@@ -34,6 +34,15 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--resolver", default="none", help="none, llm, or module:function")
     parser.add_argument(
+        "--decision",
+        choices=["none", "heard-first", "trained", "llm", "jev"],
+        default="none",
+        help="Optional uncertain-span decision policy (default none)",
+    )
+    parser.add_argument(
+        "--decision-model", help="Local trained-decision artifact path (store artifacts on D:)"
+    )
+    parser.add_argument(
         "--model",
         default="ollama/qwen2.5:3b",
         help="Local Ollama or opt-in cloud model; Gemini audio uses its default unless google/gemini-* is selected",
@@ -41,7 +50,7 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--allow-cloud",
         action="store_true",
-        help="Allow cloud ASR to send audio and context, and decoder/resolver to send context to cloud models",
+        help="Allow cloud ASR to send audio and context, and decoder/resolver/LLM decision to send context to cloud models",
     )
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument(
@@ -61,6 +70,18 @@ def _context(parser: argparse.ArgumentParser) -> None:
 
 
 def _t3_context(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--context-ranking",
+        choices=["none", "lexical", "embedding"],
+        default="none",
+        help="Rank the merged live T3/project context using recent conversation before ASR; embedding runs on CPU",
+    )
+    parser.add_argument(
+        "--context-top-k",
+        type=int,
+        default=64,
+        help="Maximum ranked terms (default 64; 0 selects no terms)",
+    )
     parser.add_argument(
         "--follow-t3",
         action="store_true",
@@ -186,6 +207,10 @@ def app(argv: list[str] | None = None) -> int:
     try:
         from contextvoice.app.pipeline import PipelineError, PipelineOptions, create_pipeline
 
+        if args.decision != "none" and "decision" not in PipelineOptions.__dataclass_fields__:
+            raise PipelineError(
+                "Selected decision policy requires the updated pipeline decision API."
+            )
         options = PipelineOptions(
             **{
                 name: getattr(args, name)
@@ -193,6 +218,8 @@ def app(argv: list[str] | None = None) -> int:
                 if hasattr(args, name)
             }
         )
+        if args.decision == "llm" and not args.model.startswith("ollama/") and not args.allow_cloud:
+            raise PipelineError("Cloud LLM decision requires explicit --allow-cloud.")
         options.validate()
         if args.command == "desktop" and args.server_url and options.keep_model_loaded:
             raise PipelineError(
@@ -216,7 +243,12 @@ def app(argv: list[str] | None = None) -> int:
                 if args.follow_t3 or args.t3_thread is not None:
                     from contextvoice.app.server import LiveT3Context
 
-                    live = LiveT3Context(follow_t3=args.follow_t3, thread_id=args.t3_thread)
+                    live = LiveT3Context(
+                        follow_t3=args.follow_t3,
+                        thread_id=args.t3_thread,
+                        context_ranking=args.context_ranking,
+                        context_top_k=args.context_top_k,
+                    )
                     bundle, metadata = live.prepare(
                         pipeline,
                         repo=args.repo,
@@ -279,6 +311,8 @@ def app(argv: list[str] | None = None) -> int:
                     follow_t3=args.follow_t3,
                     t3_thread=args.t3_thread,
                     warmup=args.warmup,
+                    context_ranking=args.context_ranking,
+                    context_top_k=args.context_top_k,
                 ),
                 host=args.host,
                 port=args.port,
@@ -303,6 +337,8 @@ def app(argv: list[str] | None = None) -> int:
                 follow_t3=args.follow_t3,
                 t3_thread=args.t3_thread,
                 warmup=args.warmup,
+                context_ranking=args.context_ranking,
+                context_top_k=args.context_top_k,
             )
         return 0
     except KeyboardInterrupt:
