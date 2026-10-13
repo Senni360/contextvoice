@@ -174,7 +174,13 @@ def main() -> None:
             if not args.ready:
                 parser.error("--training-controls requires a screened --ready publication")
             controls = snapshot_inputs(args.training_controls, args.output / "control-inputs")
-            inputs.extend({**item, "controls_only": True} for item in controls)
+            source_roles = {}
+            for line in Path(published["manifest_snapshot"]).read_text(encoding="utf-8-sig").splitlines():
+                row = json.loads(line)
+                if row["split"] == "dev":
+                    source_roles.setdefault(row.get("source_group") or row["source"], set()).add(row["speaker"])
+            source_roles = {source: sorted(speakers) for source, speakers in source_roles.items()}
+            inputs.extend({**item, "controls_only": True, "dev_source_roles": source_roles} for item in controls)
         rows, loaded = load_hard_rows(inputs, split="dev")
         check_publication(rows, published)
         examples = make_examples(rows, proposal_builder=builder)
