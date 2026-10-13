@@ -780,8 +780,8 @@ class Pipeline:
                 if not isinstance(rich, RichTranscript):
                     raise PipelineError("Decision stage must return RichTranscript")
                 stage_status["decision"] = self.options.decision
-            resolved = (
-                stage(
+            def resolve_transcript():
+                return stage(
                     "resolver",
                     lambda: _invoke(
                         self.resolver,
@@ -793,16 +793,20 @@ class Pipeline:
                         },
                     ),
                 )
-                if self.resolver
-                else None
-            )
+
+            # Text-only generation needs no GPU lease while the provider runs.
+            generative = isinstance(self.resolver, _GenerativeStage)
+            resolved = resolve_transcript() if self.resolver and not generative else None
             if resolved is not None and not isinstance(resolved, str):
                 raise PipelineError("Resolver must return str")
-            if isinstance(self.resolver, _GenerativeStage):
-                report = self.resolver.last_result
-                stage_status["resolver"] = report.status
-                if report.status.startswith("fallback:"):
-                    warnings.append("Generative correction unavailable; previous text was kept.")
+        if generative:
+            resolved = resolve_transcript()
+            if not isinstance(resolved, str):
+                raise PipelineError("Resolver must return str")
+            report = self.resolver.last_result
+            stage_status["resolver"] = report.status
+            if report.status.startswith("fallback:"):
+                warnings.append("Generative correction unavailable; previous text was kept.")
         if self.options.acoustic_verify:
             if getattr(self.asr, "needs_context_for_routing", False):
                 owner = getattr(self.asr, "instance", self.asr)
@@ -826,7 +830,7 @@ class Pipeline:
                             return verify_local(
                                 samples, raw_transcript, ctx, owner, local_text=previous
                             )
-                    except Exception:
+                    except Exception:  # noqa: BLE001 -- model errors must retain output without private payloads.
                         return VerificationResult(previous, "fallback:local_model_unavailable")
 
                 verified = stage("acoustic_verify", verify_acoustics)

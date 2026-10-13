@@ -49,7 +49,9 @@ def test_hybrid_requires_cloud_opt_in_and_rejects_retained_cuda_sessions():
 
 def test_opt_in_acoustic_result_retains_heard_and_exposes_nonprobabilistic_review(audio, monkeypatch):
     from contextlib import contextmanager
+
     from fastapi.testclient import TestClient
+
     from contextvoice.acoustic_verify import stage
     from contextvoice.acoustic_verify.policy import VerifiedSpan
     from contextvoice.acoustic_verify.stage import VerificationResult
@@ -91,6 +93,9 @@ def test_acoustic_opt_in_cannot_override_calibrated_abstention():
 
 
 def test_generative_stage_receives_original_asr_and_explicit_cloud_permission(audio, asr, context, monkeypatch):
+    from contextlib import contextmanager
+
+    from contextvoice import util
     from contextvoice.app import PipelineOptions
     from contextvoice.app.pipeline import CloudNotAllowed, _GenerativeStage
     from contextvoice.resolve.generative import GenerativeResolver, GenerativeResult
@@ -98,15 +103,27 @@ def test_generative_stage_receives_original_asr_and_explicit_cloud_permission(au
     with pytest.raises(CloudNotAllowed):
         PipelineOptions(resolver="generative", model="openai/gpt-6.1-sol").validate()
     seen = []
+    lease = []
+
+    @contextmanager
+    def gpu_lease():
+        lease.append("held")
+        try:
+            yield
+        finally:
+            lease.clear()
+
+    monkeypatch.setattr(util, "gpu_lock", gpu_lease)
 
     def resolve(self, transcript, ctx):
+        assert not lease, "cloud text correction must run after the foreground GPU lease"
         seen.append((transcript.text, ctx, self.config.model, self.config.tag))
         return GenerativeResult("rename useState", transcript.text, "ok")
 
     monkeypatch.setattr(GenerativeResolver, "resolve", resolve)
     options = PipelineOptions(resolver="generative", model="openai/gpt-6.1-sol",
                               allow_cloud=True, fusion="none")
-    pipeline = Pipeline(asr, resolver=_GenerativeStage(options), options=options, use_gpu_lock=False)
+    pipeline = Pipeline(asr, resolver=_GenerativeStage(options), options=options, use_gpu_lock=True)
     result = pipeline.transcribe(audio, ctx=context)
     assert result.text == "rename useState" and result.stage_status["resolver"] == "ok"
     assert seen == [("rename use state", context, "openai/gpt-6.1-sol", "app-generative")]
