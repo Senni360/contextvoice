@@ -247,7 +247,9 @@ class ContextRanker:
             hashlib.sha256(config.read_bytes()).hexdigest() if config.is_file() else "missing"
         )
         stamp = str(weights.stat().st_mtime_ns) if weights.is_file() else "missing"
-        self._namespace = f"{MODEL_REVISION}:{identity}:{stamp}:{device}:ranking-v1"
+        encoder_type = f"{type(self.encoder).__module__}.{type(self.encoder).__qualname__}"
+        length = getattr(self.encoder, "max_length", None)
+        self._namespace = f"{MODEL_REVISION}:{identity}:{stamp}:{length}:{encoder_type}:ranking-v1"
 
     def close(self) -> None:
         with self._lock:
@@ -280,15 +282,22 @@ class ContextRanker:
                             self._cache[text] = value
         missing = list(dict.fromkeys(text for text in texts if text not in self._cache))
         hits = len(texts) - sum(text not in self._cache for text in texts)
+        existing = {text: self._cache[text] for text in texts if text in self._cache}
         values = {}
-        if missing:
-            encoded = np.asarray(self.encoder.encode(missing), dtype=np.float32)
-            if encoded.ndim != 2 or encoded.shape[0] != len(missing):
+        # Checkpoint between chunks and release CUDA between short encoder windows.
+        for start in range(0, len(missing), 512):
+            chunk = missing[start : start + 512]
+            encoded = np.asarray(self.encoder.encode(chunk), dtype=np.float32)
+            if encoded.ndim != 2 or encoded.shape[0] != len(chunk):
                 raise ValueError("invalid embedding shape")
             norms = np.linalg.norm(encoded, axis=1, keepdims=True)
             if not np.isfinite(encoded).all() or not np.isfinite(norms).all() or (norms == 0).any():
                 raise ValueError("nonfinite or zero embeddings")
-            values.update(zip(missing, encoded / norms, strict=True))
+            chunk_values = dict(zip(chunk, encoded / norms, strict=True))
+            values.update(chunk_values)
+            self._cache.update(chunk_values)
+            while len(self._cache) > self.cache_size:
+                self._cache.popitem(last=False)
             if self._db is not None:
                 self._db.executemany(
                     "INSERT OR REPLACE INTO embeddings VALUES (?, ?, ?, ?)",
@@ -299,7 +308,7 @@ class ContextRanker:
                             vector.tobytes(),
                             time.time_ns(),
                         )
-                        for text, vector in values.items()
+                        for text, vector in chunk_values.items()
                     ],
                 )
                 self._db.execute(
@@ -310,7 +319,7 @@ class ContextRanker:
                 self._db.commit()
         result = []
         for text in texts:
-            value = values[text] if text in values else self._cache[text]
+            value = values[text] if text in values else existing[text]
             self._cache[text] = value
             self._cache.move_to_end(text)
             result.append(value)

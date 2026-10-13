@@ -101,6 +101,32 @@ def test_persistent_cache_survives_restart(tmp_path):
     second.close()
 
 
+def test_partial_encoding_checkpoint_survives_gpu_contention(tmp_path):
+    from filelock import Timeout
+
+    class InterruptedEncoder(Encoder):
+        def encode(self, texts):
+            if len(self.calls) == 1:
+                self.calls.append([])
+                raise Timeout("gpu.lock")
+            return super().encode(texts)
+
+    # 513 unique inputs cross the production checkpoint boundary of 512.
+    encoder = InterruptedEncoder()
+    ctx = ContextBundle([Term(f"candidate{i}") for i in range(512)])
+    path = tmp_path / "checkpoint.sqlite3"
+    first = ContextRanker(encoder=encoder, cache_path=path)
+    first.rank_context(ctx, "query")
+    assert first.last_stats.fallback_reason == "Timeout"
+    first.close()
+    resumed = ContextRanker(encoder=encoder, cache_path=path)
+    resumed.rank_context(ctx, "query")
+    assert resumed.last_stats.backend == "embeddinggemma-2"
+    assert resumed.last_stats.cache_hits == 512
+    assert resumed.last_stats.encoded == 1
+    resumed.close()
+
+
 @pytest.mark.parametrize("mode", ["raise", "nan", "zero", "shape"])
 def test_model_failure_is_lexical_and_does_not_leak_exception(mode):
     class BadEncoder:

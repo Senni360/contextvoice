@@ -71,12 +71,17 @@ ranking from inside an already-held ASR lock.
 
 The embedding LRU is bounded to 8,192 vectors by default. Optional D: SQLite
 persistence stores hashed document keys and normalized vectors, namespaced by
-verified model revision, local config hash, checkpoint timestamp, device and
-ranking version. It retains at most `cache_size` rows globally. A changed query
+verified model revision, local config hash, checkpoint timestamp, encoder type,
+input length and ranking version. Normalized CPU/float32 and CUDA/bfloat16 vectors
+share an index, allowing a short GPU preparation job to supply a CPU-only live
+service. The two precision paths are compatible but not bit-identical.
+It retains at most `cache_size` rows globally. A changed query
 encodes just the query; changed aliases/sources/related snippets invalidate
 affected documents. Sixteen complete ranking results are cached in memory, so
 unchanged requests avoid rescoring. `last_stats.cached_result` distinguishes this
-path. Use different cache files for independent processes; a single service
+path. Indexing checkpoints every 512 new documents; interruption or GPU contention
+retains completed chunks for a later request. Every CUDA chunk releases the lock
+and frees GPU allocations before the next chunk. Use different cache files for independent processes; a single service
 serializes concurrent calls with an internal lock.
 
 ## Commands and measurement policy
@@ -143,7 +148,8 @@ by default. TermAcc, TermFA and live end-to-end latency are unmeasured here.
 
 The first comparison predates complete-result caching: its repeated lexical
 scoring timings must not be presented as the new warm cached service latency.
-Focused tests: 12 passed; full context tests: 70 passed, one skip. Scoped Ruff passed.
+Focused tests: 14 passed; full context tests before the added cache-isolation test:
+70 passed, one skip. Scoped Ruff passed.
 
 After adding complete-result caching, a separate 5,000-term Click CPU lexical
 service check measured first ranking 656 ms, unchanged fifth request 17 ms,
