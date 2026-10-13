@@ -1,0 +1,82 @@
+# Optional cloud ASR
+
+`contextvoice.asr.cloud` provides `OpenAITranscribeEngine` and `GeminiAudioEngine`.
+Both implement `transcribe(mono_float32_16k, ctx=None) -> Transcript`. Construction
+requires **`allow_cloud=True`**; importing the module and having a key do not opt in.
+The application owner must retain the existing `PipelineOptions.allow_cloud` gate
+and pass it to the selected engine. The default pipeline remains local.
+
+Audio and bounded context summary/weighted keywords leave the device when enabled.
+Raw context snippets, term source paths and reference/target labels are not sent.
+Responses contain text only: `words=[]`, `nbest=[]`; no word timestamps or confidence
+are invented. Fusion requiring word timing needs a separate path; direct cloud text
+is usable as ASR. Cloud failure raises a safe error and never silently falls back.
+Empty input returns empty text without a call. Clips are capped at 120 seconds;
+long recordings must be split explicitly. Timeout defaults to 60 seconds; no retries.
+
+## Provider contracts (verified 2026-10-13)
+
+- [OpenAI Transcriptions API](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create):
+  multipart WAV, JSON text result, optional `prompt`/`language`. Default
+  `gpt-transcribe` also supports repeated `keywords[]`. The supported older
+  `gpt-4o-transcribe` / `gpt-4o-mini-transcribe` variants receive spellings in
+  `prompt`, without the newer keywords parameter. Uses existing `OPENAI_API_KEY`;
+  missing key skips benchmarks and refuses transcription before dispatch.
+- [OpenRouter audio input](https://openrouter.ai/docs/guides/overview/multimodal/audio):
+  Chat Completions messages contain text plus base64 `input_audio` with `format=wav`.
+  [Google audio understanding](https://ai.google.dev/gemini-api/docs/audio) documents
+  transcription and WAV support. Default `google/gemini-3.8-flash` was listed with
+  audio input in the public [OpenRouter catalog](https://openrouter.ai/api/v1/models).
+  Availability and provider routing are checked by the shared chat client.
+
+Gemini uses **only `contextvoice.llm.chat`**, fixed tag `s2-cloud`, cumulative tag
+budget at most **$4**, and the existing global $20 ledger. Its multimodal accounting
+dependency is owned by the model worker; the pre-sprint text-only client cannot run
+Gemini audio. OpenAI uses the dedicated ASR endpoint, has no OpenRouter ledger cost,
+and has not been called when the key is absent. `last_usage` / `last_cost_usd` provide
+the most recent result; OpenAI cost is unknown rather than invented.
+
+## Run a bounded comparison
+
+From the integrated checkout, using the shared venv:
+
+```powershell
+$env:PYTHONPATH = "$PWD/src"
+$env:CONTEXTVOICE_ENV = 'C:/Users/senni/contextvoice/.env'
+& D:/contextvoice-data/venv/Scripts/python.exe scripts/asr_cloud_benchmark.py `
+  --manifest D:/contextvoice-data/datasets/s2-tech-human-100/manifest.jsonl `
+  --dataset mit --split test --limit 20 --allow-cloud `
+  --compare-local-hints --out D:/contextvoice-data/runs/s2-cloud/mit-test20-v1
+```
+
+Use `--cloud-only` when eval already owns matching local hypotheses. Use
+`--cloud openai` to exercise GPT-Transcribe only after a key exists. `--model`
+selects a compatible provider model explicitly. No new dependencies are required.
+
+Selection is deterministic manifest order after split filtering. Outputs include
+`hypotheses.jsonl` in the `contextvoice.sprint2.hypothesis.v1` interchange,
+`scores.jsonl`, and `summary.json` with selected IDs, audio hashes, manifest hash,
+shared-client source hash and latency scope. Output directories must be new and
+under the data root. All selected input files are checked before paid calls.
+The initial recommended batch is 20, hard maximum 50 per invocation. A spend refusal
+stops further cloud dispatch; remaining rows are explicit failures. TermAcc and WER
+retain failed-row denominators; FA is unknown when calls fail. Successful latency
+alone contributes to p50/p95. The full eval harness supplies paired context views.
+
+The local round holds `WhisperEngine.session()` / shared GPU lock after cloud work,
+releases the model afterward, and records setup time separately. `whisper` is plain;
+optional `whisper-context` uses the same context bundle. Their warm timings exclude
+GPU wait/model load; cloud timing includes encoding, network and spend-lock wait.
+These are ASR-stage measurements, not end-to-end application latency.
+
+Offline check:
+
+```powershell
+& D:/contextvoice-data/venv/Scripts/python.exe -m pytest tests/asr/test_cloud.py `
+  --basetemp D:/contextvoice-data/tmp/s2-cloud-unique-run -q
+```
+
+Live OpenAI accuracy/latency is unmeasured without the key. Cloud words/timing,
+streaming, long-recording chunking, pipeline/CLI selection and warm product latency
+are separate integration work. Public speech benchmarks do not establish private
+coding-dictation quality.
