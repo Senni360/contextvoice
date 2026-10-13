@@ -62,6 +62,12 @@ def test_schema_is_strict_and_provider_must_support_it(paid):
     assert paid[0]["provider"]["require_parameters"] is True
 
 
+def test_schema_omits_temperature_when_catalog_does_not_support_it(paid, monkeypatch):
+    monkeypatch.setattr(llm, "_model_metadata", lambda _: {"supported_parameters": ["response_format"]})
+    invoke(response_schema=SCHEMA)
+    assert "temperature" not in paid[0]
+
+
 def test_legacy_json_mode_and_plain_text_still_work(paid):
     invoke(json_mode=True)
     invoke()
@@ -143,6 +149,13 @@ def test_catalog_tiers_use_worst_known_price(monkeypatch):
         "prompt": "1e-7", "completion": "5e-7", "audio": "2e-7",
         "overrides": [{"prompt": "5e-7", "completion": "2e-6", "audio": "8e-7"}]}})
     assert llm._pricing("test/model") == {"prompt": 5e-7, "completion": 2e-6, "request": 0, "audio": 8e-7}
+
+
+def test_invalid_higher_tier_price_never_hidden_by_max(monkeypatch):
+    monkeypatch.setattr(llm, "_model_metadata", lambda _: {"pricing": {
+        "prompt": "1e-7", "completion": "5e-7", "overrides": [{"prompt": "NaN"}]}})
+    with pytest.raises(llm.BudgetExceeded, match="Invalid model pricing"):
+        llm._pricing("test/model")
 
 
 def test_ollama_schema_format(paid):
