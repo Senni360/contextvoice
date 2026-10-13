@@ -146,7 +146,10 @@ def main() -> None:
         ):
             if getattr(args, key) is None and publication.get(field):
                 setattr(args, key, Path(publication[field]))
-        if sha(args.manifest) != publication["manifest_sha256"]:
+        if (
+            publication.get("manifest_sha256")
+            and sha(args.manifest) != publication["manifest_sha256"]
+        ):
             parser.error("READY manifest changed")
     if not all((args.manifest, args.hypotheses, args.fa_inventory)):
         parser.error("supply --ready or --manifest/--hypotheses/--fa-inventory")
