@@ -119,6 +119,39 @@ def main():
                 "results": summarize(verified),
                 "paired_changes": paired_changes(verified, split),
             }
+            if path.stem.endswith("gate"):
+                freeze = json.loads((RUN / "freeze.json").read_text())
+                threshold = freeze["gate_threshold"]
+                entry = report["datasets"][split]["experiments"][path.stem]
+                entry["cloud_available_routed"] = sum(r["cloud"] for r in rows)
+                entry["cloud_requested"] = sum(r["disagreement"] >= threshold for r in rows)
+                entry["missing_cloud_controls"] = sum(
+                    r["disagreement"] >= threshold and not r["cloud"] for r in rows
+                )
+                entry["latency_scope"] = (
+                    "cached output replay; zero latency fields are unmeasured sentinels"
+                )
+                entry["control_scope"] = (
+                    "no cloud controls available; missing outputs fall back to local, not cloud safety evidence"
+                )
+                raw_by_id = {item["id"]: raw for item, raw in items(split)}
+                composed = [
+                    raw_by_id[r["id"]]["timings_ms"]["asr"]
+                    + r["parakeet_ms"]
+                    + r["source_latency"].get("asr", r["source_latency"].get("processing", 0))
+                    for r in rows
+                    if r["cohort"] == "lexical"
+                ]
+                entry["historical_stage_sum_ms"] = stats(composed)
+                entry["historical_stage_sum_scope"] = (
+                    "sum of separate recorded stages; not a fresh E2E measurement"
+                )
+            else:
+                report["datasets"][split]["experiments"][path.stem]["latency_scope"] = (
+                    "CPU vote replay; fresh Parakeet excluded"
+                    if path.stem.endswith("vote")
+                    else "fresh text-LLM client incl network/spend-lock wait; saved ASR/context preparation excluded"
+                )
         acoustic_path = RUN / f"{split}-acoustic.jsonl"
         if acoustic_path.exists():
             acoustic = read(acoustic_path)
