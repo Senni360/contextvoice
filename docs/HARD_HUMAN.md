@@ -64,3 +64,26 @@ four times), 20 controls (10 DEV/10 TEST), 7 formatting cases. No lexical TEST
 yet. One ambiguous indexing caption and one high-WER NOM case were excluded.
 No paired gains claimed; references screened against published toolkit naming,
 not independently listened. This increment supports immediate CPU DEV replay.
+
+At 17:49 the first full target-bearing expanded pass completed: 1,877/1,877
+positives, plus 20 reused empty-target rows; all 1,897 ASR rows succeeded.
+Qualified classifier target inventory: 1,993/2,364 raw hits, FA62, WER4,251/43,512.
+Those are quality numbers for the attempted conditional pool, not a population.
+The accessible frozen pool contained 6,894 clips; empty-target audio was skipped.
+
+Current immutable `s2-hard-human-v003`: **125 unique lexical clips / 141 targets**,
+94 technical (DEV85/TEST9) and 31 parliamentary named-entity cases (DEV14/TEST17),
+plus 20 controls and 30 formatting/inflection cases. Technical and public-name
+lexical manifests are separate; do not combine their quality headlines.
+Simple ID/IDs and URL/URLs inflections are a distinct non-headline bucket.
+14 duplicate speech recordings were removed. AMI selection counts a source
+meeting/speaker/word-index span once across overlapping crop/group variants;
+source word lists/components and original records pointers are preserved.
+Publisher doubts (Raamon/Cahal, uncertain Cannell/Chase, possible board insertion,
+unclear indexing, obvious never/network caption error) are excluded.
+
+The next frozen `runs/s2-hard-human/expanded-v3` has 6,686 deduplicated accessible
+clips, 2,187 target-bearing candidates, 1,883 identical-audio predictions reused,
+and 324 new positives remaining (227 AMI groups, 97 talk clips). All contexts
+were frozen before new ASR. The miner released the GPU at 17:49 for the lead's
+17:50–17:55 synthetic T3 context evaluation window; source preparation is CPU.
