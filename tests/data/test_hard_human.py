@@ -14,6 +14,7 @@ def test_lexical_not_formatting():
     assert difficulty("Python", "python", ["Python"])["cohort"] == "formatting"
     assert difficulty("Use state", "useState", ["Use state"])["cohort"] == "formatting"
     assert difficulty("MIT", "permit", ["MIT"])["cohort"] == "lexical"
+    assert difficulty("chip-set", "chipset", ["chip"])["cohort"] == "formatting"
 
 
 def test_all_prior_context_excludes_current_future():
