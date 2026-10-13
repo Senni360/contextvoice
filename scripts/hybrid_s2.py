@@ -14,6 +14,9 @@ from contextvoice.asr.hybrid import HybridConfig, HybridEngine, merge, route
 from contextvoice.eval.manifest import load_context, load_manifest
 from contextvoice.eval.metrics import score_text
 from contextvoice.types import Transcript, WordHyp
+from contextvoice import llm
+
+GUARD_SHA256 = hashlib.sha256(Path(llm.__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def read_rows(path):
@@ -70,8 +73,10 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
         if e2e or (cloud is not None and decision.escalate and cloud_row is None):
             import soundfile as sf
             from contextvoice.types import as_mono16k
+            audio_started = time.perf_counter()
             samples, rate = sf.read(u.audio_path, dtype="float32")
             samples = as_mono16k(samples, rate)
+            audio_load_ms = (time.perf_counter() - audio_started) * 1000
             started = time.perf_counter()
             if e2e:
                 # One short GPU lease per clip. Release model before network call.
@@ -83,7 +88,7 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
                 local_ms = (time.perf_counter() - started) * 1000
                 engine.local_engine = SavedLocal()
                 output = engine.transcribe(samples, ctx)
-                actual_ms = local_ms + output.latency_ms
+                actual_ms = audio_load_ms + local_ms + output.latency_ms
                 result = engine.last_result
                 heard, decision, cloud_transcript = result.heard, result.route, result.cloud
                 status, route_ms = result.cloud_status, result.timings_ms["route"]
@@ -100,6 +105,12 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
                              "context_sha256": hashlib.sha256(json.dumps(asdict(ctx), sort_keys=True).encode()).hexdigest(),
                              "audio_sha256": hashlib.sha256(u.audio_path.read_bytes()).hexdigest(),
                              "latency_ms": cloud_ms, "input_context": "actual_ranked"}
+            if e2e and decision.escalate:
+                cloud_row = {"id": u.id, "status": status,
+                             "transcript": asdict(cloud_transcript) if cloud_transcript else None,
+                             "context_sha256": hashlib.sha256(json.dumps(asdict(ctx), sort_keys=True).encode()).hexdigest(),
+                             "audio_sha256": hashlib.sha256(u.audio_path.read_bytes()).hexdigest(),
+                             "latency_ms": cloud_ms, "input_context": "actual_ranked"}
         elif decision.escalate:
             status = "missing" if cloud_row is None else "failed"
             if cloud_row:
@@ -111,12 +122,13 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
         merge_ms = (time.perf_counter() - started) * 1000
         estimated = heard.latency_ms + route_ms + cloud_ms + merge_ms
         row = dict(id=u.id, cohort=cohort, split=u.split, heard_text=heard.text, text=output.text,
+                   guard_source_sha256=GUARD_SHA256,
                    route=asdict(decision), cloud_status=status,
                    metrics=score_text(u.text, output.text, u.target_terms, inventory).to_dict(),
                    raw_metrics=score_text(u.text, heard.text, u.target_terms, inventory).to_dict(),
                    route_ms=route_ms, merge_ms=merge_ms,
                    latency_ms=actual_ms if e2e else (None if status == "missing" else estimated),
-                   latency_scope="actual serial local admission/model-load + routing/cloud/merge; audio already loaded; ranking precomputed" if e2e
+                   latency_scope="actual serial audio load + GPU admission/model-load/release + routing/cloud/merge; ranking precomputed; cold per clip" if e2e
                    else "estimated serial replay: saved local ASR + cloud client duration + measured CPU route/merge; excludes ranking/audio load",
                    cloud=cloud_row)
         rows.append(row)
@@ -137,6 +149,7 @@ def main(argv=None):
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--allow-cloud", action="store_true")
     p.add_argument("--limit", type=int)
+    p.add_argument("--ids", type=Path, help="Optional explicit public IDs; selection never uses reference in routing")
     p.add_argument("--cohort", choices=["all", "lexical", "negative_control", "formatting"], default="all")
     p.add_argument("--cloud-source", choices=["old_unranked_diagnostic", "actual_ranked"], default="old_unranked_diagnostic")
     p.add_argument("--cloud-module", type=Path, help="Root-owned updated cloud.py before integration")
@@ -168,6 +181,12 @@ def main(argv=None):
         prepared.append((u, raw[u.id], ctx, inventory[u.id]["context_terms"], cohort))
     if args.limit:
         prepared = prepared[:args.limit]
+    if args.ids:
+        ids = json.loads(args.ids.read_text(encoding="utf-8"))
+        indexed = {u.id: item for item in prepared for u in [item[0]]}
+        if not isinstance(ids, list) or len(set(ids)) != len(ids) or any(uid not in indexed for uid in ids):
+            p.error("IDs must be unique and contained in the selected public manifest split/cohort")
+        prepared = [indexed[uid] for uid in ids]
     if not prepared:
         p.error("empty cohort")
     cached = {r["id"]: r for r in read_rows(args.cached_cloud)} if args.cached_cloud else {}
@@ -227,6 +246,7 @@ def main(argv=None):
     results = {cohort: summary([r for r in rows if r["cohort"] == cohort]) for cohort in sorted({r["cohort"] for r in rows})}
     results["all"] = summary(rows)
     results["mode"] = args.mode
+    results["guard_source_sha256"] = GUARD_SHA256
     results["cloud_inputs"] = "actual ranked" if cloud else args.cloud_source
     results["policy"] = asdict(cfg)
     results["raw"] = {cohort: summary([{**r, "metrics": r["raw_metrics"], "text": r["heard_text"],
