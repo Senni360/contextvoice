@@ -127,6 +127,13 @@ def test_generative_stage_receives_original_asr_and_explicit_cloud_permission(au
     result = pipeline.transcribe(audio, ctx=context)
     assert result.text == "rename useState" and result.stage_status["resolver"] == "ok"
     assert seen == [("rename use state", context, "openai/gpt-6.1-sol", "app-generative")]
+    assert result.decisions == [{
+        "backend": "generative", "experimental": True, "span_index": None,
+        "start_char": 7, "end_char": 16, "output_start_char": 7, "output_end_char": 15,
+        "heard": "use state", "choice": "useState", "selected": "useState",
+        "candidate": "useState", "action": "suggest", "probability": None,
+        "reason": "generative_rewrite",
+    }]
 
 
 def test_fast_audio_cli_factory_uses_dev_frozen_speed_option_without_request():

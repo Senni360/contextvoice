@@ -7,6 +7,7 @@ import importlib
 import inspect
 import io
 import math
+import re
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -807,6 +808,31 @@ class Pipeline:
             stage_status["resolver"] = report.status
             if report.status.startswith("fallback:"):
                 warnings.append("Generative correction unavailable; previous text was kept.")
+            elif report.status == "ok" and resolved != raw_transcript.text:
+                # Review actual returned edits; these are not calibrated choices.
+                from difflib import SequenceMatcher
+
+                heard_tokens = list(re.finditer(r"\S+|\s+", raw_transcript.text))
+                output_tokens = list(re.finditer(r"\S+|\s+", resolved))
+                for operation, a, b, c, d in SequenceMatcher(
+                    None, [m.group() for m in heard_tokens],
+                    [m.group() for m in output_tokens], autojunk=False,
+                ).get_opcodes():
+                    if operation == "equal":
+                        continue
+                    start = heard_tokens[a].start() if a < len(heard_tokens) else len(raw_transcript.text)
+                    end = heard_tokens[b - 1].end() if b > a else start
+                    output_start = output_tokens[c].start() if c < len(output_tokens) else len(resolved)
+                    output_end = output_tokens[d - 1].end() if d > c else output_start
+                    choice = resolved[output_start:output_end]
+                    decisions.append({
+                        "backend": "generative", "experimental": True,
+                        "span_index": None, "start_char": start, "end_char": end,
+                        "output_start_char": output_start, "output_end_char": output_end,
+                        "heard": raw_transcript.text[start:end], "choice": choice,
+                        "selected": choice, "candidate": choice, "action": "suggest",
+                        "probability": None, "reason": "generative_rewrite",
+                    })
         if self.options.acoustic_verify:
             if getattr(self.asr, "needs_context_for_routing", False):
                 owner = getattr(self.asr, "instance", self.asr)
