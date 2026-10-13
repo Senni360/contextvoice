@@ -1,134 +1,166 @@
 {
   "sprint": 2,
-  "started_utc": "2026-10-13T14:10:00Z",
+  "updated_local": "2026-10-13T17:25:00+02:00",
   "provider": "codex",
   "model": "gpt-6.1-sol",
-  "workers": [
+  "original_workers": [
     {
       "name": "t3",
-      "branch": "w/s2-t3",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-t3",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-r1",
-      "status": "running",
-      "paid_cap_usd": 0
+      "status": "completed"
     },
     {
       "name": "live-app",
-      "branch": "w/s2-live-app",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-live-app",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-live-app-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-live-app-r1",
-      "status": "running",
-      "paid_cap_usd": 0
+      "status": "completed"
     },
     {
       "name": "ranking",
-      "branch": "w/s2-ranking",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-ranking",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-ranking-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-ranking-r1",
-      "status": "running",
-      "paid_cap_usd": 0
+      "status": "failed"
     },
     {
       "name": "human-data",
-      "branch": "w/s2-human-data",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-human-data",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-human-data-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-human-data-r1",
-      "status": "completed",
-      "paid_cap_usd": 0
+      "status": "completed"
     },
     {
       "name": "tech-data",
-      "branch": "w/s2-tech-data",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-tech-data",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-tech-data-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-tech-data-r1",
-      "status": "completed",
-      "paid_cap_usd": 0
+      "status": "completed"
     },
     {
       "name": "hard-synth",
-      "branch": "w/s2-hard-synth",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-hard-synth",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-hard-synth-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-hard-synth-r1",
-      "status": "completed",
-      "paid_cap_usd": 0
+      "status": "completed"
     },
     {
       "name": "decision",
-      "branch": "w/s2-decision",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-decision",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-decision-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-decision-r1",
-      "status": "completed",
-      "paid_cap_usd": 0.75
+      "status": "completed"
     },
     {
       "name": "models",
-      "branch": "w/s2-models",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-models",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-models-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-models-r1",
-      "status": "running",
-      "paid_cap_usd": 3
+      "status": "completed"
     },
     {
       "name": "cloud",
-      "branch": "w/s2-cloud",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-cloud",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-cloud-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-cloud-r1",
-      "status": "running",
-      "paid_cap_usd": 4
+      "status": "completed"
     },
     {
       "name": "latency",
-      "branch": "w/s2-latency",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-latency",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-latency-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-latency-r1",
-      "status": "running",
-      "paid_cap_usd": 0
+      "status": "completed"
     },
     {
       "name": "training",
-      "branch": "w/s2-training",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-training",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-training-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-training-r1",
-      "status": "running",
-      "paid_cap_usd": 0
+      "status": "completed"
     },
     {
       "name": "eval",
-      "branch": "w/s2-eval",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-eval",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-eval-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-eval-r1",
-      "status": "running",
-      "paid_cap_usd": 0
+      "status": "running"
     },
     {
       "name": "web-ux",
-      "branch": "w/s2-web-ux",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-web-ux",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-web-ux-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-web-ux-r1",
-      "status": "completed",
-      "paid_cap_usd": 0
+      "status": "completed"
     },
     {
       "name": "t3-mic",
-      "branch": "w/s2-t3-mic",
-      "worktree": "C:\\Users\\senni\\contextvoice-wt\\s2-t3-mic",
       "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-mic-r1",
       "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-mic-r1",
-      "status": "running",
-      "paid_cap_usd": 0
+      "status": "completed"
+    }
+  ],
+  "followup_rounds": [
+    {
+      "name": "s2_live_background_task",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-live-app-r2-background",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-live-app-r2-background",
+      "status": "running"
+    },
+    {
+      "name": "s2_t3_bounded_task",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-r2-bounded",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-r2-bounded",
+      "status": "running"
+    },
+    {
+      "name": "context-bridge",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-context-bridge-bridge-r1",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-context-bridge-bridge-r1",
+      "status": "running"
+    },
+    {
+      "name": "t3-mic-r2",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-mic-r2-bridge-r1",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-mic-r2-bridge-r1",
+      "status": "running"
+    },
+    {
+      "name": "t3-readonly",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-readonly-hard-steer-r1",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-t3-readonly-hard-steer-r1",
+      "status": "running"
+    },
+    {
+      "name": "hard-human",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-hard-human-hard-steer-r1",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-hard-human-hard-steer-r1",
+      "status": "running"
+    },
+    {
+      "name": "lecture-pool",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-lecture-pool-hard-steer-r1",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-lecture-pool-hard-steer-r1",
+      "status": "running"
+    },
+    {
+      "name": "ami-pool",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-ami-pool-hard-steer-r1",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-ami-pool-hard-steer-r1",
+      "status": "running"
+    },
+    {
+      "name": "s2_talk_pool_task",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-talk-pool-hard-r1",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-talk-pool-hard-r1",
+      "status": "running"
+    },
+    {
+      "name": "s2_latency_live_task",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-latency-live-r2",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-latency-live-r2",
+      "status": "running"
+    },
+    {
+      "name": "s2_training_real_task",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-training-real-r2",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-training-real-r2",
+      "status": "running"
+    },
+    {
+      "name": "s2_ranking_recovery_task",
+      "taskId": "node:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-ranking-recovery-r2",
+      "childThreadId": "thread:delegated-task:command%3Amcp%3Abbccca58-8870-454c-8839-c0db8fa9ac6e%3Adelegate-task%3Acv-s2-ranking-recovery-r2",
+      "status": "running"
     }
   ]
 }

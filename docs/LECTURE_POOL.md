@@ -13,7 +13,8 @@ $env:PYTHONPATH='C:\Users\senni\contextvoice-wt\s2-lecture-pool\src'
   --output D:/contextvoice-data/datasets/s2-lecture-pool-v1
 # Expanded, immutable next version; downloaded media are reused:
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/data_lecture_pool.py `
-  --advanced --download --output D:/contextvoice-data/datasets/s2-lecture-pool-v2
+  --advanced --download --reuse-pool D:/contextvoice-data/datasets/s2-lecture-pool-v1 `
+  --output D:/contextvoice-data/datasets/s2-lecture-pool-v2
 ```
 
 Discovery marker: `D:/contextvoice-data/runs/s2-lecture-pool/READY.json`, atomically
@@ -62,3 +63,9 @@ Advanced video files total 1,049,372,180 bytes (~1.05 GB); existing two source
 videos total 222,428,940 bytes and are reused. New candidate audio/context storage
 is measured in READY. ASR hardness and correction gains are not measured here.
 Audience identities are not diarized; named-lecturer assignment is session-level.
+
+First READY (17:14 CEST): **639 clips / 4,940.352 s (82.34 min)**, DEV334/TEST305,
+73 rare targets, 62 covered by preceding context, 567 negative clips,
+172,004,374 bytes. Expanded pool counts will replace READY when complete.
+Four offline tests pass, including full-history/no-current-context and immutable
+version reuse. No new dependencies or changes to shared contracts.
