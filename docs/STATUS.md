@@ -1,5 +1,5 @@
-# Sprint 2 status — 2026-10-13 19:05 CEST
-Main pushed a23e177; prior full offline2410 pass/3 skip/54 subtests, latest203+175 focused pass. Build stop21:30; final report/push21:50.
-Balanced TEST55: raw0/58 FA0→Luna19/58 FA1 WER14.90%, Gemini40/58 FA3 WER15.52%; fresh219 Luna114/237 WER9.05%, Gemini172/237 WER13.42%, FA unknown on failed rows.
-Actual embedding399 gives no conservative gain; fitted decision disabled. Hybrid/fast audio/miss analysis active; ledger~$2.873 incl reservations (~$0.616 sprint); atomic guard removes inference lock waits.
-T3full61 native-message/synthetic-voice cohort ready (36 positives/85labels), private eval active; real-ASR mic fork used, screenshot saved, stop-to-idle1449ms. Research due21:15.
+# Sprint 2 status — 2026-10-13 19:50 CEST
+Main pushed e8ae02c; full offline2508 pass/3 skip/54 subtests, latest43 focused pass. Build stop21:30; final report/push21:50.
+Balanced TEST55 replay: generative46/58 FA0 research, Lite45/58 FA4, Gemini40/58 FA3, acoustic+Luna28/58 FA1; fresh219 Gemini172/237, Lite156/237, acoustic+Luna141/237 FA13, Luna114/237.
+T3private61 messages/synthetic voices: raw30→cleanhint34→semantic36→pipeline37/85, FA20→21; decisions add no gain. Corrected contextual mic demo/default local preset in progress; prototype66 checks pass.
+Hybrid ranked TEST24/58 FA1 routes30/55; cold6E2E p50/p95 12.05/32.64s, fresh pending. Ledger~$5.981 incl reservations (~$3.725 sprint); research opt-in merges planned21:15.
