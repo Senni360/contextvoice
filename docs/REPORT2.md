@@ -25,13 +25,26 @@ choose alternatives. Another terminal with the same environment:
 Hold Ctrl+Alt+Space to record; release to transcribe. Recent-thread inference is
 not UI focus verification: use --t3-thread <exact-id> to pin a thread. The isolated
 mic fork supplies its composer thread through a short-lived context session.
-Launch with powershell -File scripts/t3_mic.ps1 -Action Dev -ContextVoicePort 8765;
-see [T3_MIC.md](T3_MIC.md) for setup.
+After setup in [T3_MIC.md](T3_MIC.md), run these in separate PowerShell terminals:
+
+```powershell
+Set-Location C:\Users\senni\contextvoice
+.\scripts\t3_mic.ps1 -Action Server -ContextVoicePort 8765
+# Second terminal, same directory:
+.\scripts\t3_mic.ps1 -Action Dev -ContextVoicePort 8765
+```
+
+Open Dev's pairing URL in Helium, select a thread with prior project messages,
+allow physical microphone access, click mic, speak, Stop, and review the composer.
+The fork preset explicitly opts in to local hints/code/acoustic/warm CUDA;
+ordinary CLI defaults stay unchanged. Neither path presses Send.
 
 Optional cloud: --asr gemini-audio --allow-cloud. Candidate-only cloud resolver:
 --resolver llm --model openai/gpt-6-luna --allow-cloud. These can introduce errors
 and remain opt-in. OpenAI Transcribe is implemented but its absent key prevents
 a measured comparison. ASR hints stay off by default.
+Prepared generative opt-in: --resolver generative --model openai/gpt-6.1-sol
+--allow-cloud. It sends transcript/prior context, not audio; integration merges21:15.
 
 Optional speed tier: --asr gemini-lite --allow-cloud --asr-hints selects
 Gemini3.1 Lite short/ranked16 policy; use --context-ranking embedding
@@ -198,11 +211,9 @@ No message was sent; owned services and GPU were stopped.
 
 Synthetic DEV56: Haiku5.5/Luna/DeepSeek4.1 each10/10 targets FA0;
 WER3.10/2.84/3.62%. Two malformed Luna responses fell back safely.
-Fresh Sonnet strict-schema53/53 valid versus saved legacy2/53; protocol/time
-differences prevent attributing that entirely to model quality.
-Harder synthetic96 is ready (8voices, rates/noise,48DEV/48TEST); final paired
-accuracy is unmeasured. Easy human MIT100 TEST50 already scores50/51 with no
-correction opportunities, useful for plumbing rather than recovery proof.
+Sonnet strict-schema53/53 valid versus legacy2/53; protocol/time changed.
+Harder synthetic96 is ready, accuracy unmeasured. Easy human MIT100 TEST50
+already scores50/51 with no correction opportunities: plumbing rather than recovery proof.
 
 ## Validation, spend and research
 
@@ -216,10 +227,8 @@ unresolved reservations included. Hard cloud settled$0.230616, resolver$0.049779
 private generative$0.341024. Final spend/validation will be refreshed. Data/models stay on D:;
 secrets stay uncommitted.
 
-Research acoustic augmentation measured28/58 FA1 on balanced replay versus
-local19/58 FA1, then141/237 FA13 WER7.79% on fresh219. Acoustic-only reaches
-139/237 FA14 WER7.85%. Twenty raw-correct controls retain24/24 targets but gain
-FA1/two word errors. Fresh added warm stage mean309ms, p50/p95 289/410ms.
+Research acoustic controls retain24/24 targets but gain FA1/two word errors.
+Fresh added warm stage mean309ms, p50/p95 289/410ms.
 It uses Whisper teacher-forced text compatibility, not calibrated acoustic
 probability. Opt-in integration is pending; the hybrid hook can suppress routing
 only for exact spans settled by the frozen policy. Neither policy is automatic-safe.
