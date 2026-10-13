@@ -237,12 +237,19 @@ def evaluate_text(utterances: list[Utterance], model: DecisionModel) -> dict:
         transcript, ctx, row = utterance.transcript, utterance.context, utterance.row
         rich = fuse_no_phones(transcript, ctx)
         eager, trained = [], []
+        opportunities = 0
+        changes = Counter()
+        abstained = 0
         for span in rich.spans:
             alternatives = [c for c in span.candidates if c.text != span.heard]
+            opportunities += bool(alternatives)
+            changes["conservative"] += span.best != span.heard
+            changes["eager"] += bool(alternatives)
             eager.append(alternatives[0].text if alternatives else span.heard)
-            trained.append(
-                model.decide(span, span.candidates, ctx, transcript=transcript.text)["text"]
-            )
+            decision = model.decide(span, span.candidates, ctx, transcript=transcript.text)
+            trained.append(decision["text"])
+            changes["trained"] += decision["action"] == "substitute"
+            abstained += decision["action"] == "abstain"
         hypotheses = {
             "raw": transcript.text,
             "conservative": rich.plain(),
@@ -262,6 +269,9 @@ def evaluate_text(utterances: list[Utterance], model: DecisionModel) -> dict:
                     "word_errors": metrics.word_errors,
                     "reference_words": metrics.reference_words,
                     "asr_failures": int(row.get("asr_failed", False)),
+                    "replacement_opportunities": opportunities,
+                    "substituted_spans": changes[name],
+                    "abstained_spans": abstained if name == "trained" else 0,
                 }
             )
     return {

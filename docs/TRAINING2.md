@@ -135,6 +135,9 @@ identical with both artifacts: **20/20 targets, FA0, WER11/426 (2.582%)**. There
 no measured training gain. Current CPU replay is 77 ms (standin-trained) and 65 ms
 (production-trained) for the 20 clips; this excludes ASR/audio load and model
 training, and is not fresh end-to-end latency.
+There are **zero proposed replacement spans** in this subset: identical output
+does not validate the classifier's handling of real human mishearings. Reports
+include opportunity/substitution/abstention counts and the immutable model SHA256.
 
 Reports are under `runs/s2-training/human-test20-{production,standin}/report.json`.
 The probability estimates remain synthetic-derived; human calibration is not

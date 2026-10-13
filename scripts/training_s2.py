@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -41,6 +42,8 @@ def main() -> None:
             "inputs": inputs,
             "text_metrics": evaluate_text(utterances, model),
             "splits": sorted({u.row["split"] for u in utterances}),
+            "model": str(args.evaluate_model),
+            "model_sha256": hashlib.sha256(args.evaluate_model.read_bytes()).hexdigest(),
         }
     else:
         partitions, split_report = partition_dev(utterances)
