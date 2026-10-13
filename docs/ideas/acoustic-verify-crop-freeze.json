@@ -1,0 +1,24 @@
+{
+  "config": {
+    "candidate_score": 0.75,
+    "low_word_prob": 0.35,
+    "padding_s": 0.12,
+    "merge": "exact_context_spelling_only",
+    "model": "google/gemini-3.8-flash",
+    "max_tokens": 512,
+    "max_context_terms": 48,
+    "timeout": 30,
+    "no_tuning": true,
+    "tag": "s2-x-acoustic",
+    "cumulative_budget_usd": 1.0
+  },
+  "source_sha256": {
+    "src/contextvoice/acoustic_verify/uncertain.py": "197a3d9ad006056e746187199075678e2d4a3d9f5087f8e7a6fb9a176ce5673e",
+    "scripts/acoustic_verify_hybrid.py": "f25f7a49088d790334d677a462b00d25b3a3c68018caa07d5d381ae8090e990d",
+    "src/contextvoice/asr/cloud.py": "6ddf013ceed57881d9e56fa7fd0ee5bb18b757172fac14aa53a86e5cab9ed701",
+    "src/contextvoice/llm.py": "970f46b7dc44deba4b44b0cc5c57b0c158b36d4758c5f1814edb5b190b75ce8f"
+  },
+  "frozen_at_utc": "2026-10-13T17:31:35.311561+00:00",
+  "dev_summary": "D:\\contextvoice-data\\runs\\s2-x-acoustic\\crop-hybrid-dev-v1\\summary.json",
+  "lint_only_source_update": "Added exception-redaction noqa comment after DEV; config, implementation and model settings unchanged"
+}
