@@ -56,6 +56,15 @@ def publication(marker: Path, output: Path) -> tuple[list[Path], dict]:
     (output / "manifest.jsonl").write_bytes(manifest_data)
     fa_data = Path(value["fa_inventory"]).read_bytes()
     (output / "fa-inventory.jsonl").write_bytes(fa_data)
+    domains = {}
+    for domain, field in (("technical", "technical_lexical_manifest"),
+                          ("public_names", "public_names_lexical_manifest")):
+        if value.get(field):
+            domain_data = Path(value[field]).read_bytes()
+            (output / f"{domain}-lexical-manifest.jsonl").write_bytes(domain_data)
+            domains[domain] = {"ids": sorted(json.loads(s)["id"] for s in
+                               domain_data.decode("utf-8-sig").splitlines() if s.strip()),
+                               "sha256": hashlib.sha256(domain_data).hexdigest()}
     return [Path(value["hypotheses"])], {
         "marker_sha256": hashlib.sha256(data).hexdigest(),
         "manifest_sha256": value["manifest_sha256"],
@@ -63,6 +72,7 @@ def publication(marker: Path, output: Path) -> tuple[list[Path], dict]:
         "manifest_snapshot": str(output / "manifest.jsonl"),
         "fa_inventory_snapshot": str(output / "fa-inventory.jsonl"),
         "published": value,
+        "lexical_domains": domains,
     }
 
 
@@ -82,6 +92,9 @@ def check_publication(rows, value):
             raise ValueError("hypothesis metadata differs from published manifest")
         if inventory[published_id] != [t.text for t in u.context.terms]:
             raise ValueError("FA inventory differs from full frozen context")
+        for domain, record in value.get("lexical_domains", {}).items():
+            if published_id in record["ids"]:
+                u.row["evaluation_domain"] = domain
 
 
 def main() -> None:

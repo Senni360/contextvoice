@@ -67,6 +67,15 @@ def test_duplicate_clip_requires_same_frozen_inputs(tmp_path):
         load(tmp_path, [a, b])
 
 
+def test_published_minor_inflection_is_not_relabelled_as_lexical(tmp_path):
+    r = raw()
+    r.update(heard_text="Use the APIs", cohort="minor_inflection", lexical_misses=[],
+             formatting_misses=[], raw_correct=[])
+    rows, report = load(tmp_path, [r])
+    assert report["cohorts"] == {"minor_inflection": 1}
+    assert rows[0].row["lexical_misses"] == []
+
+
 def utterance(source, speaker, i=0):
     return Utterance(f"{source}:{i}", {"id": str(i), "source": source, "split": "dev",
         "text": "Use the API", "target_terms": ["API"], "cohort": "formatting",
