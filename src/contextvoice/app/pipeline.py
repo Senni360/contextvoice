@@ -94,9 +94,9 @@ class PipelineOptions:
                 raise CloudNotAllowed("LLM decisions require explicit allow_cloud=true.")
             if self.model.startswith("ollama/"):
                 raise ConfigurationError("LLM decisions require an explicit cloud options.model")
-        if self.asr in {"gemini-audio", "openai-transcribe"} and self.allow_cloud is not True:
+        if self.asr in {"hybrid", "gemini-audio", "openai-transcribe"} and self.allow_cloud is not True:
             raise CloudNotAllowed("Cloud ASR requires explicit --allow-cloud / allow_cloud=true.")
-        if self.keep_model_loaded and self.asr in {"gemini-audio", "openai-transcribe"}:
+        if self.keep_model_loaded and self.asr in {"hybrid", "gemini-audio", "openai-transcribe"}:
             raise PipelineError(
                 "Cloud ASR does not support --warm-model; use a local session-backed engine."
             )
@@ -281,7 +281,8 @@ def _invoke_decoder(function: Callable, values: dict[str, Any]) -> Any:
 
 class _LazyEngine:
     def __init__(
-        self, targets: list[str], device: str, *, allow_cloud=False, cloud=False, model=None
+        self, targets: list[str], device: str, *, allow_cloud=False, cloud=False, model=None,
+        needs_context_for_routing=False, owns_gpu_lock=False
     ) -> None:
         self.targets = targets
         self.device = device
@@ -289,6 +290,8 @@ class _LazyEngine:
         self.allow_cloud = allow_cloud
         self.is_cloud = cloud
         self.model = model
+        self.needs_context_for_routing = needs_context_for_routing
+        self.owns_gpu_lock = owns_gpu_lock
 
     def _get(self) -> Any:
         if self.instance is None:
@@ -402,7 +405,7 @@ class Pipeline:
             and not self.options.allow_cloud
         ):
             raise CloudNotAllowed("Injected LLM stages require allow_cloud=true for cloud models.")
-        self.use_gpu_lock = use_gpu_lock and (
+        self.use_gpu_lock = use_gpu_lock and not getattr(asr, "owns_gpu_lock", False) and (
             not getattr(asr, "is_cloud", False)
             or phonetic is not None
             or decoder is not None
@@ -649,6 +652,11 @@ class Pipeline:
                     warnings.append(
                         "Selected ASR engine does not support context hints; hints skipped."
                     )
+            if getattr(self.asr, "needs_context_for_routing", False):
+                # The hybrid engine keeps its local ASR unhinted; this bundle
+                # selects uncertain clips and guides only an opted-in cloud call.
+                asr_context = ctx
+                stage_status["asr_hints"] = "routing_only"
 
             def run_asr():
                 if self._before_asr is not None:
@@ -658,6 +666,14 @@ class Pipeline:
             transcript = stage("asr", run_asr)
             if not isinstance(transcript, Transcript):
                 raise PipelineError("ASR engine must return Transcript")
+            if getattr(self.asr, "needs_context_for_routing", False):
+                owner = getattr(self.asr, "instance", self.asr)
+                trace = getattr(owner, "last_result", None)
+                status = getattr(trace, "cloud_status", None)
+                if status in {"not_routed", "disabled", "unavailable", "ok", "empty", "failed"}:
+                    stage_status["hybrid_cloud"] = status
+                if status in {"failed", "empty", "unavailable"}:
+                    warnings.append("Hybrid cloud correction was unavailable; heard text was kept.")
 
             def decode(rich: RichTranscript, phones: PhoneSeq | None) -> RichTranscript:
                 decoded = stage(
@@ -893,12 +909,13 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         "parakeet": ["contextvoice.asr:ParakeetEngine", "contextvoice.asr.parakeet:ParakeetEngine"],
         "gemini-audio": ["contextvoice.asr.cloud:GeminiAudioEngine"],
         "openai-transcribe": ["contextvoice.asr.cloud:OpenAITranscribeEngine"],
+        "hybrid": ["contextvoice.asr.hybrid:WhisperHybridEngine"],
     }
     targets = asr_targets.get(options.asr)
     if targets is None:
         if ":" not in options.asr:
             raise PipelineError(
-                "asr must be whisper, parakeet, gemini-audio, openai-transcribe, or module:EngineClass"
+                "asr must be whisper, parakeet, hybrid, gemini-audio, openai-transcribe, or module:EngineClass"
             )
         targets = [options.asr]
     phonetic = None
@@ -962,10 +979,12 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
             targets,
             options.device,
             allow_cloud=options.allow_cloud,
-            cloud=options.asr in {"gemini-audio", "openai-transcribe"},
+            cloud=options.asr in {"hybrid", "gemini-audio", "openai-transcribe"},
             model=options.model
-            if options.asr == "gemini-audio" and options.model.startswith("google/gemini-")
+            if options.asr in {"hybrid", "gemini-audio"} and options.model.startswith("google/gemini-")
             else None,
+            needs_context_for_routing=options.asr == "hybrid",
+            owns_gpu_lock=options.asr == "hybrid",
         ),
         phonetic=phonetic,
         fusion=fusion,

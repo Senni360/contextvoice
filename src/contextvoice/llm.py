@@ -44,6 +44,9 @@ class ChatResult:
     latency_ms: float
     usage: dict
     finish_reason: str | None = None
+    request_latency_ms: float | None = None
+    provider: str | None = None
+    service_tier: str | None = None
 
 
 def spent_usd() -> float:
@@ -349,6 +352,7 @@ def chat(
         request_id = uuid.uuid4().hex
         common = {"tag": tag, "model": model, "request_id": request_id}
         _append({**common, "status": "reserved", "cost_usd": reserve})
+    request_started = time.perf_counter()
     try:
         r = httpx.post(
             OPENROUTER_URL,
@@ -356,6 +360,7 @@ def chat(
             json=body,
             timeout=timeout,
         )
+        request_ms = (time.perf_counter() - request_started) * 1000
         r.raise_for_status()
         data = r.json()
     except httpx.HTTPStatusError as exc:
@@ -384,8 +389,13 @@ def chat(
     text = choices[0].get("message", {}).get("content") or ""
     if not isinstance(text, str):
         raise RuntimeError("LLM provider returned unsupported non-text content")  # noqa: TRY004 - legacy contract
+    def safe_label(value):
+        return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9 ./_-]{1,128}", value) else None
+
     return ChatResult(text=text, model=data.get("model", model), cost_usd=cost, latency_ms=ms,
-                      usage=usage, finish_reason=finish_reason)
+                      usage=usage, finish_reason=finish_reason, request_latency_ms=request_ms,
+                      provider=safe_label(data.get("provider")),
+                      service_tier=safe_label(data.get("service_tier")))
 
 
 def _ollama(messages, model, temperature, max_tokens, json_mode, timeout, response_schema=None) -> ChatResult:
