@@ -8,7 +8,7 @@ It runs locally without LLM calls, GPU work, network requests or repository scan
 from contextvoice.context.t3 import T3ContextProvider, collect_t3_context
 
 # Retain this instance in a background context-preparation service.
-with T3ContextProvider(thread_id=None, snapshot_timeout=25.0) as provider:
+with T3ContextProvider(thread_id=None) as provider:
     snapshot = provider.snapshot()
     bundle = snapshot.context
     # Safe status output: counts/selection/revision/timings, not message bodies.
@@ -51,22 +51,25 @@ these are not evidence of the user's active composer. UI/MCP app integrations
 should supply the exact selected ID when they can observe it.
 
 `revision` (also `.version`) hashes bounded sanitized content, paths, selection
-and terms. It stays stable across unchanged polls. `cache_hit` means the unchanged
-**base database copy** was reused; the WAL and context are still refreshed.
-`cache_status` is `database_copy`, `wal_refresh` or `unavailable`. `timings` contains
-measured `copy_ms`, `read_ms`, `total_ms`. Retain the provider across requests and
-prepare snapshots before recording/release; one-shot collection repeats cold
-copying. Call `close()` on shutdown to remove private copies.
+and terms. It stays stable across unchanged polls. In default read-only mode,
+`cache_status='readonly'`, `cache_hit=False` and `copy_ms=0`: each call reads current
+committed state rather than a collector content cache. In explicit copy mode,
+`cache_hit` means the unchanged **base database copy** was reused; the WAL and
+context are still refreshed. Copy statuses are `database_copy` and `wal_refresh`;
+failed snapshots use `unavailable`. `timings` contains measured `copy_ms`, `read_ms`,
+`total_ms`. Retain one provider in the background worker and prepare snapshots
+before recording/release. The app owns its cache age policy and in-memory hotkey
+route. Call `close()` on shutdown to drain reads and remove any private copies.
 
 ## Bounded background preparation and shutdown
 
-`T3ContextProvider(..., snapshot_timeout=25.0)` applies one global time budget
+`T3ContextProvider(..., snapshot_timeout=2.0)` applies one global time budget
 in seconds to each `snapshot()` call, including lock wait, copying, every retry,
 queries, extraction and revision generation. The value must be finite and
 positive; booleans are rejected. `None` explicitly allows unlimited preparation.
-The 25-second default accommodates the observed roughly 12-second SSD copy of a
-2 GB store while limiting repeated checkpoint churn. It is a preparation budget,
-not the dictation latency target.
+The default is two seconds for direct reads. To retain the former copy budget,
+use `source_mode="copy", snapshot_timeout=25.0`. The budget governs background
+preparation; it does not establish dictation latency.
 
 `snapshot(*, cancel_event: threading.Event | None = None)` accepts a caller-owned
 event. Setting it cancels queued or running preparation; a pre-set event stops
@@ -91,20 +94,52 @@ between stages/retries, during bounded extraction, and through a SQLite progress
 handler every 1,000 virtual-machine instructions. Lock waits check at most every
 50 ms. These checks are cooperative: one blocking OS filesystem call or native
 SQLite JSON operation cannot be forcibly interrupted and drains at the next
-check. No source OS locks are introduced. A stopped recopy invalidates base-copy
-reuse so a partial copy cannot be treated as a validated snapshot.
+check. Direct reads use normal SQLite read locks. Copy mode adds no source
+SQLite locks. A stopped recopy invalidates base-copy reuse so a partial copy
+cannot be treated as a validated snapshot.
 
 ## Read-only capture and limits
 
-SQLite connects **only to a private copy** under
-`CONTEXTVOICE_DATA/runs/s2-t3/snapshots` (default D:). Source DB/WAL are copied with
-ordinary binary file reads; no SQLite backup connection, original DB connection,
-source `-shm` copy, auth-table query, migration or write occurs. Writes inside T3
-state are rejected. Base-file metadata and WAL headers/salts are checked around
-copying; safe WAL appends are accepted, while checkpoint/reset races allow up to
-three attempts within the global budget before returning `snapshot_busy` (or
-`snapshot_timeout` when the budget expires). A changed base DB requires a full recopy.
-Copies contain sensitive local state: keep them private and close the provider.
+Default `source_mode="readonly"` opens the **live** SQLite filename using a
+`file:...?mode=ro` URI, `query_only=ON`, and `busy_timeout_ms=25`. The busy timeout
+accepts integers from 0 through 50 ms. **Never use `immutable=1` on a live store**:
+normal WAL visibility and coordination must remain enabled. Each snapshot holds
+one read transaction for coherent committed projections and closes its connection
+on success, failure, cancellation or timeout. It creates no private DB/WAL copy.
+
+An SQLite authorizer permits projection reads, metadata inspection and the read
+transaction, and rejects DDL, updates/inserts/deletes, auth-table reads, ATTACH,
+migrations, checkpointing, journal-mode changes and disabling query-only. No T3
+app/state writes are performed. SQLite read-only WAL access still participates in
+normal shared-memory/read-lock coordination; this is not a promise that the `-shm`
+file is untouched. In [SQLite WAL mode](https://www.sqlite.org/wal.html), readers
+do not block ordinary writer commits. Long readers can delay checkpoint progress
+and WAL reclamation, so snapshots are short and connections always close. A test
+holds a reader transaction and cursor open while a separate writer commits with
+zero lock-wait timeout, using **only a temporary D: fixture**. A standalone
+proof measured the writer commit at 179.056 ms while both reader objects remained
+open; the current read retained two old messages and the next snapshot saw three.
+The original T3 store is never written to prove concurrency. Rollback-journal mode has different locking;
+lock conflicts return empty `snapshot_busy` after the short busy wait.
+
+Read-only lookups run `EXPLAIN QUERY PLAN` before bounded thread/project queries
+and require an indexed `SEARCH`; missing indexes fail empty rather than scan large
+message/file projections. The inspected live schema provides thread-created
+message, thread-ordinal item, thread checkpoint and primary-key project indexes.
+Inferred selection still considers up to 256 eligible recent thread metadata rows;
+it can cost more than an exact ID lookup and does not establish composer focus.
+No index is created or altered. Plans and private payloads are not logged.
+
+Explicit `source_mode="copy"` preserves the former strict no-source-SQLite path.
+SQLite connects only to a private copy under
+`CONTEXTVOICE_DATA/runs/s2-t3/snapshots` (default D:); source DB/WAL use ordinary
+binary file reads, without a SQLite backup connection or source `-shm` copying.
+`snapshot_dir` is used only in copy mode and must be outside T3 state. Base-file
+metadata and WAL headers/salts are checked around copying; safe WAL appends are
+accepted, while checkpoint/reset races allow up to three attempts within the
+global budget before `snapshot_busy` or `snapshot_timeout`. A changed base DB
+requires a full recopy. Copies contain sensitive state: keep them private and
+close the provider. There is no automatic fallback from read-only into copying.
 
 Defaults: 20 messages, 4,000 characters per message, 24,000 total message
 characters, 64 touched files, 256 terms, eight 500-character context snippets.
@@ -120,9 +155,9 @@ Only file-change/checkpoint metadata counts as `touched_files`; mention alone is
 not a write. Files are not opened. Very long messages are clipped, candidate thread
 metadata is bounded to 256 eligible recent rows. Thread queries select bounded
 JSON metadata fields rather than fetching and decoding entire payloads in Python;
-message text extraction remains bounded to 64K before sanitization. Schema changes may make state
-unavailable. This provider alone does not establish dictation accuracy or latency
-for the complete product.
+message text extraction remains bounded to 64K before sanitization. Schema changes
+may make state unavailable. This provider alone does not establish dictation
+accuracy or latency for the complete product.
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
@@ -130,3 +165,13 @@ $env:CONTEXTVOICE_ENV = 'C:\Users\senni\contextvoice\.env'
 & D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/context/test_t3.py -q `
   --basetemp D:\contextvoice-data\tmp\s2-t3-unique-run
 ```
+
+## Measured live read-only fetches (2026-10-13)
+
+Five consecutive explicit lead-thread calls returned 20 messages, seven file paths
+and 256 terms, without warnings or private copies. Total times were 30.852, 32.818,
+20.780, 26.464 and 25.794 ms; each `copy_ms` was zero. These are observed local
+fetch timings, not a guarantee under contention or a measurement of the complete
+hotkey/product path. Only counts, selection/status and timings were recorded in
+`D:/contextvoice-data/runs/s2-t3/readonly-live-smoke.json`; no message bodies were
+logged. The app's retained background sampler owns the cached hotkey route.

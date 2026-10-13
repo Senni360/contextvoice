@@ -1,4 +1,4 @@
-"""Bounded T3 context from file-read snapshots, never a live SQLite connection.
+"""Bounded T3 context from live read-only SQLite or explicit private file copies.
 
 The desktop's selected composer is not persisted in the observed T3 schema.
 Without an explicit thread ID, selection is an *inferred* recent top-level thread.
@@ -181,10 +181,14 @@ def _json_field(path: str) -> str:
 
 
 class T3ContextProvider:
-    """Keep one private DB copy for warm WAL-only refreshes.
+    """Read live SQLite without writes; optionally retain a private DB copy.
 
     ``root`` accepts ~/.t3, its userdata directory, or a database filename.
-    ``snapshot_dir`` defaults to CONTEXTVOICE_DATA/runs/s2-t3/snapshots (D:).
+    ``source_mode="readonly"`` opens live mode=ro SQLite; ``copy`` explicitly
+    retains private base/WAL snapshots. Never use immutable on live state.
+    ``busy_timeout_ms`` is 0..50 ms (default 25); ``snapshot_timeout`` defaults
+    to two seconds. ``snapshot_dir`` is used only in copy mode and defaults to
+    CONTEXTVOICE_DATA/runs/s2-t3/snapshots (D:).
     ``snapshot_timeout`` is one cooperative time budget in seconds per snapshot;
     None disables the deadline. close() permanently cancels pending snapshots.
     Retain the provider across requests; call close() at server shutdown.
@@ -196,13 +200,15 @@ class T3ContextProvider:
         thread_id: str | None = None,
         *,
         snapshot_dir: str | Path | None = None,
+        source_mode: Literal["readonly", "copy"] = "readonly",
+        busy_timeout_ms: int = 25,
         max_messages: int = 20,
         max_message_chars: int = 4000,
         max_total_message_chars: int = 24000,
         max_files: int = 64,
         max_terms: int = 256,
         copy_attempts: int = 3,
-        snapshot_timeout: float | None = 25.0,
+        snapshot_timeout: float | None = 2.0,
     ) -> None:
         for name, value in {
             "max_messages": max_messages,
@@ -211,9 +217,14 @@ class T3ContextProvider:
             "max_files": max_files,
             "max_terms": max_terms,
             "copy_attempts": copy_attempts,
+            "busy_timeout_ms": busy_timeout_ms,
         }.items():
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError(f"{name} must be a nonnegative integer")
+        if source_mode not in ("readonly", "copy"):
+            raise ValueError("source_mode must be readonly or copy")
+        if busy_timeout_ms > 50:
+            raise ValueError("busy_timeout_ms must be at most 50")
         if not copy_attempts:
             raise ValueError("copy_attempts must be positive")
         if thread_id is not None and (not isinstance(thread_id, str) or not thread_id.strip()):
@@ -236,6 +247,8 @@ class T3ContextProvider:
         self.max_total_message_chars = max_total_message_chars
         self.max_files = max_files
         self.max_terms = max_terms
+        self.source_mode = source_mode
+        self.busy_timeout_ms = busy_timeout_ms
         self.copy_attempts = copy_attempts
         self.snapshot_timeout = snapshot_timeout
         self._temp: tempfile.TemporaryDirectory | None = None
@@ -340,6 +353,69 @@ class T3ContextProvider:
             self._base = None
         raise _CopyChanged("source_changed_during_copy")
 
+    @staticmethod
+    def _authorize(
+        action: int,
+        first: str | None,
+        second: str | None,
+        database: str | None,
+        trigger: str | None,
+    ) -> int:
+        # Defense in depth: query_only and mode=ro remain independently enforced.
+        if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE):
+            return sqlite3.SQLITE_OK
+        if action == sqlite3.SQLITE_READ and first in {
+            "sqlite_master",
+            "sqlite_schema",
+            "projection_projects",
+            "projection_threads",
+            "projection_thread_messages",
+            "projection_turns",
+            _V2 + "threads",
+            _V2 + "messages",
+            _V2 + "turn_items",
+            _V2 + "checkpoints",
+        }:
+            return sqlite3.SQLITE_OK
+        if action == sqlite3.SQLITE_TRANSACTION and first in ("BEGIN", "ROLLBACK"):
+            return sqlite3.SQLITE_OK
+        if action == sqlite3.SQLITE_PRAGMA:
+            name = (first or "").lower()
+            if name in ("table_info", "index_list", "index_info", "index_xinfo"):
+                return sqlite3.SQLITE_OK
+            if name == "query_only" and (second is None or second.upper() in ("ON", "1")):
+                return sqlite3.SQLITE_OK
+            if name == "busy_timeout":
+                return sqlite3.SQLITE_OK
+        return sqlite3.SQLITE_DENY
+
+    def _connect(self, target: Path) -> sqlite3.Connection:
+        # Do not use immutable: it ignores live WAL changes and normal locking.
+        db = sqlite3.connect(
+            target.as_uri() + "?mode=ro", uri=True, timeout=self.busy_timeout_ms / 1000
+        )
+        try:
+            db.row_factory = sqlite3.Row
+            db.set_authorizer(self._authorize)
+            db.execute("PRAGMA query_only=ON")
+            db.execute(f"PRAGMA busy_timeout={self.busy_timeout_ms}")
+            return db
+        except BaseException:
+            db.close()
+            raise
+
+    def _select(self, db: sqlite3.Connection, sql: str, parameters: tuple | list):
+        self._check()
+        if self.source_mode == "readonly" and parameters:
+            plan = db.execute("EXPLAIN QUERY PLAN " + sql, parameters).fetchall()
+            # Do not scan a live multi-GB projection if its thread index is absent.
+            # The inferred candidate query is intentionally capped to recent metadata;
+            # exact thread/project lookups and all associated row queries require SEARCH.
+            if not any("SEARCH " in row[3] and " USING " in row[3] for row in plan):
+                raise sqlite3.OperationalError("required_context_index_missing")
+        self._check()
+        return db.execute(sql, parameters)
+
     def snapshot(self, *, cancel_event: threading.Event | None = None) -> T3ThreadSnapshot:
         """Return sanitized, bounded context, or an empty snapshot with codes.
 
@@ -383,18 +459,18 @@ class T3ContextProvider:
                 self._check()
                 stage = time.perf_counter()
                 try:
-                    target = self._copy(source)
+                    target = self._copy(source) if self.source_mode == "copy" else source.resolve()
                 finally:
-                    copy_ms += (time.perf_counter() - stage) * 1000
+                    if self.source_mode == "copy":
+                        copy_ms += (time.perf_counter() - stage) * 1000
                 stage = time.perf_counter()
                 try:
                     self._check()
-                    db = sqlite3.connect(target.as_uri() + "?mode=ro", uri=True, timeout=0)
+                    db = self._connect(target)
                     try:
                         assert self._budget is not None
                         db.set_progress_handler(self._budget.progress, 1000)
-                        db.row_factory = sqlite3.Row
-                        db.execute("PRAGMA query_only=ON")
+                        db.execute("BEGIN")
                         result = self._read(db)
                         self._check()
                     finally:
@@ -403,8 +479,14 @@ class T3ContextProvider:
                     read_ms += (time.perf_counter() - stage) * 1000
                 if result.thread_id is not None:
                     result.warnings = warnings + result.warnings
-                    result.cache_hit = self._copy_reused
-                    result.cache_status = "wal_refresh" if self._copy_reused else "database_copy"
+                    result.cache_hit = self.source_mode == "copy" and self._copy_reused
+                    result.cache_status = (
+                        "readonly"
+                        if self.source_mode == "readonly"
+                        else "wal_refresh"
+                        if self._copy_reused
+                        else "database_copy"
+                    )
                     result = self._finish(result, started, copy_ms, read_ms)
                     self._check()
                     return result
@@ -416,14 +498,19 @@ class T3ContextProvider:
             except _CopyChanged:
                 warnings.append("snapshot_busy")
                 break
-            except sqlite3.Error:
+            except sqlite3.Error as error:
                 # Never report DB error text, SQL payloads or message bodies.
                 try:
                     self._check()
                 except _SnapshotStopped as stopped:
                     warnings = [stopped.code]
                 else:
-                    warnings.append("database_unreadable")
+                    code = getattr(error, "sqlite_errorcode", 0) or 0
+                    warnings.append(
+                        "snapshot_busy"
+                        if code & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                        else "database_unreadable"
+                    )
                 self._base = None
                 break
             except OSError:
@@ -504,9 +591,15 @@ class T3ContextProvider:
             if v2:
                 expression = f"COALESCE({_json_field('$.' + json_name)},{expression})"
             fields.append(f"substr({expression},1,{limit}) AS {name}")
-        # Bound metadata traversal. Explicit IDs still use the primary-key index.
-        rows = db.execute(
-            f"SELECT {','.join(fields)} FROM {table}{clause} ORDER BY updated_at DESC,thread_id DESC LIMIT 256",
+        # Exact IDs use the primary-key index and fetch only that one row.
+        tail = (
+            " LIMIT 1"
+            if self.thread_id is not None
+            else " ORDER BY updated_at DESC,thread_id DESC LIMIT 256"
+        )
+        rows = self._select(
+            db,
+            f"SELECT {','.join(fields)} FROM {table}{clause}{tail}",
             parameters,
         )
         candidates = []
@@ -531,7 +624,8 @@ class T3ContextProvider:
         for data in preferred:
             self._check()
             if has_messages:
-                row = db.execute(
+                row = self._select(
+                    db,
                     f"SELECT created_at FROM {message_table} WHERE thread_id=? AND role='user' ORDER BY created_at DESC LIMIT 1",
                     (data["thread_id"],),
                 ).fetchone()
@@ -575,7 +669,8 @@ class T3ContextProvider:
             warnings=[] if self.thread_id is not None else ["ui_active_thread_unknown"],
         )
         if {"project_id", "workspace_root"} <= _columns(db, "projection_projects"):
-            row = db.execute(
+            row = self._select(
+                db,
                 "SELECT substr(workspace_root,1,2048) FROM projection_projects WHERE project_id=?",
                 (thread["project_id"],),
             ).fetchone()
@@ -602,7 +697,8 @@ class T3ContextProvider:
         text = _json_field("$.text") if v2 else "text"
         # Extract only human/assistant text, never provider state, tool outputs,
         # attachments, thinking/reasoning items or arbitrary auth JSON.
-        rows = db.execute(
+        rows = self._select(
+            db,
             f"SELECT message_id,role,created_at,substr({text},1,64000) AS text FROM {table} "
             "WHERE thread_id=? AND role IN ('user','assistant') ORDER BY created_at DESC,message_id DESC LIMIT ?",
             (result.thread_id, self.max_messages),
@@ -629,7 +725,8 @@ class T3ContextProvider:
         if v2 and {"thread_id", "type", "ordinal", "payload_json"} <= _columns(
             db, _V2 + "turn_items"
         ):
-            rows = db.execute(
+            rows = self._select(
+                db,
                 f"SELECT substr({_json_field('$.fileName')},1,2048) FROM {_V2}turn_items "
                 "WHERE thread_id=? AND type='file_change' ORDER BY ordinal DESC LIMIT ?",
                 (result.thread_id, self.max_files * 4),
@@ -640,7 +737,8 @@ class T3ContextProvider:
         field_name = _json_field("$.files") if v2 else "checkpoint_files_json"
         order = "captured_at" if v2 else "requested_at"
         if {"thread_id", order, "payload_json" if v2 else "checkpoint_files_json"} <= columns:
-            for row in db.execute(
+            for row in self._select(
+                db,
                 f"SELECT substr({field_name},1,131072) FROM {table} WHERE thread_id=? ORDER BY {order} DESC LIMIT 8",
                 (result.thread_id,),
             ):
@@ -718,6 +816,6 @@ def collect_t3_context(
     thread_id: str | None = None,
     **options: object,
 ) -> ContextBundle:
-    """One-shot collection; retained providers avoid repeated cold DB copies."""
+    """One-shot collection; prepare retained providers in a background worker."""
     with T3ContextProvider(root, thread_id, **options) as provider:
         return provider.snapshot().context

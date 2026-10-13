@@ -40,11 +40,15 @@ def database(root, *, v2=True, wal=False):
             CREATE INDEX messages_thread ON orchestration_v2_projection_messages(thread_id,created_at);
             CREATE TABLE orchestration_v2_projection_turn_items(thread_id TEXT, type TEXT, ordinal INTEGER, payload_json TEXT);
             CREATE TABLE orchestration_v2_projection_checkpoints(thread_id TEXT, captured_at TEXT, payload_json TEXT);
+            CREATE INDEX items_thread ON orchestration_v2_projection_turn_items(thread_id,ordinal);
+            CREATE INDEX checkpoints_thread ON orchestration_v2_projection_checkpoints(thread_id);
         """)
     else:
         db.executescript("""
             CREATE TABLE projection_thread_messages(message_id TEXT PRIMARY KEY, thread_id TEXT, role TEXT, created_at TEXT, text TEXT);
             CREATE TABLE projection_turns(thread_id TEXT, requested_at TEXT, checkpoint_files_json TEXT);
+            CREATE INDEX legacy_messages_thread ON projection_thread_messages(thread_id,created_at,message_id);
+            CREATE INDEX legacy_turns_thread ON projection_turns(thread_id);
         """)
     db.commit()
     return path, db
@@ -100,6 +104,7 @@ def message(
 
 def provider(root, **kwargs):
     parent = root.parent.parent if root.name == "userdata" else root.parent
+    kwargs.setdefault("source_mode", "copy")
     return T3ContextProvider(root, snapshot_dir=parent / "snapshots", **kwargs)
 
 
@@ -162,7 +167,10 @@ def test_v2_paths_messages_touched_files_and_terms(tmp_path, monkeypatch):
     assert len(result.revision) == 64 and result.version == result.revision
 
 
-def test_recent_ignores_workers_children_archived_deleted_and_background_updates(tmp_path):
+@pytest.mark.parametrize("source_mode", ["copy", "readonly"])
+def test_recent_ignores_workers_children_archived_deleted_and_background_updates(
+    tmp_path, source_mode
+):
     root = tmp_path / "t3"
     _, db = database(root)
     thread(db, "parent", updated="2026-10-13T14:01:00Z", lastVisitedAt="2026-10-13T14:00:00Z")
@@ -181,25 +189,26 @@ def test_recent_ignores_workers_children_archived_deleted_and_background_updates
     thread(db, "deleted", updated="2026-10-13T23:00:00Z", deleted_at="now")
     db.commit()
     db.close()
-    with provider(root) as p:
+    with provider(root, source_mode=source_mode) as p:
         assert p.snapshot().thread_id == "parent"
-    with provider(root, thread_id="worker") as p:
+    with provider(root, source_mode=source_mode, thread_id="worker") as p:
         result = p.snapshot()
         assert result.thread_id == "worker" and result.selection == "explicit_thread"
         assert result.is_active is None
-    with provider(root, thread_id="missing") as p:
+    with provider(root, source_mode=source_mode, thread_id="missing") as p:
         result = p.snapshot()
         assert result.thread_id is None and result.context.terms == []
         assert "thread_not_found" in result.warnings
 
 
-def test_unsettled_preferred_but_settled_recent_remains_a_fallback(tmp_path):
+@pytest.mark.parametrize("source_mode", ["copy", "readonly"])
+def test_unsettled_preferred_but_settled_recent_remains_a_fallback(tmp_path, source_mode):
     root = tmp_path / "t3"
     _, db = database(root)
     thread(db, "settled", updated="2026-10-13T20:00:00Z", settledAt="now")
     thread(db, "unsettled", settledAt="old", settledOverride="unsettled")
     db.commit()
-    with provider(root) as p:
+    with provider(root, source_mode=source_mode) as p:
         assert p.snapshot().thread_id == "unsettled"
         db.execute("DELETE FROM orchestration_v2_projection_threads WHERE thread_id='unsettled'")
         db.commit()
@@ -246,7 +255,7 @@ def test_source_never_connected_or_changed_and_live_wal_visible(tmp_path, monkey
         return original(path, *args, **kwargs)
 
     monkeypatch.setattr(t3.sqlite3, "connect", guard)
-    with T3ContextProvider(source, snapshot_dir=tmp_path / "snapshots") as p:
+    with T3ContextProvider(source, source_mode="copy", snapshot_dir=tmp_path / "snapshots") as p:
         first = p.snapshot()
         second = p.snapshot()
         assert not first.cache_hit and first.cache_status == "database_copy"
@@ -486,7 +495,10 @@ def test_busy_current_database_does_not_follow_stale_legacy(tmp_path, monkeypatc
     assert result.selection == "unavailable" and result.warnings == ["snapshot_busy"]
 
 
-def test_explicit_deleted_v2_thread_is_not_resurrected_from_legacy_projection(tmp_path):
+@pytest.mark.parametrize("source_mode", ["copy", "readonly"])
+def test_explicit_deleted_v2_thread_is_not_resurrected_from_legacy_projection(
+    tmp_path, source_mode
+):
     root = tmp_path / "t3"
     _, db = database(root)
     thread(db, deleted_at="now")
@@ -496,7 +508,7 @@ def test_explicit_deleted_v2_thread_is_not_resurrected_from_legacy_projection(tm
     db.execute("INSERT INTO projection_threads VALUES('parent','p','Old title','old')")
     db.commit()
     db.close()
-    with provider(root, thread_id="parent") as p:
+    with provider(root, source_mode=source_mode, thread_id="parent") as p:
         result = p.snapshot()
     assert result.thread_id is None and result.warnings == ["thread_not_found"]
 
@@ -525,11 +537,13 @@ def test_one_shot_collection_and_snapshot_destination_guard(tmp_path):
     message(db)
     db.commit()
     db.close()
-    bundle = collect_t3_context(root, "parent", snapshot_dir=tmp_path / "snapshots")
+    bundle = collect_t3_context(
+        root, "parent", source_mode="copy", snapshot_dir=tmp_path / "snapshots"
+    )
     assert "useAuthState" in {t.text for t in bundle.terms}
     assert list((tmp_path / "snapshots").iterdir()) == []
     with (
-        T3ContextProvider(root, snapshot_dir=root / "snapshots") as p,
+        T3ContextProvider(root, source_mode="copy", snapshot_dir=root / "snapshots") as p,
         pytest.raises(ValueError, match="outside T3"),
     ):
         p.snapshot()
@@ -667,8 +681,9 @@ def test_close_signals_before_lock_and_drains_copy_and_queued_snapshot(tmp_path,
     assert before == (source.stat().st_mtime_ns, hashlib.sha256(source.read_bytes()).hexdigest())
 
 
+@pytest.mark.parametrize("source_mode", ["copy", "readonly"])
 @pytest.mark.parametrize("stop", ["timeout", "cancel"])
-def test_sql_progress_interrupts_costly_query_on_private_copy(tmp_path, monkeypatch, stop):
+def test_sql_progress_interrupts_costly_query(tmp_path, monkeypatch, stop, source_mode):
     root = tmp_path / "t3"
     source, db = database(root)
     thread(db)
@@ -692,7 +707,8 @@ def test_sql_progress_interrupts_costly_query_on_private_copy(tmp_path, monkeypa
             super().set_progress_handler(progress, instructions)
 
     def guard(path, *args, **kwargs):
-        assert "snapshots" in str(path) and "mode=ro" in str(path)
+        assert "mode=ro" in str(path) and "immutable" not in str(path)
+        assert ("snapshots" in str(path)) == (source_mode == "copy")
         connections.append(path)
         return original(path, *args, factory=CheckedConnection, **kwargs)
 
@@ -705,7 +721,9 @@ def test_sql_progress_interrupts_costly_query_on_private_copy(tmp_path, monkeypa
         pytest.fail("query must be interrupted")
 
     monkeypatch.setattr(t3.sqlite3, "connect", guard)
-    with provider(root, snapshot_timeout=0.1 if stop == "timeout" else None) as p:
+    with provider(
+        root, source_mode=source_mode, snapshot_timeout=0.1 if stop == "timeout" else None
+    ) as p:
         monkeypatch.setattr(p, "_read", expensive_read)
         started = time.perf_counter()
         result = p.snapshot(cancel_event=cancelled)
@@ -726,9 +744,222 @@ def test_sql_progress_interrupts_costly_query_on_private_copy(tmp_path, monkeypa
 
 @pytest.mark.parametrize(
     "kwargs",
-    [{"max_messages": -1}, {"max_files": True}, {"copy_attempts": 0}, {"thread_id": ""}]
+    [
+        {"max_messages": -1},
+        {"max_files": True},
+        {"copy_attempts": 0},
+        {"thread_id": ""},
+        {"source_mode": "immutable"},
+        {"source_mode": None},
+    ]
+    + [{"busy_timeout_ms": value} for value in (-1, True, 51, 1.5, "25")]
     + [{"snapshot_timeout": value} for value in (True, 0, -1, float("nan"), float("inf"), "25")],
 )
 def test_invalid_options(kwargs):
     with pytest.raises(ValueError):
         T3ContextProvider(**kwargs)
+
+
+@pytest.mark.parametrize("v2", [True, False])
+def test_default_readonly_is_indexed_bounded_and_never_copies(tmp_path, monkeypatch, v2):
+    root = tmp_path / "t3 # %"
+    source, writer = database(root, v2=v2, wal=True)
+    thread(writer, v2=v2, worktreePath=r"C:\repo-wt")
+    for i in range(30):
+        message(writer, str(i), text=f"SafeTerm{i}", created=f"2026-10-13T14:{i:02}:00Z", v2=v2)
+    if v2:
+        writer.execute(
+            "INSERT INTO orchestration_v2_projection_turn_items VALUES(?,?,?,?)",
+            ("parent", "file_change", 1, json.dumps({"fileName": "src/SafeTerm.py"})),
+        )
+    writer.commit()
+    files = [source, Path(str(source) + "-wal")]
+    before = [(p.stat().st_mtime_ns, hashlib.sha256(p.read_bytes()).hexdigest()) for p in files]
+    original = sqlite3.connect
+    statements, connections = [], []
+
+    def guarded(path, *args, **kwargs):
+        assert str(path) == source.resolve().as_uri() + "?mode=ro"
+        assert kwargs["uri"] is True and kwargs["timeout"] == 0.025
+        assert "immutable" not in str(path)
+        db = original(path, *args, **kwargs)
+        db.set_trace_callback(statements.append)
+        connections.append(db)
+        return db
+
+    monkeypatch.setattr(t3.sqlite3, "connect", guarded)
+    with T3ContextProvider(root, "parent", snapshot_dir=root / "unused") as p:
+        monkeypatch.setattr(p, "_copy", lambda _: pytest.fail("readonly must never copy"))
+        result = p.snapshot()
+        unchanged = p.snapshot()
+        assert unchanged.revision == result.revision and not unchanged.cache_hit
+        assert p.source_mode == "readonly" and p.snapshot_timeout == 2.0
+        assert p._temp is None and not (root / "unused").exists()
+    assert result.selection == "explicit_thread" and result.thread_id == "parent"
+    assert len(result.messages) == 20 and result.messages[-1].message_id == "29"
+    assert result.cache_status == "readonly" and not result.cache_hit
+    assert result.timings["copy_ms"] == 0
+    if v2:
+        assert result.touched_files == ["src/SafeTerm.py"]
+    assert statements and all(sql.split()[0] in ("SELECT", "PRAGMA", "BEGIN") for sql in statements)
+    assert "PRAGMA query_only=ON" in statements and "PRAGMA busy_timeout=25" in statements
+    assert before == [
+        (p.stat().st_mtime_ns, hashlib.sha256(p.read_bytes()).hexdigest()) for p in files
+    ]
+    with pytest.raises(sqlite3.ProgrammingError):
+        connections[0].execute("SELECT 1")
+    writer.close()
+
+
+def test_readonly_authorizer_rejects_writes_settings_and_private_tables(tmp_path, monkeypatch):
+    root = tmp_path / "t3"
+    source, writer = database(root)
+    thread(writer)
+    writer.execute("CREATE TABLE auth_credentials(secret TEXT)")
+    writer.commit()
+    writer.close()
+    before = (source.stat().st_mtime_ns, hashlib.sha256(source.read_bytes()).hexdigest())
+    with T3ContextProvider(root, "parent") as p:
+        original = p._read
+
+        def checked(db):
+            assert db.execute("PRAGMA query_only").fetchone()[0] == 1
+            assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 25
+            for sql in (
+                "UPDATE projection_projects SET workspace_root='changed'",
+                "INSERT INTO projection_projects VALUES('new','changed')",
+                "CREATE TABLE forbidden(x)",
+                "DROP TABLE projection_projects",
+                "PRAGMA query_only=OFF",
+                "PRAGMA journal_mode=WAL",
+                "PRAGMA wal_checkpoint(TRUNCATE)",
+                "PRAGMA user_version=9",
+                "SELECT secret FROM auth_credentials",
+                "ATTACH ':memory:' AS other",
+            ):
+                with pytest.raises(sqlite3.DatabaseError):
+                    db.execute(sql)
+            return original(db)
+
+        monkeypatch.setattr(p, "_read", checked)
+        assert p.snapshot().thread_id == "parent"
+    assert before == (source.stat().st_mtime_ns, hashlib.sha256(source.read_bytes()).hexdigest())
+
+
+def test_readonly_missing_thread_index_fails_empty_without_scanning(tmp_path):
+    root = tmp_path / "t3"
+    _, writer = database(root)
+    thread(writer)
+    message(writer)
+    writer.execute("DROP INDEX messages_thread")
+    writer.commit()
+    writer.close()
+    with T3ContextProvider(root, "parent") as p:
+        result = p.snapshot()
+    assert result.selection == "unavailable" and not result.messages
+    assert result.warnings == ["database_unreadable"]
+
+
+def test_readonly_busy_source_returns_prompt_empty_failure(tmp_path):
+    root = tmp_path / "t3"
+    _, writer = database(root)
+    thread(writer)
+    writer.commit()
+    writer.execute("BEGIN EXCLUSIVE")  # TEMP rollback-journal fixture only.
+    try:
+        with T3ContextProvider(root, "parent") as p:
+            started = time.perf_counter()
+            result = p.snapshot()
+            assert time.perf_counter() - started < 1.0
+        assert result.warnings == ["snapshot_busy"] and not result.messages
+    finally:
+        writer.rollback()
+        writer.close()
+
+
+def test_live_readonly_wal_reader_does_not_block_writer_and_refreshes(tmp_path, monkeypatch):
+    # All writes target this TEMP D: fixture, never original T3 state.
+    root = tmp_path / "t3"
+    source, setup = database(root, wal=True)
+    thread(setup)
+    message(setup, "old1")
+    message(setup, "old2", created="2026-10-13T14:01:00Z")
+    setup.commit()
+    failures, elapsed = [], []
+    with T3ContextProvider(root, "parent") as p:
+        original = p._read
+
+        def held_reader(db):
+            assert db.in_transaction
+            cursor = db.execute(
+                "SELECT message_id FROM orchestration_v2_projection_messages "
+                "WHERE thread_id=? ORDER BY created_at LIMIT 20",
+                ("parent",),
+            )
+            assert cursor.fetchone()[0] == "old1"  # Cursor and transaction both remain open.
+
+            def write():
+                started = time.perf_counter()
+                try:
+                    writer = sqlite3.connect(source, timeout=0)
+                    try:
+                        message(writer, "new", text="FreshWalTerm", created="2026-10-13T14:02:00Z")
+                        writer.commit()
+                    finally:
+                        writer.close()
+                except sqlite3.Error as error:
+                    failures.append(type(error).__name__)
+                elapsed.append(time.perf_counter() - started)
+
+            worker = threading.Thread(target=write)
+            worker.start()
+            worker.join(1.0)
+            assert not worker.is_alive() and not failures
+            assert elapsed[0] < 0.5  # Commit finishes while this reader is held open.
+            assert cursor.fetchone()[0] == "old2"
+            result = original(db)
+            cursor.close()
+            return result
+
+        monkeypatch.setattr(p, "_read", held_reader)
+        first = p.snapshot()
+        assert [m.message_id for m in first.messages] == ["old1", "old2"]
+        monkeypatch.setattr(p, "_read", original)
+        second = p.snapshot()
+        assert second.messages[-1].message_id == "new"
+        assert first.revision != second.revision
+        assert second.cache_status == "readonly" and p._temp is None
+    setup.close()
+
+
+def test_readonly_close_cancels_running_and_queued_queries(tmp_path, monkeypatch):
+    root = tmp_path / "t3"
+    _, writer = database(root)
+    thread(writer)
+    writer.commit()
+    writer.close()
+    entered = threading.Event()
+    results = []
+    p = T3ContextProvider(root, "parent", snapshot_timeout=None)
+
+    def expensive(db):
+        entered.set()
+        db.execute(
+            "WITH RECURSIVE c(x) AS (VALUES(0) UNION ALL "
+            "SELECT x+1 FROM c WHERE x<100000000) SELECT sum(x) FROM c"
+        ).fetchone()
+        pytest.fail("close should interrupt query")
+
+    monkeypatch.setattr(p, "_read", expensive)
+    worker = threading.Thread(target=lambda: results.append(p.snapshot()))
+    queued = threading.Thread(target=lambda: results.append(p.snapshot()))
+    worker.start()
+    assert entered.wait(2)
+    queued.start()
+    p.close()
+    worker.join(2)
+    queued.join(2)
+    assert not worker.is_alive() and not queued.is_alive()
+    assert len(results) == 2
+    assert all(r.warnings == ["snapshot_cancelled"] for r in results)
+    assert p._temp is None and p.snapshot().warnings == ["snapshot_cancelled"]
