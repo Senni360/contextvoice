@@ -8,8 +8,8 @@ tariffs remain refused by the shared guard. No new dependencies or GPU use.
 ```python
 from contextvoice.asr.fast_audio import FastAudioEngine, repair_crop
 
-engine = FastAudioEngine("google/gemini-2.5-flash-lite", allow_cloud=True,
-                         prompt="full", max_context_terms=48)
+engine = FastAudioEngine("google/gemini-3.1-flash-lite-preview", allow_cloud=True,
+                         prompt="short", max_context_terms=16)
 full = engine.transcribe(mono_float32_16k_audio, ranked_context)
 # Optional: raw is a SAVED local Transcript with genuine word times.
 repaired, details = repair_crop(engine, mono_float32_16k_audio, raw, ranked_context)
@@ -76,3 +76,36 @@ null. Observed TEST routes include Google AI Studio/flex for 3.1 Lite and
 Google/default for 2.5 Lite. Two initial short runs used the pre-a23e177 held-lock guard;
 their `guard-version.json` preserves that label and their contention tails.
 Later processes use the atomic-reservation guard and record its source hash.
+
+## Measured outcome
+
+Keep 3.1 Lite as an explicit speed option; keep the existing 3.8 quality default.
+Do not promote 2.5 Lite for automatic transcription: it sometimes echoes context
+keywords, creating severe false insertions. These are combined model/prompt/context
+policies, not isolated model comparisons.
+
+- **3.1 short16 balanced TEST55:** 45/58 targets, FA4, WER0.13559; client
+  p50/p95 **1.667/9.561 s**, HTTP **1.280/1.545 s**. Saved 3.8: 40/58,
+  FA3, WER0.15522, client2.143/10.434 s. Ten separate controls:10/10,FA0.
+- **3.1 short16 fresh TEST219:** 156/237 targets, FA6, WER0.14274;
+  client **1.567/2.083 s**, HTTP **1.311/1.610 s**, all219 successful.
+  Saved 3.8:172/237, FA6 on218 successes plus one unknown failure,
+  WER0.13418, client2.539/6.578 s. Separate20controls:23/24,FA1.
+- **2.5 full48 / short48:** balanced43/58,FA54 / 45/58,FA75;
+  fresh125/237,FA23 / 131/237,FA158. Fresh client median~1.22 s.
+- **Cropped2.5 DEV:** no hard targets recovered (0/21), FA0;14 cloud calls
+  over20hard+10controls. Safe merges often preserve or edit unrelated words.
+  No cropped TEST promotion or invented cloud word timings.
+
+Nine DEV policies used the same source-balanced20hard+10controls. Three policies
+were frozen before their TEST calls; six complete runs used exactly matched55/219
+hard clips and separate10/20controls, excluding30formatting clips. All new TEST
+calls succeeded; no retries. Balanced is source-disjoint **REPLAY**; fresh is
+strict original TEST. Both are ASR-error-conditioned stress sets, not population
+accuracy. Saved Luna hard results:19/58,FA1 balanced;114/237,FA12 successful,
+two failures fresh. Full fixed FA inventory used throughout.
+
+Results: `D:/contextvoice-data/runs/s2-fast-audio/RESULTS.json` plus each run's
+READY/summary/matched-baselines. Tag accounting **$0.215454** including
+**$0.101914** unresolved reservations from six slow3.8 DEV timeouts; cap$2.
+Five focused offline tests and Ruff pass. No dependencies added.
