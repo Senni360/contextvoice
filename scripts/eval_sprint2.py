@@ -116,6 +116,8 @@ def main(argv=None):
     parser.add_argument("--resolver-model", action="append", default=[], metavar="NAME=MODEL",
                         help="Explicit opt-in: shared s2-hard-eval $2 cap; saved ASR only")
     parser.add_argument("--resolver-mode", choices=["fusion", "lexical"], default="fusion")
+    parser.add_argument("--resolver-output-tokens", type=int, default=256,
+                        help="Explicit resolver output/reasoning bound, 1–2048; cumulative tag cap unchanged")
     parser.add_argument("--retry-failures", action="store_true",
                         help="With --reuse-hypotheses, rerun error rows; preserve original run")
     parser.add_argument("--rank-adapter", help="Local module:rank_context(ctx, query, top_k=64)")
@@ -144,6 +146,8 @@ def main(argv=None):
         parser.error("unique resolver names; approved models are GPT-6 Luna/DeepSeek v4.1 Flash")
     if resolver_models and (not args.hypotheses or not args.product_source):
         parser.error("paid resolver requires saved hypotheses and merged product-source")
+    if not 1 <= args.resolver_output_tokens <= 2048:
+        parser.error("resolver-output-tokens must be between 1 and 2048")
     if resolver_models and args.resolver_mode == "fusion" and not args.proposal_adapter:
         parser.error("fusion resolver requires an explicit heard-first proposal adapter")
     if not args.manifest and not args.ready:
@@ -155,7 +159,7 @@ def main(argv=None):
         parser.error("all run outputs must be on D:")
     if args.output.exists():
         parser.error("output directory already exists; choose a new run name")
-    # No network/model download; adapters must obey this worker's zero-call budget.
+    # Offline by default; paid opt-in still uses one cumulative experiment tag cap.
     os.environ["OPENROUTER_BUDGET_USD"] = "20" if resolver_models else "0"
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["HF_DATASETS_OFFLINE"] = "1"
@@ -237,7 +241,8 @@ def main(argv=None):
     if resolver_models:
         from contextvoice import llm
         from contextvoice.resolve import Limits, controls
-        limits = Limits(tag="s2-hard-eval", budget_usd=2.0, output_tokens=256, timeout=60)
+        limits = Limits(tag="s2-hard-eval", budget_usd=2.0,
+                        output_tokens=args.resolver_output_tokens, timeout=60)
         with llm._LEDGER_LOCK:
             tag_spend_before = llm._spent_unlocked("s2-hard-eval")
         for name, model in resolver_models.items():
@@ -368,6 +373,7 @@ def main(argv=None):
                                  map(named_path, args.decision_model)},
         "proposal_adapter": args.proposal_adapter, "proposal_source": str(args.proposal_source),
         "resolver_models": resolver_models, "resolver_mode": args.resolver_mode,
+        "resolver_output_tokens": args.resolver_output_tokens,
         "proposal_sha256_lf": proposal_digest,
     }
     if resolver_models:

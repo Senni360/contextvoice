@@ -47,12 +47,25 @@ def load_hard_rows(inputs: list[dict], *, split: str) -> tuple[list[Utterance], 
             if not line.strip():
                 continue
             raw = json.loads(line)
+            if item.get("dev_source_roles") is not None:
+                source = raw.get("source_group") or raw.get("source")
+                # Source assignments from the NEW balanced publication override
+                # historical raw-cache splits. Only newly assigned DEV may enter.
+                if source not in item["dev_source_roles"]:
+                    skipped["outside_balanced_dev_sources"] += 1
+                    continue
+                raw["split"] = "dev"
             if raw.get("split") != split:
                 skipped["other_split"] += 1
                 continue
             if item.get("controls_only") and (split != "dev" or raw.get("cohort") != "negative_control"):
                 skipped["not_dev_negative_control"] += 1
                 continue
+            if item.get("dev_source_roles") is not None:
+                expected_speakers = item["dev_source_roles"][source]
+                if raw.get("speaker") not in expected_speakers:
+                    skipped["outside_balanced_dev_speakers"] += 1
+                    continue
             if raw.get("status") != "ok":
                 skipped["failed_asr"] += 1
                 continue

@@ -20,6 +20,7 @@ from ._common import validated_audio
 
 OPENAI_TRANSCRIPTIONS_URL = "https://api.openai.com/v1/audio/transcriptions"
 CLOUD_SPEND_TAG = "s2-cloud"
+HARD_CLOUD_SPEND_TAG = "s2-hard-cloud"
 DEFAULT_GEMINI_MODEL = "google/gemini-3.8-flash"
 
 
@@ -224,6 +225,7 @@ class GeminiAudioEngine(_CloudEngine):
         timeout: float = 60,
         max_tokens: int = 1024,
         budget_usd: float = 4.0,
+        spend_tag: str = CLOUD_SPEND_TAG,
         chat_fn: Callable | None = None,
     ):
         super().__init__(
@@ -234,8 +236,11 @@ class GeminiAudioEngine(_CloudEngine):
         )
         if not isinstance(model, str) or not model.startswith("google/gemini-"):
             raise ValueError("GeminiAudioEngine requires an explicit google/gemini-* model")
-        if not math.isfinite(budget_usd) or not 0 < budget_usd <= 4:
-            raise ValueError("Cloud ASR budget must be in (0, 4]")
+        caps = {CLOUD_SPEND_TAG: 4.0, HARD_CLOUD_SPEND_TAG: 2.0}
+        if spend_tag not in caps:
+            raise ValueError("Unsupported cloud ASR spend tag")
+        if not math.isfinite(budget_usd) or not 0 < budget_usd <= caps[spend_tag]:
+            raise ValueError("Cloud ASR budget exceeds its cumulative tag cap")
         if (
             isinstance(max_tokens, bool)
             or not isinstance(max_tokens, int)
@@ -244,6 +249,7 @@ class GeminiAudioEngine(_CloudEngine):
             raise ValueError("max_tokens must be an integer in [1, 4096]")
         self.model, self.language = model, language
         self.max_tokens, self.budget_usd, self._chat_fn = max_tokens, budget_usd, chat_fn
+        self.spend_tag = spend_tag
 
     def transcribe(self, audio: np.ndarray, ctx: ContextBundle | None = None) -> Transcript:
         started = time.perf_counter()
@@ -280,7 +286,7 @@ class GeminiAudioEngine(_CloudEngine):
             result = (self._chat_fn or llm.chat)(
                 [{"role": "system", "content": instruction}, {"role": "user", "content": content}],
                 self.model,
-                tag=CLOUD_SPEND_TAG,
+                tag=self.spend_tag,
                 temperature=0.0,
                 max_tokens=self.max_tokens,
                 timeout=self.timeout,

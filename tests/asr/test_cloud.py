@@ -292,3 +292,101 @@ def test_benchmark_interchange_and_failure_denominators(tmp_path, monkeypatch, f
     with pytest.raises(SystemExit) as exc:
         main(["--manifest", str(manifest), "--out", str(tmp_path / "new")])
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("invalid", [None, "dataset", "hash", "duplicate", "split_id"])
+def test_hard_runner_frozen_selection_contract(tmp_path, monkeypatch, invalid):
+    import hashlib
+    import runpy
+    from pathlib import Path
+
+    import soundfile as sf
+
+    from contextvoice.types import Transcript
+
+    main = runpy.run_path(str(Path(__file__).parents[2] / "scripts/asr_cloud_s2.py"))["main"]
+    manifest = tmp_path / "manifest.jsonl"
+    records = [
+        {
+            "id": uid,
+            "audio": "speech.wav",
+            "text": "Python works",
+            "target_terms": ["Python"],
+            "source": "public-test-source",
+            "split": "dev" if uid == "dev" else "test",
+        }
+        for uid in ("one", "two", "three", "dev")
+    ]
+    manifest.write_text("".join(json.dumps(row) + "\n" for row in records), encoding="utf-8")
+    sf.write(tmp_path / "speech.wav", np.zeros(160, dtype=np.float32), 16000)
+    inventory = tmp_path / "fa.jsonl"
+    inventory.write_text(
+        "".join(
+            json.dumps({"id": row["id"], "context_terms": ["Python"]}) + "\n" for row in records
+        ),
+        encoding="utf-8",
+    )
+    assignment = tmp_path / "assignment.json"
+    assignment.write_text("{}", encoding="utf-8")
+    selection = {
+        "dataset": "hard-human",
+        "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+        "split": "test",
+        "ids": ["three", "one"],
+    }
+    if invalid == "dataset":
+        selection["dataset"] = "hard-v003"
+    elif invalid == "hash":
+        selection["manifest_sha256"] = "stale"
+    elif invalid == "duplicate":
+        selection["ids"] = ["one", "one"]
+    elif invalid == "split_id":
+        selection["ids"] = ["dev"]
+    selector = tmp_path / "selection.json"
+    selector.write_text(json.dumps(selection), encoding="utf-8")
+    calls = []
+
+    class FakeCloud:
+        max_audio_seconds = 120
+        last_cost_usd = 0
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def transcribe(self, audio, ctx):
+            calls.append(1)
+            return Transcript("Python works", engine="gemini-audio")
+
+    monkeypatch.setitem(main.__globals__, "GeminiAudioEngine", FakeCloud)
+    monkeypatch.setitem(main.__globals__, "spend_snapshot", dict)
+    out = tmp_path / "out"
+    args = [
+        "--manifest",
+        str(manifest),
+        "--dataset",
+        "hard-human",
+        "--selection",
+        str(selector),
+        "--source-assignment",
+        str(assignment),
+        "--fa-inventory",
+        str(inventory),
+        "--split",
+        "test",
+        "--out",
+        str(out),
+        "--allow-cloud",
+    ]
+    if invalid:
+        with pytest.raises(SystemExit) as exc:
+            main(args)
+        assert exc.value.code == 2 and calls == [] and not out.exists()
+    else:
+        assert main(args) == 0 and calls == [1, 1]
+        rows = [json.loads(line) for line in (out / "hypotheses.jsonl").read_text().splitlines()]
+        assert [row["id"] for row in rows] == ["three", "one"]
+        for row in rows:
+            assert row["dataset"] == "hard-human" and row["backend"] == "google/gemini-3.8-flash"
+            assert row["reference"] == "Python works" and row["split"] == "test"
+            assert row["source"] == "public-test-source" and row["target_terms"] == ["Python"]
+            assert len(row["audio_sha256"]) == 64 and row["transcript"]["words"] == []

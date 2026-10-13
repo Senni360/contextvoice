@@ -65,6 +65,21 @@ def test_supplemental_controls_drop_other_cohorts_and_all_test_before_context(tm
     assert heldout == []
 
 
+def test_balanced_control_assignment_overrides_old_split_and_excludes_new_test_sources(tmp_path):
+    admitted = raw("test")  # Historical TEST, now explicitly NEW DEV.
+    admitted.update(cohort="negative_control", lexical_misses=[], formatting_misses=[],
+                    raw_correct=["API"], heard_text="Use the API")
+    excluded = {"source": "now-test", "split": "dev"}  # No context/reference may be accessed.
+    path = tmp_path / "cache.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in (admitted, excluded)), encoding="utf-8")
+    inputs = snapshot_inputs([path], tmp_path / "inputs")
+    inputs[0].update(controls_only=True, dev_source_roles={"lecture": ["person"]})
+    rows, report = load_hard_rows(inputs, split="dev")
+    assert len(rows) == 1 and rows[0].row["split"] == "dev"
+    assert report["skipped"]["outside_balanced_dev_sources"] == 1
+    assert load_hard_rows(inputs, split="test")[0] == []
+
+
 def test_context_and_snapshot_mutations_rejected(tmp_path):
     r = raw()
     r["context"]["summary"] = "changed"
