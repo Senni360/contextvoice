@@ -1,6 +1,6 @@
 """Small paired speech evaluations: one heard hypothesis, multiple product policies.
 
-No resolver/cloud calls. References are used only for scoring and interchange.
+Resolver calls require an explicitly injected policy. References are scoring-only.
 GPU lifetime is limited to short ASR sessions; context processing happens afterward.
 """
 
@@ -93,7 +93,15 @@ def audio_hash(path):
 
 def failure(error):
     # Store type only: arbitrary backend exception strings can contain credentials.
-    return {"type": type(error).__name__}
+    result = {"type": type(error).__name__}
+    safe_reasons = {
+        "LLM provider did not complete output; partial output discarded": "provider_output_incomplete",
+        "LLM provider failed during generation; partial output discarded": "provider_generation_failed",
+        "LLM provider returned unsupported non-text content": "provider_nontext_output",
+    }
+    if type(error) is RuntimeError and str(error) in safe_reasons:
+        result["reason"] = safe_reasons[str(error)]
+    return result
 
 
 def hypothesis_row(dataset, utterance, backend):

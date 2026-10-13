@@ -15,6 +15,7 @@ from contextvoice.eval.sprint2 import (
     choice_resolver,
     context_views,
     evaluate_pair,
+    failure,
     hypothesis_row,
     index_hypotheses,
     infer_hypotheses,
@@ -192,6 +193,12 @@ def test_model_load_failure_is_saved_for_each_selected_utterance(utterance):
     assert rows[0]["status"] == "error"
     assert rows[0]["error"] == {"type": "RuntimeError"}
     assert rows[0]["heard_text"] is None
+
+
+def test_failure_only_categorizes_known_provider_errors():
+    assert failure(RuntimeError("LLM provider did not complete output; partial output discarded")) == {
+        "type": "RuntimeError", "reason": "provider_output_incomplete"}
+    assert failure(RuntimeError("private upstream details")) == {"type": "RuntimeError"}
 
 
 def test_no_audio_no_model_session(utterance):
