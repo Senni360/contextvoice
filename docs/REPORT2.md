@@ -1,5 +1,5 @@
 # ContextVoice sprint 2
-Updated 2026-10-13 20:50 CEST. Final contextual mic run pending; build stop21:30, final push21:50.
+Final 2026-10-13 21:05 CEST. Implementation complete before21:30; final reports/push before21:50.
 
 ## What a user can do
 
@@ -49,11 +49,11 @@ Fast text variant: --generative-mode spans --model google/gemini-3.8-flash.
 
 Optional speed tier: --asr gemini-lite --allow-cloud --asr-hints selects
 Gemini3.1 Lite short/ranked16 policy; use --context-ranking embedding
---context-top-k16 with live context. Cloud spelling context requires --asr-hints.
+--context-top-k 16 with live context. Cloud spelling context requires --asr-hints.
 This is a speed/quality tradeoff, not the default transcription engine.
 
 Experimental selective cloud routing is available with --asr hybrid --allow-cloud
---context-ranking lexical --context-top-k64. It keeps local Whisper unhinted,
+--context-ranking lexical --context-top-k 64. It keeps local Whisper unhinted,
 sends only routed clips with ranked context, and keeps heard text on cloud failure.
 Use it without --warm-model: local GPU ownership ends before network inference.
 JSON reports routing-only context and actual cloud status. TEST quality, controls
@@ -105,8 +105,7 @@ latency is about3.0s; flash spans reach161/237 at2.2s. Acoustic stacking adds no
 See [the validity check](ideas/wildcard-validity.md).
 
 Sol has the strongest public recall/WER; Gemini out-recovers candidate-only Luna.
-Balanced warm local
-ASR p50/p95:0.427/0.589s. Gemini client p50/p95:2.143/10.434s balanced,
+Balanced warm local ASR p50/p95:0.427/0.589s. Gemini client:2.143/10.434s balanced,
 2.539/6.578s fresh (successful calls; encoding/network/spend-lock wait included,
 not full E2E). The older easy MIT50 cloud baseline ran12.804/29.034s and was
 worse than local46/51 versus50/51; it is a different cohort.
@@ -153,8 +152,8 @@ See [TRAINING2.md](TRAINING2.md).
 
 ## T3 live context and mic
 
-Indexed read-only SQLite reads measured21–33ms. A temporary WAL test allowed
-a writer to commit during a reader; no original state was changed. Background
+Indexed read-only SQLite reads21–33ms. A temporary WAL writer committed during a reader;
+no original state was changed. Background
 preparation keeps DB queries off the hotkey path. Prepared bundle consumption
 p50/p95:5.83/9.82ms including copying; worst-case under50ms is not established.
 
@@ -179,8 +178,7 @@ calls succeeded, including actual hinted and semantic-ranked hinted conditions:
 | Generative Sol, raw + semantic64 prior | 55/85 | 33 | 151 | 13 |
 | Flash spans, raw + semantic64 prior | 43/85 | 29 | 170 | 11 |
 
-Semantic ranking89 nonempty+33 empty identity views, no fallback; warm hinted ASR
-p50/p95 0.518/2.603s, clips up to36.3s.
+Semantic ranking89 nonempty+33 empty identity views, no fallback; warm hinted ASR0.518/2.603s p50/p95, clips up to36.3s.
 Full fusion/decision timing is CPU replay with saved ASR, not measured E2E.
 The305 local-only conditions made no uploads. Under the user's20:00 authorization,
 the frozen public Sol/Flash policies then sent saved transcript/prior context,
@@ -202,14 +200,15 @@ both FA34. This does not select a new private-data default.
 The populated isolated fork used3 prior sample/source messages and5 terms.
 Generated speech→MediaRecorder→WAV→real CUDA Whisper→composer: local hints/code/
 acoustic yielded “rename you State in AuthProvider.” (1/2 terms), Stop→editable
-1008ms. Explicit public-fixture Sol yielded “rename useState in AuthProvider.”
-(2/2), pipeline4231ms/Stop→editable4427ms. Acoustic declined the unsupported edit
-and kept Sol's result. This preview shows experimental cloud status; a fresh main
-run with actual rewrite review metadata is scheduled21:15. No response was mocked
-or manually repaired, no Send, owned services stopped. Physical human mic remains
-unverified; the commands above support it. [T3_MIC.md](T3_MIC.md) retains both runs.
+1008ms. Fresh main with explicit public-fixture Sol yielded “Rename useState in
+AuthProvider.” (2/2), with actual rewrite highlights and unknown probability.
+Pipeline8506ms/Stop→editable8817ms; earlier preview4427ms. These are single samples,
+not a distribution. Acoustic declined the unsupported edit and preserved Sol.
+No mocked response, manual repair or Send; all owned services/GPU stopped20:57:35.
+Physical human mic remains unverified; the commands above support it.
+[T3_MIC.md](T3_MIC.md) retains actual context, outputs, settings and both runs.
 
-![Contextual corrected composer preview](results/t3-mic-corrected-context.png)
+![Final main corrected composer with rewrite review](results/t3-mic-corrected-context.png)
 
 ## Other comparisons
 
@@ -225,9 +224,10 @@ same tree merged to main, then51 main API/CLI checks passed. Fork37 focused test
 typecheck/build passed. The spend guard reserves atomically, releases its lock during
 provider inference, and settles under lock; outstanding reservations enforce caps.
 
-Recorded ledger$6.952566 at20:35, $4.696069 above$2.256497 starting balance;
-unresolved reservations included. Hard cloud settled$0.230616, resolver$0.049779,
-private generative$0.341024. Final spend/validation will be refreshed; data on D:, secrets uncommitted.
+Final recorded ledger$6.954246, $4.697749 added this sprint, including$0.795112
+in46 unresolved reservations. Settled sprint cost$3.902636; reserves are not billed-cost claims.
+Hard cloud settled$0.230616, resolver$0.049779, private generative$0.341024.
+Below$15 sprint target/$20 ledger cap; data/models on D:, secrets uncommitted.
 
 Research acoustic controls retain24/24 targets but gain FA1/two word errors.
 Fresh added warm stage mean309ms, p50/p95 289/410ms; it uses teacher-forced text
@@ -245,6 +245,5 @@ Public validity results accompany the225/237 headline above; private correction
 remains less reliable. Generative full/spans and acoustic adapters are merged as opt-in.
 The Parakeet/five-best pilot did not improve the objective and was dropped before TEST.
 
-Next three steps: improve local candidate coverage with safe negatives; deploy
-selective cloud only after latency/FA checks; validate real coding dictation with
-human references and more live-thread correction opportunities.
+Next three steps: improve project-identifier context/candidates; calibrate abstention
+with genuine negative controls; validate physical coding dictation and integrated latency.
