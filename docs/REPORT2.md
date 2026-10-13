@@ -33,6 +33,11 @@ Optional cloud: --asr gemini-audio --allow-cloud. Candidate-only cloud resolver:
 and remain opt-in. OpenAI Transcribe is implemented but its absent key prevents
 a measured comparison. ASR hints stay off by default.
 
+Optional speed tier: --asr gemini-lite --allow-cloud --asr-hints selects
+Gemini3.1 Lite short/ranked16 policy; use --context-ranking embedding
+--context-top-k16 with live context. Cloud spelling context requires --asr-hints.
+This is a speed/quality tradeoff, not the default transcription engine.
+
 Experimental selective cloud routing is available with --asr hybrid --allow-cloud
 --context-ranking lexical --context-top-k64. It keeps local Whisper unhinted,
 sends only routed clips with ranked context, and keeps heard text on cloud failure.
@@ -62,6 +67,8 @@ holdout assigned before ASR. Policies froze on balanced DEV before fresh scoring
 | Local + acoustic augmentation (opt-in integration pending) | 28/58 | 1 | 14.09% | 141/237 | 13 | 7.79% |
 | Acoustic-only correction (research) | Pending | Pending | Pending | 139/237 | 14 | 7.85% |
 | Gemini3.8 audio + context | 40/58 | 3 | 15.52% | 172/237 | 6 observed;1 unknown | 13.42% |
+| Gemini3.1 Lite short ranked16 | 45/58 | 4 | 13.56% | 156/237 | 6 | 14.27% |
+| Generative n-best/disagreement correction (research) | 46/58 | 0 | 12.13% | Pending | Pending | Pending |
 | Gemini + conservative | 40/58 | 3 | 15.52% | 173/237 | 6 observed;1 unknown | 13.38% |
 | Fitted decision diagnostic, disabled | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 
@@ -80,6 +87,17 @@ worse than local46/51 versus50/51; it is a different cohort.
 Hybrid routing, faster audio tiers and local miss analysis are active; their
 independent results will be added. Exact paired tables:
 D:/contextvoice-data/runs/s2-eval/comparison-1900.json.
+
+Fast-audio DEV policies froze before TEST. Gemini3.1 Lite short/ranked16 achieved
+45/58 on balanced TEST, HTTP p50/p95 1.280/1.545s; total client1.667/9.561s
+includes older ledger contention. Ten controls retain10/10 FA0 but gain one word
+error. Returned provider/tier is Google AI Studio/flex. Gemini2.5 Lite full and
+short prompts produce severe keyword echoes on TEST despite clean DEV; no promotion.
+Fresh Lite client p50/p95 1.567/2.083s, HTTP1.311/1.610s, all219 successful;
+it loses16 recoveries versus Gemini3.8. Fresh20 controls drop to23/24, FA1,
+WER37/437. Timed cropped repair adds zero DEV recoveries and was not promoted.
+All912 TEST calls across the three frozen fast-model policies succeeded without
+retries. The cheaper2.5 variants are retained as negative experimental evidence.
 
 Target-level overlap explains the local gap: balanced Gemini40 and Luna19 share
 16 recoveries, leaving24 Gemini-only and3 Luna-only. Of the24:15 lack a local
@@ -118,7 +136,22 @@ raw6/11 FA4 WER8.79%. Hints stay off because FA still exceeds raw.
 
 Expanded private data is61 distinct native messages:36 target-bearing/85labels
 and25controls,18threads/4projects,8voices with clean/rate/noise. The eligible pool
-cannot supply100 target-bearing messages; no padding. Acoustic results pending.
+cannot supply100 target-bearing messages; no padding. All305 matched local ASR
+calls succeeded, including actual hinted and semantic-ranked hinted conditions:
+
+| Private synthetic-voice condition | Hits | FA | WER errors/1971 | Negative FA/25 |
+|---|---:|---:|---:|---:|
+| Raw Whisper | 30/85 | 20 | 223 | 8 |
+| Old hinted context | 29/85 | 31 | 235 | 12 |
+| Cleaned hinted context | 34/85 | 21 | 220 | 6 |
+| Actual semantic64 hints | 36/85 | 21 | 212 | 6 |
+| Full conservative pipeline + semantic hints | 37/85 | 21 | 210 | 6 |
+| Heard-first or either disabled decision gate | 36/85 | 21 | 212 | 6 |
+
+Semantic ranking used89 nonempty views and33 empty identity views, no fallback.
+New semantic-hinted warm ASR p50/p95 0.518/2.603s; clips span up to36.3s.
+Full fusion/decision timing is CPU replay with saved ASR, not measured E2E.
+Private text/audio stays on D: and no cloud calls were made.
 
 The isolated fork was actually launched and used: generated speech→MediaRecorder
 →WAV→localhost→real CUDA Whisper→editable composer. Heard “Rename you state an
@@ -159,7 +192,10 @@ It uses Whisper teacher-forced text compatibility, not calibrated acoustic
 probability. Opt-in integration is pending; the hybrid hook can suppress routing
 only for exact spans settled by the frozen policy. Neither policy is automatic-safe.
 Other research tracks review21:15: contextual spoken forms/confusion memory and
-generative/disagreement/local audio-LLM. Pending.
+generative/disagreement/local audio-LLM. Generative GPT-6.1 Sol correction using
+Whisper n-best, Parakeet and context measured46/58 FA0 WER12.13% on balanced replay,
+with ten clean controls and roughly5s latency. Fresh validation, faster-model
+stacking and opt-in integration remain pending; it is a candidate headline pipeline.
 
 Next three steps: improve local candidate coverage with safe negatives; deploy
 selective cloud only after latency/FA checks; validate real coding dictation with
