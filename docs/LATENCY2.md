@@ -95,23 +95,72 @@ From this worktree in PowerShell:
 $env:PYTHONPATH = "$PWD\src"
 $env:CONTEXTVOICE_ENV = 'C:\Users\senni\contextvoice\.env'
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/app_latency_s2.py --requests 8 --max-seconds 180 --output D:\contextvoice-data\runs\s2-latency\whisper-dev8.json
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/app_latency_s2.py --http --precollect --audio D:\contextvoice-data\datasets\s2-tech-human-100\audio\mit-python-l1-0134110.wav --requests 8 --max-seconds 90 --output D:\contextvoice-data\runs\s2-latency\whisper-http-human8.json
 & D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/app tests/app_review -q --basetemp D:\contextvoice-data\tmp\s2-latency-check
 ```
 
-The benchmark uses separate cold/warm processes and fresh ASR on exposed synthetic
-DEV WAVs. Request wall time includes file decode, normalization, context preparation,
-ASR and fusion. It reports startup/warmup separately and forces full context
-collection on the final two warm requests. It has no HTTP transport or microphone
-scope and makes no accuracy claims. GPU acquisition is nonblocking; each mode has
-at most a five-minute window checked between native requests, and closes its worker.
-It requires already-downloaded models and disables Hugging Face network access.
+The benchmark uses separate cold/warm processes and fresh ASR. Default audio is
+exposed synthetic DEV; `--audio` provides explicit clips. Direct-worker wall time
+includes file decode, normalization, context preparation, ASR and fusion.
+`--http` sends WAV bytes over a real loopback socket to the merged main server,
+using this branch's pipeline/worker. It adds upload, HTTP validation, JSON serialization
+and response time. `--precollect` prepares project context before startup and records
+that cost separately; every request still measures context lookup/collection.
+The final two HTTP requests force full collection. `--follow-t3` is optional and was
+**not enabled** in the reserved-window measurements: the lead reported synchronous
+T3 snapshot latency of 12–189 s and explicitly excluded a large copy while GPU-held.
+
+GPU acquisition is nonblocking. The default `--mode both` parent bounds each child
+by its request window plus 30 s, terminating only that benchmark's process tree on
+a native stall. Normal shutdown drains the model worker and releases the owner-thread
+GPU lease. Single-mode native calls have only a between-request time check.
+`--debug-stacks` captures a small stack trace after 30 s for stalled native calls.
+Already-downloaded models are required; Hugging Face network access is disabled.
+The probe has no microphone scope and makes no accuracy claims.
 
 At 16:25 CEST, both GPU modes returned `gpu_busy`, zero requests and `closed=true`.
-**Fresh cold/warm acoustic end-to-end latency is not yet measured.** Evidence is
+These busy outcomes contain **no acoustic latency measurements**. Evidence is
 `D:\contextvoice-data\runs\s2-latency\whisper-dev8.json`.
 A subsequent native probe produced no completed request and was stopped after
-five minutes. Its stall is not a latency sample. The lead reserved 16:50–17:00 for
-a bounded retry after the human-speech batch releases the GPU.
+five minutes. Its stall is not a latency sample. A CPU fallback then completed one
+warm request in **39,261.96 ms**, including context **5.16 ms**, after warmup
+**28,230.23 ms**. CPU cold construction timed out after 90 s. This is an incomplete
+CPU diagnostic, not a p95 or a matched comparison (`whisper-cpu-dev3.json`).
+
+### Reserved-window fresh HTTP results
+
+Completed 16:50:33–16:53:42 CEST. Whisper large-v3-turbo, CUDA, ASR hints off,
+default conservative fusion, no decisions/LLM. Both workers closed normally and
+released their GPU leases. HTTP used the merged main server after `0a8d966` and
+the mic patch; pipeline/worker were this branch's `a731402`. No transcript replay.
+
+The new **12-second MIT Python human clip** `mit-python-l1-0134110.wav` was repeated
+eight times per process with fresh ASR. This establishes a small latency diagnostic,
+not human-speech accuracy or a diverse workload result. Project context had 500
+terms and was collected before startup. Each request performed context checking
+and copying; the final two requests forced full collection.
+
+- Cold cache-hit requests: wall p50/p95 **4470.98/7892.68 ms**, n=6;
+  context **7.05/9.34 ms**. First cold request **8956.05 ms**.
+- Eager warm cache-hit requests: wall p50/p95 **677.17/1054.37 ms**, n=6;
+  context **9.00/13.87 ms**. First warm request **1146.09 ms**.
+- Eager warm full-refresh requests: wall p50/p95 **1531.49/1583.89 ms**, n=2;
+  context **909.79/939.03 ms**.
+- All eight warm requests, including refresh: wall p50/p95 **728.23/1548.96 ms**.
+  The full sample therefore narrowly exceeds the 1.5 s p95 target.
+
+Warm startup readiness was **7309.94 ms**, plus **1180.02 ms** of context preparation
+before startup. Cold readiness was **101.30 ms**, plus **1205.17 ms** of context prep;
+it deferred native loading to the first recording. Eager warmup moves native loading
+before accepting audio; it does not eliminate startup work. Historical 22 s cold
+numbers are not substituted for this run's measurements. Evidence:
+`D:\contextvoice-data\runs\s2-latency\whisper-http-human8.json`.
+
+The earlier four-clip synthetic HTTP probe did not precollect. Warm startup took
+**7424.38 ms**; its single cache-hit request took **470.65 ms**, while its first
+full-context request took **2216.99 ms**. All four warm requests had wall p50/p95
+**1714.76/2154.37 ms**. This corroborates full collection remaining on the critical
+path, with only one cache-hit sample (`whisper-http-repo4.json`).
 
 An independent real builtin collection of this worktree's 500-term repo context
 measured full refresh p50 **1098.73 ms**, p95 **2773.90 ms**, n=3 (including the
@@ -125,5 +174,7 @@ failed startup/retry, parsed-chat changes, dependency/revision delta hooks, rank
 reuse/isolation and offline delayed cloud construction. New dependencies: none.
 The real merged heard-first package also produced `ask` for `cloud → Claude`,
 preserved output `cloud`, and emitted `p=null` using injected ASR, without network.
-LLM/cloud spend: **$0**. Human speech, HTTP startup integration, real ranking/T3
-end-to-end wiring and cloud requests remain unmeasured here.
+LLM/cloud spend: **$0**. Human accuracy, real ranking/T3 end-to-end latency,
+microphone/paste and cloud requests remain unmeasured here. Next product work should
+prepare/reuse live T3 context off the request path, then measure a diverse fresh
+human workload including background-context startup and refresh behavior.

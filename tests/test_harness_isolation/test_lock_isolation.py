@@ -58,7 +58,8 @@ def test_mocked_auto_pipeline_never_acquires_physical_lock(monkeypatch):
     assert pipeline.options.device == "auto" and pipeline.use_gpu_lock
     assert pipeline.transcribe(np.zeros(16, dtype=np.float32)).text == "mock only"
     pipeline.close()
-    assert len(acquired) == 2
+    # The fake backend has no native close hook; only transcription needs the lock.
+    assert len(acquired) == 1
     assert all(path.is_relative_to(TEST_TEMP) for path in acquired)
 
 

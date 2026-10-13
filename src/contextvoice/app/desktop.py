@@ -240,6 +240,7 @@ class PushToTalk:
         max_seconds: float = 30,
         output: str = "plain",
         include_system_note: bool = False,
+        before_record: Callable | None = None,
     ) -> None:
         validate_duration_limit(max_seconds, name="max_seconds")
         _validate_output(output, include_system_note)
@@ -252,6 +253,7 @@ class PushToTalk:
         self.max_seconds = max_seconds
         self.output = output
         self.include_system_note = include_system_note
+        self.before_record = before_record
         self.state = "idle"
         self.target: FocusTarget | None = None
         self._lock = threading.RLock()
@@ -267,7 +269,12 @@ class PushToTalk:
                 return False
             self.target = self.foreground() if self.paster else None
             try:
+                if self.before_record:
+                    self.before_record()
                 self.recorder.start()
+            except PipelineError as exc:
+                self.on_status(str(exc))
+                return False
             except Exception:  # noqa: BLE001 - isolate microphone backend failures
                 self.on_status("Microphone could not start; check input-device settings.")
                 return False
@@ -407,6 +414,22 @@ class RemoteTranscriber:
             self.params.append(("t3_thread", t3_thread))
         self.token = token
 
+    def prepare(self):
+        """Ask the server to prepare this selection before recording, without waiting."""
+        import httpx
+
+        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        response = httpx.post(
+            self.url.rsplit("/", 1)[0] + "/context/refresh",
+            params=[(key, value) for key, value in self.params if key != "output"],
+            headers=headers,
+            timeout=5,
+            follow_redirects=False,
+        )
+        if not 200 <= response.status_code < 300:
+            raise PipelineError(f"Context preparation server returned HTTP {response.status_code}")
+        return response.json()
+
     def __call__(self, audio: np.ndarray, sample_rate: int) -> str:
         import httpx
         import soundfile as sf
@@ -463,10 +486,12 @@ def run_desktop(
     warmup: bool = False,
     context_ranking: str = "none",
     context_top_k: int = 64,
+    t3_context_max_age: float = 30.0,
+    t3_context_refresh_interval: float = 5.0,
 ) -> None:
     _validate_output(output, include_system_note)
     validate_duration_limit(max_seconds, name="max-seconds")
-    from .server import LiveT3Context
+    from .server import LiveT3Context, PreparedT3Context
 
     live = LiveT3Context(
         follow_t3=follow_t3,
@@ -499,6 +524,8 @@ def run_desktop(
     from .worker import PipelineWorker
 
     worker = PipelineWorker(pipeline) if pipeline else None
+    prepared = None
+    before_record = None
     if server_url:
         transcribe = RemoteTranscriber(
             server_url,
@@ -513,6 +540,18 @@ def run_desktop(
             context_ranking=context_ranking,
             context_top_k=context_top_k,
         )
+        if live.enabled:
+            try:
+                status = transcribe.prepare()
+                print(
+                    f"T3 background preparation: {status.get('context_metadata', {}).get('status', 'accepted')}; retry recording when ready.",
+                    file=sys.stderr,
+                )
+            except Exception:  # noqa: BLE001 - no server payloads or credentials
+                print(
+                    "T3 background preparation request failed; check server availability before recording.",
+                    file=sys.stderr,
+                )
     else:
         # Prepare before listening; repeated clips reuse context up to its age bound.
         try:
@@ -522,8 +561,23 @@ def run_desktop(
                 worker.call("warmup", repo=repo, markdown=markdown, chat=chat)
             if not live.enabled:
                 worker.call("prepare_context", repo=repo, markdown=markdown, chat=chat)
+            else:
+                prepared = PreparedT3Context(
+                    pipeline,
+                    worker,
+                    live=live,
+                    max_age=t3_context_max_age,
+                    refresh_interval=t3_context_refresh_interval,
+                )
+                key = prepared.key(repo=repo, markdown=markdown, chat=chat)
+                prepared.start(key)
+
+                def before_record():
+                    prepared.consume(key)
         except BaseException:
             try:
+                if prepared:
+                    prepared.close()
                 worker.close()
             finally:
                 live.close()
@@ -532,16 +586,10 @@ def run_desktop(
         def transcribe(audio, sr):
             kwargs = {}
             if live.enabled:
-                bundle, metadata = live.prepare(
-                    pipeline,
-                    repo=repo,
-                    markdown=markdown,
-                    chat=chat,
-                    prepare_context=lambda **inputs: worker.call("prepare_context", **inputs),
-                )
+                bundle, metadata = prepared.consume(key)
                 kwargs["ctx"] = bundle
                 print(
-                    f"T3 context: {metadata['thread_id']} ({metadata['selection']}); "
+                    f"T3 context: {metadata['thread_id']} ({metadata['selection']}), age {metadata['age_seconds']}s; "
                     "UI-active composer is not verified.",
                     file=sys.stderr,
                 )
@@ -565,6 +613,7 @@ def run_desktop(
         max_seconds=max_seconds,
         output=output,
         include_system_note=include_system_note,
+        before_record=before_record,
     )
 
     def on_press(key):
@@ -593,7 +642,7 @@ def run_desktop(
     )
     if live.enabled:
         print(
-            "T3 context refresh enabled. Focus the intended T3 composer before recording; "
+            "T3 background preparation enabled; recordings require fresh prepared context. Focus the intended T3 composer before recording; "
             "use --t3-thread to bind context to its thread. Delivery uses the original focus "
             "and never sends Enter.",
             file=sys.stderr,
@@ -613,6 +662,12 @@ def run_desktop(
             finally:
                 if worker:
                     try:
-                        worker.close()
+                        try:
+                            if prepared:
+                                prepared.close()
+                        finally:
+                            worker.close()
                     finally:
                         live.close()
+                else:
+                    live.close()
