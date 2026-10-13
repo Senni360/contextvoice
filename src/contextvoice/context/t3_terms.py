@@ -93,7 +93,7 @@ _ACRONYMS = frozenset(
 )
 _TOKEN = re.compile(r"(?<![\w.])[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_-]+)*(?!\w)")
 _CODE = re.compile(r"(?<!`)`([^`\r\n]{1,200})`(?!`)")
-_PATH = re.compile(r"(?:[A-Za-z]:[\\/]+|\\\\|~/|/|\b[\w.-]+[\\/])[\w.@+()~ /\\:-]+")
+_PATH = re.compile(r"(?:[A-Za-z]:[\\/]+|\\\\|~/|/|\b[\w.-]+[\\/])[\w.@+()~/\\:-]+")
 _URL = re.compile(r"\b[a-z][a-z0-9+.-]*://\S+", re.IGNORECASE)
 _CAMEL = re.compile(r"[a-z][A-Z]")
 _ACRONYM_PREFIX = re.compile(r"[A-Z]{2,}[A-Z][a-z]")
@@ -166,12 +166,13 @@ def _candidates(text: str, excluded: set[str]) -> dict[str, str]:
     text = _CODE.sub(code_path, text)
 
     def path(match: re.Match[str]) -> str:
-        # Do not greedily discard adjacent prose after a space in a path.
-        value = match.group().split()[0].rstrip(".,:;)")
+        # Bare paths end at whitespace; backticked paths support spaces above.
+        # A line/column suffix is metadata, not part of the basename.
+        value = re.sub(r":\d+(?::\d+)?$", "", match.group()).rstrip(".,:;)")
         name = value.replace("\\", "/").rsplit("/", 1)[-1]
         if _FILE.fullmatch(name):
             add(name)
-        return " " + match.group()[len(value) :]
+        return " "
 
     text = _PATH.sub(path, text)
     # Preserve observed spelling of unambiguous central names and the Whisper

@@ -225,3 +225,9 @@ inventory plus common-word controls. Replay uses the same unhinted raw transcrip
 for both conservative no-phone fusion variants; actual hinted decodes are separate
 measurements owned by the eval worker. These are synthetic voice results, not
 real-human or live-coding acoustic accuracy.
+
+Bare paths end at whitespace so multiple adjacent paths are filtered independently.
+Paths containing spaces should be backticked; bare paths with spaces are ambiguous
+and only their first whitespace-delimited segment is treated as path metadata.
+A terminal `:line` or `:line:column` suffix is removed before filename extraction.
+The parser does not recursively reparse path remnants.

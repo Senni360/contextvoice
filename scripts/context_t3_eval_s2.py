@@ -67,12 +67,18 @@ def bounded(messages):
     return list(reversed(clean))
 
 
-def excerpt(text):
+def excerpt(text, labels=()):
     # Remove absolute account/project paths from the spoken private excerpt.
     text = re.sub(r"(?:[A-Za-z]:[\\/]|/home/|/Users/|~/)[^\s`]+", " ", _sanitize(text))
     text = re.sub(r"https?://\S+", " ", text)
     text = text.replace("`", " ")
-    return " ".join(text.split()[:50]).strip()
+    words = text.split()
+    # Fixed, pre-ASR contiguous excerpt selection. Maximize distinct annotated
+    # identifiers/entities, including labels absent from either prior context.
+    windows = [" ".join(words[start : start + 50]) for start in range(max(1, len(words) - 49))]
+    return max(
+        windows, key=lambda window: sum(contains_term(window, term) for term in labels)
+    ).strip()
 
 
 def freeze(args):
@@ -110,7 +116,8 @@ def freeze(args):
                 for index, message in enumerate(messages):
                     if message.role != "user":
                         continue
-                    text = excerpt(message.text)
+                    annotated = [term.text for term in collect_t3_messages([message]).terms]
+                    text = excerpt(message.text, annotated)
                     if not 1 <= len(text.split()) <= 50:
                         continue
                     prior = bounded(messages[:index])
@@ -119,11 +126,7 @@ def freeze(args):
                     # Independent label eligibility from actual target text,
                     # never an intersection with either prior inventory. Missing
                     # context labels remain in the TermAcc denominator.
-                    labels = [
-                        term.text
-                        for term in collect_t3_messages([message]).terms
-                        if contains_term(text, term.text)
-                    ]
+                    labels = [term for term in annotated if contains_term(text, term)]
                     candidates.append((thread_id, message, text, prior, labels))
         finally:
             db.close()
@@ -202,6 +205,7 @@ def freeze(args):
             "query_plans": plans,
             "context_rule": "Strictly own-thread earlier (created_at,message_id), latest 20, 4000/message and 24000 total; no titles or touched files",
             "target_rule": "observed target-message code identifiers/files and exact known technologies; not intersected with context",
+            "excerpt_rule": "earliest contiguous <=50-word excerpt maximizing distinct fixed annotations, chosen before ASR",
             "fixed_union_fa": True,
             "private_local_only": True,
             "hashes": hashes,
@@ -373,7 +377,7 @@ def main():
             "inventory": lambda a: inventory_report(a.root),
             "replay": replay,
         }[args.stage](args)
-    except (sqlite3.Error, OSError):
+    except (sqlite3.Error, OSError, ValueError, RuntimeError):
         # Do not leak exception payloads, SQL/message contents, or user paths.
         print("Evaluation unavailable: local read or I/O failed")
         raise SystemExit(2) from None
