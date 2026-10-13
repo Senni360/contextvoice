@@ -1,0 +1,179 @@
+{
+  "scope": "balanced seen-source ASR-error-conditioned technical stress replay",
+  "frozen_source_sha256": "843ba2306bd85eaeb4042871451b177938279a2b976e3e1fe4a41b6c759c163d",
+  "test_baselines": {
+    "raw": {
+      "clips": 55,
+      "target_hits": 0,
+      "target_count": 58,
+      "term_fa": 0,
+      "word_errors": 189,
+      "reference_words": 1121,
+      "term_acc": 0.0,
+      "wer": 0.16859946476360393,
+      "failures": 0,
+      "latency": {
+        "n": 55,
+        "mean_ms": 440.5666781816928,
+        "p50_ms": 426.8154000019422,
+        "p95_ms": 589.1502500027855
+      }
+    },
+    "candidate_luna": {
+      "clips": 55,
+      "target_hits": 19,
+      "target_count": 58,
+      "term_fa": 1,
+      "word_errors": 167,
+      "reference_words": 1121,
+      "term_acc": 0.3275862068965517,
+      "wer": 0.14897413024085637,
+      "failures": 0,
+      "latency": {
+        "n": 55,
+        "mean_ms": 1537.4938709090532,
+        "p50_ms": 23.46439999746508,
+        "p95_ms": 6162.903060001177
+      }
+    },
+    "gemini": {
+      "clips": 55,
+      "target_hits": 40,
+      "target_count": 58,
+      "term_fa": 3,
+      "word_errors": 174,
+      "reference_words": 1121,
+      "term_acc": 0.6896551724137931,
+      "wer": 0.15521855486173058,
+      "failures": 0,
+      "latency": {
+        "n": 55,
+        "mean_ms": 3268.4584618179624,
+        "p50_ms": 2143.4972000024572,
+        "p95_ms": 10434.23958999956
+      }
+    }
+  },
+  "test_survivors": {
+    "test-gate": {
+      "lexical": {
+        "clips": 55,
+        "target_hits": 30,
+        "target_count": 58,
+        "term_fa": 3,
+        "word_errors": 166,
+        "reference_words": 1121,
+        "term_acc": 0.5172413793103449,
+        "wer": 0.1480820695807315,
+        "failures": 0,
+        "latency": {
+          "n": 55,
+          "mean_ms": 0.0,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        }
+      },
+      "controls": {
+        "clips": 10,
+        "target_hits": 10,
+        "target_count": 10,
+        "term_fa": 0,
+        "word_errors": 0,
+        "reference_words": 184,
+        "term_acc": 1.0,
+        "wer": 0.0,
+        "failures": 0,
+        "latency": {
+          "n": 10,
+          "mean_ms": 0.0,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        }
+      },
+      "paired": {
+        "raw": {
+          "target_gains": 30,
+          "target_losses": 0,
+          "new_false_terms": 3,
+          "removed_false_terms": 0,
+          "word_errors_delta": -23
+        },
+        "candidate_luna": {
+          "target_gains": 12,
+          "target_losses": 1,
+          "new_false_terms": 2,
+          "removed_false_terms": 0,
+          "word_errors_delta": -1
+        }
+      },
+      "latency_scope": "cached output replay; zero latency fields are unmeasured sentinels"
+    },
+    "test-single-v2": {
+      "lexical": {
+        "clips": 55,
+        "target_hits": 46,
+        "target_count": 58,
+        "term_fa": 0,
+        "word_errors": 136,
+        "reference_words": 1121,
+        "term_acc": 0.7931034482758621,
+        "wer": 0.12132024977698483,
+        "failures": 0,
+        "latency": {
+          "n": 55,
+          "mean_ms": 4960.191034545609,
+          "p50_ms": 4657.618699999148,
+          "p95_ms": 6969.333830001413
+        }
+      },
+      "controls": {
+        "clips": 10,
+        "target_hits": 10,
+        "target_count": 10,
+        "term_fa": 0,
+        "word_errors": 0,
+        "reference_words": 184,
+        "term_acc": 1.0,
+        "wer": 0.0,
+        "failures": 0,
+        "latency": {
+          "n": 10,
+          "mean_ms": 4596.157059999314,
+          "p50_ms": 4574.866200000542,
+          "p95_ms": 5617.80811999979
+        }
+      },
+      "paired": {
+        "raw": {
+          "target_gains": 46,
+          "target_losses": 0,
+          "new_false_terms": 0,
+          "removed_false_terms": 0,
+          "word_errors_delta": -53
+        },
+        "candidate_luna": {
+          "target_gains": 27,
+          "target_losses": 0,
+          "new_false_terms": 0,
+          "removed_false_terms": 1,
+          "word_errors_delta": -31
+        }
+      },
+      "latency_scope": "fresh text-LLM client incl network/spend-lock wait; saved ASR/context preparation excluded"
+    }
+  },
+  "spend_usd": 0.566285025,
+  "input_sha256_lf_normalized": {
+    "manifest.jsonl": "90c40d4fb27ca189f0aee0b150962cdb13d78f7c39fcb125014b7ad0ccc74a7e",
+    "hypotheses.jsonl": "c4ae7460dc4c4f20d9e330d92a1aae9e139899979caf5574c3cde1390ca9f502",
+    "fa-inventory.jsonl": "fabcf613fafab7e99d764be8ba8f9068644d30f2280284e02f23988593fe464f",
+    "source-assignment.json": "dfc9e591276a06330ddd3455335d77cd219c868f534c10a2df4630af3a9fbe51"
+  },
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.2",
+    "onnx-asr": "0.12.0",
+    "onnxruntime-gpu": "1.24.4",
+    "torch": "2.11.0+cu128"
+  }
+}
