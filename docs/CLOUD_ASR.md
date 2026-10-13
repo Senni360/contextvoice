@@ -148,6 +148,20 @@ WER 182/987 (18.44%). Thus cloud worsened DEV WER/FA while recovering targets.
 DEV evidence: `D:/contextvoice-data/runs/s2-cloud/balanced-technical-v1-dev-cloud-v1/READY.json`;
 TEST + DEV cumulative cost $0.0499458 settled, $0 unresolved reserved.
 
+Fresh original TEST technical holdout219 (four new lectures/three new lecturers):
+Gemini 172/237 targets (72.57%), WER 658/4904 (13.42%), 218 successful / 1 failed.
+Full-inventory FA 6 observed on successful rows; overall FA unknown for the failed
+row. Matching raw/conservative local: 0/237, FA 3, WER 553/4904 (11.28%). Cloud
+recovered targets but worsened WER and observed FA. Client p50/p95 2.539/6.578 s
+(n218 successful); local saved warm ASR .461/.637 s (n219). These are ASR scopes,
+not E2E. Cloud controls are unmeasured. Fresh source/speaker/family holdout is still
+local-ASR-error-conditioned, not population accuracy. Fresh cost $0.1806705;
+cumulative hard tag $0.2306163 settled, $0 reserved. Evidence:
+`D:/contextvoice-data/runs/s2-cloud/fresh-performance-v1-test-cloud-complete-v1/READY.json`.
+One transient Windows summary-write error interrupted after209 saved rows; only
+the ten unattempted clips ran in an explicit `--offset 209 --limit 10` continuation.
+The complete artifact preserves all measured rows and timings; no paid retry.
+
 On all 50 MIT algorithms TEST clips, Gemini recovered 46/51 exact target terms
 with WER 134/1028 (13.04%); matching plain Whisper recovered 50/51 with WER
 25/1028 (2.43%). Cloud succeeded on 48/50; both failures retain target/WER
