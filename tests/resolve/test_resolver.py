@@ -27,11 +27,13 @@ def calls(monkeypatch):
 
 
 def test_chat_contract(calls):
-    assert resolve(rich(), ContextBundle(), "openai/test") == "rename useState"
+    assert resolve(rich(alternatives=[Candidate("rename useState", .8)]), ContextBundle(), "openai/test") == "rename useState"
     messages, model, kwargs = calls[0]
     assert model == "openai/test"
     assert kwargs == {"tag": "resolver", "temperature": 0.0, "max_tokens": 2048,
-                      "json_mode": True, "timeout": 90.0, "budget_usd": 2.0}
+                      "json_mode": True, "timeout": 90.0, "budget_usd": 2.0,
+                      "response_schema": {"type": "object", "properties": {"text": {"type": "string"}},
+                                          "required": ["text"], "additionalProperties": False}}
     assert [m["role"] for m in messages] == ["system", "user"]
 
 

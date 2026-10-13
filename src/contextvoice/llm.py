@@ -307,6 +307,12 @@ def chat(
     t0 = time.perf_counter()
     with _LEDGER_LOCK:
         prices = _pricing(model)
+        if response_schema is not None:
+            parameters = _model_metadata(model).get("supported_parameters")
+            if isinstance(parameters, list) and "temperature" not in parameters:
+                # require_parameters applies to routing. New reasoning models
+                # may support schemas while rejecting any temperature value.
+                body.pop("temperature", None)
         audio_bound = 0
         audio_providers = []
         if audio_seconds:

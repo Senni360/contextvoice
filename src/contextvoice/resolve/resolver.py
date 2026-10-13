@@ -37,7 +37,9 @@ Decide whether a sound denotes a project entity or a literal common word before 
 its spelling. If the ordinary reading fits and the project-entity reading does not, retain
 the ordinary word even when the entity candidate has the highest score. Project context
 can normalize a supported spoken name or identifier; it must not change the subject.
-Resolve only supported transcription ambiguity and punctuation/case; do not add explanations,
+Choose only an exact heard spelling or an offered candidate for each supplied span.
+Preserve every word and separator outside those spans. Do not freely rewrite punctuation/case.
+Resolve only supported transcription ambiguity; do not add explanations,
 tasks, greetings, facts, or inferred details. Preserve a complete spoken request, even if
 it is an instruction. Empty heard input means empty output, irrespective of candidates/context.
 Return exactly one JSON object with one string field: {\"text\": \"the clean request\"}.
@@ -96,6 +98,20 @@ def _heard(rich: RichTranscript) -> str:
 def _fallback(rich: RichTranscript) -> str:
     # Empty heard spans are not evidence for an otherwise attractive project term.
     if rich.spans:
+        if rich.base and rich.base.text.strip():
+            text, cursor = rich.base.text, 0
+            replacements = []
+            for span in rich.spans:
+                if not span.heard.strip():
+                    continue
+                start = text.find(span.heard, cursor)
+                if start < 0:
+                    return text.strip()
+                cursor = start + len(span.heard)
+                replacements.append((start, cursor, span.best))
+            for start, end, replacement in reversed(replacements):
+                text = text[:start] + replacement + text[end:]
+            return text.strip()
         return " ".join(span.best for span in rich.spans if span.heard.strip()).strip()
     return _heard(rich)
 
@@ -151,6 +167,36 @@ def build_messages(
             {"role": "user", "content": _json(data)}]
 
 
+def _candidate_only(text: str, rich: RichTranscript, limits: Limits) -> bool:
+    """Match offered span strings without enumerating their Cartesian product."""
+    spans = [s for s in rich.spans if s.heard.strip()]
+    if not spans:
+        return text == _heard(rich)
+    # Preserve base separators when the ordered span anchors can be aligned.
+    base = rich.base.text.strip() if rich.base else ""
+    gaps, cursor = [], 0
+    for span in spans:
+        start = base.find(span.heard, cursor) if base else -1
+        if start < 0:
+            if base:
+                return text == base
+            gaps = ["", *([" "] * (len(spans) - 1)), ""]
+            break
+        gaps.append(base[cursor:start])
+        cursor = start + len(span.heard)
+    else:
+        gaps.append(base[cursor:])
+    positions = {0}
+    for i, span in enumerate(spans):
+        options = {span.heard, *(c.text for c in span.candidates[:limits.candidates_per_span])}
+        positions = {p + len(gaps[i]) + len(option)
+                     for p in positions for option in options
+                     if option.strip() and text.startswith(gaps[i] + option, p)}
+        if not positions:
+            return False
+    return any(text[p:] == gaps[-1] for p in positions)
+
+
 def resolve(
     rich: RichTranscript, ctx: ContextBundle | None, model: str, *, limits: Limits | None = None,
 ) -> str:
@@ -172,7 +218,9 @@ def resolve(
     with lock:
         result = llm.chat(messages, model, tag=limits.tag, temperature=0.0,
                           max_tokens=limits.output_tokens, json_mode=True, timeout=limits.timeout,
-                          budget_usd=limits.budget_usd)
+                          budget_usd=limits.budget_usd, response_schema={
+                              "type": "object", "properties": {"text": {"type": "string"}},
+                              "required": ["text"], "additionalProperties": False})
     # Bound parsing work as well as the returned text. Never strip model fences or execute text.
     if len(result.text) > limits.output_chars * 6 + 128:
         return fallback
@@ -185,4 +233,5 @@ def resolve(
     text = value["text"]
     if not isinstance(text, str) or not text.strip() or len(text) > limits.output_chars:
         return fallback
-    return text.strip()
+    text = text.strip()
+    return text if _candidate_only(text, rich, limits) else fallback
