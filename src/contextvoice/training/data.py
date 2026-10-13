@@ -38,9 +38,10 @@ def load_utterances(
     dataset = Path(dataset)
     manifest_path = dataset if dataset.is_file() else dataset / "manifest.jsonl"
     root = manifest_path.parent
+    manifest_bytes = manifest_path.read_bytes()
     manifest_rows = [
         json.loads(line)
-        for line in manifest_path.read_text(encoding="utf-8-sig").splitlines()
+        for line in manifest_bytes.decode("utf-8-sig").splitlines()
         if line.strip()
     ]
     manifest = {r["id"]: r for r in manifest_rows}
@@ -49,7 +50,8 @@ def load_utterances(
     contexts = {}
     result, skipped = [], Counter()
     seen = set()
-    for line in Path(predictions).read_text(encoding="utf-8-sig").splitlines():
+    predictions_bytes = Path(predictions).read_bytes()
+    for line in predictions_bytes.decode("utf-8-sig").splitlines():
         if not line.strip():
             continue
         row = json.loads(line)
@@ -133,7 +135,8 @@ def load_utterances(
         "skipped": dict(skipped),
         "predictions": str(predictions),
         "manifest": str(manifest_path),
-        "predictions_sha256": hashlib.sha256(Path(predictions).read_bytes()).hexdigest(),
+        "predictions_sha256": hashlib.sha256(predictions_bytes).hexdigest(),
+        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         "expected_manifest_rows": len(expected_ids),
         "missing_hypothesis_ids": sorted(expected_ids - {u.row["id"] for u in result}),
         "failed_asr_rows_retained": sum(u.row["asr_failed"] for u in result),

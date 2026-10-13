@@ -141,5 +141,35 @@ include opportunity/substitution/abstention counts and the immutable model SHA25
 
 Reports are under `runs/s2-training/human-test20-{production,standin}/report.json`.
 The probability estimates remain synthetic-derived; human calibration is not
-established by identical outputs on this easy subset. DEV and remaining TEST
-comparisons will be reported separately when their saved ASR is ready.
+established by identical outputs on this easy subset.
+
+## Full human100 immutable-model comparison
+
+Completed saved Whisper output `runs/s2-eval/mit100-v1/hypotheses.jsonl` contains
+all 50 DEV and 50 TEST rows from the canonical manifest. Both immutable models
+were replayed separately on each split; no fitting/calibration/threshold changed.
+
+**TEST50:** raw, conservative, eager and both trained models all give **50/51
+target hits (98.04%), FA0, WER25/1028 (2.432%)**. All 50 ASR rows succeed. There
+are zero replacement opportunities and zero substitutions; no training benefit
+or human correction capability is established.
+
+**DEV50:** both trained models and raw/conservative give **47/57 target hits,
+observed FA0, WER390/1046 (37.285%)**. Sixteen failed ASR rows remain in these
+denominators; their FA is unknown, not measured zero. There is one replacement
+opportunity, which both models abstain on. Eager replacement gives 48/57 hits
+with the same observed FA/WER. Human DEV was not used for fitting either model.
+
+Reports: `D:/contextvoice-data/runs/s2-training/human100-{dev,test}-{production,standin}/report.json`.
+They list complete manifest coverage, known ASR failures, counts of opportunities,
+substitutions and abstentions, and exact evaluated model hashes. CPU replay wall
+times were 0.11–1.16 seconds per 50-clip/single-model comparison; this is cached
+postprocessing only, not fresh end-to-end latency. Existing artifacts remain:
+production SHA256 `aea4dc750a5068d056d6190befdf3ccf54847614992344ca3426320656207e48`,
+standin SHA256 `d0e202b29f760ffb4025de1ca6c591872d2d8dcee690818bb28216b88c4b9284`.
+
+Optional hard-synthetic fitting is not required for this result. Its 48 DEV clips
+provide three fictional families and eight voices, but all eight voices overlap
+the declared TEST split. An independent speaker test would require reserving
+voices before fitting and reporting the reduced cohort; do not call a full96
+same-voice replay a source-and-speaker-disjoint result.
