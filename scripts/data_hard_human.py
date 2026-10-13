@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from contextvoice.data.hard_human import build_mit_pool, freeze_pool, mine, publish, write_ready
+from contextvoice.data.hard_human import build_mit_pool, freeze_pool, mine, publish, write_ready, seed_cache
 
 
 def main():
@@ -12,18 +12,23 @@ def main():
     p.add_argument("--sources", type=Path, default=Path("D:/contextvoice-data/datasets/s2-tech-human-sources"))
     p.add_argument("--output", type=Path)
     p.add_argument("--manifest", type=Path, action="append", default=[])
+    p.add_argument("--reuse-hypotheses", type=Path, action="append", default=[])
     p.add_argument("--ready", type=Path)
     p.add_argument("--session-seconds", type=float, default=100)
-    p.add_argument("--batch-size", type=int, default=32)
+    p.add_argument("--batch-size", type=int, default=128)
     p.add_argument("--max-batches", type=int, default=0)
+    p.add_argument("--all-clips", action="store_true")
     p.add_argument("--hard-limit", type=int, default=150)
     a = p.parse_args()
     if a.action == "mit-pool":
         result = build_mit_pool(a.output, a.sources)
     elif a.action == "freeze":
         result = {"clips": len(freeze_pool(a.manifest, a.run))}
+        if a.reuse_hypotheses:
+            result["reused"] = seed_cache(a.run, a.reuse_hypotheses)
     elif a.action == "mine":
-        result = mine(a.run, session_seconds=a.session_seconds, batch_size=a.batch_size, max_batches=a.max_batches)
+        result = mine(a.run, session_seconds=a.session_seconds, batch_size=a.batch_size,
+                      max_batches=a.max_batches, all_clips=a.all_clips)
     else:
         result = publish(a.output, a.run, hard_limit=a.hard_limit)
         write_ready(a.output, a.ready or Path("D:/contextvoice-data/runs/s2-hard-human/READY.json"), result)
