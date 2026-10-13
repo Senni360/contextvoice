@@ -45,6 +45,7 @@ and remain opt-in. OpenAI Transcribe is implemented but its absent key prevents
 a measured comparison. ASR hints stay off by default.
 Prepared generative opt-in: --resolver generative --model openai/gpt-6.1-sol
 --allow-cloud. It sends transcript/prior context, not audio; integration merges21:15.
+Fast text variant: --generative-mode spans --model google/gemini-3.8-flash.
 
 Optional speed tier: --asr gemini-lite --allow-cloud --asr-hints selects
 Gemini3.1 Lite short/ranked16 policy; use --context-ranking embedding
@@ -91,7 +92,7 @@ Fresh Luna217/219 valid, two incomplete outputs; Gemini218/219 successful, one
 failure. Failures retain target/word denominators; overall FA is unknown.
 Balanced cloud and resolver had no failures. On20 fresh raw-correct controls,
 Luna retains24/24 targets but adds FA1 and two word errors; cloud controls are
-unmeasured. No unconditional automatic-safe claim is supported.
+unmeasured. Sol retains24/24 but adds FA1/four word errors. No automatic-safe claim.
 
 Generative validity check found no caption/crop leakage. Removing18 clips with
 any context match of six or more words leaves208/219 targets, FA4, WER3.99%.
@@ -103,7 +104,8 @@ it cannot exclude public-lecture training exposure. Fresh mean text-client
 latency is about3.0s; flash spans reach161/237 at2.2s. Acoustic stacking adds no gain.
 See [the validity check](ideas/wildcard-validity.md).
 
-Cloud recovers more exact terms; Luna has better fresh WER. Balanced warm local
+Sol has the strongest public recall/WER; Gemini out-recovers candidate-only Luna.
+Balanced warm local
 ASR p50/p95:0.427/0.589s. Gemini client p50/p95:2.143/10.434s balanced,
 2.539/6.578s fresh (successful calls; encoding/network/spend-lock wait included,
 not full E2E). The older easy MIT50 cloud baseline ran12.804/29.034s and was
@@ -198,14 +200,17 @@ isolated here. [T3_GENERATIVE2.md](T3_GENERATIVE2.md) keeps the strict metric an
 the separate case/form diagnosis; hinted-input secondary scores54/85 and50/85,
 both FA34. This does not select a new private-data default.
 
-The isolated fork was actually launched and used: generated speech→MediaRecorder
-→WAV→localhost→real CUDA Whisper→editable composer. Heard “Rename you state an
-auth provider.” from “Rename use state in Auth Provider.” ASR565ms, pipeline615ms,
-stop-to-idle1449ms. The selected sandbox draft had empty prior context. This
-proves transport, not physical-human-mic accuracy or contextual correction.
-No message was sent; owned services and GPU were stopped.
+The populated isolated fork used3 prior sample/source messages and5 terms.
+Generated speech→MediaRecorder→WAV→real CUDA Whisper→composer: local hints/code/
+acoustic yielded “rename you State in AuthProvider.” (1/2 terms), Stop→editable
+1008ms. Explicit public-fixture Sol yielded “rename useState in AuthProvider.”
+(2/2), pipeline4231ms/Stop→editable4427ms. Acoustic declined the unsupported edit
+and kept Sol's result. This preview shows experimental cloud status; a fresh main
+run with actual rewrite review metadata is scheduled21:15. No response was mocked
+or manually repaired, no Send, owned services stopped. Physical human mic remains
+unverified; the commands above support it. [T3_MIC.md](T3_MIC.md) retains both runs.
 
-![Real ASR composer result](results/t3-mic-real-asr.png)
+![Contextual corrected composer preview](results/t3-mic-corrected-context.png)
 
 ## Other comparisons
 
