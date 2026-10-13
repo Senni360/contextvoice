@@ -13,6 +13,7 @@ import time
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -132,12 +133,7 @@ def inputs(split):
         proposal_ms = (time.perf_counter() - tick) * 1000
         # Match saved local output to available proposals without reference labels.
         heard, local_text = transcript.text, local[item["id"]]["text"]
-        for p in proposals.values():
-            p["local_selected"] = (
-                heard[: p["start"]] + p["candidate"] + heard[p["end"] :] == local_text
-            )
-        if local_text != heard and not any(p["local_selected"] for p in proposals.values()):
-            raise ValueError(f"saved local edit not represented: {item['id']}")
+        mark_local_edits(heard, local_text, list(proposals.values()))
         result.append(
             {
                 "id": item["id"],
@@ -158,7 +154,33 @@ def inputs(split):
     return result
 
 
-def collect(split, output, limit=None):
+def mark_local_edits(heard, local_text, proposals):
+    """Recover any number of exact saved resolver choices without target labels."""
+    starts = defaultdict(list)
+    for index, proposal in enumerate(proposals):
+        starts[proposal["start"]].append((index, proposal))
+        proposal["local_selected"] = False
+    pending, visited = [(0, 0, ())], set()
+    while pending:
+        i, j, selected = pending.pop()
+        if (i, j) in visited:
+            continue
+        visited.add((i, j))
+        if i == len(heard) and j == len(local_text):
+            for index in selected:
+                proposals[index]["local_selected"] = True
+            return
+        if i < len(heard) and j < len(local_text) and heard[i] == local_text[j]:
+            pending.append((i + 1, j + 1, selected))
+        for index, proposal in starts[i]:
+            if local_text.startswith(proposal["candidate"], j):
+                pending.append(
+                    (proposal["end"], j + len(proposal["candidate"]), (*selected, index))
+                )
+    raise ValueError("saved local output is not a sequence of supplied exact proposals")
+
+
+def collect(split, output, limit=None, collection=None):
     if output.exists():
         raise ValueError("use a new output directory")
     output.mkdir(parents=True)
@@ -193,7 +215,7 @@ def collect(split, output, limit=None):
                             hashlib.sha256(Path(record["audio"]).read_bytes()).hexdigest()
                             == record["audio_sha256"]
                         )
-                        score_record(engine, record, audio)
+                        score_record(engine, record, audio, collection)
                     else:
                         record["scoring_ms"] = 0.0
                         record["score_timings_ms"] = {}
@@ -216,15 +238,17 @@ def collect(split, output, limit=None):
     write(output / "complete.json", {"split": split, "clips": len(prepared), "identity": before})
 
 
-def score_record(engine, record, audio):
+def score_record(engine, record, audio, collection=None):
+    collection = collection or {"forms": "all", "include_silence": True}
     texts = [record["heard"]]
     for p in record["proposals"]:
+        forms = p["forms"][:1] if collection["forms"] == "written" else p["forms"]
         p["rewrites"] = [
-            record["heard"][: p["start"]] + f + record["heard"][p["end"] :] for f in p["forms"]
+            record["heard"][: p["start"]] + f + record["heard"][p["end"] :] for f in forms
         ]
         texts.extend(p["rewrites"])
     scorer = ForcedWhisperScorer(engine._ensure_backend())
-    scored = scorer.score(audio, texts)
+    scored = scorer.score(audio, texts, include_silence=collection["include_silence"])
     indexed = {r["text"]: r for r in scored["scores"]}
     for p in record["proposals"]:
         p["evidence"] = [pair_evidence(indexed[record["heard"]], indexed[t]) for t in p["rewrites"]]
@@ -240,14 +264,17 @@ def apply(record, policy):
         return record["local_text"]
     eligible = []
     for p in record["proposals"]:
+        if policy["mode"] == "augment" and p["local_selected"]:
+            eligible.append((1e12, p))
+            continue
         if policy["generator"] not in p["generators"]:
             continue
         if policy["mode"] == "verify" and not p["local_selected"]:
             continue
         if p["phone_distance"] > policy["max_phone_distance"]:
             continue
-        values = [e[policy["field"]] for e in p["evidence"]]
-        acoustic = values[0] if policy["forms"] == "written" else max(values)
+        evidence = p["evidence"][:1] if policy["forms"] == "written" else p["evidence"]
+        acoustic = max(e[policy["field"]] for e in evidence)
         combined = (
             acoustic
             + policy["similarity_weight"] * (p["similarity"] - 0.68)
@@ -268,11 +295,18 @@ def apply(record, policy):
     return text
 
 
+@lru_cache(maxsize=32768)
+def cached_metrics(reference, text, targets, inventory):
+    return score_text(reference, text, targets, inventory)
+
+
 def evaluate(records, policy):
     groups = defaultdict(Counter)
     for r in records:
         text = apply(r, policy)
-        m = score_text(r["reference"], text, r["target_terms"], r["inventory"])
+        targets, inventory = tuple(r["target_terms"]), tuple(r["inventory"])
+        m = cached_metrics(r["reference"], text, targets, inventory)
+        raw = cached_metrics(r["reference"], r["heard"], targets, inventory)
         counts = {
             "clips": 1,
             "hits": m.target_hits,
@@ -281,6 +315,8 @@ def evaluate(records, policy):
             "word_errors": m.word_errors,
             "reference_words": m.reference_words,
             "changed": int(text != r["heard"]),
+            "new_fa": len(set(m.false_terms) - set(raw.false_terms)),
+            "removed_fa": len(set(raw.false_terms) - set(m.false_terms)),
         }
         for name in ("all", r["cohort"]):
             groups[name].update(counts)
@@ -296,7 +332,7 @@ def evaluate(records, policy):
 
 def grid(records):
     trials = []
-    for mode in ("rescue", "verify"):
+    for mode in ("rescue", "verify", "augment"):
         for generator in ("default", "broad"):
             for field in (
                 "audio_full_delta",
@@ -332,15 +368,21 @@ def calibrate(evidence, freeze):
     # Minimize added FA over raw, then maximize lexical hits, then minimize WER.
     raw = evaluate(records, {"mode": "raw"})
     selected = {}
-    for mode in ("rescue", "verify"):
-        candidates = [t for t in trials if t["policy"]["mode"] == mode]
+    for mode in ("rescue", "verify", "augment"):
+        candidates = [
+            t
+            for t in trials
+            if t["policy"]["mode"] == mode
+            and (mode != "verify" or t["policy"]["forms"] == "written")
+        ]
         selected[mode] = min(
             candidates,
             key=lambda t: (
-                max(0, t["metrics"]["all"]["fa"] - raw["all"]["fa"]),
+                t["metrics"]["all"]["new_fa"],
                 -t["metrics"]["lexical"]["hits"],
                 t["metrics"]["all"]["word_errors"],
                 t["metrics"]["all"]["fa"],
+                -t["policy"]["threshold"],
             ),
         )
     if freeze.exists():
@@ -349,12 +391,20 @@ def calibrate(evidence, freeze):
         "frozen_at_utc": datetime.now(UTC).isoformat(),
         "identity": identity("dev"),
         "dev_evidence_sha256": sha(evidence / "evidence.jsonl"),
-        "selection_rule": "min added FA, max lexical hits, min word errors, min FA",
+        "selection_rule": "min new FA, max lexical hits, min word errors, min FA, strongest threshold",
         "selected": selected,
         "dev_raw": raw,
         "dev_local": evaluate(records, {"mode": "local"}),
         "test_once": True,
         "cost_usd": 0,
+        "collection": {
+            "forms": "all"
+            if any(t["policy"]["forms"] == "all" for t in selected.values())
+            else "written",
+            "include_silence": any(
+                t["policy"]["field"].startswith("cancelled") for t in selected.values()
+            ),
+        },
     }
     write(freeze, frozen)
     write(evidence / "calibration-grid.json", trials)
@@ -369,7 +419,7 @@ def test(output, freeze):
     claim = freeze.with_suffix(".test-started.json")
     with claim.open("x") as file:
         json.dump({"started_at_utc": datetime.now(UTC).isoformat(), "output": str(output)}, file)
-    collect("test", output)
+    collect("test", output, collection=frozen["collection"])
     records = rows(output / "evidence.jsonl")
     policies = {
         "raw": {"mode": "raw"},

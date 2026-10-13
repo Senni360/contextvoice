@@ -70,3 +70,30 @@ def test_conflicts_use_strongest_evidence_and_edits_use_original_offsets():
 def test_zero_candidates_preserves_exact_heard():
     record = {"heard": "  do not change foo.ts!", "proposals": []}
     assert experiment.apply(record, policy()) == record["heard"]
+
+
+def test_multiple_local_edits_are_recovered_without_reference_or_targets():
+    proposals = [proposal(0, 5, "NITE", -10), proposal(10, 13, "GIF", -10)]
+    experiment.mark_local_edits("night and gif", "NITE and GIF", proposals)
+    assert all(p["local_selected"] for p in proposals)
+    record = {"heard": "night and gif", "local_text": "NITE and GIF", "proposals": proposals}
+    assert experiment.apply(record, policy("augment")) == "NITE and GIF"
+
+
+def test_augment_keeps_local_choice_when_acoustic_candidate_overlaps():
+    record = {
+        "heard": "speed recognition",
+        "local_text": "speech recognition",
+        "proposals": [
+            proposal(0, 17, "speech recognition", -10, selected=True),
+            proposal(0, 5, "SPEED", 20),
+        ],
+    }
+    assert experiment.apply(record, policy("augment")) == "speech recognition"
+
+
+def test_unrepresented_saved_output_fails_closed():
+    import pytest
+
+    with pytest.raises(ValueError, match="supplied exact proposals"):
+        experiment.mark_local_edits("night", "unrelated addition", [])

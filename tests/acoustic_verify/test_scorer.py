@@ -49,6 +49,14 @@ def test_wrong_token_count_rejected():
         pair_evidence(row([1, 2], [-1], [-2]), row([3], [-1], [-2]))
 
 
+def test_real_only_scoring_does_not_fabricate_silent_evidence():
+    e = pair_evidence(
+        {"tokens": [1], "audio_logprobs": [-2]}, {"tokens": [2], "audio_logprobs": [-1]}
+    )
+    assert e["audio_local_delta"] == 1
+    assert not any(k.startswith(("silence_", "cancelled_")) for k in e)
+
+
 @pytest.mark.parametrize(
     "audio",
     [np.zeros((2, 2)), np.zeros(0), np.ones(10, dtype=int), np.array([np.nan]), np.zeros(480001)],
@@ -62,16 +70,15 @@ def test_forcing_batches_real_and_silent_audio_without_decoding(monkeypatch):
     import faster_whisper.tokenizer
 
     class Tokenizer:
-        sot_sequence = [100, 101, 102]
-
         def __init__(self, *args, **kwargs):
-            pass
+            self.sot_sequence = [100, 101, 102]
 
         def encode(self, text):
             return list(text.strip().encode())
 
     class Model:
-        calls = []
+        def __init__(self):
+            self.calls = []
 
         def encode(self, features, to_cpu):
             assert to_cpu

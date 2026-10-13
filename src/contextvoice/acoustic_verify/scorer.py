@@ -35,7 +35,10 @@ def pair_evidence(base: dict, alternative: dict, *, following_tokens: int = 3) -
     ends = [min(len(t), len(t) - suffix + following_tokens) for t in (left, right)]
     windows = [max(1, e - prefix) for e in ends]
     result = {"common_prefix_tokens": prefix, "changed_window_tokens": windows}
-    for condition in ("audio", "silence"):
+    conditions = ["audio"]
+    if "silence_logprobs" in base or "silence_logprobs" in alternative:
+        conditions.append("silence")
+    for condition in conditions:
         values = [row[f"{condition}_logprobs"] for row in (base, alternative)]
         for t, v in zip((left, right), values):
             if len(t) != len(v) or not all(math.isfinite(p) and p <= 0 for p in v):
@@ -45,10 +48,11 @@ def pair_evidence(base: dict, alternative: dict, *, following_tokens: int = 3) -
         result[f"{condition}_full_delta"] = totals[1] - totals[0]
         result[f"{condition}_local_delta"] = local[1] - local[0]
         result[f"{condition}_mean_delta"] = local[1] / windows[1] - local[0] / windows[0]
-    for kind in ("full", "local", "mean"):
-        result[f"cancelled_{kind}_delta"] = (
-            result[f"audio_{kind}_delta"] - result[f"silence_{kind}_delta"]
-        )
+    if "silence" in conditions:
+        for kind in ("full", "local", "mean"):
+            result[f"cancelled_{kind}_delta"] = (
+                result[f"audio_{kind}_delta"] - result[f"silence_{kind}_delta"]
+            )
     return result
 
 
@@ -59,7 +63,7 @@ class ForcedWhisperScorer:
     backend: object
     batch_size: int = 4
 
-    def score(self, audio: np.ndarray, texts: list[str]) -> dict:
+    def score(self, audio: np.ndarray, texts: list[str], *, include_silence: bool = True) -> dict:
         from faster_whisper.tokenizer import Tokenizer
 
         audio = np.asarray(audio)
@@ -83,14 +87,19 @@ class ForcedWhisperScorer:
         features = features[:, :3000]
         if features.shape[-1] < 3000:
             features = np.pad(features, ((0, 0), (0, 3000 - features.shape[-1])))
-        silence = self.backend.feature_extractor(np.zeros_like(audio, dtype=np.float32))[:, :3000]
-        if silence.shape[-1] < 3000:
-            silence = np.pad(silence, ((0, 0), (0, 3000 - silence.shape[-1])))
+        conditions = [("audio", features)]
+        if include_silence:
+            silence = self.backend.feature_extractor(np.zeros_like(audio, dtype=np.float32))[
+                :, :3000
+            ]
+            if silence.shape[-1] < 3000:
+                silence = np.pad(silence, ((0, 0), (0, 3000 - silence.shape[-1])))
+            conditions.append(("silence", silence))
         rows = [{"text": text, "tokens": t} for text, t in zip(texts, tokens)]
         encoded = repeated = results = None
         timings = {}
         try:
-            for condition, mel in (("audio", features), ("silence", silence)):
+            for condition, mel in conditions:
                 tick = perf_counter()
                 # to_cpu permits bounded replication for the teacher-forced batch.
                 encoded = self.backend.model.encode(self._storage(mel[None]), to_cpu=True)
