@@ -172,7 +172,8 @@ def brief_record(record: dict) -> dict:
     """Keep publication and timing evidence, not every preceding turn object."""
     keys = ("id", "family", "source_id", "start_s", "end_s", "context_prior_end_s",
             "license", "license_url", "page", "reference_status", "rare_target_terms",
-            "prior_name_evidence", "source_split", "xml_member", "upstream", "annotation")
+            "prior_name_evidence", "source_split", "xml_member", "upstream", "annotation",
+            "components", "anchor_audio_id", "group_kind", "caption_reference")
     return {k: record[k] for k in keys if k in record}
 
 
@@ -395,7 +396,47 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
     review = {(r["dataset"], r["id"]): r for r in read_jsonl(review_path)} if review_path else {}
     good = [r for r in unique if r["status"] == "ok" and not r.get("reference_flag")
             and review.get((r["dataset"], r["id"]), {}).get("status") != "exclude"]
-    hard = [r for r in good if r["cohort"] == "lexical"][:hard_limit]
+    hard, source_spans_seen, overlapping_rows, unmatched_rows = [], set(), 0, 0
+    for row in (r for r in good if r["cohort"] == "lexical"):
+        if len(hard) >= hard_limit:
+            break
+        if "ami" in row["dataset"]:
+            record = row["record"]
+            if "caption_reference" not in record:
+                path = row.get("pool_records_path")
+                if path and Path(path).exists():
+                    if path not in source_records:
+                        source_records[path] = {r["id"]: r for r in read_jsonl(Path(path))}
+                    record = source_records[path].get(row["id"], record)
+            words = record.get("caption_reference", {}).get("words", [])
+            upstream = record.get("upstream", {})
+            kept, spans, matched_any = [], [], False
+            for target in row["lexical_misses"]:
+                found = []
+                for i in range(len(words)):
+                    for j in range(i+1, min(len(words), i+8)+1):
+                        if compact(" ".join(w["text"] for w in words[i:j])) == compact(target):
+                            matched_any = True
+                            indices = tuple(w.get("word_index", round(w["start"]*1000)) for w in words[i:j])
+                            keys = [(upstream.get("meeting_id"), row["speaker"], index) for index in indices]
+                            if not any(key in source_spans_seen for key in keys):
+                                found.append((keys, {"target": target, "meeting": upstream.get("meeting_id"),
+                                    "speaker": row["speaker"], "word_indices": list(indices),
+                                    "start_s": words[i]["start"], "end_s": words[j-1]["end"]}))
+                if found:
+                    kept.append(target)
+                    for keys, span in found:
+                        source_spans_seen.update(keys)
+                        spans.append(span)
+            if not kept:
+                if matched_any:
+                    overlapping_rows += 1
+                else:
+                    unmatched_rows += 1
+                continue
+            row = {**row, "lexical_misses": kept, "source_error_spans": spans,
+                   "record": brief_record(record)}
+        hard.append(row)
     negatives = {s: [r for r in good if r["cohort"] == "negative_control" and r["split"] == s]
                  for s in ("dev", "test")}
     negative = [negatives[s][i] for i in range(max(map(len, negatives.values()), default=0))
@@ -427,6 +468,7 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
                         "context_sha256": row["context_sha256"],
                         "reference_status": "publisher-transcript-not-independently-listened",
                         "reference_review": review.get((row["dataset"], row["id"])),
+                        "source_error_spans": row.get("source_error_spans", []),
                         "record": row["record"], "provenance": row["provenance"]})
         hypotheses.append({**row, "dataset": "hard-human", "id": uid, "context_id": uid,
                            "audio": audio_rel, "target_terms": scored_targets})
@@ -449,6 +491,8 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
                "lexical_splits": dict(Counter(r["split"] for r in hard)),
                "manual_reference_exclusions": sum(r.get("status") == "exclude" for r in review.values()),
                "duplicate_speech_events_excluded": duplicate_count,
+               "overlapping_ami_error_rows_excluded": overlapping_rows,
+               "unmatched_ami_source_word_rows_excluded": unmatched_rows,
                "lexical_target_entries": sum(len(r["lexical_misses"]) for r in hard),
                "lexical_distinct_terms": sorted({t for r in hard for t in r["lexical_misses"]}),
                "lexical_source_counts": dict(Counter(r["source"] for r in hard)),

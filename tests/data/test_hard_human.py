@@ -108,3 +108,20 @@ def test_duplicate_audio_not_counted_as_another_hard_clip(tmp_path):
     rows.append({**rows[0], "id": "duplicate"})
     (src / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     assert len(freeze_pool([src / "manifest.jsonl"], tmp_path / "run")) == 2
+
+
+def test_grouped_ami_same_source_error_span_counted_once(tmp_path):
+    src = pool(tmp_path)
+    run = tmp_path / "run"
+    rows = freeze_pool([src / "manifest.jsonl"], run)
+    for row in rows:
+        row.update(dataset="ami-fixture", reference="We should use MATLAB for this now.",
+                   target_terms=["MATLAB"], heard_text="We should use mat lap for this now.",
+                   status="ok", backend="whisper", transcript=None, reference_flag=None)
+        row["record"] = {"upstream": {"meeting_id": "M"}, "components": [{"audio_id": row["id"]}],
+                         "caption_reference": {"words": [{"text": "MATLAB", "start": 10,
+                             "end": 11, "word_index": 42}]}}
+    (run / "pool-heard.jsonl").write_text("\n".join(json.dumps(r) for r in rows)+"\n")
+    result = publish(tmp_path / "published", run)
+    assert result["hard_clips"] == 1
+    assert result["overlapping_ami_error_rows_excluded"] == 1
