@@ -1,0 +1,49 @@
+# Hard real human speech mining
+
+Worker `w/s2-hard-human`. All data/runs under `D:/contextvoice-data`; cloud/LLM $0.
+This is an **ASR-error-conditioned stress set**, not representative accuracy.
+
+`scripts/data_hard_human.py` prepares an all-sentence MIT pool, freezes supplied
+manifests/context/splits, mines raw large-v3-turbo with `ctx=None`, and publishes
+immutable increments. GPU model residency uses the existing guarded `session()`;
+default windows 100 seconds / 32 clips, releasing model/lock between batches.
+Initialization and a single call can exceed the window; checked between calls.
+
+Set `PYTHONPATH=C:/Users/senni/contextvoice-wt/s2-hard-human/src` and use
+`D:/contextvoice-data/venv/Scripts/python.exe` for these commands:
+
+```powershell
+python scripts/data_hard_human.py mit-pool --output D:/contextvoice-data/datasets/s2-hard-human-mit-pool-v1
+python scripts/data_hard_human.py freeze --manifest D:/contextvoice-data/datasets/s2-hard-human-mit-pool-v1/manifest.jsonl
+python scripts/data_hard_human.py mine
+python scripts/data_hard_human.py publish --output D:/contextvoice-data/datasets/s2-hard-human-v001
+```
+
+Use a new `--run` when adding pools; frozen metadata is never extended in place.
+Incoming READY markers resolve to manifests passed to `freeze --manifest`.
+`pool-heard.jsonl` flushes after each clip; `RAW_READY.json` and `PROGRESS.json`
+update after each released batch. Final dataset includes evaluator v1 raw rows in
+`hypotheses.jsonl`, all cohorts in `manifest.jsonl`, hard-only
+`lexical-manifest.jsonl`, and fixed per-clip `fa-inventory.jsonl`.
+Dataset label for replay is `hard-human`; records preserve original pool IDs.
+
+Context is frozen before ASR and error selection. MIT uses fixed computing/name
+vocabulary evidenced by its abstract or **all complete preceding captions**;
+current/future captions never supply context. Early known terms stay available.
+Source/speaker dev/test is predefined and checked across input pools. Test is
+never used to tune corrections. Negative controls preserve successful raw cases.
+Lexical missing terms are separate from case/spacing/punctuation-only misses;
+canonical alias changes belong to formatting, not acoustic headline gains.
+
+Labelled speakers/stage directions are excluded. High-WER (>55%) references are
+flagged for caption/timing review and excluded from publication. Publisher
+references are not independent human listening: obvious typos/on-slide unspoken
+text must be flagged before admission, never counted as ASR wins. Provisional
+increments explicitly retain that limitation. No silence padding or synthetic
+noise is used. Original MIT refs and CC BY-NC-SA 4.0 license are preserved in
+records; incoming pool source/license evidence is provided by data workers.
+
+Report pool denominator, attempted/successful/failures, raw hits/targets, FA,
+lexical/formatting/control sizes, DEV/TEST counts, and actual paired correction
+gains. Do not pad a 150 target with formatting cases. ContextVoice gains are
+unmeasured until paired CPU evaluation consumes the same saved hypotheses.
