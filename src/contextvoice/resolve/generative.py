@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from time import perf_counter
 
 from contextvoice import llm
@@ -72,13 +72,55 @@ class GenerativeResult:
     status: str
     llm_calls: int = 0
     cost_usd: float = 0
-    latency_ms: float = 0
+    latency_ms: float | None = None
     request_latency_ms: float | None = None
     provider: str | None = None
     service_tier: str | None = None
     model: str | None = None
     windows: tuple[tuple[int, int], ...] = ()
     evidence: list[dict] = field(default_factory=list, repr=False)
+    audio_supplied: bool = False
+    asr_engine: str | None = None
+    alternative_count: int = 0
+
+
+@dataclass(frozen=True)
+class ASRAlternative:
+    """Caller-owned genuine decoder hypothesis, never a fabricated text variant."""
+
+    text: str
+    engine: str
+    score: float | None = None
+
+    def __post_init__(self):
+        if not isinstance(self.text, str) or not isinstance(self.engine, str):
+            raise TypeError("alternative text and engine must be strings")
+
+
+def genuine_alternatives(raw, alternatives=None):
+    if alternatives is None:
+        alternatives = [
+            ASRAlternative(text, raw.engine or "asr", score) for text, score in raw.nbest
+        ]
+    result = []
+    for alternative in alternatives:
+        if isinstance(alternative, Transcript):
+            alternative = ASRAlternative(alternative.text, alternative.engine)
+        if not isinstance(alternative, ASRAlternative):
+            raise TypeError("alternatives must be ASRAlternative or actual Transcript outputs")
+        if not alternative.text.strip() or not alternative.engine.strip():
+            raise ValueError("alternative text and engine provenance are required")
+        if alternative.score is not None and (
+            type(alternative.score) not in (int, float) or not math.isfinite(alternative.score)
+        ):
+            raise ValueError("alternative score must be finite")
+        if alternative.text == raw.text or any(r["text"] == alternative.text for r in result):
+            continue
+        row = {"text": alternative.text, "engine": alternative.engine}
+        if alternative.score is not None:
+            row["score"] = alternative.score
+        result.append(row)
+    return result[:8]
 
 
 def acoustic_evidence(raw_text, proposals):
@@ -168,7 +210,7 @@ def uncertain_windows(transcript, ctx, cfg):
     return tuple(merged[:16])
 
 
-def build_messages(transcript, ctx, cfg=None, *, proposals=None):
+def build_messages(transcript, ctx, cfg=None, *, proposals=None, alternatives=()):
     cfg = cfg or GenerativeConfig()
     ctx = ctx or ContextBundle()
     terms = sorted(ctx.terms, key=lambda t: -t.weight)
@@ -188,6 +230,9 @@ def build_messages(transcript, ctx, cfg=None, *, proposals=None):
         }
         system += SPAN_NOTE
     payload = {"whisper": text, "context": context}
+    other = genuine_alternatives(transcript, alternatives)
+    if other:
+        payload["asr_alternatives"] = other
     acoustic = acoustic_evidence(transcript.text, proposals)
     if acoustic:
         payload["acoustic_evidence"] = acoustic
@@ -208,13 +253,27 @@ class GenerativeResolver:
         self._chat = chat_fn or llm.chat
         self.last_result = None
 
-    def resolve(self, transcript: Transcript, ctx: ContextBundle | None = None, *, proposals=None):
+    def resolve(
+        self,
+        transcript: Transcript,
+        ctx: ContextBundle | None = None,
+        *,
+        proposals=None,
+        alternatives=(),
+    ):
         started = perf_counter()
         result = GenerativeResult(transcript.text, transcript.text, "skipped:empty")
         self.last_result = result
         if not transcript.text.strip():
+            result.latency_ms = (perf_counter() - started) * 1000
             return result
-        messages, windows = build_messages(transcript, ctx, self.config, proposals=proposals)
+        other = genuine_alternatives(transcript, alternatives)
+        typed = tuple(ASRAlternative(r["text"], r["engine"], r.get("score")) for r in other)
+        messages, windows = build_messages(
+            transcript, ctx, self.config, proposals=proposals, alternatives=typed
+        )
+        result.alternative_count = len(other)
+        result.asr_engine = transcript.engine
         result.windows = windows
         if self.config.mode == "spans" and not windows:
             result.status = "skipped:no_uncertainty"
@@ -262,9 +321,15 @@ class GenerativeResolver:
         result.latency_ms = (perf_counter() - started) * 1000
         return result
 
-    def __call__(self, rich, ctx):
-        """Compatible module-level decision adapter contract (rich,ctx)->str."""
+    def __call__(self, rich, ctx, model=None):
+        """Existing resolver callback contract (rich,ctx,model)->str."""
         raw = rich.base or Transcript("".join(span.heard for span in rich.spans))
+        if model is not None and model != self.config.model:
+            resolver = GenerativeResolver(
+                allow_cloud=True, config=replace(self.config, model=model), chat_fn=self._chat
+            )
+            self.last_result = resolver.resolve(raw, ctx)
+            return self.last_result.text
         return self.resolve(raw, ctx).text
 
 
@@ -280,3 +345,74 @@ def make_resolver(
         allow_cloud=allow_cloud,
         config=GenerativeConfig(model=model, mode=mode, tag=tag, budget_usd=budget_usd),
     )
+
+
+def resolve_generative(
+    audio,
+    raw: Transcript,
+    ctx: ContextBundle | None,
+    model: str,
+    *,
+    allow_cloud=False,
+    asr_owner=None,
+    alternatives=None,
+    acoustic_proposals=None,
+    mode="full",
+    tag="s2-x-wildcard",
+    budget_usd=3.5,
+):
+    """Lazy lead-facing API: actual audio/raw/context/model in, safe result out.
+
+    Audio is validated but is not transmitted by this TEXT resolver. Owner/raw
+    must supply real decoder alternatives; this function does not rerun ASR,
+    derive n-best from text, load a model, or retain the owner. None uses genuine
+    raw.nbest (normally empty for the public Whisper backend); () disables it.
+    Release any CUDA owner session before calling. Optional acoustic proposals
+    must be computed from this audio/raw and are only supporting prompt evidence.
+    The lead may instead apply its frozen acoustic stage AFTER generation.
+    """
+    started = perf_counter()
+    if allow_cloud is not True:
+        raise ValueError("generative resolver requires allow_cloud=True")
+    if not isinstance(raw, Transcript):
+        raise TypeError("raw must be Transcript")
+    retained = GenerativeResult(
+        raw.text,
+        raw.text,
+        "fallback:invalid_audio",
+        audio_supplied=audio is not None,
+        asr_engine=raw.engine,
+    )
+
+    def retain(status):
+        retained.status = status
+        retained.latency_ms = (perf_counter() - started) * 1000
+        return retained
+
+    if audio is not None:
+        import numpy as np
+
+        samples = np.asarray(audio)
+        if (
+            samples.ndim != 1
+            or samples.dtype.kind != "f"
+            or not samples.size
+            or not np.isfinite(samples).all()
+        ):
+            return retain("fallback:invalid_audio")
+    device = getattr(asr_owner, "_effective_device", None) or getattr(asr_owner, "device", None)
+    if device == "cuda" and getattr(asr_owner, "_session_depth", 0):
+        return retain("fallback:gpu_session_active")
+    try:
+        supplied = genuine_alternatives(raw, alternatives)
+        typed = tuple(ASRAlternative(r["text"], r["engine"], r.get("score")) for r in supplied)
+    except (ValueError, TypeError):
+        return retain("fallback:invalid_alternatives")
+    resolver = GenerativeResolver(
+        allow_cloud=True,
+        config=GenerativeConfig(model=model, mode=mode, tag=tag, budget_usd=budget_usd),
+    )
+    result = resolver.resolve(raw, ctx, proposals=acoustic_proposals, alternatives=typed)
+    result.audio_supplied, result.asr_engine = audio is not None, raw.engine
+    result.latency_ms = (perf_counter() - started) * 1000
+    return result

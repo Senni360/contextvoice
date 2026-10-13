@@ -1,0 +1,490 @@
+{
+  "scope": "new-source/speaker/family TEST, local-ASR-error-conditioned; publisher references not independent listening",
+  "tag_spend_usd": 2.1148192,
+  "unresolved_reservations": 0,
+  "metric_mismatches": 0,
+  "prompt_mismatches": 0,
+  "results": {
+    "dev-flash-full": {
+      "lexical": {
+        "clips": 55,
+        "target_hits": 26,
+        "target_count": 66,
+        "term_fa": 10,
+        "word_errors": 159,
+        "reference_words": 987,
+        "term_acc": 0.3939393939393939,
+        "wer": 0.16109422492401215,
+        "failures": 0,
+        "latency": {
+          "n": 55,
+          "mean_ms": 3469.8165890903592,
+          "p50_ms": 3600.843599997461,
+          "p95_ms": 6037.672229998859
+        },
+        "request_latency": {
+          "n": 55,
+          "mean_ms": 2406.995050909146,
+          "p50_ms": 2187.8662000017357,
+          "p95_ms": 3507.650210000429
+        },
+        "llm_calls": 55,
+        "cost_usd": 0.0660435
+      },
+      "negative_control": {
+        "clips": 10,
+        "target_hits": 10,
+        "target_count": 10,
+        "term_fa": 0,
+        "word_errors": 1,
+        "reference_words": 213,
+        "term_acc": 1.0,
+        "wer": 0.004694835680751174,
+        "failures": 0,
+        "latency": {
+          "n": 10,
+          "mean_ms": 2150.888529999793,
+          "p50_ms": 2100.242500000604,
+          "p95_ms": 2556.705769999826
+        },
+        "request_latency": {
+          "n": 10,
+          "mean_ms": 1767.4548199982382,
+          "p50_ms": 1770.242299997335,
+          "p95_ms": 2024.4823699980768
+        },
+        "llm_calls": 10,
+        "cost_usd": 0.0099615
+      }
+    },
+    "dev-flash-spans": {
+      "lexical": {
+        "clips": 55,
+        "target_hits": 27,
+        "target_count": 66,
+        "term_fa": 7,
+        "word_errors": 162,
+        "reference_words": 987,
+        "term_acc": 0.4090909090909091,
+        "wer": 0.1641337386018237,
+        "failures": 0,
+        "latency": {
+          "n": 55,
+          "mean_ms": 2815.72692181878,
+          "p50_ms": 2425.9459000022616,
+          "p95_ms": 4612.829509999574
+        },
+        "request_latency": {
+          "n": 49,
+          "mean_ms": 2651.0406000008365,
+          "p50_ms": 1996.6000000058557,
+          "p95_ms": 3771.3675999999373
+        },
+        "llm_calls": 49,
+        "cost_usd": 0.030618
+      },
+      "negative_control": {
+        "clips": 10,
+        "target_hits": 10,
+        "target_count": 10,
+        "term_fa": 0,
+        "word_errors": 1,
+        "reference_words": 213,
+        "term_acc": 1.0,
+        "wer": 0.004694835680751174,
+        "failures": 0,
+        "latency": {
+          "n": 10,
+          "mean_ms": 719.7873899996921,
+          "p50_ms": 3.866750001179753,
+          "p95_ms": 2009.8567549983266
+        },
+        "request_latency": {
+          "n": 4,
+          "mean_ms": 1591.1409749969607,
+          "p50_ms": 1475.2947499982838,
+          "p95_ms": 1919.6349699963318
+        },
+        "llm_calls": 4,
+        "cost_usd": 0.00141
+      }
+    },
+    "dev-luna-full": {
+      "lexical": {
+        "clips": 55,
+        "target_hits": 23,
+        "target_count": 66,
+        "term_fa": 9,
+        "word_errors": 171,
+        "reference_words": 987,
+        "term_acc": 0.3484848484848485,
+        "wer": 0.17325227963525835,
+        "failures": 0,
+        "latency": {
+          "n": 55,
+          "mean_ms": 3232.4139709088327,
+          "p50_ms": 2809.366699999373,
+          "p95_ms": 6530.520129999057
+        },
+        "request_latency": {
+          "n": 55,
+          "mean_ms": 1949.7400127274557,
+          "p50_ms": 1359.0958999993745,
+          "p95_ms": 3997.2365200010227
+        },
+        "llm_calls": 55,
+        "cost_usd": 0.01161355
+      },
+      "negative_control": {
+        "clips": 10,
+        "target_hits": 10,
+        "target_count": 10,
+        "term_fa": 0,
+        "word_errors": 4,
+        "reference_words": 213,
+        "term_acc": 1.0,
+        "wer": 0.018779342723004695,
+        "failures": 0,
+        "latency": {
+          "n": 10,
+          "mean_ms": 2866.3598700004513,
+          "p50_ms": 2300.9082499993383,
+          "p95_ms": 5208.791430001291
+        },
+        "request_latency": {
+          "n": 10,
+          "mean_ms": 2230.2532100009557,
+          "p50_ms": 1629.034949997731,
+          "p95_ms": 4823.0784800027295
+        },
+        "llm_calls": 10,
+        "cost_usd": 0.001876275
+      }
+    },
+    "dev-luna-spans": {
+      "lexical": {
+        "clips": 55,
+        "target_hits": 19,
+        "target_count": 66,
+        "term_fa": 9,
+        "word_errors": 165,
+        "reference_words": 987,
+        "term_acc": 0.2878787878787879,
+        "wer": 0.16717325227963525,
+        "failures": 3,
+        "latency": {
+          "n": 55,
+          "mean_ms": 3356.414965455108,
+          "p50_ms": 3434.6937000009348,
+          "p95_ms": 6465.778200000202
+        },
+        "request_latency": {
+          "n": 49,
+          "mean_ms": 3355.763002040847,
+          "p50_ms": 3238.203100001556,
+          "p95_ms": 5998.821959998167
+        },
+        "llm_calls": 49,
+        "cost_usd": 0.0067157
+      },
+      "negative_control": {
+        "clips": 10,
+        "target_hits": 10,
+        "target_count": 10,
+        "term_fa": 0,
+        "word_errors": 0,
+        "reference_words": 213,
+        "term_acc": 1.0,
+        "wer": 0.0,
+        "failures": 0,
+        "latency": {
+          "n": 10,
+          "mean_ms": 897.3382099997252,
+          "p50_ms": 4.50624999939464,
+          "p95_ms": 3150.4105950014477
+        },
+        "request_latency": {
+          "n": 4,
+          "mean_ms": 2027.7689749982528,
+          "p50_ms": 1735.5116500002623,
+          "p95_ms": 3309.6213349992463
+        },
+        "llm_calls": 4,
+        "cost_usd": 0.0002921
+      }
+    },
+    "dev-sol-acoustic-mean": {
+      "lexical": {
+        "clips": 55,
+        "target_hits": 32,
+        "target_count": 66,
+        "term_fa": 11,
+        "word_errors": 152,
+        "reference_words": 987,
+        "term_acc": 0.48484848484848486,
+        "wer": 0.1540020263424519,
+        "failures": 0,
+        "latency": {
+          "n": 55,
+          "mean_ms": 2170.0118399996427,
+          "p50_ms": 2612.091800001508,
+          "p95_ms": 4888.525459998344
+        },
+        "request_latency": {
+          "n": 36,
+          "mean_ms": 2988.0352555557893,
+          "p50_ms": 2657.231299999694,
+          "p95_ms": 5380.154925001989
+        },
+        "llm_calls": 36,
+        "cost_usd": 0.1602755
+      },
+      "negative_control": {
+        "clips": 10,
+        "target_hits": 10,
+        "target_count": 10,
+        "term_fa": 0,
+        "word_errors": 0,
+        "reference_words": 213,
+        "term_acc": 1.0,
+        "wer": 0.0,
+        "failures": 0,
+        "latency": {
+          "n": 10,
+          "mean_ms": 297.1079599999939,
+          "p50_ms": 0.0,
+          "p95_ms": 1634.0937799999633
+        },
+        "request_latency": {
+          "n": 1,
+          "mean_ms": 2786.002399996505,
+          "p50_ms": 2786.002399996505,
+          "p95_ms": 2786.002399996505
+        },
+        "llm_calls": 1,
+        "cost_usd": 0.002354
+      }
+    },
+    "dev-sol-spans": {
+      "lexical": {
+        "clips": 55,
+        "target_hits": 24,
+        "target_count": 66,
+        "term_fa": 10,
+        "word_errors": 159,
+        "reference_words": 987,
+        "term_acc": 0.36363636363636365,
+        "wer": 0.16109422492401215,
+        "failures": 0,
+        "latency": {
+          "n": 55,
+          "mean_ms": 4429.448220000036,
+          "p50_ms": 4642.38359999581,
+          "p95_ms": 7872.169899998695
+        },
+        "request_latency": {
+          "n": 49,
+          "mean_ms": 3356.2915142858997,
+          "p50_ms": 3142.3591999991913,
+          "p95_ms": 5585.476560000097
+        },
+        "llm_calls": 49,
+        "cost_usd": 0.082164
+      },
+      "negative_control": {
+        "clips": 10,
+        "target_hits": 10,
+        "target_count": 10,
+        "term_fa": 0,
+        "word_errors": 0,
+        "reference_words": 213,
+        "term_acc": 1.0,
+        "wer": 0.0,
+        "failures": 0,
+        "latency": {
+          "n": 10,
+          "mean_ms": 1012.398970000504,
+          "p50_ms": 6.594949998543598,
+          "p95_ms": 2833.1023499991716
+        },
+        "request_latency": {
+          "n": 4,
+          "mean_ms": 2256.6097250000894,
+          "p50_ms": 2268.186350000178,
+          "p95_ms": 2596.5683699985675
+        },
+        "llm_calls": 4,
+        "cost_usd": 0.004172
+      }
+    },
+    "fresh-fast-flash-spans": {
+      "lexical": {
+        "clips": 219,
+        "target_hits": 161,
+        "target_count": 237,
+        "term_fa": 4,
+        "word_errors": 356,
+        "reference_words": 4904,
+        "term_acc": 0.679324894514768,
+        "wer": 0.07259380097879282,
+        "failures": 1,
+        "latency": {
+          "n": 219,
+          "mean_ms": 2156.766182191967,
+          "p50_ms": 1930.8409000004758,
+          "p95_ms": 2843.3358699992823
+        },
+        "request_latency": {
+          "n": 202,
+          "mean_ms": 2050.823481187817,
+          "p50_ms": 1681.0435999977926,
+          "p95_ms": 2536.8825199948324
+        },
+        "llm_calls": 202,
+        "cost_usd": 0.097374
+      },
+      "negative_control": {
+        "clips": 20,
+        "target_hits": 24,
+        "target_count": 24,
+        "term_fa": 1,
+        "word_errors": 10,
+        "reference_words": 437,
+        "term_acc": 1.0,
+        "wer": 0.02288329519450801,
+        "failures": 0,
+        "latency": {
+          "n": 20,
+          "mean_ms": 1720.0321649997932,
+          "p50_ms": 2063.0474999998114,
+          "p95_ms": 2643.295900003432
+        },
+        "request_latency": {
+          "n": 16,
+          "mean_ms": 1903.9139437504673,
+          "p50_ms": 1863.207849997707,
+          "p95_ms": 2516.924575002122
+        },
+        "llm_calls": 16,
+        "cost_usd": 0.00581175
+      }
+    },
+    "fresh-frozen-sol": {
+      "lexical": {
+        "clips": 219,
+        "target_hits": 225,
+        "target_count": 237,
+        "term_fa": 4,
+        "word_errors": 192,
+        "reference_words": 4904,
+        "term_acc": 0.9493670886075949,
+        "wer": 0.03915171288743882,
+        "failures": 0,
+        "latency": {
+          "n": 219,
+          "mean_ms": 3031.7447127854225,
+          "p50_ms": 2890.807199997653,
+          "p95_ms": 4761.103599997295
+        },
+        "request_latency": {
+          "n": 219,
+          "mean_ms": 2600.256984931423,
+          "p50_ms": 2450.281299999915,
+          "p95_ms": 3556.7664199967103
+        },
+        "llm_calls": 219,
+        "cost_usd": 0.7789805
+      },
+      "negative_control": {
+        "clips": 20,
+        "target_hits": 24,
+        "target_count": 24,
+        "term_fa": 1,
+        "word_errors": 4,
+        "reference_words": 437,
+        "term_acc": 1.0,
+        "wer": 0.009153318077803204,
+        "failures": 0,
+        "latency": {
+          "n": 20,
+          "mean_ms": 2593.36226000014,
+          "p50_ms": 2504.514250002103,
+          "p95_ms": 3341.218349996052
+        },
+        "request_latency": {
+          "n": 20,
+          "mean_ms": 2399.7583599997597,
+          "p50_ms": 2322.500250000303,
+          "p95_ms": 3152.8635749979003
+        },
+        "llm_calls": 20,
+        "cost_usd": 0.0667935
+      }
+    }
+  },
+  "post_generation_acoustic": {
+    "all": {
+      "clips": 239,
+      "target_hits": 249,
+      "target_count": 261,
+      "term_fa": 6,
+      "word_errors": 196,
+      "reference_words": 5341,
+      "term_acc": 0.9540229885057471,
+      "wer": 0.03669724770642202,
+      "failures": 0,
+      "latency": {
+        "n": 239,
+        "mean_ms": 0.06478368184723109,
+        "p50_ms": 0.05650000093737617,
+        "p95_ms": 0.1477300022088457
+      }
+    },
+    "lexical": {
+      "clips": 219,
+      "target_hits": 225,
+      "target_count": 237,
+      "term_fa": 5,
+      "word_errors": 192,
+      "reference_words": 4904,
+      "term_acc": 0.9493670886075949,
+      "wer": 0.03915171288743882,
+      "failures": 0,
+      "latency": {
+        "n": 219,
+        "mean_ms": 0.06354748846571807,
+        "p50_ms": 0.055900003644637764,
+        "p95_ms": 0.14534000583807938
+      }
+    },
+    "negative_control": {
+      "clips": 20,
+      "target_hits": 24,
+      "target_count": 24,
+      "term_fa": 1,
+      "word_errors": 4,
+      "reference_words": 437,
+      "term_acc": 1.0,
+      "wer": 0.009153318077803204,
+      "failures": 0,
+      "latency": {
+        "n": 20,
+        "mean_ms": 0.0783199993747985,
+        "p50_ms": 0.07234999793581665,
+        "p95_ms": 0.17070999783754814
+      }
+    },
+    "statuses": {
+      "applied": 1,
+      "fallback:unsupported_generated_edits": 121,
+      "unchanged": 117
+    },
+    "scope": "CPU compatibility replay over genuine cached audio scores; not fresh GPU or E2E",
+    "inputs_sha256": {
+      "generation": "43068f6ba24dec9aac0015fe22154d084807034eb0ecc1f9f6eb2b7028c92f42",
+      "acoustic": "4381ee15f1e9fc5f0b6c011bb259640b7dceedc617b53dc41d737b742cef50d7"
+    }
+  },
+  "audit_path": "D:\\contextvoice-data\\runs\\s2-x-wildcard\\round2\\audit.json",
+  "audit_sha256_lf_normalized": "69d84175bd24741b5dd66c5bb164fcb9710a854f1b6c9b3debc62feaf78ab5e2"
+}
