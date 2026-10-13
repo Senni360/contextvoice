@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import time
 from datetime import datetime, timezone
 from functools import partial
@@ -32,6 +33,12 @@ def proposal_builder(mode: str, generator_freeze: dict | None = None):
     source_hash = hashlib.sha256(Path(module.__file__).read_text(encoding="utf-8").encode()).hexdigest()
     if source_hash != generator_freeze["generator_sha256"]:
         raise ValueError("repair generator differs from frozen worker source")
+    if generator_freeze.get("source_commit"):
+        blob_path = generator_freeze["source_git_path"]
+        blob = subprocess.run(["git", "show", f"{generator_freeze['source_commit']}:{blob_path}"],
+            cwd=Path(__file__).resolve().parents[1], check=True, capture_output=True).stdout
+        if hashlib.sha256(blob.replace(b"\r\n", b"\n")).hexdigest() != source_hash:
+            raise ValueError("imported generator differs from frozen committed Git blob")
     return partial(suggest, config=SuggestionConfig(**generator_freeze["config"]))
 
 
@@ -84,12 +91,14 @@ def main() -> None:
     parser.add_argument("--ready", type=Path, help="Screened immutable publication marker")
     parser.add_argument("--proposals", choices=("fusion", "repair"), default="fusion")
     parser.add_argument("--generator-freeze", type=Path, help="Repair worker frozen generator/defaults")
+    parser.add_argument("--prior-test-manifest", type=Path,
+                        help="Previously observed TEST controls; IDs only, no fitting/scoring")
     parser.add_argument("--output", type=Path, required=True, help="New immutable output directory")
     parser.add_argument("--run", type=Path, help="Previously frozen hard-real run (score only)")
     args = parser.parse_args()
     start = time.perf_counter()
     if args.action == "score":
-        if not args.run or args.predictions or args.ready or args.generator_freeze:
+        if not args.run or args.predictions or args.ready or args.generator_freeze or args.prior_test_manifest:
             parser.error("score requires --run and reuses its frozen inputs")
         freeze_path = args.run / "FREEZE.json"
         freeze = json.loads(freeze_path.read_text(encoding="utf-8"))
@@ -113,6 +122,12 @@ def main() -> None:
                   "model_sha256": freeze["model_sha256"], "loaded": loaded,
                   "publication": freeze.get("publication"), "proposals": freeze["proposals"],
                   **replay(rows, model, proposal_builder=builder)}
+        prior = set(freeze.get("prior_test_ids", []))
+        seen = [u for u in rows if u.row["publication_id"] in prior]
+        later = [u for u in rows if u.row["publication_id"] not in prior]
+        report["prior_safety_regression"] = replay(seen, model, proposal_builder=builder) if seen else None
+        report["later_unseen_rows"] = replay(later, model, proposal_builder=builder) if later else None
+        report["test_scope"] = "prior controls are NONBLIND safety regression; later lexical rows scored separately"
     else:
         if bool(args.predictions) == bool(args.ready) or args.run:
             parser.error("inspect/fit require exactly one of --predictions or --ready, without --run")
@@ -126,6 +141,12 @@ def main() -> None:
             (args.output / "repair-generator-freeze.json").write_bytes(generator_data)
         elif args.generator_freeze:
             parser.error("--generator-freeze is for repair proposals only")
+        prior_ids = []
+        if args.prior_test_manifest:
+            prior_data = args.prior_test_manifest.read_bytes()
+            (args.output / "prior-test-manifest.jsonl").write_bytes(prior_data)
+            prior_ids = sorted(json.loads(s)["id"] for s in prior_data.decode("utf-8-sig").splitlines()
+                               if s.strip() and json.loads(s).get("split") == "test")
         published = None
         if args.ready:
             args.predictions, published = publication(args.ready, args.output / "publication")
@@ -156,6 +177,7 @@ def main() -> None:
                       "fit_performed": fitted["fit_performed"],
                       "publication": published, "proposals": args.proposals,
                       "generator_freeze": generator_freeze,
+                      "prior_test_ids": prior_ids,
                       "dev_identities": model.metadata["dev_identities"],
                       "code_sha256": {str(p.relative_to(code_root)): hashlib.sha256(p.read_bytes()).hexdigest()
                                       for p in files},

@@ -226,11 +226,12 @@ $env:PYTHONPATH = "$PWD\src"
 $python = 'D:\contextvoice-data\venv\Scripts\python.exe'
 & $python scripts/training_hard_real.py inspect `
   --ready D:/contextvoice-data/runs/s2-hard-human/READY.json `
-  --generator-freeze D:/contextvoice-data/runs/s2-repair/frozen-v1.json `
+  --generator-freeze D:/contextvoice-data/runs/s2-repair/frozen-v2.json `
   --proposals repair --output D:/contextvoice-data/runs/s2-training/hard-real-inspect-NEW
 & $python scripts/training_hard_real.py fit `
   --ready D:/contextvoice-data/runs/s2-hard-human/READY.json `
-  --generator-freeze D:/contextvoice-data/runs/s2-repair/frozen-v1.json `
+  --generator-freeze D:/contextvoice-data/runs/s2-repair/frozen-v2.json `
+  --prior-test-manifest D:/contextvoice-data/datasets/s2-hard-human-v000/manifest.jsonl `
   --proposals repair --output D:/contextvoice-data/runs/s2-training/hard-real-final-NEW
 # Run only after final DEV fit/support decision; do not refit after this score.
 & $python scripts/training_hard_real.py score `
@@ -247,6 +248,16 @@ proposal/substitution/abstention counts, source/speaker counts and probability
 support/Brier when a fit exists. Separate lexical-clip and originally missing
 lexical-target metrics prevent case-only wins being presented as lexical recovery.
 No lexical TEST clips means lexical TEST evidence is unavailable, not zero errors.
+
+The repair worker fixed generic inflection/stem rewrites after inspecting v000
+TEST controls. That v000 replay is therefore a **NONBLIND safety regression**.
+Generator v2 is fixed to commit `17aec17535949302b966018fa4113695e119e6bd` and
+SHA256 `2de13e43c66d6a419c367cfe072ecef9ebeb394866ace93917c1abdfd90b5ffd`
+of the committed Git blob with CRLF normalized to LF. Consumption checks both the
+committed blob and the imported source, and uses the exact saved defaults
+(.35 lexical similarity, .24 proxy distance, .68 candidate score). Earlier
+controls and later unseen lexical rows are reported separately. No classifier
+parameters or acceptance thresholds use either TEST cohort.
 
 Both old artifact bytes remain fixed: production SHA256
 `aea4dc750a5068d056d6190befdf3ccf54847614992344ca3426320656207e48`,
