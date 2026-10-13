@@ -1,0 +1,309 @@
+{
+  "frozen_at_utc": "2026-10-13T17:03:40.981800+00:00",
+  "identity": {
+    "source": {
+      "scripts/acoustic_verify_s2.py": "5a24a194d890c7cc1d517eabacbf1aaca9b7b255540f7df137ddae8e8b268276",
+      "src/contextvoice/acoustic_verify/scorer.py": "9ce67343893bdf2effebcfc1326c8327f9443d8bdae32398bf4d8959d190b737",
+      "src/contextvoice/fusion/code_suggestions.py": "057efd59957746300a391c4df781835359df2046b27b271484d955bce36003cf",
+      "src/contextvoice/fusion/suggestions.py": "2de13e43c66d6a419c367cfe072ecef9ebeb394866ace93917c1abdfd90b5ffd",
+      "src/contextvoice/phonetics/g2p.py": "1772ebeedd9e15cfd49f0cff409fd80875bbf11139cb3d0aca51f91e8c559db2",
+      "src/contextvoice/phonetics/phones.py": "49ee66f80e50539cb91c022ec28dc65883b1e833c1f25fe6605e832dbb9d0ed8"
+    },
+    "dataset": {
+      "manifest.jsonl": "90c40d4fb27ca189f0aee0b150962cdb13d78f7c39fcb125014b7ad0ccc74a7e",
+      "hypotheses.jsonl": "c4ae7460dc4c4f20d9e330d92a1aae9e139899979caf5574c3cde1390ca9f502",
+      "fa-inventory.jsonl": "fabcf613fafab7e99d764be8ba8f9068644d30f2280284e02f23988593fe464f"
+    },
+    "baseline": "1302e63851b3f123612f760b7a3f522fffcd5bcee6931dc9d06fe781727be99c",
+    "configs": {
+      "default": {
+        "max_terms": 128,
+        "max_forms": 3,
+        "max_span_words": 3,
+        "max_alternatives": 3,
+        "max_spans": 8,
+        "max_tokens": 256,
+        "max_text_chars": 4096,
+        "max_context_terms": 4096,
+        "max_term_chars": 80,
+        "min_lexical_similarity": 0.35,
+        "max_proxy_distance": 0.24,
+        "min_candidate_score": 0.68,
+        "max_code_parts": 4,
+        "max_code_span_words": 2,
+        "max_proxy_comparisons": 4096
+      },
+      "broad": {
+        "max_terms": 128,
+        "max_forms": 3,
+        "max_span_words": 3,
+        "max_alternatives": 3,
+        "max_spans": 8,
+        "max_tokens": 256,
+        "max_text_chars": 4096,
+        "max_context_terms": 4096,
+        "max_term_chars": 80,
+        "min_lexical_similarity": 0.25,
+        "max_proxy_distance": 0.42,
+        "min_candidate_score": 0.55,
+        "max_code_parts": 4,
+        "max_code_span_words": 2,
+        "max_proxy_comparisons": 4096
+      }
+    }
+  },
+  "dev_evidence_sha256": "0a335e5f01b4c90d656c254eb144cfb0d1d8ecbabe1997b2254b1c7a1e3d6c44",
+  "selection_rule": "min new FA, max lexical hits, min word errors, min FA, strongest threshold",
+  "selected": {
+    "rescue": {
+      "policy": {
+        "mode": "rescue",
+        "generator": "broad",
+        "field": "audio_mean_delta",
+        "forms": "written",
+        "similarity_weight": 4,
+        "context_weight": 0,
+        "phone_weight": 4,
+        "max_phone_distance": 0.42,
+        "threshold": -2
+      },
+      "metrics": {
+        "all": {
+          "clips": 65,
+          "hits": 22,
+          "targets": 76,
+          "fa": 6,
+          "word_errors": 170,
+          "reference_words": 1200,
+          "changed": 12,
+          "new_fa": 0,
+          "removed_fa": 0,
+          "term_acc": 0.2894736842105263,
+          "wer": 0.14166666666666666
+        },
+        "lexical": {
+          "clips": 55,
+          "hits": 12,
+          "targets": 66,
+          "fa": 6,
+          "word_errors": 170,
+          "reference_words": 987,
+          "changed": 12,
+          "new_fa": 0,
+          "removed_fa": 0,
+          "term_acc": 0.18181818181818182,
+          "wer": 0.17223910840932116
+        },
+        "negative_control": {
+          "clips": 10,
+          "hits": 10,
+          "targets": 10,
+          "fa": 0,
+          "word_errors": 0,
+          "reference_words": 213,
+          "changed": 0,
+          "new_fa": 0,
+          "removed_fa": 0,
+          "term_acc": 1.0,
+          "wer": 0.0
+        }
+      }
+    },
+    "verify": {
+      "policy": {
+        "mode": "verify",
+        "generator": "default",
+        "field": "audio_mean_delta",
+        "forms": "written",
+        "similarity_weight": 4,
+        "context_weight": 0,
+        "phone_weight": 4,
+        "max_phone_distance": 0.42,
+        "threshold": -2
+      },
+      "metrics": {
+        "all": {
+          "clips": 65,
+          "hits": 16,
+          "targets": 76,
+          "fa": 6,
+          "word_errors": 176,
+          "reference_words": 1200,
+          "changed": 6,
+          "new_fa": 0,
+          "removed_fa": 0,
+          "term_acc": 0.21052631578947367,
+          "wer": 0.14666666666666667
+        },
+        "lexical": {
+          "clips": 55,
+          "hits": 6,
+          "targets": 66,
+          "fa": 6,
+          "word_errors": 176,
+          "reference_words": 987,
+          "changed": 6,
+          "new_fa": 0,
+          "removed_fa": 0,
+          "term_acc": 0.09090909090909091,
+          "wer": 0.17831813576494426
+        },
+        "negative_control": {
+          "clips": 10,
+          "hits": 10,
+          "targets": 10,
+          "fa": 0,
+          "word_errors": 0,
+          "reference_words": 213,
+          "changed": 0,
+          "new_fa": 0,
+          "removed_fa": 0,
+          "term_acc": 1.0,
+          "wer": 0.0
+        }
+      }
+    },
+    "augment": {
+      "policy": {
+        "mode": "augment",
+        "generator": "broad",
+        "field": "audio_mean_delta",
+        "forms": "written",
+        "similarity_weight": 4,
+        "context_weight": 0,
+        "phone_weight": 4,
+        "max_phone_distance": 0.42,
+        "threshold": -2
+      },
+      "metrics": {
+        "all": {
+          "clips": 65,
+          "hits": 22,
+          "targets": 76,
+          "fa": 6,
+          "word_errors": 170,
+          "reference_words": 1200,
+          "changed": 12,
+          "new_fa": 0,
+          "removed_fa": 0,
+          "term_acc": 0.2894736842105263,
+          "wer": 0.14166666666666666
+        },
+        "lexical": {
+          "clips": 55,
+          "hits": 12,
+          "targets": 66,
+          "fa": 6,
+          "word_errors": 170,
+          "reference_words": 987,
+          "changed": 12,
+          "new_fa": 0,
+          "removed_fa": 0,
+          "term_acc": 0.18181818181818182,
+          "wer": 0.17223910840932116
+        },
+        "negative_control": {
+          "clips": 10,
+          "hits": 10,
+          "targets": 10,
+          "fa": 0,
+          "word_errors": 0,
+          "reference_words": 213,
+          "changed": 0,
+          "new_fa": 0,
+          "removed_fa": 0,
+          "term_acc": 1.0,
+          "wer": 0.0
+        }
+      }
+    }
+  },
+  "dev_raw": {
+    "all": {
+      "clips": 65,
+      "hits": 10,
+      "targets": 76,
+      "fa": 6,
+      "word_errors": 182,
+      "reference_words": 1200,
+      "changed": 0,
+      "new_fa": 0,
+      "removed_fa": 0,
+      "term_acc": 0.13157894736842105,
+      "wer": 0.15166666666666667
+    },
+    "lexical": {
+      "clips": 55,
+      "hits": 0,
+      "targets": 66,
+      "fa": 6,
+      "word_errors": 182,
+      "reference_words": 987,
+      "changed": 0,
+      "new_fa": 0,
+      "removed_fa": 0,
+      "term_acc": 0.0,
+      "wer": 0.18439716312056736
+    },
+    "negative_control": {
+      "clips": 10,
+      "hits": 10,
+      "targets": 10,
+      "fa": 0,
+      "word_errors": 0,
+      "reference_words": 213,
+      "changed": 0,
+      "new_fa": 0,
+      "removed_fa": 0,
+      "term_acc": 1.0,
+      "wer": 0.0
+    }
+  },
+  "dev_local": {
+    "all": {
+      "clips": 65,
+      "hits": 16,
+      "targets": 76,
+      "fa": 6,
+      "word_errors": 176,
+      "reference_words": 1200,
+      "changed": 6,
+      "new_fa": 0,
+      "removed_fa": 0,
+      "term_acc": 0.21052631578947367,
+      "wer": 0.14666666666666667
+    },
+    "lexical": {
+      "clips": 55,
+      "hits": 6,
+      "targets": 66,
+      "fa": 6,
+      "word_errors": 176,
+      "reference_words": 987,
+      "changed": 6,
+      "new_fa": 0,
+      "removed_fa": 0,
+      "term_acc": 0.09090909090909091,
+      "wer": 0.17831813576494426
+    },
+    "negative_control": {
+      "clips": 10,
+      "hits": 10,
+      "targets": 10,
+      "fa": 0,
+      "word_errors": 0,
+      "reference_words": 213,
+      "changed": 0,
+      "new_fa": 0,
+      "removed_fa": 0,
+      "term_acc": 1.0,
+      "wer": 0.0
+    }
+  },
+  "test_once": true,
+  "cost_usd": 0,
+  "collection": {
+    "forms": "written",
+    "include_silence": false
+  }
+}
