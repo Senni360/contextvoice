@@ -160,9 +160,8 @@ p50/p95:5.83/9.82ms including copying; worst-case under50ms is not established.
 
 Term filtering removes path/username/ordinary-prose noise and boosts recurring
 user terms. Live junk9→0; T3 rank28→1, Whisper30→2.
-Small paired26 actual-user-message/**synthetic-voice** eval (11 labels):
-old hints6/11 FA9 WER7.72%→new hints8/11 FA5 WER5.33%;
-raw6/11 FA4 WER8.79%. Hints stay off because FA still exceeds raw.
+Small paired26 actual-user-message/**synthetic-voice** eval: hints6/11 FA9→8/11 FA5;
+raw6/11 FA4. Global hints stay off because FA still exceeds raw.
 
 Expanded private data is61 distinct native messages:36 target-bearing/85labels
 and25controls,18threads/4projects,8voices with clean/rate/noise. The eligible pool
@@ -180,8 +179,8 @@ calls succeeded, including actual hinted and semantic-ranked hinted conditions:
 | Generative Sol, raw + semantic64 prior | 55/85 | 33 | 151 | 13 |
 | Flash spans, raw + semantic64 prior | 43/85 | 29 | 170 | 11 |
 
-Semantic ranking used89 nonempty views and33 empty identity views, no fallback.
-New semantic-hinted warm ASR p50/p95 0.518/2.603s; clips span up to36.3s.
+Semantic ranking89 nonempty+33 empty identity views, no fallback; warm hinted ASR
+p50/p95 0.518/2.603s, clips up to36.3s.
 Full fusion/decision timing is CPU replay with saved ASR, not measured E2E.
 The305 local-only conditions made no uploads. Under the user's20:00 authorization,
 the frozen public Sol/Flash policies then sent saved transcript/prior context,
@@ -214,11 +213,10 @@ unverified; the commands above support it. [T3_MIC.md](T3_MIC.md) retains both r
 
 ## Other comparisons
 
-Synthetic DEV56: Haiku5.5/Luna/DeepSeek4.1 each10/10 targets FA0;
-WER3.10/2.84/3.62%. Two malformed Luna responses fell back safely.
-Sonnet strict-schema53/53 valid versus legacy2/53; protocol/time changed.
-Harder synthetic96 is ready, accuracy unmeasured. Easy human MIT100 TEST50
-already scores50/51 with no correction opportunities: plumbing rather than recovery proof.
+Synthetic DEV56: Haiku5.5/Luna/DeepSeek4.1 each10/10 FA0, WER3.10/2.84/3.62%.
+Two malformed Luna responses fell back. Sonnet schema53/53 versus legacy2/53; protocol changed.
+Harder synthetic96 ready, accuracy unmeasured. Easy human MIT100 TEST50 is50/51,
+with no correction opportunities: plumbing rather than recovery proof.
 
 ## Validation, spend and research
 
@@ -229,12 +227,11 @@ provider inference, and settles under lock; outstanding reservations enforce cap
 
 Recorded ledger$6.952566 at20:35, $4.696069 above$2.256497 starting balance;
 unresolved reservations included. Hard cloud settled$0.230616, resolver$0.049779,
-private generative$0.341024. Final spend/validation will be refreshed. Data/models stay on D:;
-secrets stay uncommitted.
+private generative$0.341024. Final spend/validation will be refreshed; data on D:, secrets uncommitted.
 
 Research acoustic controls retain24/24 targets but gain FA1/two word errors.
-Fresh added warm stage mean309ms, p50/p95 289/410ms.
-It uses Whisper teacher-forced text compatibility, not calibrated acoustic
+Fresh added warm stage mean309ms, p50/p95 289/410ms; it uses teacher-forced text
+compatibility, not calibrated acoustic
 probability. Opt-in integration is pending; the hybrid hook can suppress routing
 only for exact spans settled by the frozen policy. Neither policy is automatic-safe.
 Phone windows add one balanced/eight fresh recoveries with one extra fresh FA;
@@ -242,9 +239,8 @@ audio retrieval adds no recovery beyond phones. All acoustic arms retain one
 fresh control FA. Focused-context/spoken-form primary gets20/58 FA1; a frozen
 memory ablation gets23/58 FA1, exploratory rather than a new primary selection.
 See [context union](ideas/context-union.md). Product defaults remain unchanged.
-Research tracks review21:15: contextual spoken forms/confusion memory and
-generative/disagreement/local audio-LLM. Generative GPT-6.1 Sol uses a single
-raw Whisper hypothesis and prior context, with ten clean balanced controls.
+Research tracks review21:15: context, acoustic and generative/disagreement/local audio-LLM.
+Generative Sol uses a single raw Whisper/prior context, with ten clean balanced controls.
 Public validity results accompany the225/237 headline above; private correction
 remains less reliable. Opt-in integration is prepared and tested separately.
 The Parakeet/five-best pilot did not improve the objective and was dropped before TEST.
