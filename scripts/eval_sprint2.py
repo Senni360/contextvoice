@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import json
 import os
@@ -12,6 +13,7 @@ from pathlib import Path
 
 from contextvoice.eval.manifest import load_context, load_manifest, strict_json
 from contextvoice.eval.sprint2 import (
+    choice_resolver,
     context_views,
     evaluate_pair,
     failure,
@@ -99,12 +101,21 @@ def main(argv=None):
                         help="Frozen JSON list of eligible IDs (or {selected_ids:[...]})")
     parser.add_argument("--fa-context", type=Path,
                         help="Frozen context directory defining identical FA inventory for every view")
+    parser.add_argument("--fa-inventory", type=Path,
+                        help="JSONL {id,context_terms} frozen FA inventory, e.g. hard-human publisher")
     parser.add_argument("--decision-adapter", action="append", default=[],
                         help="Local [NAME=]module:function(rich, ctx), repeatable")
     parser.add_argument("--heard-first", action="store_true", help="Decision package heard_first")
     parser.add_argument("--decision-model", action="append", default=[], metavar="NAME=MODEL.json")
     parser.add_argument("--product-source", type=Path,
                         help="Read merged product adapters from another checkout's src directory")
+    parser.add_argument("--proposal-adapter", help="Opt-in module:function(Transcript, ContextBundle)")
+    parser.add_argument("--proposal-source", type=Path,
+                        help="Read a proposal worker's src/contextvoice/fusion without bytecode writes")
+    parser.add_argument("--proposal-sha256", help="Required frozen LF-normalized source hash")
+    parser.add_argument("--resolver-model", action="append", default=[], metavar="NAME=MODEL",
+                        help="Explicit opt-in: shared s2-hard-eval $2 cap; saved ASR only")
+    parser.add_argument("--resolver-mode", choices=["fusion", "lexical"], default="fusion")
     parser.add_argument("--retry-failures", action="store_true",
                         help="With --reuse-hypotheses, rerun error rows; preserve original run")
     parser.add_argument("--rank-adapter", help="Local module:rank_context(ctx, query, top_k=64)")
@@ -124,6 +135,17 @@ def main(argv=None):
         parser.error("choose replay --hypotheses or fresh --reuse-hypotheses")
     if args.retry_failures and not args.reuse_hypotheses:
         parser.error("retry-failures requires reuse-hypotheses")
+    if args.fa_context and args.fa_inventory:
+        parser.error("choose fa-context directory or fa-inventory JSONL")
+    allowed_resolvers = {"openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash"}
+    resolver_models = dict(value.split("=", 1) for value in args.resolver_model)
+    if len(resolver_models) != len(args.resolver_model) or any(
+            model not in allowed_resolvers for model in resolver_models.values()):
+        parser.error("unique resolver names; approved models are GPT-6 Luna/DeepSeek v4.1 Flash")
+    if resolver_models and (not args.hypotheses or not args.product_source):
+        parser.error("paid resolver requires saved hypotheses and merged product-source")
+    if resolver_models and args.resolver_mode == "fusion" and not args.proposal_adapter:
+        parser.error("fusion resolver requires an explicit heard-first proposal adapter")
     if not args.manifest and not args.ready:
         parser.error("provide --manifest or --ready")
     if (args.top_k < 1 or args.batch_size < 1 or args.cpu_threads < 1
@@ -134,7 +156,7 @@ def main(argv=None):
     if args.output.exists():
         parser.error("output directory already exists; choose a new run name")
     # No network/model download; adapters must obey this worker's zero-call budget.
-    os.environ["OPENROUTER_BUDGET_USD"] = "0"
+    os.environ["OPENROUTER_BUDGET_USD"] = "20" if resolver_models else "0"
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["HF_DATASETS_OFFLINE"] = "1"
     manifests = [named_path(value) for value in args.manifest]
@@ -175,8 +197,24 @@ def main(argv=None):
         if not source.is_dir():
             parser.error("product-source must contain contextvoice")
         sys.dont_write_bytecode = True
-        contextvoice.__path__.append(str(source))
-        contextvoice.context.__path__.append(str(source / "context"))
+        contextvoice.__path__.insert(0, str(source))
+        contextvoice.context.__path__.insert(0, str(source / "context"))
+    if args.proposal_source:
+        import contextvoice.fusion
+        proposal_source = args.proposal_source.resolve() / "contextvoice" / "fusion"
+        if not proposal_source.is_dir():
+            parser.error("proposal-source must contain contextvoice/fusion")
+        sys.dont_write_bytecode = True
+        contextvoice.fusion.__path__.insert(0, str(proposal_source))
+    proposal = adapter(args.proposal_adapter) if args.proposal_adapter else None
+    proposal_digest = None
+    if proposal:
+        source_file = Path(sys.modules[proposal.__module__].__file__)
+        proposal_digest = hashlib.sha256(source_file.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        if args.proposal_sha256 and proposal_digest != args.proposal_sha256:
+            parser.error("proposal source differs from frozen LF-normalized hash")
+    if resolver_models and proposal and not args.proposal_sha256:
+        parser.error("paid proposal resolver requires frozen proposal-sha256")
     decision = {}
     for value in args.decision_adapter:
         name, spec = value.split("=", 1) if "=" in value else ("on", value)
@@ -195,6 +233,18 @@ def main(argv=None):
                 parser.error("duplicate decision variant name")
             decision[name] = lambda rich, ctx, decider=decider: apply_decisions(
                 rich, ctx, decider=decider)
+    tag_spend_before = None
+    if resolver_models:
+        from contextvoice import llm
+        from contextvoice.resolve import Limits, controls
+        limits = Limits(tag="s2-hard-eval", budget_usd=2.0, output_tokens=256, timeout=60)
+        with llm._LEDGER_LOCK:
+            tag_spend_before = llm._spent_unlocked("s2-hard-eval")
+        for name, model in resolver_models.items():
+            if name in decision or name == "off":
+                parser.error("resolver variant names must be unique and not off")
+            decision[name] = choice_resolver(model, limits=limits, controls=controls,
+                                           mode=args.resolver_mode)
     ranker = adapter(args.rank_adapter) if args.rank_adapter else None
     if ranker:
         import torch
@@ -213,6 +263,16 @@ def main(argv=None):
         row, directories, ranker=ranker, query=queries.get((name, row.id)), top_k=args.top_k)
         for name, dataset in datasets.items() for row in dataset}
     fixed_fa = {}
+    if args.fa_inventory:
+        fa_records = {}
+        for row in read_jsonl(args.fa_inventory):
+            if row["id"] in fa_records or not isinstance(row["context_terms"], list):
+                parser.error("FA inventory IDs must be unique and context_terms a list")
+            fa_records[row["id"]] = row["context_terms"]
+        for name, dataset in datasets.items():
+            for row in dataset:
+                fixed_fa[(name, row.id)] = ((fa_records[row.id], None) if row.id in fa_records
+                    else ([], {"type": "MissingFAInventory"}))
     if args.fa_context:
         for name, dataset in datasets.items():
             for row in dataset:
@@ -290,7 +350,7 @@ def main(argv=None):
                         name, utterance, backend,
                         hypotheses.get((name, utterance.id, backend)), views, errors,
                         decision=decision, replay=(name, utterance.id, backend) in reused_keys,
-                        fa_inventory=fa_inventory, fa_inventory_error=fa_error):
+                        fa_inventory=fa_inventory, fa_inventory_error=fa_error, fusion=proposal):
                         write_jsonl_row(stream, row)
                         results.append(row)
     summary = summarize(results)
@@ -302,10 +362,22 @@ def main(argv=None):
         "decision_variants": list(decision), "rank_adapter": args.rank_adapter,
         "product_source": str(args.product_source) if args.product_source else None,
         "cpu_threads": args.cpu_threads,
-        "fa_context": str(args.fa_context) if args.fa_context else "union of compared views",
+        "fa_context": str(args.fa_context or args.fa_inventory) if args.fa_context or args.fa_inventory
+            else "union of compared views",
         "decision_model_paths": {name: str(path) for name, path in
                                  map(named_path, args.decision_model)},
+        "proposal_adapter": args.proposal_adapter, "proposal_source": str(args.proposal_source),
+        "resolver_models": resolver_models, "resolver_mode": args.resolver_mode,
+        "proposal_sha256_lf": proposal_digest,
     }
+    if resolver_models:
+        with llm._LEDGER_LOCK:
+            tag_spend_after = llm._spent_unlocked("s2-hard-eval")
+        summary["spend_usd"] = tag_spend_after - tag_spend_before
+        summary["spend_scope"] = "fixed-tag recorded/reserved increment during this replay"
+        summary["resolver_budget"] = {"tag": "s2-hard-eval", "cumulative_cap_usd": 2.0,
+                                      "before_usd": tag_spend_before,
+                                      "after_usd": tag_spend_after}
     (args.output / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     for group in summary["groups"]:
@@ -313,7 +385,7 @@ def main(argv=None):
         acoustic = group["successful_only"]
         acoustic_wer = (f"{acoustic['word_errors']}/{acoustic['reference_words']}"
                         if group["successful"] else "unmeasured")
-        print(f"{group['dataset']}/{group['backend']}/{group['context']}/{group['decision']}/{group['split']}: "
+        print(f"{group['dataset']}/{group['backend']}/{group['context']}/{group['decision']}/{group['split']}/{group['cohort']}: "
               f"ok={group['successful']}/{group['attempted']} "
               f"TermAcc={metric['target_hits']}/{metric['target_count']} "
               f"acoustic-WER={acoustic_wer} "

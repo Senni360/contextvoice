@@ -5,12 +5,14 @@ import json
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from contextvoice.eval.manifest import Utterance
 from contextvoice.eval.sprint2 import (
     audio_hash,
+    choice_resolver,
     context_views,
     evaluate_pair,
     hypothesis_row,
@@ -19,7 +21,15 @@ from contextvoice.eval.sprint2 import (
     restored_transcript,
     summarize,
 )
-from contextvoice.types import ContextBundle, Term, Transcript, WordHyp
+from contextvoice.types import (
+    Candidate,
+    ContextBundle,
+    RichTranscript,
+    Span,
+    Term,
+    Transcript,
+    WordHyp,
+)
 
 
 @pytest.fixture
@@ -322,5 +332,38 @@ def test_frozen_fa_inventory_survives_ranked_vocabulary_changes(utterance):
     unknown = next(evaluate_pair("fixture", utterance, "whisper", row, views,
                                 fa_inventory=[], fa_inventory_error={"type": "MissingInventory"}))
     assert unknown["metrics"]["term_fa"] is None
+
+
+def test_choice_resolver_uses_frozen_limits_and_only_anchored_spans():
+    calls = []
+    limits = SimpleNamespace(tag="s2-hard-eval", budget_usd=2.0)
+    base = " Please NXD, now. "
+    term = Term("NXT")
+    rich = RichTranscript(base=Transcript(base), spans=[
+        Span(" Please ", 0, 1, [Candidate(" Please ", 1)]),
+        Span("NXD", 1, 2, [Candidate("NXD", 1), Candidate("NXT", .8, "context", term)]),
+        Span(", now. ", 2, 3, [Candidate(", now. ", 1)]),
+    ])
+
+    def evidence(rich, ranges, support, config):
+        return SimpleNamespace(rich=rich, ranges=ranges, support=support)
+
+    def resolve(evidence, context, model, **kwargs):
+        calls.append(kwargs)
+        assert evidence.ranges == [(8, 11)]
+        assert kwargs["limits"] is limits
+        assert kwargs["limits"].tag == "s2-hard-eval" and kwargs["limits"].budget_usd == 2.0
+        assert kwargs["structured"] is True
+        assert model == "openai/gpt-6-luna"
+        return SimpleNamespace(text=" Please NXT, now. ", status="selected", cost_usd=.001,
+                               latency_ms=123, choices=[1], guarded_choices=0, returned_model=model)
+
+    controls = SimpleNamespace(LexicalRich=evidence, LexicalConfig=lambda: None,
+                               resolve_choices=resolve)
+    policy = choice_resolver("openai/gpt-6-luna", limits=limits, controls=controls)
+    result = policy(rich, ContextBundle([term]))
+    assert result.text == " Please NXT, now. "
+    assert result.metadata["candidate_slots"] == 1
+    assert result.metadata["llm_calls"] == 1 and len(calls) == 1
 
 

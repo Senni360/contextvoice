@@ -13,7 +13,7 @@ import time
 from collections import Counter, defaultdict
 from contextlib import nullcontext
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
@@ -25,6 +25,55 @@ from .runner import _stats, load_audio
 
 HYPOTHESIS_SCHEMA = "contextvoice.sprint2.hypothesis.v1"
 RESULT_SCHEMA = "contextvoice.sprint2.result.v1"
+
+
+@dataclass(frozen=True)
+class PolicyOutput:
+    text: str
+    metadata: dict = field(default_factory=dict)
+
+
+def choice_resolver(model, *, limits, controls, mode="fusion", min_similarity=.60):
+    """Inject the existing candidate-only resolver; no reference or target access.
+
+    Fusion mode consumes supplied alternatives (e.g. heard-first repair.suggest).
+    Lexical mode uses the existing context-only character shortlist. All models
+    share one caller-supplied Limits object/tag; chat and spend guard stay in core.
+    """
+    def policy(rich, context):
+        base = rich.base.text if rich.base is not None else "".join(s.heard for s in rich.spans)
+        if mode == "lexical":
+            evidence = controls.lexical_rich(base, context, config=controls.LexicalConfig(
+                min_similarity=min_similarity))
+        else:
+            spans, ranges, support = [], [], []
+            cursor = 0
+            for span in rich.spans:
+                start = base.find(span.heard, cursor)
+                if start < 0:
+                    raise ValueError("proposal spans must anchor in raw text")
+                cursor = start + len(span.heard)
+                if span.heard.strip() and any(c.text != span.heard for c in span.candidates):
+                    spans.append(span)
+                    ranges.append((start, cursor))
+                    support.append(["heard_asr" if c.text == span.heard else
+                                    "context_candidate_heuristic_no_acoustic_evidence"
+                                    for c in span.candidates])
+            evidence = controls.LexicalRich(
+                RichTranscript(spans=spans, base=Transcript(base)), ranges, support,
+                controls.LexicalConfig())
+        result = controls.resolve_choices(
+            evidence, context, model, limits=limits, structured=True,
+            reasoning={"effort": "low", "exclude": True}, temperature=None)
+        return PolicyOutput(result.text, {
+            "resolver_status": result.status, "candidate_slots": len(evidence.rich.spans),
+            "llm_calls": int(result.status != "no_choices_no_call"),
+            "cost_usd": result.cost_usd, "client_latency_ms": result.latency_ms,
+            "choices": result.choices, "guarded_choices": result.guarded_choices,
+            "model": model, "returned_model": result.returned_model,
+            "candidate_evidence": "heuristic context/text candidates, no recognized acoustic phones",
+        })
+    return policy
 
 
 def read_jsonl(path):
@@ -197,6 +246,10 @@ def context_views(utterance, directories, *, ranker=None, query=None, top_k=64):
 
 
 def _output_text(value):
+    if isinstance(value, PolicyOutput):
+        if not isinstance(value.text, str):
+            raise TypeError("PolicyOutput.text must be str")
+        return value.text
     if isinstance(value, str):
         return value
     if isinstance(value, RichTranscript):
@@ -238,6 +291,7 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
         start = time.perf_counter()
         status, text, error = "ok", "", None
         proposed_spans = 0
+        policy_metadata = {}
         heard = None if hypothesis is None else hypothesis.get("heard_text")
         if hypothesis is None:
             status, error = "error", {"type": "MissingHypothesis"}
@@ -258,8 +312,11 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
                     proposed_spans = sum(any(candidate.text != span.heard
                                              for candidate in span.candidates)
                                          for span in rich.spans)
-                    text = _output_text(decisions[decision_mode](rich, context) if decision_mode != "off"
-                                        else rich)
+                    output = decisions[decision_mode](rich, context) if decision_mode != "off" else rich
+                    text = _output_text(output)
+                    if isinstance(output, PolicyOutput):
+                        policy_metadata = dict(output.metadata)
+                        proposed_spans = policy_metadata.get("candidate_slots", proposed_spans)
             except Exception as exc:  # noqa: BLE001 - policy failures stay in denominators
                 status, text, error = "error", "", failure(exc)
         processing_ms = (time.perf_counter() - start) * 1000
@@ -277,8 +334,10 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
             "status": status, "error": error, "reference": utterance.text,
             "target_terms": list(utterance.target_terms), "speaker": utterance.speaker,
             "source": utterance.source, "split": utterance.split,
+            "cohort": (hypothesis or {}).get("cohort") or "unspecified",
             "context_id": utterance.context_id, "heard_text": heard, "text": text,
             "proposed_spans": proposed_spans,
+            "policy_metadata": policy_metadata,
             "context_terms": inventory, "inventory_complete": inventory_complete,
             "fa_inventory_scope": "fixed supplied inventory" if fa_inventory is not None else
                 "union of compared context views",
@@ -287,7 +346,8 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
                                     for t in utterance.target_terms) if name in views else None),
             "metrics": metrics, "audio_sha256": actual_hash or
                 (hypothesis or {}).get("audio_sha256"),
-            "audio_duration_s": (hypothesis or {}).get("audio_duration_s", utterance.duration_s),
+            "audio_duration_s": (hypothesis or {}).get("audio_duration_s",
+                (hypothesis or {}).get("duration_s", utterance.duration_s)),
             "timings_ms": {"processing": processing_ms, "fresh_composed": fresh_ms},
             "saved_asr_timings_ms": source_ms,
             "session": (hypothesis or {}).get("session"),
@@ -318,7 +378,7 @@ def summarize(rows):
     baseline = {}
     for row in rows:
         key = tuple(row[k] for k in ("dataset", "backend", "context", "decision")) + (
-            row["split"] or "unknown",)
+            row["split"] or "unknown", row.get("cohort") or "unspecified")
         identity = (*key, row["id"])
         if identity in identities:
             raise ValueError(f"duplicate paired result: {identity}")
@@ -330,7 +390,8 @@ def summarize(rows):
     for key, items in sorted(groups.items()):
         successful = [r for r in items if r["status"] == "ok"]
         scopes = sorted({r["latency_scope"] for r in items})
-        sessions = {r["session"]["id"]: r["session"] for r in items if r.get("session")}
+        sessions = {r["session"]["id"]: r["session"] for r in items
+                    if isinstance(r.get("session"), dict) and r["session"].get("id")}
         paired = [(baseline.get((r["dataset"], r["backend"], r["id"])), r)
                   for r in successful]
         paired = [(base, row) for base, row in paired if base and base["status"] == "ok"]
@@ -348,10 +409,14 @@ def summarize(rows):
                 removed_fa += len(before - after)
                 fa_pairs += 1
         result.append({
-            **dict(zip(("dataset", "backend", "context", "decision", "split"), key, strict=True)),
+            **dict(zip(("dataset", "backend", "context", "decision", "split", "cohort"),
+                       key, strict=True)),
             "attempted": len(items), "successful": len(successful),
             "failed": len(items) - len(successful), "full_denominator": _metric_totals(items),
             "proposed_spans": sum(r.get("proposed_spans", 0) for r in successful),
+            "policy_status_counts": dict(Counter(r.get("policy_metadata", {}).get(
+                "resolver_status", "not a resolver") for r in items)),
+            "llm_calls": sum(r.get("policy_metadata", {}).get("llm_calls", 0) for r in items),
             "successful_only": _metric_totals(successful),
             "acoustic_wer_micro_successful": _metric_totals(successful)["wer_micro"],
             "gpu_session_ms": {stage: _stats([s[stage] for s in sessions.values()
