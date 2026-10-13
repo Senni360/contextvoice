@@ -1,0 +1,84 @@
+{
+  "config": {
+    "max_spans": 24,
+    "max_span_words": 2,
+    "low_probability": 0.8,
+    "padding_seconds": 0.12,
+    "audio_top_k": 3,
+    "phone_top_k": 3,
+    "max_terms": 128,
+    "batch_size": 4,
+    "window_seconds": 45
+  },
+  "policy": {
+    "sources": [
+      "phone",
+      "audio"
+    ],
+    "max_spans": 12,
+    "top_k": 3,
+    "max_probability": 0.7,
+    "min_audio_cosine": 0.75
+  },
+  "policies": {
+    "acoustic_baseline": {
+      "sources": [],
+      "max_spans": 12,
+      "top_k": 3,
+      "max_probability": 0.7,
+      "min_audio_cosine": 0.75
+    },
+    "phone_plus_acoustic": {
+      "sources": [
+        "phone"
+      ],
+      "max_spans": 12,
+      "top_k": 3,
+      "max_probability": 0.7,
+      "min_audio_cosine": 0.75
+    },
+    "audio_plus_acoustic": {
+      "sources": [
+        "audio"
+      ],
+      "max_spans": 12,
+      "top_k": 3,
+      "max_probability": 0.7,
+      "min_audio_cosine": 0.75
+    },
+    "union_plus_acoustic": {
+      "sources": [
+        "phone",
+        "audio"
+      ],
+      "max_spans": 12,
+      "top_k": 3,
+      "max_probability": 0.7,
+      "min_audio_cosine": 0.75
+    }
+  },
+  "identity": {
+    "sources": {
+      "src/contextvoice/context/audio_candidates.py": "e2ac4a061589a9096c6ad58b2c4fe591f2dbbc90e9259651e585671e80b896fd",
+      "scripts/context_union_s2.py": "abd04ce55e9211cea81ba89c45272189c96dfcc45c4fe62dd8ec3e878fac679b",
+      "src/contextvoice/context/spoken_candidates.py": "1831f05f44027b9d4ac33ef7ed1e76e58a73e278e7cfc1ec8d676e85fdccd11f",
+      "src/contextvoice/acoustic_verify/policy.py": "06150332a89d63fa9aa8244e0be8859a7010eb61dba598b083a7cc5f3d289a21",
+      "src/contextvoice/acoustic_verify/scorer.py": "9ce67343893bdf2effebcfc1326c8327f9443d8bdae32398bf4d8959d190b737",
+      "src/contextvoice/asr/whisper.py": "0d09802af68f23887cedbc5f23c15bfad2a15abfb18be0d241794104dbfbf5c8",
+      "src/contextvoice/phonetics/g2p.py": "1772ebeedd9e15cfd49f0cff409fd80875bbf11139cb3d0aca51f91e8c559db2",
+      "src/contextvoice/phonetics/phones.py": "49ee66f80e50539cb91c022ec28dc65883b1e833c1f25fe6605e832dbb9d0ed8",
+      "src/contextvoice/eval/metrics.py": "072f27002edb0d15ac95708d55a2b3d0161357500f7fa62ceac3a80035b27839",
+      "scripts/context_theory_s2.py": "7962067c001c01aea3a81abf2b881156ea4df1ab86de406a7c535090bd21bb37"
+    },
+    "data": {
+      "manifest.jsonl": "90c40d4fb27ca189f0aee0b150962cdb13d78f7c39fcb125014b7ad0ccc74a7e",
+      "technical-lexical-manifest.jsonl": "be592a95827a756a277dec530d71ebb905fd17646e777dba7bdf8fa6a868fd4e",
+      "hypotheses.jsonl": "c4ae7460dc4c4f20d9e330d92a1aae9e139899979caf5574c3cde1390ca9f502",
+      "fa-inventory.jsonl": "fabcf613fafab7e99d764be8ba8f9068644d30f2280284e02f23988593fe464f"
+    },
+    "selector": "e8930ecfa7e06f957c5e583a35e18188876b010326b3037a3ea9fe959be59969"
+  },
+  "frozen_utc": "2026-10-13T17:44:52.189267+00:00",
+  "cloud_calls": 0,
+  "test_once": true
+}
