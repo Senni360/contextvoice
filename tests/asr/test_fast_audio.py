@@ -87,6 +87,10 @@ def test_missing_or_misaligned_times_refused():
     raw.words[3].text = "wrong"
     with pytest.raises(CropAlignmentError):
         timed_crop(raw, 3, 3, 4)
+    raw = transcript()
+    raw.words[3].start = float("nan")
+    with pytest.raises(CropAlignmentError):
+        timed_crop(raw, 3, 3, 4)
 
 
 def test_failures_keep_accuracy_denominator_and_separate_transport():
@@ -124,7 +128,3 @@ def test_failures_keep_accuracy_denominator_and_separate_transport():
     assert result["failures"] == 1 and result["wer"] == 0.5
     assert result["term_fa"] is None and result["term_fa_unknown_rows"] == 1
     assert result["request_latency_n"] == 1 and result["request_p50_ms"] == 700
-    raw = transcript()
-    raw.words[3].start = float("nan")
-    with pytest.raises(CropAlignmentError):
-        timed_crop(raw, 3, 3, 4)
