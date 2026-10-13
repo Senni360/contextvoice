@@ -108,15 +108,6 @@ def main() -> None:
         if not rows:
             raise ValueError("no eligible TEST rows; no score published")
         args.output.mkdir(parents=True, exist_ok=False)
-        generator_freeze = None
-        if args.proposals == "repair":
-            if not args.generator_freeze:
-                parser.error("--proposals repair requires --generator-freeze")
-            generator_data = args.generator_freeze.read_bytes()
-            generator_freeze = json.loads(generator_data)
-            (args.output / "repair-generator-freeze.json").write_bytes(generator_data)
-        elif args.generator_freeze:
-            parser.error("--generator-freeze is for repair proposals only")
         report = {"scope": "frozen TEST matched replay; no fit/tuning", "inputs": freeze["inputs"],
                   "freeze_sha256": hashlib.sha256(freeze_path.read_bytes()).hexdigest(),
                   "model_sha256": freeze["model_sha256"], "loaded": loaded,
@@ -126,6 +117,15 @@ def main() -> None:
         if bool(args.predictions) == bool(args.ready) or args.run:
             parser.error("inspect/fit require exactly one of --predictions or --ready, without --run")
         args.output.mkdir(parents=True, exist_ok=False)
+        generator_freeze = None
+        if args.proposals == "repair":
+            if not args.generator_freeze:
+                parser.error("--proposals repair requires --generator-freeze")
+            generator_data = args.generator_freeze.read_bytes()
+            generator_freeze = json.loads(generator_data)
+            (args.output / "repair-generator-freeze.json").write_bytes(generator_data)
+        elif args.generator_freeze:
+            parser.error("--generator-freeze is for repair proposals only")
         published = None
         if args.ready:
             args.predictions, published = publication(args.ready, args.output / "publication")
