@@ -68,7 +68,7 @@ holdout assigned before ASR. Policies froze on balanced DEV before fresh scoring
 | Acoustic-only correction (research) | Pending | Pending | Pending | 139/237 | 14 | 7.85% |
 | Gemini3.8 audio + context | 40/58 | 3 | 15.52% | 172/237 | 6 observed;1 unknown | 13.42% |
 | Gemini3.1 Lite short ranked16 | 45/58 | 4 | 13.56% | 156/237 | 6 | 14.27% |
-| Generative n-best/disagreement correction (research) | 46/58 | 0 | 12.13% | Pending | Pending | Pending |
+| Generative Sol, raw Whisper + prior context | 46/58 | 0 | 12.13% | Pending | Pending | Pending |
 | Gemini + conservative | 40/58 | 3 | 15.52% | 173/237 | 6 observed;1 unknown | 13.38% |
 | Fitted decision diagnostic, disabled | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 
@@ -193,9 +193,10 @@ probability. Opt-in integration is pending; the hybrid hook can suppress routing
 only for exact spans settled by the frozen policy. Neither policy is automatic-safe.
 Other research tracks review21:15: contextual spoken forms/confusion memory and
 generative/disagreement/local audio-LLM. Generative GPT-6.1 Sol correction using
-Whisper n-best, Parakeet and context measured46/58 FA0 WER12.13% on balanced replay,
+a single raw Whisper hypothesis and prior context measured46/58 FA0 WER12.13% on balanced replay,
 with ten clean controls and roughly5s latency. Fresh validation, faster-model
 stacking and opt-in integration remain pending; it is a candidate headline pipeline.
+The Parakeet/five-best pilot did not improve the objective and was dropped before TEST.
 
 Next three steps: improve local candidate coverage with safe negatives; deploy
 selective cloud only after latency/FA checks; validate real coding dictation with
