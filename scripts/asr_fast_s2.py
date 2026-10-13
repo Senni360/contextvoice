@@ -63,6 +63,9 @@ def summarize(records):
     ok = [r for r in records if r["status"] == "ok"]
     times = [r["timings_ms"]["asr"] for r in ok if r["timings_ms"].get("asr") is not None]
     calls = [r["timings_ms"]["asr"] for r in records if r.get("engine_called")]
+    transport = [
+        r["timings_ms"]["request"] for r in ok if r["timings_ms"].get("request") is not None
+    ]
     targets = sum(r["metrics"]["target_count"] for r in records)
     hits = sum(r["metrics"]["target_hits"] for r in records)
     errors = sum(r["metrics"]["word_errors"] for r in records)
@@ -87,6 +90,9 @@ def summarize(records):
         "called": len(calls),
         "called_p50_ms": float(np.percentile(calls, 50)) if calls else None,
         "called_p95_ms": float(np.percentile(calls, 95)) if calls else None,
+        "request_latency_n": len(transport),
+        "request_p50_ms": float(np.percentile(transport, 50)) if transport else None,
+        "request_p95_ms": float(np.percentile(transport, 95)) if transport else None,
     }
 
 
@@ -117,6 +123,7 @@ def main(argv=None):
     p.add_argument("--controls", type=int, default=10)
     p.add_argument("--variant", choices=["full", "short", "crop"], default="short")
     p.add_argument("--model", choices=MODELS, default=MODELS[0])
+    p.add_argument("--max-terms", type=int, choices=[16, 32, 48, 64])
     p.add_argument("--policy", type=Path, help="Frozen chosen DEV policy; mandatory for TEST")
     p.add_argument("--allow-cloud", action="store_true")
     p.add_argument("--timeout", type=float, default=25)
@@ -133,7 +140,7 @@ def main(argv=None):
     params = {
         "model": args.model,
         "variant": args.variant,
-        "max_terms": 48 if args.variant == "full" else 16,
+        "max_terms": args.max_terms or (48 if args.variant == "full" else 16),
         "max_tokens": 1024 if args.variant == "full" else 512,
         "timeout": args.timeout,
     }
@@ -188,6 +195,17 @@ def main(argv=None):
     if not out.is_relative_to(DATA_ROOT.resolve()) or out.exists():
         p.error("output needs a NEW directory on configured D data root")
     out.mkdir(parents=True)
+    telemetry = {}
+
+    def observed_chat(*chat_args, **chat_kwargs):
+        result = llm.chat(*chat_args, **chat_kwargs)
+        telemetry.update(
+            request_latency_ms=getattr(result, "request_latency_ms", None),
+            provider=getattr(result, "provider", None),
+            service_tier=getattr(result, "service_tier", None),
+        )
+        return result
+
     engine = FastAudioEngine(
         args.model,
         allow_cloud=True,
@@ -195,6 +213,7 @@ def main(argv=None):
         max_context_terms=params["max_terms"],
         max_tokens=params["max_tokens"],
         timeout=args.timeout,
+        chat_fn=observed_chat,
     )
     policy = {
         "params": params,
@@ -218,6 +237,7 @@ def main(argv=None):
     write(out / "policy.json", policy)
     records, deadline, stopped, consecutive = [], time.monotonic() + args.max_runtime, None, 0
     for u in utterances:
+        telemetry.clear()
         ctx = load_context(args.contexts / (u.context_id + ".json"))
         original = raw_transcript(raw[u.id])
         started = time.perf_counter()
@@ -266,15 +286,15 @@ def main(argv=None):
             "speaker": u.speaker,
             "split": u.split,
             "cohort": inventory[u.id]["cohort"],
-            "timings_ms": {"asr": elapsed},
+            "timings_ms": {"asr": elapsed, "request": telemetry.get("request_latency_ms")},
             "raw_latency_ms": original.latency_ms,
             "engine_called": called,
             "crop": details,
             "error": {"type": error} if error else None,
             "metrics": metrics,
             "cost_usd": engine.last_cost_usd if transcript and called else None,
-            "provider": engine.last_provider,
-            "service_tier": None,
+            "provider": telemetry.get("provider"),
+            "service_tier": telemetry.get("service_tier"),
             "audio_sha256": raw[u.id]["audio_sha256"],
         }
         records.append(row)
