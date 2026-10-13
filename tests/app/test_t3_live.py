@@ -755,3 +755,48 @@ def test_context_session_priority_expiry_and_override_rejection(pipeline, wav_by
 def test_freshness_configuration_is_bounded(pipeline, value):
     with pytest.raises(ValueError, match="finite positive"):
         create_app(pipeline, t3_context_max_age=value)
+
+
+def test_actual_context_session_route_registers_transcribes_and_closes(pipeline, wav_bytes, asr):
+    session_module = pytest.importorskip("contextvoice.app.context_session")
+    now = [0.0]
+    store = session_module.ContextSessionStore(clock=lambda: now[0], ttl_seconds=1)
+
+    def forbidden(**kwargs):
+        pytest.fail("Composer session flow must not copy T3 state")
+
+    application = create_app(
+        pipeline, token="test-token", context_session_store=store, t3_provider_factory=forbidden
+    )
+    authorization = {"Authorization": "Bearer test-token"}
+    with TestClient(application, headers=authorization) as client:
+        assert client.get("/health").json()["context_sessions_available"]
+        payload = {
+            "thread_id": "composer-thread",
+            "project_path": "D:/repo",
+            "messages": [{"role": "user", "text": "Rename useState in private-live discussion"}],
+            "touched_files": ["src/Composer.tsx"],
+        }
+        forbidden_origin = client.post(
+            "/context/session", json=payload, headers={"Origin": "https://untrusted.example"}
+        )
+        assert forbidden_origin.status_code == 403
+        unauthorized = client.post(
+            "/context/session", json=payload, headers={"Authorization": "Bearer wrong-token"}
+        )
+        assert unauthorized.status_code == 401
+        registered = client.post("/context/session", json=payload)
+        assert registered.status_code == 201
+        session_id = registered.json()["context_session_id"]
+        response = post_audio(client, wav_bytes, f"?context_session={session_id}")
+        assert response.status_code == 200
+        metadata = response.json()["context_metadata"]
+        assert metadata["thread_id"] == "composer-thread"
+        assert metadata["selection"] == "composer_supplied" and not metadata["ui_active_verified"]
+        assert "private-live" not in registered.text + response.text
+        now[0] = 2.0
+        assert post_audio(client, wav_bytes, f"?context_session={session_id}").status_code == 503
+        assert len(asr.calls) == 1
+        latest = client.post("/context/session", json=payload).json()["context_session_id"]
+    with pytest.raises(ComponentUnavailable):
+        store.get(latest)
