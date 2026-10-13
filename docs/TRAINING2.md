@@ -226,9 +226,11 @@ $env:PYTHONPATH = "$PWD\src"
 $python = 'D:\contextvoice-data\venv\Scripts\python.exe'
 & $python scripts/training_hard_real.py inspect `
   --ready D:/contextvoice-data/runs/s2-hard-human/READY.json `
+  --generator-freeze D:/contextvoice-data/runs/s2-repair/frozen-v1.json `
   --proposals repair --output D:/contextvoice-data/runs/s2-training/hard-real-inspect-NEW
 & $python scripts/training_hard_real.py fit `
   --ready D:/contextvoice-data/runs/s2-hard-human/READY.json `
+  --generator-freeze D:/contextvoice-data/runs/s2-repair/frozen-v1.json `
   --proposals repair --output D:/contextvoice-data/runs/s2-training/hard-real-final-NEW
 # Run only after final DEV fit/support decision; do not refit after this score.
 & $python scripts/training_hard_real.py score `

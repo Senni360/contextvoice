@@ -6,6 +6,7 @@ import hashlib
 import json
 import time
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 
 from contextvoice.training import DecisionModel
@@ -21,11 +22,17 @@ def write(path: Path, value: dict) -> None:
                     encoding="utf-8")
 
 
-def proposal_builder(mode: str):
+def proposal_builder(mode: str, generator_freeze: dict | None = None):
     if mode == "fusion":
         return fuse_no_phones
-    from contextvoice.fusion.suggestions import suggest
-    return suggest
+    import contextvoice.fusion.suggestions as module
+    from contextvoice.fusion.suggestions import SuggestionConfig, suggest
+    if not generator_freeze or not generator_freeze.get("frozen_before_test"):
+        raise ValueError("repair proposals require the worker's frozen generator/defaults")
+    source_hash = hashlib.sha256(Path(module.__file__).read_text(encoding="utf-8").encode()).hexdigest()
+    if source_hash != generator_freeze["generator_sha256"]:
+        raise ValueError("repair generator differs from frozen worker source")
+    return partial(suggest, config=SuggestionConfig(**generator_freeze["config"]))
 
 
 def publication(marker: Path, output: Path) -> tuple[list[Path], dict]:
@@ -76,12 +83,13 @@ def main() -> None:
     parser.add_argument("--predictions", type=Path, nargs="+")
     parser.add_argument("--ready", type=Path, help="Screened immutable publication marker")
     parser.add_argument("--proposals", choices=("fusion", "repair"), default="fusion")
+    parser.add_argument("--generator-freeze", type=Path, help="Repair worker frozen generator/defaults")
     parser.add_argument("--output", type=Path, required=True, help="New immutable output directory")
     parser.add_argument("--run", type=Path, help="Previously frozen hard-real run (score only)")
     args = parser.parse_args()
     start = time.perf_counter()
     if args.action == "score":
-        if not args.run or args.predictions or args.ready:
+        if not args.run or args.predictions or args.ready or args.generator_freeze:
             parser.error("score requires --run and reuses its frozen inputs")
         freeze_path = args.run / "FREEZE.json"
         freeze = json.loads(freeze_path.read_text(encoding="utf-8"))
@@ -93,13 +101,22 @@ def main() -> None:
         if hashlib.sha256(model_path.read_bytes()).hexdigest() != freeze["model_sha256"]:
             raise ValueError("frozen artifact changed before TEST scoring")
         model = DecisionModel.load(model_path)
-        builder = proposal_builder(freeze["proposals"])
+        builder = proposal_builder(freeze["proposals"], freeze.get("generator_freeze"))
         rows, loaded = load_hard_rows(freeze["inputs"], split="test")
         check_publication(rows, freeze.get("publication"))
         require_heldout(rows, model.metadata["dev_identities"])
         if not rows:
             raise ValueError("no eligible TEST rows; no score published")
         args.output.mkdir(parents=True, exist_ok=False)
+        generator_freeze = None
+        if args.proposals == "repair":
+            if not args.generator_freeze:
+                parser.error("--proposals repair requires --generator-freeze")
+            generator_data = args.generator_freeze.read_bytes()
+            generator_freeze = json.loads(generator_data)
+            (args.output / "repair-generator-freeze.json").write_bytes(generator_data)
+        elif args.generator_freeze:
+            parser.error("--generator-freeze is for repair proposals only")
         report = {"scope": "frozen TEST matched replay; no fit/tuning", "inputs": freeze["inputs"],
                   "freeze_sha256": hashlib.sha256(freeze_path.read_bytes()).hexdigest(),
                   "model_sha256": freeze["model_sha256"], "loaded": loaded,
@@ -112,18 +129,20 @@ def main() -> None:
         published = None
         if args.ready:
             args.predictions, published = publication(args.ready, args.output / "publication")
-        builder = proposal_builder(args.proposals)
+        builder = proposal_builder(args.proposals, generator_freeze)
         inputs = snapshot_inputs(args.predictions, args.output / "inputs")
         rows, loaded = load_hard_rows(inputs, split="dev")
         check_publication(rows, published)
         examples = make_examples(rows, proposal_builder=builder)
         report = {"inputs": inputs, "loaded": loaded, "support": support(rows, examples),
-                  "publication": published, "proposals": args.proposals}
+                  "publication": published, "proposals": args.proposals,
+                  "generator_freeze": generator_freeze}
         write(args.output / "OPPORTUNITIES.json", report)  # concrete support before fitting
         if args.action == "fit":
             model, fitted = fit_hard(rows, proposal_builder=builder)
             model.metadata["inputs"] = inputs
             model.metadata["proposals"] = args.proposals
+            model.metadata["generator_freeze"] = generator_freeze
             model.save(args.output / "model.json")
             model_sha = hashlib.sha256((args.output / "model.json").read_bytes()).hexdigest()
             code_root = Path(__file__).resolve().parents[1]
@@ -136,6 +155,7 @@ def main() -> None:
                       "model_sha256": model_sha, "threshold": model.threshold,
                       "fit_performed": fitted["fit_performed"],
                       "publication": published, "proposals": args.proposals,
+                      "generator_freeze": generator_freeze,
                       "dev_identities": model.metadata["dev_identities"],
                       "code_sha256": {str(p.relative_to(code_root)): hashlib.sha256(p.read_bytes()).hexdigest()
                                       for p in files},
