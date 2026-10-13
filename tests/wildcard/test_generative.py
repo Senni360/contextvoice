@@ -8,11 +8,13 @@ import pytest
 
 from contextvoice.llm import ChatResult
 from contextvoice.resolve.generative import (
+    ASRAlternative,
     GenerativeConfig,
     GenerativeResolver,
     acoustic_evidence,
     build_messages,
     make_resolver,
+    resolve_generative,
 )
 from contextvoice.types import ContextBundle, Term, Transcript, WordHyp
 
@@ -183,3 +185,73 @@ def test_offline_collector_reuses_old_row_without_new_call(tmp_path, monkeypatch
     row = module.read(module.ROOT / "offline/rows.jsonl")[0]
     assert row["imported_identical_prompt"] and row["llm_calls"] == 0
     assert row["resolver_status"] == "ok"
+
+
+def test_public_api_requires_opt_in_and_does_not_load_owner(monkeypatch):
+    import numpy as np
+
+    raw = Transcript("raw", engine="whisper")
+    with pytest.raises(ValueError, match="allow_cloud"):
+        resolve_generative(np.zeros(10, dtype=np.float32), raw, None, "model")
+    monkeypatch.setattr("contextvoice.llm.chat", lambda *a, **k: reply("fixed"))
+    result = resolve_generative(
+        np.zeros(10, dtype=np.float32), raw, None, "model", allow_cloud=True
+    )
+    assert result.text == "fixed" and result.audio_supplied and result.asr_engine == "whisper"
+    assert result.alternative_count == 0
+
+
+def test_public_api_uses_only_genuine_supplied_alternatives(monkeypatch):
+    import numpy as np
+
+    captured = []
+
+    def chat(messages, *a, **k):
+        captured.append(json.loads(messages[1]["content"]))
+        return reply("fixed")
+
+    monkeypatch.setattr("contextvoice.llm.chat", chat)
+    raw = Transcript("raw", engine="whisper", nbest=[("raw", -0.1), ("beam", -0.2)])
+    result = resolve_generative(
+        np.zeros(10, dtype=np.float32), raw, None, "model", allow_cloud=True
+    )
+    assert result.alternative_count == 1
+    assert captured[0]["asr_alternatives"] == [{"text": "beam", "engine": "whisper", "score": -0.2}]
+    result = resolve_generative(
+        None,
+        raw,
+        None,
+        "model",
+        allow_cloud=True,
+        alternatives=(Transcript("other", engine="parakeet"),),
+    )
+    assert (
+        result.alternative_count == 1 and captured[1]["asr_alternatives"][0]["engine"] == "parakeet"
+    )
+    assert "score" not in captured[1]["asr_alternatives"][0]
+
+
+def test_public_api_blocks_active_cuda_and_invalid_data(monkeypatch):
+    import numpy as np
+
+    monkeypatch.setattr("contextvoice.llm.chat", lambda *a, **k: pytest.fail("called"))
+    raw = Transcript("raw")
+    owner = SimpleNamespace(device="cuda", _session_depth=1)
+    assert (
+        resolve_generative(
+            np.zeros(10, dtype=np.float32), raw, None, "model", allow_cloud=True, asr_owner=owner
+        ).status
+        == "fallback:gpu_session_active"
+    )
+    assert (
+        resolve_generative(np.array([float("nan")]), raw, None, "model", allow_cloud=True).status
+        == "fallback:invalid_audio"
+    )
+    assert (
+        resolve_generative(
+            None, raw, None, "model", allow_cloud=True, alternatives=["invented"]
+        ).status
+        == "fallback:invalid_alternatives"
+    )
+    with pytest.raises(TypeError):
+        ASRAlternative(None, "engine")
