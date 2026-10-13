@@ -1,7 +1,7 @@
 from contextlib import contextmanager
 import json
 
-from contextvoice.data.hard_human import difficulty, frozen_context, freeze_pool, mine, publish
+from contextvoice.data.hard_human import difficulty, frozen_context, freeze_pool, mine, publish, read_jsonl, seed_cache
 from contextvoice.data.tech_human import Cue
 from contextvoice.types import Transcript, WordHyp
 import pytest
@@ -14,6 +14,7 @@ def test_lexical_not_formatting():
     assert difficulty("Python", "python", ["Python"])["cohort"] == "formatting"
     assert difficulty("Use state", "useState", ["Use state"])["cohort"] == "formatting"
     assert difficulty("MIT", "permit", ["MIT"])["cohort"] == "lexical"
+    assert difficulty("chip-set", "chipset", ["chip"])["cohort"] == "formatting"
 
 
 def test_all_prior_context_excludes_current_future():
@@ -83,3 +84,16 @@ def test_predefined_source_split_rejected(tmp_path):
     (src / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     with pytest.raises(ValueError, match="overlaps"):
         freeze_pool([src / "manifest.jsonl"], tmp_path / "run")
+
+
+def test_live_checkpoint_tail_and_identical_audio_reuse(tmp_path):
+    partial = tmp_path / "partial.jsonl"
+    partial.write_bytes(b'{"id":"ok"}\n{"id":"unfinished')
+    assert read_jsonl(partial, live=True) == [{"id": "ok"}]
+    src = pool(tmp_path)
+    first, expanded = tmp_path / "first", tmp_path / "expanded"
+    freeze_pool([src / "manifest.jsonl"], first)
+    mine(first, engine=FakeEngine())
+    freeze_pool([src / "manifest.jsonl"], expanded)
+    assert seed_cache(expanded, [first / "pool-heard.jsonl"]) == 2
+    assert seed_cache(expanded, [first / "pool-heard.jsonl"]) == 0

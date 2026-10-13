@@ -22,6 +22,10 @@ python scripts/data_hard_human.py publish --output D:/contextvoice-data/datasets
 
 Use a new `--run` when adding pools; frozen metadata is never extended in place.
 Incoming READY markers resolve to manifests passed to `freeze --manifest`.
+Add `--reuse-hypotheses PREVIOUS/pool-heard.jsonl` to carry identical-audio raw
+predictions across pool expansion without re-running ASR. Default mining runs
+target-bearing candidates before any empty-target rows; `--all-clips` includes
+the latter. Both full pool and target-bearing denominators are retained.
 `pool-heard.jsonl` flushes after each clip; `RAW_READY.json` and `PROGRESS.json`
 update after each released batch. Final dataset includes evaluator v1 raw rows in
 `hypotheses.jsonl`, all cohorts in `manifest.jsonl`, hard-only
@@ -35,6 +39,11 @@ Source/speaker dev/test is predefined and checked across input pools. Test is
 never used to tune corrections. Negative controls preserve successful raw cases.
 Lexical missing terms are separate from case/spacing/punctuation-only misses;
 canonical alias changes belong to formatting, not acoustic headline gains.
+Generic `OK` is excluded from the lexicon; compound punctuation (`chip-set`
+versus `chipset`) cannot manufacture a lexical miss. Hard manifests score only
+the lexical missing targets; records preserve the complete original target list.
+`publish --reference-review FILE` excludes caption doubts without modifying raw
+predictions or contexts. Concurrent raw reads use only complete flushed rows.
 
 Labelled speakers/stage directions are excluded. High-WER (>55%) references are
 flagged for caption/timing review and excluded from publication. Publisher
@@ -48,3 +57,10 @@ Report pool denominator, attempted/successful/failures, raw hits/targets, FA,
 lexical/formatting/control sizes, DEV/TEST counts, and actual paired correction
 gains. Do not pad a 150 target with formatting cases. ContextVoice gains are
 unmeasured until paired CPU evaluation consumes the same saved hypotheses.
+
+First immutable increment: `datasets/s2-hard-human-v000`, discovered through
+`runs/s2-hard-human/READY.json`: 5 lexical DEV clips (NXT→NXD once, NITE→Night
+four times), 20 controls (10 DEV/10 TEST), 7 formatting cases. No lexical TEST
+yet. One ambiguous indexing caption and one high-WER NOM case were excluded.
+No paired gains claimed; references screened against published toolkit naming,
+not independently listened. This increment supports immediate CPU DEV replay.
