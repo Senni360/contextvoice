@@ -1,0 +1,293 @@
+"""All eligible publisher-caption groups, frozen before any ASR error selection.
+
+CPU-only. Targets retain caption spelling; contexts contain abstract and strictly
+preceding captions only. Publisher transcripts are not independently verified.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import urllib.request
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from contextvoice.data.public import atomic_build, file_hash, write_json, write_jsonl
+from contextvoice.data.tech_human import Cue, LICENSE_URL, SOURCES, TERMS_URL, parse_vtt
+from contextvoice.eval.manifest import load_context, load_manifest
+from contextvoice.eval.metrics import contains_term
+
+
+@dataclass(frozen=True)
+class PoolSource:
+    id: str
+    page: str
+    media: str
+    captions: str
+    speaker: str
+    split: str
+    abstract: str
+    family: str
+    vocabulary: tuple[str, ...]
+
+
+# Annotation vocabularies are fixed source-family inventories. Matching current
+# reference determines scoring targets only; it NEVER adds terms to context.
+PYTHON = ("Python", "Anaconda", "Google", "ALU", "IDE", "IDLE", "MATLAB",
+          "Java", "C++", "Ana Bell", "Eric Grimson", "John Guttag", "Booleans")
+ALGORITHMS = ("Python", "RSA", "Rubik", "Facebook", "Erik Demaine", "Eric",
+              "Srini Devadas", "Chase", "Greedy Ascent", "binary search",
+              "divide and conquer", "peak finding")
+WEB = ("JavaScript", "HTML", "CSS", "HTTP", "HTTPS", "DNS", "DOM", "XML",
+       "URL", "URLs", "IP", "AJAX", "API", "IE", "JPEG", "CNN", "Unix",
+       "MIME", "Gmail", "CSRF", "TurboTax", "ASCII", "Facebook", "Google",
+       "Django", "Shellshock", "CGI", "Bash", "Markdown", "AWS", "JAR",
+       "GIF", "GET", "CSP", "VM", "XSS", "SQL", "ZIP", "OS", "DELETE",
+       "TABLE", "Amazon", "Java", "Python", "Apache", "Lifehacker", "GIFAR",
+       "Heartbleed", "JSON", "XHTML", "UTF", "GUI", "RPC", "Haskell",
+       "Ur/Web", "Ur", "ID", "IDs", "SML", "OCaml", "PHP", "Scala")
+CRYPTO = ("HTTPS", "HTTP", "URL", "URLs", "Kerberos", "KDC", "KDCs", "CA",
+          "CAs", "DNS", "Amazon", "SSL", "Chrome", "TLS", "CRL", "OCSP",
+          "RSA", "Google", "IP", "SHA", "Gmail", "UI", "DNSSEC",
+          "JavaScript", "VeriSign", "DigiNotar", "X.509", "AES")
+NEURAL = ("Hinton", "Jeff Hinton", "Paul Werbos", "Werbos", "Raamon", "Cahal",
+          "Toronto", "Harvard", "back propagation", "neural nets",
+          "sigmoid", "gradient ascent", "gradient descent")
+ARCHITECTURES = ("SOAR", "GPS", "Brooks", "Marvin", "Minsky", "Newell",
+                 "Herbert", "Andrew", "Carnegie Mellon", "MBTA", "Roomba",
+                 "AI", "Emotion Machine", "Genesis", "Subsumption",
+                 "General Problem Solver", "John", "Cannell", "Harvard")
+BASE_SOURCES = tuple(PoolSource(**asdict(s), family=family, vocabulary=vocab)
+                     for s, family, vocab in zip(SOURCES, ("python", "algorithms"),
+                                                 (PYTHON, ALGORITHMS)))
+SEC = "https://ocw.mit.edu/courses/6-858-computer-systems-security-fall-2014/"
+AI = "https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/"
+
+
+def _advanced(uid, course, slug, video, caption, speaker, split, abstract, family, vocab):
+    return PoolSource(uid, course + "resources/" + slug + "/",
+                      "https://archive.org/download/" + video, course + caption,
+                      speaker, split, abstract, family, vocab)
+
+
+ADVANCED_SOURCES = (
+    _advanced("mit-security-l8", SEC, "lecture-8-web-security-model",
+              "MIT6.858F14/MIT6_858F14_lec08_300k.mp4",
+              "53081f735984520e98fd8c5d04af7d31_eRJ_r8WF1Y0.vtt", "James Mickens", "dev",
+              "Professor Mickens introduces web security, client-side applications and web browser security models.", "security", WEB),
+    _advanced("mit-security-l9", SEC, "lecture-9-securing-web-applications",
+              "MIT6.858F14/MIT6_858F14_lec09_300k.mp4",
+              "9bd8bb6b1ab2502ebf250270f173e8db_WlmKwIe9z1Q.vtt", "James Mickens", "dev",
+              "Professor Mickens continues looking at how to build secure web applications.", "security", WEB),
+    _advanced("mit-security-l11", SEC, "lecture-11-ur-web",
+              "MIT6.858F14/MIT6_858F14_lec11_300k.mp4",
+              "ffe65596a0e25882a3c5da2600273882_XMEFdofERLI.vtt", "Adam Chlipala", "dev",
+              "Professor Chlipala discusses Ur/Web, the programming language he created for modern web applications.", "security", WEB),
+    _advanced("mit-security-l14", SEC, "lecture-14-ssl-and-https",
+              "MIT6.858F14/MIT6_858F14_lec14_300k.mp4",
+              "5f3b6b186cda5d29a92e8813c98670e3_q1OF_0ICt9A.vtt", "Nickolai Zeldovich", "dev",
+              "Professor Zeldovich discusses cryptographic protection of network communications and integration into the web security model. Lecture 14: SSL and HTTPS.", "security", CRYPTO),
+    _advanced("mit-ai-l12a", AI, "lecture-12a-neural-nets",
+              "MIT6.034F10/MIT6_034F10_lec12A_300k.mp4",
+              "4ba6f3e177fa506cb50bca51344e4df7_uXt8qF2Zzfo.vtt", "Patrick H. Winston", "test",
+              "Professor Winston introduces neural nets and back propagation.", "ai", NEURAL),
+    _advanced("mit-ai-l19", AI, "lecture-19-architectures-gps-soar-subsumption-society-of-mind",
+              "MIT6.034F10/MIT6_034F10_lec19_300k.mp4",
+              "d8ce003d5df45f9587e6978a42043bb4_PimSbFGrwXM.vtt", "Patrick H. Winston", "test",
+              "Cognitive architectures including General Problem Solver, SOAR, Emotion Machine, Subsumption and Genesis; hypotheses about human intelligence, language and stories. Lecture 19: Architectures: GPS, SOAR, Subsumption, Society of Mind.", "ai", ARCHITECTURES),
+)
+ALL_SOURCES = BASE_SOURCES + ADVANCED_SOURCES
+
+
+def terms_in(text: str, vocabulary: tuple[str, ...]) -> list[str]:
+    pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(t) for t in
+                         sorted(vocabulary, key=len, reverse=True)) + r")(?!\w)", re.I)
+    return list(dict.fromkeys(m.group() for m in pattern.finditer(text)))
+
+
+def sentence_groups(cues: list[Cue]) -> list[Cue]:
+    """Every non-overlapping 4–20s complete sentence group, without target sampling.
+
+    Speaker-labelled cues, stage directions, long sentences and short final tails
+    are excluded. No guessed label removal, timing splits, or partial references.
+    """
+    result, pending = [], []
+    blocked = False
+    for cue in cues:
+        if not pending:
+            blocked = False
+        pending.append(cue)
+        blocked |= bool(re.search(r"\[[^]]*\]|\b[A-Z][A-Z .-]{2,}:", cue.text))
+        if re.search(r"[.!?][\"']?$", cue.text) and cue.end - pending[0].start >= 4:
+            if cue.end - pending[0].start <= 20 and not blocked:
+                result.append(Cue(pending[0].start, cue.end, " ".join(c.text for c in pending)))
+            pending = []
+    return result
+
+
+def frozen_context(source: PoolSource, cues: list[Cue], start: float) -> tuple[dict, list[Cue]]:
+    previous = [c for c in cues if c.end <= start]
+    # Labels/stage directions are not spoken context terms either.
+    history = " ".join(re.sub(r"\[[^]]*\]|\b[A-Z][A-Z .-]{2,}:", "", c.text).strip()
+                       for c in previous)
+    terms = terms_in(source.abstract + " " + history, source.vocabulary)
+    return {"summary": source.abstract, "snippets": [history] if history else [],
+            "terms": [{"text": t, "spoken_forms": [], "weight": 1.0,
+                       "kind": "jargon", "source": source.page + "#abstract-and-all-prior-captions"}
+                      for t in terms]}, previous
+
+
+def _check_splits(sources):
+    for attribute in ("speaker", "family", "id"):
+        seen = {}
+        for source in sources:
+            key = getattr(source, attribute)
+            if source.split not in {"dev", "test"} or seen.get(key, source.split) != source.split:
+                raise ValueError(f"Invalid or leaking {attribute} split")
+            seen[key] = source.split
+
+
+def download_sources(directory: Path, sources=ADVANCED_SOURCES, workers: int = 3) -> None:
+    """Bounded concurrent downloads; at most 250 MiB/file, 3 active media requests."""
+    directory.mkdir(parents=True, exist_ok=True)
+    def download(source):
+        for suffix, url in ((".html", source.page), (".vtt", source.captions), (".mp4", source.media)):
+            destination = directory / (source.id + suffix)
+            if destination.exists():
+                continue
+            part = destination.with_suffix(suffix + ".part")
+            with urllib.request.urlopen(url, timeout=60) as response, part.open("wb") as out:
+                size = 0
+                while chunk := response.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > 250 * 1024**2:
+                        raise ValueError("Source exceeds 250 MiB download bound")
+                    out.write(chunk)
+            part.replace(destination)
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, 3))) as executor:
+        list(executor.map(download, sources))
+
+
+@atomic_build
+def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURCES,
+               ffmpeg: str = "ffmpeg") -> dict:
+    import soundfile as sf
+    _check_splits(sources)
+    root.mkdir(parents=True, exist_ok=True)
+    rows, records, source_records = [], [], []
+    for source in sources:
+        directory = next((p for p in source_directories if (p / (source.id + ".mp4")).exists()
+                          and (p / (source.id + ".vtt")).exists()), None)
+        if directory is None:
+            raise FileNotFoundError(f"Missing media/captions: {source.id}")
+        captions, media = directory / (source.id + ".vtt"), directory / (source.id + ".mp4")
+        cues = parse_vtt(captions.read_text(encoding="utf-8-sig"))
+        clips = sentence_groups(cues)
+        decoded = root / (source.id + ".wav")
+        subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-i", str(media), "-vn",
+                        "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(decoded)],
+                       check=True, capture_output=True, timeout=180)
+        with sf.SoundFile(decoded) as audio:
+            for clip in clips:
+                uid = f"{source.id}-{round(clip.start * 1000):07d}"
+                ctx, previous = frozen_context(source, cues, clip.start)
+                targets = terms_in(clip.text, source.vocabulary)
+                output = root / "audio" / (uid + ".wav")
+                output.parent.mkdir(exist_ok=True)
+                start, end = round(clip.start * 16000), round(clip.end * 16000)
+                audio.seek(start)
+                samples = audio.read(end - start, dtype="int16")
+                if len(samples) != end - start:
+                    raise ValueError("Caption extends beyond source audio")
+                sf.write(output, samples, 16000, subtype="PCM_16")
+                write_json(root / "contexts" / (uid + ".json"), ctx)
+                rows.append({"id": uid, "audio": "audio/" + output.name, "text": clip.text,
+                             "spoken": "", "context_id": uid, "target_terms": targets,
+                             "source": source.id, "speaker": source.speaker, "split": source.split})
+                known = {t["text"] for t in ctx["terms"]}
+                records.append({"id": uid, "source_id": source.id, "family": source.family,
+                                "start_s": clip.start, "end_s": clip.end,
+                                "prior_cue_count": len(previous),
+                                "context_prior_end_s": previous[-1].end if previous else None,
+                                "covered_targets": [t for t in targets if t in known],
+                                "missing_targets": [t for t in targets if t not in known],
+                                "target_case_profile": {t: "acronym" if t.isupper() else
+                                                        "mixed/title" if t != t.lower() else "lower"
+                                                        for t in targets},
+                                "case_only_error": "not measured; compare prediction before admitting hard clips"})
+        decoded.unlink()
+        (root / "sources").mkdir(exist_ok=True)
+        shutil.copyfile(captions, root / "sources" / captions.name)
+        source_records.append({**asdict(source), "license": "CC-BY-NC-SA-4.0",
+                               "license_url": LICENSE_URL, "terms_url": TERMS_URL,
+                               "media_bytes": media.stat().st_size, "captions_sha256": file_hash(captions),
+                               "clips": len(clips), "caption_status": "publisher-provided; manual creation unverified; publisher error risk"})
+        print(f"Built {source.id}: {len(clips)} clips", flush=True)
+    write_jsonl(root / "manifest.jsonl", rows)
+    write_jsonl(root / "records.jsonl", records)
+    write_json(root / "sources.json", source_records)
+    summary = {"dataset": "MIT OCW lecture candidate pool", "license": "CC-BY-NC-SA-4.0",
+               "license_url": LICENSE_URL, "terms_url": TERMS_URL, "sources": source_records,
+               "context_policy": "Frozen abstract plus ALL strictly preceding complete captions; no current/future text or target injection.",
+               "selection": "All eligible non-overlapping 4-20s complete sentence groups; no ASR selection.",
+               "split_policy": "Fixed before extraction: Python/security DEV, algorithms/AI TEST; source, speaker and family disjoint.",
+               "reference_limitations": "Publisher captions, manual creation unverified, spelling errors possible; no independent listening. Speaker labels/stage directions excluded from clips.",
+               "changes": "Grouping/excerpting; markup/whitespace normalization; mono PCM16 16kHz; no spelling changes.",
+               "asr_quality": "not measured", "llm_spend_usd": 0,
+               "manifest_sha256": file_hash(root / "manifest.jsonl"), **validate_pool(root)}
+    write_json(root / "provenance.json", summary)
+    (root / "ATTRIBUTION.md").write_text("MIT OpenCourseWare lecture excerpts. No endorsement implied.\n"
+        + f"CC BY-NC-SA 4.0: {LICENSE_URL}\nMIT terms: {TERMS_URL}\n"
+        + "Changes: " + summary["changes"] + "\n\n"
+        + "\n".join(f"{s.speaker}: {s.page}\nMedia: {s.media}\nCaptions: {s.captions}" for s in sources), encoding="utf-8")
+    return summary
+
+
+def validate_pool(root: Path) -> dict:
+    import soundfile as sf
+    dataset = load_manifest(root / "manifest.jsonl")
+    splits, source_counts, speakers = Counter(), Counter(), {}
+    seconds = targets = covered = negatives = 0
+    for row in dataset:
+        ctx, info = load_context(row.context_path), sf.info(row.audio_path)
+        if (info.samplerate, info.channels, info.subtype) != (16000, 1, "PCM_16") or not 4 <= info.duration <= 20.001:
+            raise ValueError("Invalid candidate WAV")
+        if speakers.get(row.speaker, row.split) != row.split:
+            raise ValueError("Speaker crosses splits")
+        speakers[row.speaker] = row.split
+        evidence = ctx.summary + " " + " ".join(ctx.snippets)
+        if any(not contains_term(evidence, t.text) for t in ctx.terms):
+            raise ValueError("Unevidenced context term")
+        known = {t.text for t in ctx.terms}
+        targets += len(row.target_terms)
+        covered += sum(t in known for t in row.target_terms)
+        negatives += not row.target_terms
+        seconds += info.duration
+        splits[row.split] += 1
+        source_counts[row.source] += 1
+    return {"clips": len(dataset), "splits": dict(splits), "source_counts": dict(source_counts),
+            "speakers": len(speakers), "audio_seconds": round(seconds, 3),
+            "target_entries": targets, "covered_target_entries": covered, "negative_clips": negatives,
+            "dataset_bytes": sum(p.stat().st_size for p in root.rglob("*") if p.is_file())}
+
+
+def write_ready(root: Path, marker: Path) -> dict:
+    summary = json.loads((root / "provenance.json").read_text(encoding="utf-8"))
+    info = {"status": "ready", "manifest": str((root / "manifest.jsonl").resolve()),
+            "manifest_path": str((root / "manifest.jsonl").resolve()),
+            "contexts": str((root / "contexts").resolve()),
+            "records": str((root / "records.jsonl").resolve()),
+            "sources": str((root / "sources.json").resolve()),
+            "provenance": str((root / "provenance.json").resolve()),
+            "manifest_sha256": file_hash(root / "manifest.jsonl"),
+            "real_human_audio": True, "license": "CC-BY-NC-SA-4.0",
+            "context_frozen_before_mining": True,
+            **{key: summary[key] for key in ("clips", "splits", "audio_seconds", "target_entries", "covered_target_entries", "negative_clips", "source_counts", "speakers", "dataset_bytes")}}
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    part = marker.with_suffix(".json.part")
+    write_json(part, info)
+    part.replace(marker)
+    return info
