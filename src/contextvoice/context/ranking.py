@@ -72,6 +72,15 @@ class TextEncoder(Protocol):
     def encode(self, texts: Sequence[str]) -> np.ndarray: ...
 
 
+class MissingEmbeddings(Exception):
+    """Cache-only request needs vectors that have not been prepared."""
+
+    def __init__(self, hits: int, missing: int) -> None:
+        self.hits = hits
+        self.missing = missing
+        super().__init__("embedding cache incomplete")
+
+
 def _copy_bundle(bundle: ContextBundle) -> ContextBundle:
     return ContextBundle(
         [replace(t, spoken_forms=list(t.spoken_forms)) for t in bundle.terms],
@@ -193,6 +202,7 @@ class RankingStats:
     encoded: int = 0
     elapsed_ms: float = 0
     cached_result: bool = False
+    cache_misses: int = 0
 
 
 class ContextRanker:
@@ -213,12 +223,14 @@ class ContextRanker:
         cache_size: int = 8192,
         gpu_timeout: float = 0,
         cache_path: str | Path | None = None,
+        cache_only: bool = False,
     ) -> None:
         if backend not in {"auto", "embedding", "lexical"}:
             raise ValueError("backend must be auto, embedding, or lexical")
         if cache_size < 1:
             raise ValueError("cache_size must be positive")
         self.backend = backend
+        self.cache_only = cache_only
         self.encoder = encoder or EmbeddingGemmaEncoder(
             model_path, device=device, gpu_timeout=gpu_timeout
         )
@@ -282,6 +294,11 @@ class ContextRanker:
                             self._cache[text] = value
         missing = list(dict.fromkeys(text for text in texts if text not in self._cache))
         hits = len(texts) - sum(text not in self._cache for text in texts)
+        if missing and self.cache_only:
+            # Fail before encoder.encode(), including model imports/loading.
+            while len(self._cache) > self.cache_size:
+                self._cache.popitem(last=False)
+            raise MissingEmbeddings(hits, len(missing))
         existing = {text: self._cache[text] for text in texts if text in self._cache}
         values = {}
         # Checkpoint between chunks and release CUDA between short encoder windows.
@@ -346,8 +363,16 @@ class ContextRanker:
             started = time.perf_counter()
             if live_context is not None:
                 ctx = merge_contexts(ctx, live_context)
+            # A prepared index may be extended by another connection. Cache
+            # lexical miss fallbacks, but invalidate them when that index changes.
+            index_version = (
+                self._db.execute("PRAGMA data_version").fetchone()[0]
+                if self.cache_only and self._db is not None
+                else None
+            )
             identity = repr(
                 (
+                    index_version,
                     ctx.summary,
                     ctx.snippets,
                     [
@@ -452,7 +477,7 @@ class ContextRanker:
                 f"title: {term.text} | text: {term.text}. {'; '.join(term.spoken_forms)}. "
                 f"{term.kind}. {term.source[:400]}. {' '.join(related)}"
             )
-        backend, reason, hits, encoded_count = "lexical", None, 0, 0
+        backend, reason, hits, encoded_count, misses = "lexical", None, 0, 0, 0
         if retrieval_query.strip() and self.backend != "lexical":
             reason = self._unavailable
             if reason is None:
@@ -468,7 +493,9 @@ class ContextRanker:
                 except Exception as exc:  # noqa: BLE001 - model failures must permit dictation
                     # Never serialize exception text: paths/HTTP errors may contain secrets.
                     reason = type(exc).__name__
-                    if reason != "Timeout":
+                    if isinstance(exc, MissingEmbeddings):
+                        hits, misses = exc.hits, exc.missing
+                    if reason not in {"Timeout", "MissingEmbeddings"}:
                         self._unavailable = reason
         # Empty activity + empty context keeps the collector's priority order.
         order = sorted(range(len(candidates)), key=lambda i: (-scores[i], i))[:top_k]
@@ -486,6 +513,7 @@ class ContextRanker:
             hits,
             encoded_count,
             (time.perf_counter() - started) * 1000,
+            cache_misses=misses,
         )
         return ContextBundle(selected, list(ctx.snippets), ctx.summary)
 

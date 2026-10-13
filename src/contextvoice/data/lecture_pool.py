@@ -18,7 +18,6 @@ from pathlib import Path
 from contextvoice.data.public import atomic_build, file_hash, write_json, write_jsonl
 from contextvoice.data.tech_human import Cue, LICENSE_URL, SOURCES, TERMS_URL, parse_vtt
 from contextvoice.eval.manifest import load_context, load_manifest
-from contextvoice.eval.metrics import contains_term
 
 
 @dataclass(frozen=True)
@@ -127,10 +126,17 @@ def sentence_groups(cues: list[Cue]) -> list[Cue]:
         pending.append(cue)
         blocked |= bool(re.search(r"\[[^]]*\]|\b[A-Z][A-Z .-]{2,}:", cue.text))
         if re.search(r"[.!?][\"']?$", cue.text) and cue.end - pending[0].start >= 4:
-            if cue.end - pending[0].start <= 20 and not blocked:
-                result.append(Cue(pending[0].start, cue.end, " ".join(c.text for c in pending)))
+            text = " ".join(c.text for c in pending)
+            if cue.end - pending[0].start <= 20 and not blocked and not shared_intro(text, pending[0].start):
+                result.append(Cue(pending[0].start, cue.end, text))
             pending = []
     return result
+
+
+def shared_intro(text: str, start: float) -> bool:
+    """Exclude MIT's common license/donation announcer across lecturer splits."""
+    return start < 20 and bool(re.search(
+        r"Creative Commons|Your support|make a donation|ocw\.mit\.edu|fsae@mit\.edu", text, re.I))
 
 
 def frozen_context(source: PoolSource, cues: list[Cue], start: float) -> tuple[dict, list[Cue]]:
@@ -200,6 +206,9 @@ def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURC
             selected_rows = [r for r in prior_rows if r["source"] == source.id]
             selected_records = [r for r in prior_records if r["source_id"] == source.id]
             record_by_id = {r["id"]: r for r in selected_records}
+            selected_rows = [r for r in selected_rows if not shared_intro(r["text"], record_by_id[r["id"]]["start_s"])]
+            retained_ids = {r["id"] for r in selected_rows}
+            selected_records = [r for r in selected_records if r["id"] in retained_ids]
             changed_vocab = prior_source["vocabulary"] != expected["vocabulary"]
             for row in selected_rows:
                 for relative in (row["audio"], "contexts/" + row["context_id"] + ".json"):
@@ -227,7 +236,7 @@ def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURC
                                                 for t in targets}})
             rows.extend(selected_rows)
             records.extend(selected_records)
-            source_records.append({**prior_source, **expected})
+            source_records.append({**prior_source, **expected, "clips": len(selected_rows)})
             (root / "sources").mkdir(exist_ok=True)
             shutil.copyfile(reuse_pool / "sources" / (source.id + ".vtt"), root / "sources" / (source.id + ".vtt"))
             print(f"Reused {source.id}: {len(selected_rows)} frozen clips", flush=True)
@@ -285,7 +294,7 @@ def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURC
     summary = {"dataset": "MIT OCW lecture candidate pool", "license": "CC-BY-NC-SA-4.0",
                "license_url": LICENSE_URL, "terms_url": TERMS_URL, "sources": source_records,
                "context_policy": "Frozen abstract plus ALL strictly preceding complete captions; no current/future text or target injection.",
-               "selection": "All eligible non-overlapping 4-20s complete sentence groups; no ASR selection.",
+               "selection": "All eligible non-overlapping 4-20s complete sentence groups; shared license/donation announcer excluded; no ASR selection.",
                "split_policy": "Fixed before extraction: Python/security DEV, algorithms/AI TEST; source, speaker and family disjoint.",
                "reference_limitations": "Publisher captions, manual creation unverified, spelling errors possible; no independent listening. Speaker labels/stage directions excluded from clips.",
                "changes": "Grouping/excerpting; markup/whitespace normalization; mono PCM16 16kHz; no spelling changes.",
@@ -302,6 +311,8 @@ def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURC
 def validate_pool(root: Path) -> dict:
     import soundfile as sf
     dataset = load_manifest(root / "manifest.jsonl")
+    source_vocab = {s["id"]: tuple(s["vocabulary"]) for s in
+                    json.loads((root / "sources.json").read_text(encoding="utf-8"))}
     splits, source_counts, speakers = Counter(), Counter(), {}
     seconds = targets = covered = negatives = 0
     for row in dataset:
@@ -312,9 +323,9 @@ def validate_pool(root: Path) -> dict:
             raise ValueError("Speaker crosses splits")
         speakers[row.speaker] = row.split
         evidence = ctx.summary + " " + " ".join(ctx.snippets)
-        if any(not contains_term(evidence, t.text) for t in ctx.terms):
-            raise ValueError("Unevidenced context term")
         known = {t.text for t in ctx.terms}
+        if known != set(terms_in(evidence, source_vocab[row.source])):
+            raise ValueError("Unevidenced context term")
         targets += len(row.target_terms)
         covered += sum(t in known for t in row.target_terms)
         negatives += not row.target_terms
@@ -339,6 +350,7 @@ def write_ready(root: Path, marker: Path) -> dict:
             "real_human_audio": True, "license": "CC-BY-NC-SA-4.0",
             "context_frozen_before_mining": True,
             **{key: summary[key] for key in ("clips", "splits", "audio_seconds", "target_entries", "covered_target_entries", "negative_clips", "source_counts", "speakers", "dataset_bytes")}}
+    info["dataset_bytes"] = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
     marker.parent.mkdir(parents=True, exist_ok=True)
     part = marker.with_suffix(".json.part")
     write_json(part, info)

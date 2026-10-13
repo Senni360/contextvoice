@@ -28,11 +28,17 @@ VOCAB = (*TECH_TERMS, "MIT", "OCW", "Ana Bell", "Srini Devadas", "Eric Grimson",
 TERM_RE = re.compile(r"(?<!\w)(?:" + "|".join(
     re.escape(t) for t in sorted(set(VOCAB), key=len, reverse=True)) + r")(?!\w)", re.I)
 NAMED_RE = re.compile(r"\b(?:[A-Z]{2,8}|[a-z]+[A-Z][A-Za-z0-9_]*|[A-Za-z]+_[A-Za-z0-9_]+)\b")
+NON_TERMS = {"OK", "OKAY", "SPEAKER", "STUDENT", "PROFESSOR", "THE", "AND"}
+NAME_STOP = {"mr", "mrs", "madam", "president", "his", "her", "both", "how", "we", "the",
+             "this", "it", "first", "thank", "i", "they", "my", "our", "you", "as", "in",
+             "on", "of", "a", "to", "so", "but", "and", "therefore", "yes", "no", "let",
+             "with", "these", "that", "there", "all", "also", "finally", "what", "when"}
 
 
 def terms(text: str) -> list[str]:
-    return list(dict.fromkeys([m.group() for m in TERM_RE.finditer(text)] +
-                              [m.group() for m in NAMED_RE.finditer(text)]))
+    return [t for t in dict.fromkeys([m.group() for m in TERM_RE.finditer(text)] +
+                                    [m.group() for m in NAMED_RE.finditer(text)])
+            if t.upper() not in NON_TERMS]
 
 
 def frozen_context(abstract: str, cues: list, start: float, source: str) -> dict:
@@ -49,8 +55,13 @@ def digest(value: dict) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def read_jsonl(path: Path) -> list[dict]:
-    return [json.loads(s) for s in path.read_text(encoding="utf-8-sig").splitlines() if s.strip()]
+def read_jsonl(path: Path, *, live: bool = False) -> list[dict]:
+    raw = path.read_bytes()
+    # A concurrently appended checkpoint can end midway through one UTF-8 row.
+    # Only newline-terminated rows have been flushed by the miner.
+    if live and raw and not raw.endswith(b"\n"):
+        raw = raw[:raw.rfind(b"\n") + 1]
+    return [json.loads(s) for s in raw.decode("utf-8-sig").split("\n") if s.strip()]
 
 
 def atomic_json(path: Path, value: dict) -> None:
@@ -124,7 +135,7 @@ def seed_cache(run: Path, caches: list[Path]) -> int:
     done = {(r["dataset"], r["id"]) for r in done_rows}
     saved = {}
     for cache in caches:
-        for row in read_jsonl(cache):
+        for row in read_jsonl(cache, live=True):
             if row.get("status") == "ok" and row.get("backend") == "whisper" and row.get("audio_sha256"):
                 saved.setdefault(row["audio_sha256"], row)
     additions = []
@@ -159,15 +170,33 @@ def difficulty(reference: str, heard: str, targets: list[str]) -> dict:
     lexical, formatting, correct = [], [], []
     words = re.findall(r"[\w+#]+", heard)
     for target in targets:
+        # A target that is a punctuation-delimited part of a compound (chip in
+        # chip-set) must not become a lexical win when ASR joins the compound.
+        ref_tokens = [t for t in reference.split() if contains_term(t, target)]
+        compound_format = any(compact(t) != compact(target) and compact(t) == compact(w)
+                              for t in ref_tokens for w in words)
         if contains_term(heard, target):
             correct.append(target)
-        elif any(compact(" ".join(words[i:j])) == compact(target)
+        elif compound_format or any(compact(" ".join(words[i:j])) == compact(target)
                  for i in range(len(words)) for j in range(i + 1, min(len(words), i + 8) + 1)):
             formatting.append(target)
         else:
             lexical.append(target)
     return {"lexical_misses": lexical, "formatting_misses": formatting, "raw_correct": correct,
             "cohort": "lexical" if lexical else "formatting" if formatting else "negative_control"}
+
+
+def reclassify(run: Path) -> dict:
+    """Annotation fix only: preserve every immutable raw hypothesis and context."""
+    rows = read_jsonl(run / "pool-heard.jsonl", live=True)
+    for row in rows:
+        row["target_terms"] = [t for t in row["target_terms"] if t.upper() not in NON_TERMS]
+        if row["status"] == "ok":
+            row.update(difficulty(row["reference"], row["heard_text"], row["target_terms"]))
+    write_jsonl(run / "classified-heard.jsonl", rows)
+    summary = summarize(rows, len(read_jsonl(run / "pool.jsonl")))
+    atomic_json(run / "CLASSIFIED_PROGRESS.json", summary)
+    return summary
 
 
 def freeze_pool(manifests: list[Path], run: Path) -> list[dict]:
@@ -199,7 +228,13 @@ def freeze_pool(manifests: list[Path], run: Path) -> list[dict]:
                     raise ValueError("Source/speaker overlaps DEV and TEST")
                 split_groups[k] = row.split
             ctx = json.loads(row.context_path.read_text(encoding="utf-8"))
-            targets = list(row.target_terms)
+            targets = [t for t in row.target_terms if t.upper() not in NON_TERMS]
+            if "talk-pool" in label:
+                # Public-talk expansion is a secondary named-entity stratum.
+                # Long ordinary words labelled "jargon" do not pad hard counts.
+                named = {t["text"] for t in ctx["terms"] if t.get("kind") == "proper_noun"
+                         and t["text"].casefold().strip(".,:;!?") not in NAME_STOP}
+                targets = [t for t in targets if t in named]
             # Labelled captions and stage/slide directives are never admitted as hard wins.
             bad_ref = bool(re.search(r"\[[^]]*\]|\b[A-Z][A-Z .-]{2,}:|<[^>]+>", row.text))
             rows.append({"dataset": label, "id": row.id, "audio": str(row.audio_path),
@@ -246,7 +281,9 @@ def mine(run: Path, *, session_seconds: float = 100, batch_size: int = 128,
     pending = [r for r in pool if (r["dataset"], r["id"]) not in done
                and (all_clips or r["target_terms"])]
     # Pre-ASR target-bearing rows first; round-robin splits feeds DEV immediately.
-    pending.sort(key=lambda r: (not bool(r["target_terms"]), r["id"]))
+    pending.sort(key=lambda r: (not bool(r["target_terms"]),
+                               0 if "lecture-pool" in r["dataset"] else 1,
+                               not bool(r["record"].get("rare_target_terms")), r["id"]))
     groups = {s: [r for r in pending if r["split"] == s] for s in ("dev", "test")}
     pending = [groups[s][i] for i in range(max(map(len, groups.values()), default=0))
                for s in ("dev", "test") if i < len(groups[s])]
@@ -307,12 +344,21 @@ def mine(run: Path, *, session_seconds: float = 100, batch_size: int = 128,
 
 @atomic_build
 def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
-            formatting_limit: int = 30) -> dict:
+            formatting_limit: int = 30, review_path: Path | None = None) -> dict:
     """Immutable provisional increment; never pad hard count with other cohorts."""
-    all_rows = read_jsonl(run / "pool-heard.jsonl")
-    good = [r for r in all_rows if r["status"] == "ok" and not r.get("reference_flag")]
+    all_rows = read_jsonl(run / "pool-heard.jsonl", live=True)
+    for row in all_rows:
+        row["target_terms"] = [t for t in row["target_terms"] if t.upper() not in NON_TERMS]
+        if row["status"] == "ok":
+            row.update(difficulty(row["reference"], row["heard_text"], row["target_terms"]))
+    review = {(r["dataset"], r["id"]): r for r in read_jsonl(review_path)} if review_path else {}
+    good = [r for r in all_rows if r["status"] == "ok" and not r.get("reference_flag")
+            and review.get((r["dataset"], r["id"]), {}).get("status") != "exclude"]
     hard = [r for r in good if r["cohort"] == "lexical"][:hard_limit]
-    negative = [r for r in good if r["cohort"] == "negative_control"][:controls]
+    negatives = {s: [r for r in good if r["cohort"] == "negative_control" and r["split"] == s]
+                 for s in ("dev", "test")}
+    negative = [negatives[s][i] for i in range(max(map(len, negatives.values()), default=0))
+                for s in ("dev", "test") if i < len(negatives[s])][:controls]
     formatting = [r for r in good if r["cohort"] == "formatting"][:formatting_limit]
     if not hard:
         raise ValueError("No eligible lexical errors; cannot publish a hard increment")
@@ -334,6 +380,7 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
                         "formatting_misses": row["formatting_misses"], "pool_target_terms": row["target_terms"],
                         "context_sha256": row["context_sha256"],
                         "reference_status": "publisher-transcript-not-independently-listened",
+                        "reference_review": review.get((row["dataset"], row["id"])),
                         "record": row["record"], "provenance": row["provenance"]})
         hypotheses.append({**row, "dataset": "hard-human", "id": uid, "context_id": uid,
                            "audio": audio_rel, "target_terms": scored_targets})
@@ -349,10 +396,17 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
                "formatting_clips": len(formatting), "clips": len(selected),
                "splits": dict(Counter(r["split"] for r in selected)),
                "lexical_splits": dict(Counter(r["split"] for r in hard)),
+               "manual_reference_exclusions": sum(r.get("status") == "exclude" for r in review.values()),
+               "lexical_target_entries": sum(len(r["lexical_misses"]) for r in hard),
+               "lexical_distinct_terms": sorted({t for r in hard for t in r["lexical_misses"]}),
+               "lexical_source_counts": dict(Counter(r["source"] for r in hard)),
+               "lexical_speaker_counts": dict(Counter(r["speaker"] for r in hard)),
                "real_human_audio": True, "provisional": True,
                "selection": "raw lexical target error, fixed context and split before ASR; caption flags excluded",
                "contextvoice_results": "not measured", "llm_spend_usd": 0}
     write_json(root / "provenance.json", summary)
+    if review_path:
+        shutil.copyfile(review_path, root / "reference-review.jsonl")
     load_manifest(root / "manifest.jsonl")
     return summary
 

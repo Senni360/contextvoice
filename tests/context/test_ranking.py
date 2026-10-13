@@ -169,3 +169,44 @@ def test_local_missing_checkpoint_falls_back_without_network(tmp_path):
     ranked = ranker.rank_context(ContextBundle([Term("AuthProvider")]), "AuthProvider")
     assert len(ranked.terms) == 1
     assert ranker.last_stats.fallback_reason == "FileNotFoundError"
+
+
+def test_cache_only_never_encodes_and_retries_newly_prepared_vectors(tmp_path):
+    path = tmp_path / "cache-only.sqlite3"
+    ctx = ContextBundle([Term("AuthProvider"), Term("other")])
+    encoder = Encoder()
+    prepared = ContextRanker(encoder=encoder, cache_path=path)
+    prepared.rank_context(ctx, "auth")
+    prepared.close()
+    calls = len(encoder.calls)
+    reader = ContextRanker(encoder=encoder, cache_path=path, cache_only=True)
+    reader.rank_context(ctx, "auth")
+    assert reader.last_stats.backend == "embeddinggemma-2"
+    assert reader.last_stats.cache_hits == 3
+    assert reader.last_stats.encoded == 0
+    reader.rank_context(ctx, "new query")
+    assert reader.last_stats.fallback_reason == "MissingEmbeddings"
+    assert reader.last_stats.cache_hits == 2
+    assert reader.last_stats.cache_misses == 1
+    assert len(encoder.calls) == calls
+    reader.rank_context(ctx, "new query")
+    assert reader.last_stats.cached_result
+    assert reader.last_stats.fallback_reason == "MissingEmbeddings"
+    assert len(encoder.calls) == calls
+    writer = ContextRanker(encoder=encoder, cache_path=path)
+    writer.rank_context(ctx, "new query")
+    writer.close()
+    reader.rank_context(ctx, "new query")
+    assert reader.last_stats.backend == "embeddinggemma-2"
+    assert reader.last_stats.encoded == 0
+    assert not reader.last_stats.cached_result
+    reader.close()
+
+
+def test_cache_only_empty_index_does_not_touch_model(tmp_path):
+    ranker = ContextRanker(model_path=tmp_path, cache_only=True, cache_size=1)
+    ranker.rank_context(ContextBundle([Term("AuthProvider")]), "auth")
+    assert ranker.last_stats.fallback_reason == "MissingEmbeddings"
+    assert ranker.last_stats.cache_misses == 2
+    assert ranker.encoder._model is None
+    assert ranker._unavailable is None

@@ -30,6 +30,8 @@ def test_all_groups_no_jargon_quota_and_no_speaker_labels():
     assert [c.text for c in pool.sentence_groups(cues)] == [
         "Ordinary opening.", "Python follows."]
     assert pool.terms_in("python and Python use ALU.", pool.PYTHON) == ["python", "Python", "ALU"]
+    assert pool.sentence_groups([Cue(0, 10, "Your support will help MIT OpenCourseWare."),
+                                 Cue(40, 45, "Python follows.")]) == [Cue(40, 45, "Python follows.")]
 
 
 def test_predeclared_family_and_speaker_split():
