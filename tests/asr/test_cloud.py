@@ -358,7 +358,7 @@ def test_hard_runner_frozen_selection_contract(tmp_path, monkeypatch, invalid):
             return Transcript("Python works", engine="gemini-audio")
 
     monkeypatch.setitem(main.__globals__, "GeminiAudioEngine", FakeCloud)
-    monkeypatch.setitem(main.__globals__, "spend_snapshot", lambda: {})
+    monkeypatch.setitem(main.__globals__, "spend_snapshot", dict)
     out = tmp_path / "out"
     args = [
         "--manifest",

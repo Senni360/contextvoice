@@ -254,7 +254,7 @@ def main(argv=None):
                 consecutive = 0
             except llm.BudgetExceeded:
                 error = stop_error = {"type": "BudgetExceeded"}
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- retain safe failure types, never provider bodies.
                 dispatched = True if isinstance(exc, CloudASRTimeout) else None
                 error = {"type": type(exc).__name__}
                 consecutive += 1
