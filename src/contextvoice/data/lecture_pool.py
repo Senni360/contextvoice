@@ -48,11 +48,16 @@ WEB = ("JavaScript", "HTML", "CSS", "HTTP", "HTTPS", "DNS", "DOM", "XML",
        "GIF", "GET", "CSP", "VM", "XSS", "SQL", "ZIP", "OS", "DELETE",
        "TABLE", "Amazon", "Java", "Python", "Apache", "Lifehacker", "GIFAR",
        "Heartbleed", "JSON", "XHTML", "UTF", "GUI", "RPC", "Haskell",
-       "Ur/Web", "Ur", "ID", "IDs", "SML", "OCaml", "PHP", "Scala")
+       "Ur/Web", "Ur", "ID", "IDs", "SML", "OCaml", "PHP", "Scala",
+       "jQuery", "iPad", "postMessage", "document.domain", "index.html",
+       "foo.com", "bar.com", "attacker.com", "victim.com", "google.com",
+       "Facebook.com", "quirksmode.org", "publicsuffix.org", "Amazon.com",
+       "cookiestealer.js", "googleusercontent.com")
 CRYPTO = ("HTTPS", "HTTP", "URL", "URLs", "Kerberos", "KDC", "KDCs", "CA",
           "CAs", "DNS", "Amazon", "SSL", "Chrome", "TLS", "CRL", "OCSP",
           "RSA", "Google", "IP", "SHA", "Gmail", "UI", "DNSSEC",
-          "JavaScript", "VeriSign", "DigiNotar", "X.509", "AES")
+          "JavaScript", "VeriSign", "DigiNotar", "X.509", "AES", "jQuery",
+          "jquery.com", "amazon.com", "foo.com", "index.html", "mit.edu")
 NEURAL = ("Hinton", "Jeff Hinton", "Paul Werbos", "Werbos", "Raamon", "Cahal",
           "Toronto", "Harvard", "back propagation", "neural nets",
           "sigmoid", "gradient ascent", "gradient descent")
@@ -173,12 +178,60 @@ def download_sources(directory: Path, sources=ADVANCED_SOURCES, workers: int = 3
 
 @atomic_build
 def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURCES,
-               ffmpeg: str = "ffmpeg") -> dict:
+               ffmpeg: str = "ffmpeg", reuse_pool: Path | None = None) -> dict:
     import soundfile as sf
     _check_splits(sources)
     root.mkdir(parents=True, exist_ok=True)
     rows, records, source_records = [], [], []
+    reusable = {}
+    if reuse_pool is not None:
+        prior = json.loads((reuse_pool / "provenance.json").read_text(encoding="utf-8"))
+        if prior.get("context_policy") != "Frozen abstract plus ALL strictly preceding complete captions; no current/future text or target injection.":
+            raise ValueError("Reuse pool must have full frozen preceding contexts")
+        reusable = {s["id"]: s for s in prior["sources"]}
+        prior_rows = [json.loads(line) for line in (reuse_pool / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
+        prior_records = [json.loads(line) for line in (reuse_pool / "records.jsonl").read_text(encoding="utf-8").splitlines()]
     for source in sources:
+        if source.id in reusable:
+            prior_source = reusable[source.id]
+            expected = json.loads(json.dumps(asdict(source)))
+            if any(prior_source.get(k) != v for k, v in expected.items() if k != "vocabulary"):
+                raise ValueError("Reuse source definition differs from current frozen source")
+            selected_rows = [r for r in prior_rows if r["source"] == source.id]
+            selected_records = [r for r in prior_records if r["source_id"] == source.id]
+            record_by_id = {r["id"]: r for r in selected_records}
+            changed_vocab = prior_source["vocabulary"] != expected["vocabulary"]
+            for row in selected_rows:
+                for relative in (row["audio"], "contexts/" + row["context_id"] + ".json"):
+                    output = root / relative
+                    output.parent.mkdir(exist_ok=True)
+                    shutil.copyfile(reuse_pool / relative, output)
+                if changed_vocab:
+                    context_path = root / "contexts" / (row["context_id"] + ".json")
+                    ctx = json.loads(context_path.read_text(encoding="utf-8"))
+                    # Re-annotation uses ONLY already frozen preceding evidence.
+                    # The scoring reference below cannot enter this inventory.
+                    evidence = ctx["summary"] + " " + " ".join(ctx["snippets"])
+                    ctx["terms"] = [{"text": t, "spoken_forms": [], "weight": 1.0,
+                                     "kind": "jargon", "source": source.page + "#abstract-and-all-prior-captions"}
+                                    for t in terms_in(evidence, source.vocabulary)]
+                    write_json(context_path, ctx)
+                    targets = terms_in(row["text"], source.vocabulary)
+                    row["target_terms"] = targets
+                    known = {t["text"] for t in ctx["terms"]}
+                    record_by_id[row["id"]].update({
+                        "covered_targets": [t for t in targets if t in known],
+                        "missing_targets": [t for t in targets if t not in known],
+                        "target_case_profile": {t: "acronym" if t.isupper() else
+                                                "mixed/title" if t != t.lower() else "lower"
+                                                for t in targets}})
+            rows.extend(selected_rows)
+            records.extend(selected_records)
+            source_records.append({**prior_source, **expected})
+            (root / "sources").mkdir(exist_ok=True)
+            shutil.copyfile(reuse_pool / "sources" / (source.id + ".vtt"), root / "sources" / (source.id + ".vtt"))
+            print(f"Reused {source.id}: {len(selected_rows)} frozen clips", flush=True)
+            continue
         directory = next((p for p in source_directories if (p / (source.id + ".mp4")).exists()
                           and (p / (source.id + ".vtt")).exists()), None)
         if directory is None:
