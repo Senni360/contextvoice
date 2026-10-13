@@ -10,14 +10,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import time
+from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
-
-from contextvoice.context import CollectOptions, collect, load_context, save_context
-from contextvoice.context.ranking import MODEL_ID, MODEL_REVISION, ContextRanker
 
 
 def sha(path: Path) -> str:
@@ -42,6 +41,9 @@ def readme_query(repo: Path) -> str:
 
 
 def compare(args, ranker):
+    from contextvoice.context import CollectOptions, collect, load_context, save_context
+    from contextvoice.context.ranking import MODEL_ID, MODEL_REVISION
+
     source = Path(args.source).resolve()
     output = output_on_d(args.output)
     if output.exists():
@@ -192,6 +194,12 @@ def compare(args, ranker):
         "model_revision": MODEL_REVISION,
         "requested_backend": args.backend,
         "device": args.device,
+        "cache_only": args.cache_only,
+        "actual_backend_counts": dict(Counter(r["first_rank"]["backend"] for r in details)),
+        "fallback_counts": dict(Counter(
+            r["first_rank"]["fallback_reason"] for r in details
+            if r["first_rank"]["fallback_reason"]
+        )),
         "candidate_limit": args.max_candidates,
         "manifest_sha256": manifest_hash,
         "query_policy": "external prior-query JSON"
@@ -242,13 +250,25 @@ def main():
         command.add_argument("--backend", choices=["auto", "embedding", "lexical"], default="auto")
         command.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
         command.add_argument("--gpu-timeout", type=float, default=0)
-        command.add_argument("--cpu-threads", type=int, default=4)
+        command.add_argument("--cpu-threads", type=int, default=2)
+        command.add_argument(
+            "--cache-only", action="store_true",
+            help="use prepared vectors only; lexical fallback on misses, never load a model",
+        )
         command.add_argument("--model-path", default="D:/contextvoice-data/models/embeddinggemma-2")
         command.add_argument(
             "--cache", default="D:/contextvoice-data/runs/s2-ranking/embeddings.sqlite3"
         )
     args = parser.parse_args()
-    if args.device == "cpu" and args.backend != "lexical":
+    if args.cpu_threads < 1:
+        parser.error("cpu-threads must be positive")
+    # Set before importing NumPy/Torch so cached cosine scoring is bounded too.
+    for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ[variable] = str(args.cpu_threads)
+    from contextvoice.context import collect, load_context, save_context
+    from contextvoice.context.ranking import ContextRanker
+
+    if args.device == "cpu" and args.backend != "lexical" and not args.cache_only:
         import torch
 
         torch.set_num_threads(args.cpu_threads)
@@ -258,6 +278,7 @@ def main():
         device=args.device,
         gpu_timeout=args.gpu_timeout,
         cache_path=args.cache,
+        cache_only=args.cache_only,
     )
     try:
         if args.command == "compare":
