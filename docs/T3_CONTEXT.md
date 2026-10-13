@@ -231,3 +231,72 @@ Paths containing spaces should be backticked; bare paths with spaces are ambiguo
 and only their first whitespace-delimited segment is treated as path metadata.
 A terminal `:line` or `:line:column` suffix is removed before filename extraction.
 The parser does not recursively reparse path remnants.
+
+## Term inventory measurements (2026-10-13 follow-up)
+
+The immutable v4 evaluation uses 26 distinct native user messages from the two
+confirmed top-level user threads, 11 target labels and 20 actual target-free
+controls. A fixed pre-ASR rule chooses the earliest contiguous excerpt of up to
+50 words maximizing distinct annotated identifiers/entities. Missing-context
+labels stay in the denominator. All selection/context/audio artifacts are local
+under `D:/contextvoice-data/runs/s2-t3/real-messages-synthetic-voices-v4`; READY was
+published at 17:49:25 Amsterdam. Three existing CPU Kokoro voices synthesize the
+actual sanitized excerpts; these are **real T3 messages + synthetic voices**.
+
+Across the 26 strictly prior-message contexts, old/new candidate counts are
+6,559/827 total (252.27/31.81 mean). Coverage is 4/11 versus 5/11. Entries matching
+the fixed junk/common-word control set fall from 85 to zero. These inventory
+counts measure substitution exposure, not acoustic false alarms. One cold serial
+preparation pass measured mean extraction times of 12.24/28.39 ms and maxima
+22.55/57.61 ms; it is not a controlled end-to-end latency benchmark.
+
+A separate current inferred-thread snapshot (20 messages, nine files) yielded
+256/31 old/new terms and nine/zero tracked junk entries. Observed `T3` rank rose
+28 to 1 (weights 5.20 to 4.29), `Whisper` rank 30 to 2 (4.03 to 3.66), and
+`EmbeddingGemma` remained near the top at rank 3 to 4 (12.03 to 3.50). Lower total
+weights reflect distinct-message evidence rather than raw repeated occurrences.
+This snapshot is a live inventory check and is separate from frozen evaluation.
+Five current read-only inferred fetches measured 31.774, 25.862, 27.356, 28.227
+and 26.160 ms, all with zero copy time. These observed post-filter fetch timings
+are separate from ASR/fusion latency and are not a controlled before/after speedup.
+
+## Matched acoustic results: real T3 messages + synthetic voices
+
+All 26 utterances succeeded in each of the three decode conditions (78 total
+inferences). Selection, strictly own-thread prior contexts and three-voice Kokoro
+audio were frozen before Whisper. Every variant uses the same fixed union of old
+and new candidate terms plus common-word controls for TermFA; all 11 target labels
+remain in the denominator, including targets missing from context.
+
+Unhinted raw Whisper achieved TermAcc 6/11 (54.55%), TermFA 4 across 26 utterances
+and WER 66/751 (8.79%). Replaying those identical raw hypotheses through old versus
+new conservative **no-phone** fusion produced identical results: TermAcc 7/11
+(63.64%), TermFA 4 and WER 64/751 (8.52%). The context filter therefore did not
+improve this fixed-raw fusion ablation's accuracy or false alarms.
+
+Actual old-hinted versus new-hinted Whisper achieved TermAcc 6/11 to 8/11
+(54.55% to 72.73%), TermFA 9 to 5 (0.346 to 0.192 per utterance), and WER 58/751 to
+40/751 (7.72% to 5.33%). On the 20 actual negative controls, false alarms fell
+7 to 5; unhinted raw had 4. Effective decoder target transport improved 3/11 to
+5/11, compared with inventory coverage 4/11 to 5/11. New hints improve on old
+hints but still add one false alarm over unhinted decoding. **ASR hinting should
+remain off by default; offer it only as an explicit opt-in.** The shared app route
+owns that setting; this work changes the shared T3 candidate extractor.
+
+Warm ASR p50/p95 were raw 529/820 ms, old-hinted 498/665 ms and new-hinted
+519/652 ms. Shared startup took 4.159 s, GPU lock wait 1.005 ms, and all 78
+inferences took 44.909 s wall time; the eval worker released the GPU at 17:54.
+Mean fixed-raw no-phone fusion times were old 20.01 ms versus new 5.64 ms, as
+measured in this single serial replay. They exclude ASR and context preparation.
+The completed matched aggregate is local at
+`D:/contextvoice-data/runs/s2-eval/t3-v4-acoustic-v1/summary.json`; replay aggregates
+are in the v4 dataset's `replay-summary.json`. Paired outputs, transcripts, hints
+and audio remain private on D:, with no cloud calls or committed chat text.
+
+This small 11-label evaluation uses actual native user-message excerpts spoken by
+three synthetic English Kokoro voices. It establishes neither real-human speech
+accuracy nor live-coding acoustic accuracy. Ordinary prose stays non-substitutable
+in the new inventory; synthetic ASR can still hallucinate terms already present
+in the fixed scoring union. No new dependencies, model downloads or paid calls
+were required. The final extraction/provider regression suite passes 66 tests;
+the lead separately reports 58 composer/session/live/latency integration checks.
