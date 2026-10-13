@@ -178,3 +178,85 @@ LLM/cloud spend: **$0**. Human accuracy, real ranking/T3 end-to-end latency,
 microphone/paste and cloud requests remain unmeasured here. Next product work should
 prepare/reuse live T3 context off the request path, then measure a diverse fresh
 human workload including background-context startup and refresh behavior.
+
+## Original T3 background and composer-session follow-up
+
+Checkpoint completed before 17:40 CEST on 2026-10-13. Worker H merged main
+`7af49f7` into `w/s2-latency`; only this document, the new
+`scripts/app_latency_live_s2.py`, and `tests/app/test_latency_live_s2.py` are
+owned by this follow-up. The actual app API is `PreparedT3Context.consume(key)`,
+not `get`; the composer RAM store uses `ContextSessionStore.get(id)`.
+
+The harness opens the **original** `~/.t3/userdata` database through the actual
+`T3ContextProvider`, `source_mode=readonly`, `mode=ro`, no `immutable`, and a
+connection-local **25 ms busy timeout**. It does not copy the DB or perform
+migrations, checkpoints, persistent settings changes, writer tests, or installed
+app modifications. All outputs are counts/timings/fixed status codes on D:;
+chat, terms, thread IDs, project paths, session IDs and exceptions are never
+printed or saved. Sanitized chat from two actual snapshots stays in RAM while
+testing composer registration, retrieval and an updated selected-thread payload.
+
+Run with the shared Python, the worktree sources and main's environment:
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+$env:CONTEXTVOICE_ENV = 'C:\Users\senni\contextvoice\.env'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+$env:TEMP = 'D:\contextvoice-data\tmp'
+$env:TMP = $env:TEMP
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/app_latency_live_s2.py --repo $PWD --samples 1000 --refreshes 40 --http-samples 100 --output D:\contextvoice-data\runs\s2-latency\live-original-final-20261013.json
+& D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/app/test_latency_live_s2.py tests/app/test_t3_live.py tests/app/test_context_session.py -q --basetemp D:\contextvoice-data\tmp\s2-latency-live-unique-check
+```
+
+`--repo` explicitly adds this worker's real bounded repository collection to
+the actual T3 bundle. Omit it for the provider-selected project's usual behavior.
+Initial selection is recent-thread inference; subsequent samples pin that exact
+ID. Selection never proves UI focus. Ranking is off. The harness instruments
+provider opens by thread and rejects all copy attempts. Hotkey fetches call the
+real detached-copy path, not a metadata-only lookup. The loopback HTTP server
+uses the actual app/worker with **empty injected ASR and 100 ms generated
+silence**; those numbers are transport/context overhead, not actual speech,
+human accuracy, model latency, microphone or paste acceptance.
+
+First full run (`live-original-repo-20261013.json`, begun 17:21:54 CEST):
+
+- Original readonly snapshots: n=44, wall p50/p95 **21.44/28.61 ms**, maximum
+  **1620.16 ms**; DB read **20.55/27.72 ms**, maximum **1480.83 ms**. These
+  include inferred selection and concurrent refresh outliers, without exclusion.
+  Pinned snapshots execute five context queries plus one schema SELECT (six
+  SELECTs total); inferred selection used nine in this observed state.
+- Initial T3 + repo readiness: **1544.61 ms**. This excludes Python import
+  startup and ASR loading. Prepared bundle: **739 terms / eight snippets**;
+  actual T3 payload: **20 messages / 10,440 chars / nine touched files**.
+- Detached ready fetch: n=1000, p50/p95 **5.75/9.94 ms**, maximum **17.83 ms**,
+  all 1000 below 50 ms. Fetch while an actual refresh overlaps: n=1000,
+  **5.60/11.03 ms**, maximum **105.31 ms**, **999/1000** below 50 ms.
+- Fetch during a held refresh: n=1000, **5.69/10.78 ms**, maximum **31.87 ms**.
+  The provider first reads the actual DB, then the harness holds publication;
+  this simulates a stalled background job, not a writer-concurrency experiment.
+- Stale and missing fetches: n=1000 each, all unavailable; p95
+  **0.0069/0.0035 ms**. Staleness deliberately shortens the age limit after
+  reading real data; it does not wait out the production 30-second default.
+- Direct composer registration: n=1000, **11.78/18.66 ms**, maximum **73.05 ms**;
+  detached get: n=1000, **1.90/4.02 ms**, maximum **16.27 ms**. Two real
+  thread sessions remain isolated after a fresh registration reduces one
+  thread's payload from 20 messages to one (256 to 87 terms). Mutating a
+  returned bundle leaves stored data unchanged. Missing and expired IDs fail
+  closed; expiry uses an injected monotonic clock advanced 61 seconds.
+- Loopback prepared request: n=100, **12.12/18.51 ms**; context consumption
+  **6.39/9.97 ms**. Composer registration HTTP: **16.15/27.81 ms**; subsequent
+  audio request **6.35/8.08 ms**, consumption **2.44/3.68 ms**. Registration
+  and audio are separate requests; do not add their percentiles. All 200 audio
+  requests returned 200; missing session returned 503 with zero ASR calls.
+- Measured hotkey/HTTP foreground DB connections **0**, copy attempts **0**;
+  background providers and HTTP server closed. No GPU/models/paid calls or new
+  dependencies. Focused readiness/session/harness checks: **54 passed**.
+
+The <50 ms context goal is supported at p95, **not as an every-call guarantee**:
+the overlapping refresh had a 105.31 ms fetch and direct registration had one
+73.05 ms tail. No foreground DB I/O was observed; scheduling/GIL/lock effects
+were not separately traced. A strict worst-case requirement needs app-owner
+work on copy/lock scope and additional contention measurements. Worker H has
+not changed shared app files. These runs also do not measure real selected
+browser-composer interaction, default embedding ranking, or actual speech with
+prepared T3 context; the earlier eight human HTTP samples remain repo-only.
