@@ -4,7 +4,8 @@ CPU-only, zero paid calls. `scripts/data_lecture_pool.py` freezes a standalone
 standard manifest and contexts **before** the hard-human worker runs ASR.
 All eligible non-overlapping 4–20 second complete caption sentence groups are
 included, including negative controls; no target quota or easy-clip sampling.
-Labelled speakers, stage directions, long sentences and short tails are omitted.
+Labelled speakers, stage directions, shared license/donation announcer, long
+sentences and short tails are omitted.
 Labels are never scoring targets. Publisher spelling remains literal.
 
 ```powershell
@@ -64,8 +65,35 @@ videos total 222,428,940 bytes and are reused. New candidate audio/context stora
 is measured in READY. ASR hardness and correction gains are not measured here.
 Audience identities are not diarized; named-lecturer assignment is session-level.
 
+Video sizes in source-table order: Python **101,137,401 B**, algorithms
+**121,291,539 B**, security 8 **192,899,156 B**, security 9 **191,763,740 B**,
+security 11 **186,067,634 B**, security 14 **182,918,604 B**, AI 12A
+**118,824,673 B**, AI 19 **176,898,373 B**. Exact URL/media/caption associations
+are also in each version's `sources.json`.
+
 First READY (17:14 CEST): **639 clips / 4,940.352 s (82.34 min)**, DEV334/TEST305,
 73 rare targets, 62 covered by preceding context, 567 negative clips,
-172,004,374 bytes. Expanded pool counts will replace READY when complete.
-Four offline tests pass, including full-history/no-current-context and immutable
-version reuse. No new dependencies or changes to shared contracts.
+172,004,374 bytes in that initial marker.
+
+Final READY (17:32 CEST) points to
+`D:/contextvoice-data/datasets/s2-lecture-pool-v3/manifest.jsonl`:
+
+- **3,181 clips / 24,892.853 seconds / 6.915 hours**, eight lectures, six named lecturers.
+- **DEV2,278 / TEST903**; whole source, named lecturer and family splits fixed beforehand.
+- **1,256 literal target entries; 1,075 context-covered; 952 target-positive clips**.
+- **2,229 negative controls; 905,593,920 bytes** including metadata/attribution.
+- All newly collected source files and all three retained pool versions total
+  **3,035,655,165 bytes (~3.04 GB)**, below the 5 GB worker allocation.
+- Manifest SHA256: `8865b44947c339da07743562a46fb33ab5878d2457e782319265f7ad08fea574`.
+
+V3 adds literal API/product/domain scoring annotations from fixed vocabularies,
+with context terms drawn solely from the already frozen preceding evidence.
+V1/V2 retained the shared MIT announcer in some negative clips; use **V3** for
+negative-control evaluation. All target/audio IDs remain stable where retained.
+No ASR predictions influenced extraction or any vocabulary/context annotation.
+No claim of 150 mined hard errors: finding actual errors is the GPU miner's job.
+
+Fifteen combined offline lecture-pool/existing human-data tests pass, including
+full-history/no-current-context, fixed splits, standard evaluator loading, frozen
+version reuse, vocabulary reannotation isolation and shared-announcer exclusion.
+No new dependencies or changes to shared contracts. GPU use and paid spend: zero.
