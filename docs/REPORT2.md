@@ -72,6 +72,14 @@ Hybrid routing, faster audio tiers and local miss analysis are active; their
 independent results will be added. Exact paired tables:
 D:/contextvoice-data/runs/s2-eval/comparison-1900.json.
 
+Target-level overlap explains the local gap: balanced Gemini40 and Luna19 share
+16 recoveries, leaving24 Gemini-only and3 Luna-only. Of the24:15 lack a local
+candidate,5 were kept/rejected,3 lack context-term entries,1 is a rendering mismatch.
+Fresh has86 shared,86 Gemini-only,28 Luna-only;72 of86 Gemini-only have no candidate,
+8 lack context,4 are rendering mismatches and2 are resolver failures. Candidate
+generation is the main bottleneck. Optional dotted spoken forms add one DEV
+offering but no TEST gain; [MISS_FIX2.md](MISS_FIX2.md) gives the analysis.
+
 ## Ranking and training
 
 Actual EmbeddingGemma processed399/399 contexts with zero fallback. Fresh full
