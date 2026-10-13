@@ -260,3 +260,36 @@ work on copy/lock scope and additional contention measurements. Worker H has
 not changed shared app files. These runs also do not measure real selected
 browser-composer interaction, default embedding ranking, or actual speech with
 prepared T3 context; the earlier eight human HTTP samples remain repo-only.
+
+Final repeat (`live-original-final-20261013.json`, begun 17:24:28 CEST):
+
+- Original readonly background snapshots: **n=43**, wall p50/p95
+  **21.99/31.12 ms**, maximum **36.14 ms**; DB read **20.93/29.77 ms**,
+  maximum **34.94 ms**. Initial T3 + repo readiness **1057.73 ms**.
+- Forced full background preparation, including repository rebuilding:
+  **n=41**, p50/p95 **1108.51/1238.46 ms**, maximum **1334.31 ms**. This
+  cohort includes the initial pinned cache hit. The long cost is off the hotkey
+  path. Explicit refreshes intentionally rebuild the repo; default incremental
+  five-second scheduling is not a separate measured cohort here.
+- Ready detached fetch **6.07/10.01 ms**, maximum **23.25 ms**; actual
+  overlapping refresh **6.02/10.32 ms**, maximum **22.99 ms**; held refresh
+  **6.13/11.01 ms**, maximum **23.98 ms**. Each cohort has **n=1000**, all
+  samples under 50 ms, zero unavailable. Bundle still **739 terms / eight
+  snippets**. The first run's 105.31 ms outlier remains part of the evidence.
+- Direct session registration **12.85/18.86 ms**, maximum **29.60 ms**;
+  detached get **1.99/3.70 ms**, maximum **10.56 ms**, **n=1000** each.
+  Both real-thread isolation and updated-payload checks pass. Obtaining the
+  second real thread snapshot is setup DB reading, outside session/hotkey
+  samples; session registration/get themselves never read the DB or repo.
+- Loopback prepared audio request **11.79/18.22 ms**, context consumption
+  **6.17/9.46 ms**; composer HTTP registration **15.98/21.69 ms**, subsequent
+  audio request **6.43/10.16 ms**, consumption **2.40/4.28 ms**, **n=100** each.
+  All 200 successful audio requests return 200. Missing session, stale prepared
+  context and missing prepared selection each return **100/100 HTTP 503**,
+  with **zero ASR calls**; request p95 **2.94/3.04/2.90 ms** respectively.
+- Foreground hotkey/HTTP DB opens **0**, DB copy attempts **0**. Both detached
+  copy checks pass; missing/expired direct sessions fail closed. Owned server,
+  refresher and worker shut down normally. No GPU use, paid calls, installs,
+  dependencies or shared app edits. Final focused checks **54 passed**; scoped
+  Ruff passed. Numbers remain synthetic-ASR HTTP overhead and real-context
+  timing only, without an acoustic or microphone/paste claim.
