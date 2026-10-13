@@ -80,3 +80,24 @@ Live OpenAI accuracy/latency is unmeasured without the key. Cloud words/timing,
 streaming, long-recording chunking, pipeline/CLI selection and warm product latency
 are separate integration work. Public speech benchmarks do not establish private
 coding-dictation quality.
+
+Gemini requests low reasoning effort rather than disabling reasoning: the current
+3.8 endpoint requires it. See [Google thinking levels](https://ai.google.dev/gemini-api/docs/thinking).
+After three consecutive cloud failures, the benchmark marks remaining rows as
+skipped errors without dispatch. Failed or interrupted experiments remain separate
+from successful cohorts and are not promoted to accuracy evidence.
+
+## Matched real-speech result (2026-10-13)
+
+On all 50 MIT algorithms TEST clips, Gemini recovered 46/51 exact target terms
+with WER 134/1028 (13.04%); matching plain Whisper recovered 50/51 with WER
+25/1028 (2.43%). Cloud succeeded on 48/50; both failures retain target/WER
+denominators. FA was zero among successful cloud calls and unknown overall;
+local FA was zero. Cloud successful ASR p50/p95 was 12.804/29.034 seconds (n48,
+encoding + shared ledger wait + network); local saved warm ASR was .472/.856
+seconds (n50, excludes model load/GPU wait). This is not E2E product latency.
+Cloud was worse and slower on this cohort. Initial20 is a subset, not independent
+evidence. Tag cost was $0.057388 recorded/reserved ($0.009172 settled, two
+unsettled reservations). OpenAI remains unmeasured because its key was absent.
+Canonical evidence: `D:/contextvoice-data/runs/s2-cloud/mit-test50-v1/`, discoverable
+through `D:/contextvoice-data/runs/s2-cloud/READY.json`. No recovery retries were used.

@@ -31,6 +31,10 @@ class CloudASRDisabled(CloudASRError):
     pass
 
 
+class CloudASRTimeout(CloudASRError):
+    """The provider may still finish/bill a timed-out call; do not auto-retry."""
+
+
 def _require_opt_in(allow_cloud: bool) -> None:
     if allow_cloud is not True:
         raise CloudASRDisabled(
@@ -190,6 +194,8 @@ class OpenAITranscribeEngine(_CloudEngine):
             raise CloudASRError(
                 f"OpenAI ASR request rejected (HTTP {exc.response.status_code})"
             ) from None
+        except httpx.TimeoutException:
+            raise CloudASRTimeout("OpenAI ASR timed out; request may still be billed") from None
         except Exception:  # noqa: BLE001 -- redact provider failures at cloud boundary.
             raise CloudASRError("OpenAI ASR transport or response failed") from None
         if not isinstance(data, dict) or not isinstance(data.get("text"), str):
@@ -279,9 +285,16 @@ class GeminiAudioEngine(_CloudEngine):
                 max_tokens=self.max_tokens,
                 timeout=self.timeout,
                 budget_usd=self.budget_usd,
+                reasoning={"effort": "low"},
             )
         except llm.BudgetExceeded:
             raise
+        except httpx.HTTPStatusError as exc:
+            raise CloudASRError(
+                f"Gemini audio request rejected (HTTP {exc.response.status_code})"
+            ) from None
+        except httpx.TimeoutException:
+            raise CloudASRTimeout("Gemini audio timed out; request may still be billed") from None
         except Exception:  # noqa: BLE001 -- redact provider failures at cloud boundary.
             raise CloudASRError(
                 "Gemini audio request failed; verify multimodal llm.chat support and model availability"

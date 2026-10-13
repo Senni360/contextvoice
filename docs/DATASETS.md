@@ -1,5 +1,12 @@
 # Public evaluation datasets
 
+Sprint 2 also adds `D:/contextvoice-data/datasets/s2-hard-synth`: **96 local Kokoro
+TTS clips**, DEV48/TEST48, eight voices, four rate/noise/reverb conditions and
+144 target occurrences. These are authored, deliberately target-selected fictional
+coding scenarios, not human recordings or production-context evidence. Source and
+request families are split; voices are shared. Model assets follow the existing
+Kokoro Apache-2.0 attribution. See [SYNTHETIC2.md](SYNTHETIC2.md).
+
 Owner: `data-public`. All downloaded audio, archives, metadata and caches live
 under `D:/contextvoice-data/datasets/`; none are committed. Synthetic coding
 prompts are documented separately by `data-synth` in `docs/SYNTHETIC.md`.
