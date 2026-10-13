@@ -1,10 +1,15 @@
 # Sprint 2 wildcard: fresh validation complete
 
 **Round 2 fresh holdout:225/237, FA4, WER3.92%; controls FA1/WER4/437.**
-The winning policy still uses only raw Whisper plus strictly prior context.
+The winning policy still uses only raw Whisper plus complete preceding-caption context.
 Full Sol client mean3.03 s; fast Flash spans161/237 at2.16 s. Neither acoustic
 stack improves Sol. Cumulative spend$2.1148/$3.50. See the complete
 [round-two report](wildcard-round2.md) and [committed lazy API](wildcard-api.md).
+
+[Validity check](wildcard-validity.md): zero caption/crop overlaps,198 boundary-touch
+cases (21 strictly earlier); excluding18 ≥6-gram clips still208/219, FA4, WER3.99%.
+No-context raw-only185/237; requested n-best+Parakeet183/237. Memorization0/20
+verbatim continuations, which does not rule out pretraining exposure.
 
 ## Round 1 preserved evidence
 
