@@ -21,6 +21,7 @@ from contextvoice.fusion.suggestions import _SYNTAX
 from contextvoice.types import ContextBundle, Transcript
 
 _WORD = re.compile(r"\S+")
+_EDGE_PUNCT = ".,!?;:\"'()[]{}"
 _NEGATION = re.compile(r"\b(?:not|no|never|without|cannot|can't|don't|doesn't|didn't|won't)\b", re.I)
 
 
@@ -118,9 +119,11 @@ def route(local: Transcript, ctx: ContextBundle | None, config: HybridConfig | N
         start = local.text.find(text, cursor) if text else -1
         if start >= 0:
             cursor = start + len(text)
-        clean = text.strip(".,!?;:\"'()[]{}")
+        clean = text.strip(_EDGE_PUNCT)
+        lexical_start = start + len(text) - len(text.lstrip(_EDGE_PUNCT))
+        lexical_end = cursor - len(text) + len(text.rstrip(_EDGE_PUNCT))
         if (math.isfinite(word.prob) and 0 <= word.prob <= 1
-                and not (start >= 0 and covered(start, cursor))
+                and not (start >= 0 and covered(lexical_start, lexical_end))
                 and (not cfg.confidence_content_only or (len(clean) >= 3 and clean.casefold() not in _SYNTAX))):
             probabilities.append(word.prob)
     low = sum(p < cfg.low_word_prob for p in probabilities)
