@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 64514530..385e615b 100644
+index 64514530..1076724e 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
 @@ -271,6 +271,7 @@ import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions
@@ -10,19 +10,28 @@ index 64514530..385e615b 100644
  import { ComposerPendingApprovalPanel } from "./ComposerPendingApprovalPanel";
  import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
  import { ComposerPlanFollowUpBanner } from "./ComposerPlanFollowUpBanner";
-@@ -7690,6 +7691,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -7690,6 +7691,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                    }
                    className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
                  >
-+                  {import.meta.env.DEV && import.meta.env.CONTEXTVOICE_MIC &&
++                  {import.meta.env.DEV &&
++                  import.meta.env.CONTEXTVOICE_MIC &&
 +                  environmentId === primaryEnvironmentId &&
 +                  ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) ? (
 +                    <ContextVoiceMic
 +                      key={`${composerDraftTargetKey}:${gitCwd}`}
 +                      repo={gitCwd}
-+                      disabled={!canOperateThread || isConnecting || isSendBusy ||
-+                        projectSelectionRequired || isComposerApprovalState || pendingUserInputs.length > 0}
-+                      onTranscript={(text) => insertComposerTextAtEnd(text, { ensureLeadingBoundary: true })}
++                      disabled={
++                        !canOperateThread ||
++                        isConnecting ||
++                        isSendBusy ||
++                        projectSelectionRequired ||
++                        isComposerApprovalState ||
++                        pendingUserInputs.length > 0
++                      }
++                      onTranscript={(text) =>
++                        insertComposerTextAtEnd(text, { ensureLeadingBoundary: true })
++                      }
 +                    />
 +                  ) : null}
                    {showComposerAttachAction ? (
@@ -30,12 +39,12 @@ index 64514530..385e615b 100644
                        <input
 diff --git a/apps/web/src/components/chat/ContextVoiceMic.tsx b/apps/web/src/components/chat/ContextVoiceMic.tsx
 new file mode 100644
-index 00000000..e8a586f5
+index 00000000..30665fff
 --- /dev/null
 +++ b/apps/web/src/components/chat/ContextVoiceMic.tsx
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,212 @@
 +import { MicIcon, SquareIcon, XIcon } from "lucide-react";
-+import { useEffect, useRef, useState } from "react";
++import { useCallback, useEffect, useRef, useState } from "react";
 +import { recordingToWav } from "../../lib/contextVoiceAudio";
 +import { Button } from "../ui/button";
 +import { toastManager } from "../ui/toast";
@@ -48,22 +57,25 @@ index 00000000..e8a586f5
 +}
 +
 +type Phase = "idle" | "starting" | "recording" | "transcribing";
++interface RecordingSession {
++  controller: AbortController;
++  stream?: MediaStream;
++  recorder?: MediaRecorder;
++  limit?: ReturnType<typeof setTimeout>;
++  ticker?: ReturnType<typeof setInterval>;
++}
 +
 +/** Local dev composer extension: explicit recording, cancellable work, review before Send. */
 +export function ContextVoiceMic({ disabled, repo, onTranscript }: ContextVoiceMicProps) {
 +  const [phase, setPhase] = useState<Phase>("idle");
 +  const [seconds, setSeconds] = useState(0);
-+  const session = useRef<{
-+    controller: AbortController;
-+    stream?: MediaStream;
-+    recorder?: MediaRecorder;
-+    limit?: ReturnType<typeof setTimeout>;
-+    ticker?: ReturnType<typeof setInterval>;
-+  } | null>(null);
++  const session = useRef<RecordingSession | null>(null);
 +  const callbacks = useRef({ disabled, onTranscript });
-+  callbacks.current = { disabled, onTranscript };
++  useEffect(() => {
++    callbacks.current = { disabled, onTranscript };
++  }, [disabled, onTranscript]);
 +
-+  const release = () => {
++  const release = useCallback(() => {
 +    const current = session.current;
 +    session.current = null;
 +    if (!current) return;
@@ -72,19 +84,20 @@ index 00000000..e8a586f5
 +    clearInterval(current.ticker);
 +    if (current.recorder?.state === "recording") current.recorder.stop();
 +    current.stream?.getTracks().forEach((track) => track.stop());
-+  };
++  }, []);
 +
-+  useEffect(() => release, []);
++  useEffect(() => release, [release]);
 +  useEffect(() => {
 +    if (disabled) {
 +      release();
++      // eslint-disable-next-line react/set-state-in-effect -- Cancelling the external recorder resets its visible lifecycle.
 +      setPhase("idle");
 +    }
-+  }, [disabled]);
++  }, [disabled, release]);
 +
 +  const start = async () => {
 +    if (session.current || callbacks.current.disabled) return;
-+    const current: NonNullable<typeof session.current> = { controller: new AbortController() };
++    const current: RecordingSession = { controller: new AbortController() };
 +    session.current = current;
 +    setPhase("starting");
 +    setSeconds(0);
@@ -101,7 +114,8 @@ index 00000000..e8a586f5
 +      const health = await fetch("/contextvoice/health", {
 +        signal: AbortSignal.any([current.controller.signal, AbortSignal.timeout(6000)]),
 +      });
-+      if (!health.ok) throw new Error("Start the local-only ContextVoice server, then retry the mic.");
++      if (!health.ok)
++        throw new Error("Start the local-only ContextVoice server, then retry the mic.");
 +      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
 +      // Permission may resolve after Cancel, navigation, or unmount.
 +      if (session.current !== current) {
@@ -109,87 +123,144 @@ index 00000000..e8a586f5
 +        return;
 +      }
 +      current.stream = stream;
-+      const mimeType = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]
-+        .find((type) => MediaRecorder.isTypeSupported(type));
++      const mimeType = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find(
++        (type) => MediaRecorder.isTypeSupported(type),
++      );
 +      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
 +      current.recorder = recorder;
 +      const chunks: Blob[] = [];
-+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-+      recorder.onerror = () => fail("The microphone stopped unexpectedly. Check the device and retry.");
-+      recorder.onstop = async () => {
-+        clearTimeout(current.limit);
-+        clearInterval(current.ticker);
-+        stream.getTracks().forEach((track) => track.stop());
-+        if (session.current !== current) return;
-+        setPhase("transcribing");
-+        try {
-+          const wav = await recordingToWav(new Blob(chunks, { type: recorder.mimeType }));
++      recorder.addEventListener("dataavailable", (event) => {
++        if (event.data.size) chunks.push(event.data);
++      });
++      recorder.addEventListener("error", () =>
++        fail("The microphone stopped unexpectedly. Check the device and retry."),
++      );
++      recorder.addEventListener(
++        "stop",
++        async () => {
++          clearTimeout(current.limit);
++          clearInterval(current.ticker);
++          stream.getTracks().forEach((track) => track.stop());
 +          if (session.current !== current) return;
-+          const query = new URLSearchParams({ output: "plain", cloud: "false" });
-+          if (repo) query.set("repo", repo);
-+          const response = await fetch(`/contextvoice/transcribe?${query}`, {
-+            method: "POST",
-+            headers: { "Content-Type": "audio/wav" },
-+            body: wav,
-+            signal: AbortSignal.any([current.controller.signal, AbortSignal.timeout(120_000)]),
-+          });
-+          if (!response.ok) throw new Error(`ContextVoice returned ${response.status}. Check the local server and retry.`);
-+          const text = (await response.text()).trim();
-+          if (session.current !== current) return;
-+          if (!text) throw new Error("No speech was recognized. Try again closer to the microphone.");
-+          if (callbacks.current.disabled || !callbacks.current.onTranscript(text)) {
-+            throw new Error("The composer changed while transcribing. Retry dictation in the current thread.");
++          setPhase("transcribing");
++          try {
++            const wav = await recordingToWav(new Blob(chunks, { type: recorder.mimeType }));
++            if (session.current !== current) return;
++            const query = new URLSearchParams({ output: "plain", cloud: "false" });
++            if (repo) query.set("repo", repo);
++            const response = await fetch(`/contextvoice/transcribe?${query}`, {
++              method: "POST",
++              headers: { "Content-Type": "audio/wav" },
++              body: wav,
++              signal: AbortSignal.any([current.controller.signal, AbortSignal.timeout(120_000)]),
++            });
++            if (!response.ok)
++              throw new Error(
++                `ContextVoice returned ${response.status}. Check the local server and retry.`,
++              );
++            const text = (await response.text()).trim();
++            if (session.current !== current) return;
++            if (!text)
++              throw new Error("No speech was recognized. Try again closer to the microphone.");
++            if (callbacks.current.disabled || !callbacks.current.onTranscript(text)) {
++              throw new Error(
++                "The composer changed while transcribing. Retry dictation in the current thread.",
++              );
++            }
++            release();
++            setPhase("idle");
++          } catch (error) {
++            fail(error instanceof Error ? error.message : "Unable to transcribe. Retry the mic.");
 +          }
-+          release();
-+          setPhase("idle");
-+        } catch (error) {
-+          fail(error instanceof Error ? error.message : "Unable to transcribe. Retry the mic.");
-+        }
-+      };
++        },
++        { once: true },
++      );
 +      recorder.start(250);
 +      setPhase("recording");
-+      current.limit = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 55_000);
++      current.limit = setTimeout(() => {
++        if (recorder.state === "recording") recorder.stop();
++      }, 55_000);
 +      current.ticker = setInterval(() => setSeconds((value) => value + 1), 1000);
 +    } catch (error) {
-+      fail(error instanceof Error && error.name === "NotAllowedError"
-+        ? "Microphone permission was denied. Allow it in browser settings and retry."
-+        : error instanceof Error ? error.message : "Unable to record. Retry the mic.");
++      fail(
++        error instanceof Error && error.name === "NotAllowedError"
++          ? "Microphone permission was denied. Allow it in browser settings and retry."
++          : error instanceof Error
++            ? error.message
++            : "Unable to record. Retry the mic.",
++      );
 +    }
 +  };
 +
-+  const label = phase === "recording" ? "Stop dictation" : phase === "idle" ? "Dictate with ContextVoice" : "Preparing dictation";
++  const label =
++    phase === "recording"
++      ? "Stop dictation"
++      : phase === "idle"
++        ? "Dictate with ContextVoice"
++        : "Preparing dictation";
 +  return (
 +    <div className="flex shrink-0 items-center gap-1" data-contextvoice-phase={phase}>
-+      <span className={phase === "idle" ? "sr-only" : "max-w-28 truncate text-xs text-muted-foreground"} role="status" aria-live="polite">
-+        {phase === "recording" ? `Recording ${seconds}s` : phase === "transcribing" ? "Transcribing…" : phase === "starting" ? "Starting…" : "Local dictation; review before sending"}
++      <span
++        className={phase === "idle" ? "sr-only" : "max-w-28 truncate text-xs text-muted-foreground"}
++        role="status"
++        aria-live="polite"
++      >
++        {phase === "recording"
++          ? `Recording ${seconds}s`
++          : phase === "transcribing"
++            ? "Transcribing…"
++            : phase === "starting"
++              ? "Starting…"
++              : "Local dictation; review before sending"}
 +      </span>
 +      <Tooltip>
-+        <TooltipTrigger render={
-+          <Button size="icon-sm" variant={phase === "recording" ? "destructive" : "ghost"}
-+            aria-label={label} aria-pressed={phase === "recording"}
-+            disabled={disabled || phase === "starting" || phase === "transcribing"}
-+            onClick={() => {
-+              if (phase === "recording") {
-+                const recorder = session.current?.recorder;
-+                if (recorder?.state === "recording") recorder.stop();
-+              }
-+              else void start();
-+            }} />
-+        }>
++        <TooltipTrigger
++          render={
++            <Button
++              size="icon-sm"
++              variant={phase === "recording" ? "destructive" : "ghost"}
++              aria-label={label}
++              aria-pressed={phase === "recording"}
++              disabled={disabled || phase === "starting" || phase === "transcribing"}
++              onClick={() => {
++                if (phase === "recording") {
++                  const recorder = session.current?.recorder;
++                  if (recorder?.state === "recording") recorder.stop();
++                } else void start();
++              }}
++            />
++          }
++        >
 +          {phase === "recording" ? <SquareIcon /> : <MicIcon />}
 +        </TooltipTrigger>
-+        <TooltipPopup>{phase === "recording" ? "Stop and transcribe locally" : "Local dictation · review before Send"}</TooltipPopup>
++        <TooltipPopup>
++          {phase === "recording"
++            ? "Stop and transcribe locally"
++            : "Local dictation · review before Send"}
++        </TooltipPopup>
 +      </Tooltip>
-+      {phase !== "idle" ? <Button size="icon-sm" variant="ghost" aria-label="Cancel dictation" onClick={() => { release(); setPhase("idle"); }}><XIcon /></Button> : null}
++      {phase !== "idle" ? (
++        <Button
++          size="icon-sm"
++          variant="ghost"
++          aria-label="Cancel dictation"
++          onClick={() => {
++            release();
++            setPhase("idle");
++          }}
++        >
++          <XIcon />
++        </Button>
++      ) : null}
 +    </div>
 +  );
 +}
 diff --git a/apps/web/src/lib/contextVoiceAudio.test.ts b/apps/web/src/lib/contextVoiceAudio.test.ts
 new file mode 100644
-index 00000000..81febab3
+index 00000000..b63412e5
 --- /dev/null
 +++ b/apps/web/src/lib/contextVoiceAudio.test.ts
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,25 @@
 +import { describe, expect, it } from "vite-plus/test";
 +import { encodeMonoWav } from "./contextVoiceAudio";
 +
@@ -210,16 +281,17 @@ index 00000000..81febab3
 +    expect(data.getUint32(24, true)).toBe(16_000);
 +    expect(data.getUint16(34, true)).toBe(16);
 +    expect(data.getUint32(40, true)).toBe(32_000);
-+    expect(Array.from({ length: 6 }, (_, i) => data.getInt16(44 + i * 2, true)))
-+      .toEqual([-32768, -16384, 0, 16384, 32767, 0]);
++    expect(Array.from({ length: 6 }, (_, i) => data.getInt16(44 + i * 2, true))).toEqual([
++      -32768, -16384, 0, 16384, 32767, 0,
++    ]);
 +  });
 +});
 diff --git a/apps/web/src/lib/contextVoiceAudio.ts b/apps/web/src/lib/contextVoiceAudio.ts
 new file mode 100644
-index 00000000..2f2e795c
+index 00000000..26f0a552
 --- /dev/null
 +++ b/apps/web/src/lib/contextVoiceAudio.ts
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,48 @@
 +/** Browser recordings are decoded locally; ContextVoice receives mono PCM16 WAV only. */
 +export function encodeMonoWav(samples: Float32Array, sampleRate = 16_000): Blob {
 +  const bytes = new ArrayBuffer(44 + samples.length * 2);
@@ -241,7 +313,11 @@ index 00000000..2f2e795c
 +  view.setUint32(40, samples.length * 2, true);
 +  for (let i = 0; i < samples.length; i++) {
 +    const sample = Math.max(-1, Math.min(1, samples[i] ?? 0));
-+    view.setInt16(44 + i * 2, Number.isFinite(sample) ? Math.round(sample * (sample < 0 ? 32768 : 32767)) : 0, true);
++    view.setInt16(
++      44 + i * 2,
++      Number.isFinite(sample) ? Math.round(sample * (sample < 0 ? 32768 : 32767)) : 0,
++      true,
++    );
 +  }
 +  return new Blob([bytes], { type: "audio/wav" });
 +}
@@ -286,16 +362,17 @@ index cf343e26..f4dcea18 100644
          bundleName: "web",
 diff --git a/apps/web/vite/contextVoice.test.ts b/apps/web/vite/contextVoice.test.ts
 new file mode 100644
-index 00000000..9963b57f
+index 00000000..0f7c786f
 --- /dev/null
 +++ b/apps/web/vite/contextVoice.test.ts
-@@ -0,0 +1,99 @@
-+import { createServer, type Server } from "node:http";
+@@ -0,0 +1,165 @@
++// @effect-diagnostics nodeBuiltinImport:off - Test literal HTTP headers that fetch normalizes.
++import * as NodeHttp from "node:http";
 +import { afterEach, describe, expect, it } from "vite-plus/test";
 +import { createContextVoiceBridge } from "./contextVoice";
 +
-+const servers: Server[] = [];
-+async function listen(server: Server) {
++const servers: NodeHttp.Server[] = [];
++async function listen(server: NodeHttp.Server) {
 +  servers.push(server);
 +  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 +  const address = server.address();
@@ -303,15 +380,25 @@ index 00000000..9963b57f
 +  return address.port;
 +}
 +afterEach(async () => {
-+  await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve, reject) => {
-+    server.close((error) => error ? reject(error) : resolve());
-+    server.closeAllConnections();
-+  })));
++  await Promise.all(
++    servers.splice(0).map(
++      (server) =>
++        new Promise<void>((resolve, reject) => {
++          server.close((error) => (error ? reject(error) : resolve()));
++          server.closeAllConnections();
++        }),
++    ),
++  );
 +});
 +
 +async function setup(localOnly = true, allowCloud = false) {
-+  const forwarded: { url: string; origin: string | undefined; token: string | undefined; body: Buffer }[] = [];
-+  const backend = createServer(async (req, res) => {
++  const forwarded: {
++    url: string;
++    origin: string | undefined;
++    token: string | undefined;
++    body: Buffer;
++  }[] = [];
++  const backend = NodeHttp.createServer(async (req, res) => {
 +    if (req.url === "/health") {
 +      res.setHeader("Content-Type", "application/json");
 +      res.end(JSON.stringify({ local_only: localOnly, engines: { allow_cloud: allowCloud } }));
@@ -319,14 +406,24 @@ index 00000000..9963b57f
 +    }
 +    const chunks: Buffer[] = [];
 +    for await (const chunk of req) chunks.push(Buffer.from(chunk));
-+    forwarded.push({ url: req.url ?? "", origin: req.headers.origin, token: req.headers.authorization, body: Buffer.concat(chunks) });
++    forwarded.push({
++      url: req.url ?? "",
++      origin: req.headers.origin,
++      token: req.headers.authorization,
++      body: Buffer.concat(chunks),
++    });
 +    res.end("Rename useState");
 +  });
 +  const port = await listen(backend);
 +  const bridge = createContextVoiceBridge(port, "test-only-token");
-+  const webPort = await listen(createServer((req, res) => {
-+    void bridge(req, res, () => { res.writeHead(404); res.end(); });
-+  }));
++  const webPort = await listen(
++    NodeHttp.createServer((req, res) => {
++      void bridge(req, res, () => {
++        res.writeHead(404);
++        res.end();
++      });
++    }),
++  );
 +  const origin = `http://127.0.0.1:${webPort}`;
 +  return { origin, forwarded };
 +}
@@ -335,9 +432,14 @@ index 00000000..9963b57f
 +describe("local-only ContextVoice bridge", () => {
 +  it("forwards audio and repo only, keeps the bearer token server-side, and drops browser Origin", async () => {
 +    const { origin, forwarded } = await setup();
-+    const response = await fetch(`${origin}/contextvoice/transcribe?cloud=false&repo=D%3A%5Cproject&output=json&chat=secret&target=https://example.com`, {
-+      method: "POST", headers: audioHeaders(origin), body: "RIFF-audio",
-+    });
++    const response = await fetch(
++      `${origin}/contextvoice/transcribe?cloud=false&repo=D%3A%5Cproject&output=json&chat=secret&target=https://example.com`,
++      {
++        method: "POST",
++        headers: audioHeaders(origin),
++        body: "RIFF-audio",
++      },
++    );
 +    expect(response.status).toBe(200);
 +    expect(await response.text()).toBe("Rename useState");
 +    expect(forwarded).toHaveLength(1);
@@ -345,106 +447,176 @@ index 00000000..9963b57f
 +    expect(forwarded[0]?.token).toBe("Bearer test-only-token");
 +    expect(forwarded[0]?.body.toString()).toBe("RIFF-audio");
 +    const query = new URL(forwarded[0]!.url, origin).searchParams;
-+    expect(Object.fromEntries(query)).toEqual({ output: "plain", cloud: "false", repo: "D:\\project" });
++    expect(Object.fromEntries(query)).toEqual({
++      output: "plain",
++      cloud: "false",
++      repo: "D:\\project",
++    });
 +  });
 +  it("rejects a different origin before forwarding", async () => {
 +    const { origin, forwarded } = await setup();
 +    const response = await fetch(`${origin}/contextvoice/transcribe?cloud=false`, {
-+      method: "POST", headers: audioHeaders("http://127.0.0.1:1"), body: "audio",
++      method: "POST",
++      headers: audioHeaders("http://127.0.0.1:1"),
++      body: "audio",
 +    });
 +    expect(response.status).toBe(403);
 +    expect(forwarded).toHaveLength(0);
 +  });
-+  it.each([[false, false], [true, true]])("refuses cloud-enabled or non-local health (%s, %s)", async (local, cloud) => {
++  it.each([
++    [false, false],
++    [true, true],
++  ])("refuses cloud-enabled or non-local health (%s, %s)", async (local, cloud) => {
 +    const { origin, forwarded } = await setup(local, cloud);
 +    const response = await fetch(`${origin}/contextvoice/transcribe?cloud=false`, {
-+      method: "POST", headers: audioHeaders(origin), body: "audio",
++      method: "POST",
++      headers: audioHeaders(origin),
++      body: "audio",
 +    });
 +    expect(response.status).toBe(503);
 +    expect(forwarded).toHaveLength(0);
 +  });
-+  it.each(["cloud=true", ""]) ("requires explicit cloud=false (%s)", async (query) => {
++  it.each(["cloud=true", ""])("requires explicit cloud=false (%s)", async (query) => {
 +    const { origin, forwarded } = await setup();
-+    expect((await fetch(`${origin}/contextvoice/transcribe?${query}`, {
-+      method: "POST", headers: audioHeaders(origin), body: "audio",
-+    })).status).toBe(400);
++    expect(
++      (
++        await fetch(`${origin}/contextvoice/transcribe?${query}`, {
++          method: "POST",
++          headers: audioHeaders(origin),
++          body: "audio",
++        })
++      ).status,
++    ).toBe(400);
 +    expect(forwarded).toHaveLength(0);
 +  });
 +  it("rejects oversized and empty bodies", async () => {
 +    const { origin, forwarded } = await setup();
-+    for (const [body, status] of [[new Uint8Array(2 * 1024 * 1024 + 1), 413], [new Uint8Array(0), 422]] as const) {
-+      expect((await fetch(`${origin}/contextvoice/transcribe?cloud=false`, {
-+        method: "POST", headers: audioHeaders(origin), body,
-+      })).status).toBe(status);
++    for (const [body, status] of [
++      [new Uint8Array(2 * 1024 * 1024 + 1), 413],
++      [new Uint8Array(0), 422],
++    ] as const) {
++      expect(
++        (
++          await fetch(`${origin}/contextvoice/transcribe?cloud=false`, {
++            method: "POST",
++            headers: audioHeaders(origin),
++            body,
++          })
++        ).status,
++      ).toBe(status);
 +    }
 +    expect(forwarded).toHaveLength(0);
 +  });
 +  it("rejects a rebinding Host and a cross-site fetch", async () => {
 +    const { origin, forwarded } = await setup();
 +    for (const headers of [{ Host: "evil.example:9999" }, { "Sec-Fetch-Site": "cross-site" }]) {
-+      expect((await fetch(`${origin}/contextvoice/transcribe?cloud=false`, {
-+        method: "POST", headers: { ...audioHeaders(origin), ...headers }, body: "audio",
-+      })).status).toBe(403);
++      // Native fetch normalizes forbidden browser headers; send these exact bytes over HTTP.
++      const status = await new Promise<number | undefined>((resolve, reject) => {
++        const req = NodeHttp.request(
++          `${origin}/contextvoice/transcribe?cloud=false`,
++          {
++            method: "POST",
++            headers: { ...audioHeaders(origin), ...headers },
++          },
++          (res) => {
++            res.resume();
++            resolve(res.statusCode);
++          },
++        );
++        req.on("error", reject);
++        req.end("audio");
++      });
++      expect(status).toBe(403);
 +    }
 +    expect(forwarded).toHaveLength(0);
 +  });
 +});
 diff --git a/apps/web/vite/contextVoice.ts b/apps/web/vite/contextVoice.ts
 new file mode 100644
-index 00000000..501bfb7e
+index 00000000..70f7c42b
 --- /dev/null
 +++ b/apps/web/vite/contextVoice.ts
-@@ -0,0 +1,96 @@
-+import type { IncomingMessage, ServerResponse } from "node:http";
+@@ -0,0 +1,137 @@
++// @effect-diagnostics nodeBuiltinImport:off - Vite's Connect boundary uses native HTTP types.
++import type * as NodeHttp from "node:http";
 +import type { Plugin } from "vite-plus";
 +
 +const MAX_AUDIO_BYTES = 2 * 1024 * 1024; // 60s of mono 16 kHz PCM16 is <2 MiB.
 +
 +/** Only explicit local dev can bridge browser audio to the native loopback API. */
 +export function createContextVoiceBridge(port: number, token?: string) {
-+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid ContextVoice port");
++  if (!Number.isInteger(port) || port < 1 || port > 65535)
++    throw new Error("Invalid ContextVoice port");
 +  const target = `http://127.0.0.1:${port}`;
 +  const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-+  return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
++  return async (req: NodeHttp.IncomingMessage, res: NodeHttp.ServerResponse, next: () => void) => {
 +    if (!req.url?.startsWith("/contextvoice/")) return next();
 +    const reply = (status: number, message: string) => {
-+      res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
++      res.writeHead(status, {
++        "Content-Type": "text/plain; charset=utf-8",
++        "Cache-Control": "no-store",
++      });
 +      res.end(message);
 +    };
 +    let url: URL;
-+    try { url = new URL(req.url, "http://localhost"); }
-+    catch { return reply(400, "Invalid dictation URL."); }
++    try {
++      url = new URL(req.url, "http://localhost");
++    } catch {
++      return reply(400, "Invalid dictation URL.");
++    }
 +    const host = req.headers.host;
 +    const origin = req.headers.origin;
 +    const address = req.socket.remoteAddress;
-+    if (!host || !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host)
-+      || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(address ?? "")
-+      || (origin !== undefined && origin !== `http://${host}`)
-+      || req.headers["sec-fetch-site"] === "cross-site") {
++    if (
++      !host ||
++      !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host) ||
++      !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(address ?? "") ||
++      (origin !== undefined && origin !== `http://${host}`) ||
++      req.headers["sec-fetch-site"] === "cross-site"
++    ) {
 +      return reply(403, "Dictation requires this local dev origin.");
 +    }
 +    const healthRoute = url.pathname === "/contextvoice/health" && req.method === "GET";
 +    const audioRoute = url.pathname === "/contextvoice/transcribe" && req.method === "POST";
 +    if (!healthRoute && !audioRoute) return reply(404, "Unknown dictation route.");
-+    if (audioRoute && (req.headers["content-type"] !== "audio/wav" || url.searchParams.get("cloud") !== "false")) {
++    if (
++      audioRoute &&
++      (req.headers["content-type"] !== "audio/wav" || url.searchParams.get("cloud") !== "false")
++    ) {
 +      return reply(400, "Send WAV audio with explicit cloud=false.");
 +    }
 +    const controller = new AbortController();
 +    const timeout = setTimeout(() => controller.abort(), 120_000);
-+    const disconnect = () => { if (!res.writableEnded) controller.abort(); };
++    const disconnect = () => {
++      if (!res.writableEnded) controller.abort();
++    };
 +    res.on("close", disconnect);
 +    try {
-+      const health = await fetch(`${target}/health`, { headers: authHeaders, redirect: "error",
-+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) });
++      const health = await fetch(`${target}/health`, {
++        headers: authHeaders,
++        redirect: "error",
++        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
++      });
 +      const state: unknown = health.ok ? await health.json() : null;
-+      if (!state || typeof state !== "object" || !("local_only" in state) || state.local_only !== true
-+        || !("engines" in state) || !state.engines || typeof state.engines !== "object"
-+        || !("allow_cloud" in state.engines) || state.engines.allow_cloud !== false) {
++      if (
++        !state ||
++        typeof state !== "object" ||
++        !("local_only" in state) ||
++        state.local_only !== true ||
++        !("engines" in state) ||
++        !state.engines ||
++        typeof state.engines !== "object" ||
++        !("allow_cloud" in state.engines) ||
++        state.engines.allow_cloud !== false
++      ) {
 +        return reply(503, "ContextVoice must report local_only=true and allow_cloud=false.");
 +      }
 +      if (healthRoute) return reply(200, "Local ContextVoice ready; cloud=false.");
 +      const declaredLength = req.headers["content-length"];
-+      if (declaredLength !== undefined && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_AUDIO_BYTES)) {
++      if (
++        declaredLength !== undefined &&
++        (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_AUDIO_BYTES)
++      ) {
 +        return reply(413, "Recording exceeds the 2 MiB limit.");
 +      }
 +      const chunks: Buffer[] = [];
@@ -465,13 +637,18 @@ index 00000000..501bfb7e
 +      // Validate the browser boundary above. Native forwarding intentionally has no Origin.
 +      // Credentials and the fixed loopback target remain server-owned; no redirects are followed.
 +      const response = await fetch(`${target}/transcribe?${query}`, {
-+        method: "POST", headers: { ...authHeaders, "Content-Type": "audio/wav" },
-+        body: Buffer.concat(chunks), signal: controller.signal, redirect: "error",
++        method: "POST",
++        headers: { ...authHeaders, "Content-Type": "audio/wav" },
++        body: Buffer.concat(chunks),
++        signal: controller.signal,
++        redirect: "error",
 +      });
-+      if (!response.ok) return reply(response.status, `Local transcription returned ${response.status}.`);
++      if (!response.ok)
++        return reply(response.status, `Local transcription returned ${response.status}.`);
 +      reply(200, await response.text());
 +    } catch {
-+      if (!res.destroyed) reply(502, "Local ContextVoice unavailable or timed out. Start it and retry.");
++      if (!res.destroyed)
++        reply(502, "Local ContextVoice unavailable or timed out. Start it and retry.");
 +    } finally {
 +      clearTimeout(timeout);
 +      res.off("close", disconnect);
@@ -482,12 +659,18 @@ index 00000000..501bfb7e
 +export function contextVoicePlugin(): Plugin {
 +  const enabled = process.env.CONTEXTVOICE_MIC === "1";
 +  return {
-+    name: "contextvoice:local-mic", apply: "serve",
++    name: "contextvoice:local-mic",
++    apply: "serve",
 +    config: () => ({ define: { "import.meta.env.CONTEXTVOICE_MIC": JSON.stringify(enabled) } }),
 +    configureServer(server) {
 +      if (!enabled) return;
-+      const bridge = createContextVoiceBridge(Number(process.env.CONTEXTVOICE_PORT ?? 8765), process.env.CONTEXTVOICE_API_TOKEN);
-+      server.middlewares.use((req, res, next) => { void bridge(req, res, next); });
++      const bridge = createContextVoiceBridge(
++        Number(process.env.CONTEXTVOICE_PORT ?? 8765),
++        process.env.CONTEXTVOICE_API_TOKEN,
++      );
++      server.middlewares.use((req, res, next) => {
++        void bridge(req, res, next);
++      });
 +    },
 +  };
 +}

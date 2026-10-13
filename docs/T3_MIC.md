@@ -10,6 +10,7 @@ changing threads, disabling the composer, or unmounting releases the microphone.
 - Upstream: <https://github.com/pingdotgg/t3code>, MIT.
 - Pinned base: `98a6246d07624432a6e6d0ab4fb87bede90a49a6` (2026-10-13).
 - Clone: `D:\contextvoice-data\t3code-fork`, branch `contextvoice-sprint2`.
+- Fork commit: `21738963` (`feat(web): add opt-in local ContextVoice composer mic`).
 - Runtime/home/cache/temp: `D:\contextvoice-data\t3-mic-runtime`.
 - Patch: [patches/t3-mic.patch](patches/t3-mic.patch). No dependencies or build output in the patch.
 - Setup verified against upstream [development runbook](https://github.com/pingdotgg/t3code/blob/98a6246d07624432a6e6d0ab4fb87bede90a49a6/docs/operations/development.md)
@@ -19,6 +20,8 @@ The launcher passes an explicit separate `--home-dir`, loopback bind, and port
 offset 2000 (preferred backend 15773, web 7733; occupied ports can shift).
 It never copies/migrates the installed database, invokes the installed app,
 or reads the main `.env`. Keep normal per-instance pairing credentials private.
+It enables upstream's bundled-dev mode to avoid browser resource exhaustion from
+thousands of parallel source imports. Initial dev startup can still take several minutes.
 
 ## Exact commands
 
@@ -56,6 +59,8 @@ open a thread, click the mic, speak, click Stop, review/edit the inserted text, 
 send yourself. Permission denial, server absence, and transcription errors produce
 actionable toasts. Stop the instance with Ctrl+C. `-Action Setup -SkipInstall` only
 clones/applies the patch; Node 24.13.1 and Corepack/pnpm 11.10.0 are required.
+On a fresh home, finish upstream onboarding and choose **Do not import projects**
+to keep the sandbox independent, then add a local project manually.
 
 ## Bridge boundary and integration
 
@@ -87,10 +92,35 @@ text; this patch deliberately does not pretend that passing a thread ID supplies
 
 - Browser WAV encoder output read by the shared Python `soundfile`: 16,000 samples,
   one channel, 16 kHz, 1.000 seconds, peak 0.25 (synthetic 440 Hz tone).
-- Focused bridge/audio tests, web typecheck, lint, build, and integrated browser
-  verification: pending at first source increment; updated after checks below.
+- `vp test run apps/web/src/lib/contextVoiceAudio.test.ts apps/web/vite/contextVoice.test.ts`:
+  **9 passed**. Tests exercise WAV headers/clipping, audio forwarding, fixed target/query,
+  server-only credentials, Origin/Host rejection, cloud-enabled health refusal, explicit
+  `cloud=false`, and empty/oversized bodies. No model or network outside loopback.
+- `vp run --filter @t3tools/web typecheck`: **passed**.
+- Targeted `vp lint` across all seven changed files: **zero errors**; the existing large
+  `ChatComposer.tsx` emits React warnings in unchanged code. New mic/audio/bridge files
+  emit no warnings. Impeccable's mechanical detector reported no findings on the mic UI.
+- `vp run --filter @t3tools/web build`: **passed**, 8,490 modules, **6m57s**, with upstream
+  chunk-size warnings. Output stays in `D:\contextvoice-data\t3code-fork\apps\web\dist`.
+  The mic is deliberately dev-only; this is not a production mic route or installer.
+- Integrated T3 preview in the separate bundled-dev instance, with a **software-generated
+  tone and synthetic HTTP transcript**, not a physical mic/ASR: actual MediaRecorder →
+  browser WAV conversion → Vite bridge → composer insertion passed. `soundfile` read
+  **155,520 samples / 9.72s / mono 16 kHz**, **311,084 bytes**, peak 0.2021. The received
+  request carried `cloud=false` and the D: repo, with no browser Origin on the native hop.
+- Cancel preserved composer text and stopped streams. Switching drafts during recording
+  stopped the stream and discarded audio. Permission denial showed the recovery toast.
+  Across those attempts the synthetic backend received **one** transcription upload.
+  Final browser console: **zero errors**; desktop screenshot checked, no horizontal overflow.
+  No Send action or agent turn was submitted. Owned browser and dev/mock servers were stopped.
+- The first unbundled attempt hit `net::ERR_INSUFFICIENT_RESOURCES`; bundled dev solved it.
+  The filtered install initially missed the lint-plugin and scripts workspaces; Setup now
+  includes both. An unbundled dependency-optimizer warning for `@clerk/clerk-js` did not recur
+  in the verified bundled instance.
+- Exported patch checked with a separate D: Git index against the pinned upstream base;
+  launcher reverse-check also passed. Windows CRLF exports are normalized under D: before apply.
 - Real microphone hardware, human speech accuracy, model inference latency, and
   end-to-end live-conversation TermAcc/TermFA: **not measured**.
 
 No shared Python dependency or shared-file changes are required. Fork dependencies
-come from the upstream frozen lockfile; the web/server subset is installed under D:.
+come from the upstream frozen lockfile; web/server plus scripts/lint tooling are installed under D:.

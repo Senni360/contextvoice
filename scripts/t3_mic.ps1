@@ -9,6 +9,12 @@ $runtime = 'D:\contextvoice-data\t3-mic-runtime'
 $patch = Join-Path $PSScriptRoot '..\docs\patches\t3-mic.patch'
 $base = '98a6246d07624432a6e6d0ab4fb87bede90a49a6'
 New-Item -ItemType Directory -Force -Path $runtime, "$runtime\tmp" | Out-Null
+# ContextVoice uses Windows autocrlf; normalize the exported patch before git apply.
+if (Test-Path -LiteralPath $patch) {
+    $normalizedPatch = "$runtime\t3-mic.patch"
+    [IO.File]::WriteAllText($normalizedPatch, [IO.File]::ReadAllText($patch).Replace("`r`n", "`n"), [Text.UTF8Encoding]::new($false))
+    $patch = $normalizedPatch
+}
 $env:COREPACK_HOME = "$runtime\corepack"
 $env:npm_config_cache = "$runtime\npm-cache"
 $env:PNPM_HOME = "$runtime\pnpm"
@@ -53,7 +59,7 @@ try {
         }
         if (!$SkipInstall) {
             # The upstream lockfile is pnpm 11; install only web/server and their dependencies.
-            & corepack pnpm install --frozen-lockfile --filter '@t3tools/monorepo' --filter '@t3tools/web...' --filter 't3...' --store-dir "$runtime\pnpm-store"
+            & corepack pnpm install --frozen-lockfile --filter '@t3tools/monorepo' --filter '@t3tools/web...' --filter 't3...' --filter '@t3tools/oxlint-plugin-t3code...' --filter '@t3tools/scripts...' --store-dir "$runtime\pnpm-store"
             Assert-Exit 'Install'
         }
         return
@@ -64,7 +70,7 @@ try {
     if ($Action -eq 'Check') {
         & $vp test run apps/web/src/lib/contextVoiceAudio.test.ts apps/web/vite/contextVoice.test.ts
         Assert-Exit 'Focused tests'
-        & $vp lint apps/web/src/components/chat/ContextVoiceMic.tsx apps/web/src/lib/contextVoiceAudio.ts apps/web/src/lib/contextVoiceAudio.test.ts apps/web/vite/contextVoice.ts apps/web/vite/contextVoice.test.ts
+        & $vp lint apps/web/src/components/chat/ChatComposer.tsx apps/web/src/components/chat/ContextVoiceMic.tsx apps/web/src/lib/contextVoiceAudio.ts apps/web/src/lib/contextVoiceAudio.test.ts apps/web/vite.config.ts apps/web/vite/contextVoice.ts apps/web/vite/contextVoice.test.ts
         Assert-Exit 'Focused lint'
         & $vp run --filter '@t3tools/web' typecheck
         Assert-Exit 'Web typecheck'
@@ -76,6 +82,8 @@ try {
     $env:CONTEXTVOICE_PORT = "$ContextVoicePort"
     $env:T3CODE_HOME = "$runtime\home"
     $env:T3CODE_PORT_OFFSET = '2000'
+    # Bundled dev avoids thousands of simultaneous browser import requests on this large app.
+    $env:T3CODE_BUNDLED_DEV = '1'
     $env:T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD = 'false'
     Remove-Item Env:VITE_HTTP_URL, Env:VITE_WS_URL, Env:T3CODE_DEV_AUTH_TOKEN -ErrorAction SilentlyContinue
     # Explicit --home-dir prevents upstream defaults from ever opening the installed .t3.
