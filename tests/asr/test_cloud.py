@@ -101,6 +101,7 @@ def test_gemini_wav_context_and_shared_budget(audio):
         calls.append(kwargs)
         assert model == cloud.DEFAULT_GEMINI_MODEL
         assert kwargs["tag"] == "s2-cloud" and kwargs["budget_usd"] == 4
+        assert kwargs["reasoning"] == {"effort": "low"}
         parts = messages[1]["content"]
         ctx = json.loads(parts[0]["text"].split("\n", 1)[1])
         assert ctx == {"summary": "work on state", "keywords": ["useState"]}
@@ -175,6 +176,19 @@ def test_partial_gemini_response_discarded(audio):
         adapter.transcribe(audio)
 
 
+def test_timeout_is_safe_and_not_retried(audio):
+    calls = []
+
+    def timeout(*args, **kwargs):
+        calls.append(1)
+        raise httpx.ReadTimeout("private provider request")
+
+    adapter = cloud.GeminiAudioEngine(allow_cloud=True, chat_fn=timeout)
+    with pytest.raises(cloud.CloudASRTimeout, match="may still be billed"):
+        adapter.transcribe(audio)
+    assert calls == [1]
+
+
 def test_context_bounds_keep_complete_terms():
     ctx = ContextBundle(
         summary="x" * 800, terms=[Term("t" * 161), Term("useState"), Term("useState")]
@@ -198,7 +212,8 @@ def test_invalid_configuration(kwargs):
         cloud.GeminiAudioEngine(allow_cloud=True, **kwargs)
 
 
-def test_benchmark_interchange_and_failure_denominators(tmp_path, monkeypatch):
+@pytest.mark.parametrize("fail_local", [False, True])
+def test_benchmark_interchange_and_failure_denominators(tmp_path, monkeypatch, fail_local):
     import runpy
     from pathlib import Path
 
@@ -239,11 +254,27 @@ def test_benchmark_interchange_and_failure_denominators(tmp_path, monkeypatch):
             return Transcript("Python works", engine="fake", latency_ms=1)
 
     monkeypatch.setitem(main.__globals__, "GeminiAudioEngine", Fake)
+    if fail_local:
+        from contextlib import contextmanager
+
+        class UnavailableLocal:
+            def __init__(self, **kwargs):
+                pass
+
+            @contextmanager
+            def session(self):
+                raise TimeoutError("GPU busy")
+                yield  # pragma: no cover
+
+            def close(self):
+                pass
+
+        monkeypatch.setitem(main.__globals__, "WhisperEngine", UnavailableLocal)
     monkeypatch.setattr(llm, "spent_usd", lambda: 0)
     out = tmp_path / "run"
-    assert (
-        main(["--manifest", str(manifest), "--out", str(out), "--allow-cloud", "--cloud-only"]) == 1
-    )
+    args = ["--manifest", str(manifest), "--out", str(out), "--allow-cloud"]
+    args += ["--compare-local-hints"] if fail_local else ["--cloud-only"]
+    assert main(args) == 1
     rows = [json.loads(line) for line in (out / "hypotheses.jsonl").read_text().splitlines()]
     assert rows[0]["schema"] == "contextvoice.sprint2.hypothesis.v1"
     assert rows[1]["status"] == "error" and rows[1]["heard_text"] is None
@@ -252,6 +283,12 @@ def test_benchmark_interchange_and_failure_denominators(tmp_path, monkeypatch):
     assert result["target_hits"] == 1 and result["target_count"] == 2
     assert result["word_errors"] == 2 and result["reference_words"] == 4
     assert result["term_fa"] is None and result["latency_n"] == 1
+    if fail_local:
+        report = json.loads((out / "summary.json").read_text())
+        for backend in ("whisper", "whisper-context"):
+            assert report["results"][backend]["failures"] == 2
+            assert report["results"][backend]["target_count"] == 2
+            assert report["results"][backend]["latency_n"] == 0
     with pytest.raises(SystemExit) as exc:
         main(["--manifest", str(manifest), "--out", str(tmp_path / "new")])
     assert exc.value.code == 2
