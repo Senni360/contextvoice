@@ -33,6 +33,13 @@ Optional cloud: --asr gemini-audio --allow-cloud. Candidate-only cloud resolver:
 and remain opt-in. OpenAI Transcribe is implemented but its absent key prevents
 a measured comparison. ASR hints stay off by default.
 
+Experimental selective cloud routing is available with --asr hybrid --allow-cloud
+--context-ranking lexical --context-top-k64. It keeps local Whisper unhinted,
+sends only routed clips with ranked context, and keeps heard text on cloud failure.
+Use it without --warm-model: local GPU ownership ends before network inference.
+JSON reports routing-only context and actual cloud status. Measured TEST results
+are still pending; this is an opt-in experiment.
+
 ## Hard real technical speech
 
 Unhinted raw Whisper errors select the hard clips; context uses abstracts and
@@ -52,6 +59,7 @@ holdout assigned before ASR. Policies froze on balanced DEV before fresh scoring
 | Heard-first decision | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 | Actual embedding rank16/64 + conservative | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 | Code suggestions + GPT-6 Luna | 19/58 | 1 | 14.90% | 114/237 | 12 observed;2 unknown | 9.05% |
+| Local + acoustic augmentation (research; opt-in integration pending) | 28/58 | 1 | 14.09% | Pending | Pending | Pending |
 | Gemini3.8 audio + context | 40/58 | 3 | 15.52% | 172/237 | 6 observed;1 unknown | 13.42% |
 | Gemini + conservative | 40/58 | 3 | 15.52% | 173/237 | 6 observed;1 unknown | 13.38% |
 | Fitted decision diagnostic, disabled | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
@@ -132,7 +140,7 @@ correction opportunities, useful for plumbing rather than recovery proof.
 
 ## Validation, spend and research
 
-Prior full offline suite:2410 passed,3 Windows privilege skips,54subtests.
+Full offline suite before hybrid integration:2508 passed,3 Windows privilege skips,54subtests.
 Latest merged hard/ranking/training checks203 pass; cloud/eval/CLI/concurrency
 checks175 pass. The spend guard now reserves atomically, releases its lock during
 provider inference, and settles under lock; outstanding reservations enforce caps.
@@ -142,8 +150,13 @@ unresolved reservations included. Hard cloud settled$0.230616, resolver$0.049779
 Final spend and validation will be refreshed. Large data/models remain on D:;
 secrets stay uncommitted.
 
-Research tracks review21:15: acoustic candidate verification, contextual spoken
-forms/confusion memory, and generative/disagreement/local audio-LLM. Pending.
+Research acoustic augmentation measured28/58 FA1 on balanced replay versus
+local19/58 FA1, with about350ms added warm stages per hard utterance. It uses
+Whisper teacher-forced text compatibility, not calibrated acoustic probability;
+fresh holdout validation and opt-in integration are pending. The hybrid router
+will treat verified spans as certain when this interface is ready.
+Other research tracks review21:15: contextual spoken forms/confusion memory and
+generative/disagreement/local audio-LLM. Pending.
 
 Next three steps: improve local candidate coverage with safe negatives; deploy
 selective cloud only after latency/FA checks; validate real coding dictation with

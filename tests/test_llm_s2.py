@@ -86,6 +86,23 @@ def test_pending_provider_releases_ledger_but_reservation_enforces_cap(paid, mon
     assert llm.spent_usd() == pytest.approx(0.0001)
 
 
+@pytest.mark.parametrize("provider,tier,expected", [
+    ("Google AI Studio", "standard", ("Google AI Studio", "standard")),
+    ({"private": "response"}, "unexpected\ntext", (None, None)),
+])
+def test_safe_transport_metadata(paid, monkeypatch, provider, tier, expected):
+    def post(url, **kwargs):
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "usage": {"cost": 0.0001}, "provider": provider, "service_tier": tier,
+            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+        })
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    result = invoke()
+    assert (result.provider, result.service_tier) == expected
+    assert 0 <= result.request_latency_ms <= result.latency_ms
+
+
 def test_schema_is_strict_and_provider_must_support_it(paid):
     invoke(response_schema=SCHEMA, json_mode=True)
     assert paid[0]["response_format"] == {"type": "json_schema", "json_schema": {
