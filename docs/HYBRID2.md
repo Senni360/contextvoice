@@ -6,6 +6,11 @@ successful cloud text selected after routing. It exposes
 `needs_context_for_routing=True`, accepts `device`, `allow_cloud`, `model`, and
 releases local GPU admission before cloud. It exposes no retained CUDA session.
 
+CLI (supply an audio file and project context):
+```powershell
+python -m contextvoice transcribe speech.wav --repo . --asr hybrid --allow-cloud --context-ranking embedding --context-top-k 64 --fusion none
+```
+
 `contextvoice.asr.hybrid.HybridEngine` implements opt-in local Whisper first,
 reference-free escalation, then Gemini audio with caller-supplied ranked context.
 `route(Transcript, ContextBundle, HybridConfig)` uses real saved word confidence
@@ -108,3 +113,24 @@ Results: `D:/contextvoice-data/runs/s2-hybrid/public-e2e-cold-combined-v1`.
 Provider/tier metadata was not exposed by these loaded engine versions. Future
 runs capture optional request latency/provider/tier fields when exposed; no
 completed public requests are repeated to backfill them.
+
+Actual ranked fresh TEST219: **92/237 targets** (raw 0/237), FA 4 (raw 3),
+WER **12.91% versus raw 11.28%**, 142/219 routed (64.84%), 118 successful cloud
+calls and 24 failures with exact heard/output metrics preserved. All hybrid FA
+is known despite cloud failures. Twenty zero-WER controls: one routed, FA 1,
+seven word errors, WER 1.60% (raw 0). The DEV control constraint did not transfer.
+Thirty formatting clips remain separate: 12/42 targets (raw 9/42), FA 7 (raw 6),
+WER 7.39% (raw 9.43%), five routed. Hard-clip estimated serial replay p50/p95/p99:
+3.17/30.75/60.86 s; CPU route p50/p95: 5.29/30.06 ms.
+Results: `D:/contextvoice-data/runs/s2-hybrid/fresh-ranked-test-guard2-v1`.
+Old-unranked cached fresh is diagnostic: 116/237 targets, FA 6, WER 13.19%;
+different cloud inputs/timeouts/versions prevent a causal ranking comparison.
+
+Final `s2-hybrid` ledger: **$0.616012 recorded/reserved**, within $1.50 cap:
+$0.098476 settled and $0.517536 conservatively reserved for 30 unresolved
+requests. No provider retries, new dependencies, or changes to frozen suggestion
+sources. Final 27 focused hybrid/root integration tests pass; original routing
+and output equivalence checked on all 334 cached rows with acoustic disabled.
+The original router is opt-in: fresh WER/control regressions and cold/cloud
+latency prevent recommending it as the default. Further changes need a new
+policy/cohort; no TEST tuning was performed.
