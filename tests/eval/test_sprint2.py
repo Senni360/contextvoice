@@ -310,3 +310,17 @@ def test_gpu_admission_failure_has_wait_timing_not_acoustic_timing(utterance, mo
     assert group["gpu_session_ms"]["gpu_wait_ms"]["count"] == 1
 
 
+def test_frozen_fa_inventory_survives_ranked_vocabulary_changes(utterance):
+    row = saved(utterance, "Claude NewIdentifier")
+    views = {"production": ContextBundle([Term("Claude")]),
+             "ranked": ContextBundle([Term("NewIdentifier")])}
+    results = list(evaluate_pair("fixture", utterance, "whisper", row, views,
+                                 fa_inventory=["Claude"]))
+    assert [result["metrics"]["term_fa"] for result in results] == [1, 1, 1]
+    assert all(result["context_terms"] == ["Claude"] for result in results)
+    assert all(result["fa_inventory_scope"] == "fixed supplied inventory" for result in results)
+    unknown = next(evaluate_pair("fixture", utterance, "whisper", row, views,
+                                fa_inventory=[], fa_inventory_error={"type": "MissingInventory"}))
+    assert unknown["metrics"]["term_fa"] is None
+
+
