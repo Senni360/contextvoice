@@ -26,6 +26,9 @@ Consumer pointer: `D:/contextvoice-data/runs/s2-ami-pool/READY.json`.
 Omit `--limit` to include every manually aligned row in the 4–20 second window,
 including no-target controls. The optional first subset uses family/speaker
 round robin, not target transcript filtering. Existing output cannot be replaced.
+The full pool contains the first subset under identical row IDs; do not concatenate
+both manifests as independent examples. For GPU priority, start with priority 0
+IDs in `mining_order.json`, then other target-bearing IDs, before controls.
 
 ## Consumer files
 
@@ -87,3 +90,56 @@ counts are not ASR error counts. Manifest SHA256:
 
 Validation: the builder's complete manifest/context/WAV validation succeeded;
 11 offline tests across this builder and the reused secondary builder passed.
+
+## Positive-only v2, delivered before 17:45
+
+The full cached pool has **2,715 clips / 510 positives / 222 technical-acronym-name
+candidates**. Its immutable marker is `runs/s2-ami-pool/READY-full.json`.
+
+The positive-only first increment is `datasets/s2-ami-pool-v2-first/manifest.jsonl`,
+with immutable marker `runs/s2-ami-pool/READY-v2-first.json`: **510 positives,
+zero controls**, 302 positive IDs beyond v1. Exact audio and frozen contexts are
+reused with hardlinks (copy fallback). `runs/s2-ami-pool/v2-first-new-ids.json`
+lists the increment; `READY-v1.json` preserves the original marker.
+
+The complete grouped v2 is `datasets/s2-ami-pool-v2/manifest.jsonl`, with immutable
+marker `runs/s2-ami-pool/READY-v2.json`: **737 positives, zero controls**, DEV334 /
+TEST403, 16 speakers, 889 target entries and 5,240.6031875 seconds (87.34 minutes).
+**346 clips have technical/acronym/name candidates**, 376 such target entries.
+Family counts: EN2002 173, IS1009 161, ES2004 217, TS3003 186.
+Manifest SHA256: `72c8e58e8a6f6d09fdc23a3432e06a8e2e7845b81189edbc502166603b14ef10`.
+
+V2 adds **217 short-turn groups and 10 long-turn segments**, from 223 distinct
+anchor source turns. All 510 original positives keep their IDs. Each group has
+explicit component source audio IDs/times and an anchor ID; its reference consists
+only of verified manual words. There is one shortest feasible same-speaker group
+per short anchor, with gaps <=2 seconds and source span <=20 seconds. Audio is
+trimmed from cached clips and concatenated; gaps are removed, no speech is
+generated. Long turns use nonoverlapping caption-aligned 12–16 second windows.
+Context is frozen before the group starts. A group is admitted only if its anchor
+target is still available independently in that earlier context.
+
+Some group components overlap originals or other groups. Count an underlying
+lexical source word span only once when measuring independent hard errors;
+different group IDs are not automatically independent target events. `new_groups.jsonl`
+contains the supplemental records. Controls stay in the separate full/v1 pool.
+The cache has only **809 positive source turns** under the frozen vocabulary;
+293 are shorter than four seconds and six longer than twenty. Several thousand
+independent positive events cannot be obtained by merely regrouping this cache.
+No confirmed hard-error count is claimed; the ASR miner owns that measurement.
+
+`READY.json` now points to complete v2; its immutable marker stays `READY-v2.json`.
+`runs/s2-ami-pool/v2-new-ids.json` lists **529 new positive IDs versus v1**. The
+original pool and all earlier markers remain available. All four published pools
+use 1,275,546,243 distinct-file bytes (1.28 GB); logical byte totals include
+hardlinked aliases. No new source downloads, models, GPU use, or paid calls.
+
+Final verification: **14 offline tests passed**, including sample-exact group
+audio assembly, reference spelling, frozen context reuse and cross-split speaker
+rejection. Actual v2 records passed all 737 temporal history and prior-name
+evidence checks. All published datasets passed full manifest/context/WAV validation.
+
+```powershell
+& D:/contextvoice-data/venv/Scripts/python.exe scripts/data_ami_pool.py --positive-from D:/contextvoice-data/datasets/s2-ami-pool-full --output D:/contextvoice-data/datasets/s2-ami-pool-v2-first --ready D:/contextvoice-data/runs/s2-ami-pool/READY-v2-first.json
+& D:/contextvoice-data/venv/Scripts/python.exe scripts/data_ami_pool.py --group-from D:/contextvoice-data/datasets/s2-ami-pool-v2-first --output D:/contextvoice-data/datasets/s2-ami-pool-v2 --ready D:/contextvoice-data/runs/s2-ami-pool/READY-v2.json
+```
