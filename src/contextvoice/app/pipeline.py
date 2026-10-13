@@ -74,6 +74,12 @@ class PipelineOptions:
     keep_model_loaded: bool = False
 
     def validate(self) -> None:
+        if self.asr in {"gemini-audio", "openai-transcribe"} and self.allow_cloud is not True:
+            raise CloudNotAllowed("Cloud ASR requires explicit --allow-cloud / allow_cloud=true.")
+        if self.keep_model_loaded and self.asr in {"gemini-audio", "openai-transcribe"}:
+            raise PipelineError(
+                "Cloud ASR does not support --warm-model; use a local session-backed engine."
+            )
         if not math.isfinite(self.context_max_age) or self.context_max_age < 0:
             raise ConfigurationError("context_max_age must be finite and nonnegative")
         if not isinstance(self.keep_model_loaded, bool):
@@ -247,15 +253,27 @@ def _invoke_decoder(function: Callable, values: dict[str, Any]) -> Any:
 
 
 class _LazyEngine:
-    def __init__(self, targets: list[str], device: str) -> None:
+    def __init__(
+        self, targets: list[str], device: str, *, allow_cloud=False, cloud=False, model=None
+    ) -> None:
         self.targets = targets
         self.device = device
         self.instance: Any = None
+        self.allow_cloud = allow_cloud
+        self.is_cloud = cloud
+        self.model = model
 
     def _get(self) -> Any:
         if self.instance is None:
             constructor = _symbol(self.targets)
-            self.instance = _invoke(constructor, {"device": self.device})
+            values = {"device": self.device}
+            if self.is_cloud or getattr(constructor, "is_cloud", False):
+                if self.allow_cloud is not True:
+                    raise CloudNotAllowed("Cloud ASR requires explicit allow_cloud=true.")
+                values["allow_cloud"] = self.allow_cloud
+                if self.model is not None:
+                    values["model"] = self.model
+            self.instance = _invoke(constructor, values)
         return self.instance
 
     @property
@@ -334,6 +352,7 @@ class Pipeline:
         use_gpu_lock: bool = True,
         auto_context: bool = True,
         auto_fusion: bool = False,
+        context_ranker: Callable | None = None,
     ) -> None:
         self.asr = asr
         self.phonetic = phonetic
@@ -343,6 +362,12 @@ class Pipeline:
         self.resolver = resolver
         self.options = options or PipelineOptions()
         self.options.validate()
+        if getattr(asr, "is_cloud", False) and self.options.allow_cloud is not True:
+            raise CloudNotAllowed("Injected cloud ASR requires explicit allow_cloud=true.")
+        if getattr(asr, "is_cloud", False) and self.options.keep_model_loaded:
+            raise PipelineError(
+                "Cloud ASR does not support --warm-model; use a local session-backed engine."
+            )
         # Injected LLM stages also obey the configured cloud policy.
         if (
             (decoder or resolver)
@@ -350,10 +375,17 @@ class Pipeline:
             and not self.options.allow_cloud
         ):
             raise CloudNotAllowed("Injected LLM stages require allow_cloud=true for cloud models.")
-        self.use_gpu_lock = use_gpu_lock
+        self.use_gpu_lock = use_gpu_lock and (
+            not getattr(asr, "is_cloud", False)
+            or phonetic is not None
+            or decoder is not None
+            or resolver is not None
+        )
         self.auto_context = auto_context
         self.auto_fusion = auto_fusion
         self.context_cache = ContextCache(self.options.context_max_age)
+        self.context_ranker = context_ranker
+        self._rank_cache = ContextCache(self.options.context_max_age)
         self._before_asr: Callable | None = None
 
     @contextlib.contextmanager
@@ -368,9 +400,20 @@ class Pipeline:
 
     def clear_context(self) -> None:
         self.context_cache.clear()
+        self._rank_cache.clear()
 
     def prepare_context(
-        self, *, repo=None, markdown=None, chat=None, refresh=False, warnings=None
+        self,
+        *,
+        repo=None,
+        markdown=None,
+        chat=None,
+        refresh=False,
+        warnings=None,
+        context_revision=None,
+        context_files=None,
+        context_query=None,
+        context_top_k=64,
     ) -> tuple[ContextBundle, str]:
         collector = self.collector
         if collector is None and self.auto_context and (repo or markdown or chat):
@@ -383,19 +426,114 @@ class Pipeline:
                     warnings.append(str(exc) + " Using empty context.")
         if collector is None:
             return ContextBundle(), "empty"
+        values = {
+            "repo": repo,
+            "markdown": markdown or [],
+            "chat": chat,
+            "context_revision": context_revision,
+            "context_files": context_files or [],
+        }
+        incremental = getattr(collector, "incremental", None)
         try:
-            return self.context_cache.get(
+            bundle, status = self.context_cache.get(
                 collector,
-                lambda: _invoke(
-                    collector, {"repo": repo, "markdown": markdown or [], "chat": chat}
-                ),
+                lambda: _invoke(collector, values),
                 repo=repo,
                 markdown=markdown,
                 chat=chat,
                 refresh=refresh,
+                revision=context_revision,
+                files=context_files,
+                update=(lambda previous: _invoke(incremental, {**values, "previous": previous}))
+                if callable(incremental)
+                else None,
             )
+            if self.context_ranker is not None:
+                # A new live query ranks the existing collection, without scanning
+                # the repo again. Source invalidation also invalidates ranked output.
+                bundle, _ = self._rank_cache.get(
+                    self.context_ranker,
+                    lambda: _invoke(
+                        self.context_ranker,
+                        {
+                            "ctx": bundle,
+                            "query": context_query or "",
+                            "top_k": context_top_k,
+                            "recent_files": [str(p) for p in context_files or []],
+                        },
+                    ),
+                    cache_key=(self.context_cache.version, context_query, context_top_k),
+                    refresh=refresh,
+                )
+            return bundle, status
         except TypeError as exc:
             raise PipelineError("Context collector must return ContextBundle") from exc
+
+    def warmup(
+        self,
+        *,
+        repo=None,
+        markdown=None,
+        chat=None,
+        audio=None,
+        sample_rate=SAMPLE_RATE,
+        refresh_context=False,
+        context_revision=None,
+        context_files=None,
+        context_query=None,
+        context_top_k=64,
+    ) -> dict[str, Any]:
+        """Prepare context and ASR before recording; invoke through PipelineWorker.
+
+        Warm workers retain their locked session until close/release. Direct calls
+        and cold workers do not promise residency. Silence loads weights and primes
+        VAD/audio processing; representative speech also primes inference kernels.
+        No fusion, phoneme, decoder, resolver or LLM stages run here.
+        """
+        started = time.perf_counter()
+        if getattr(self.asr, "is_cloud", False):
+            raise PipelineError(
+                "Cloud ASR does not support local warmup; use a local session-backed engine."
+            )
+        samples = normalize_audio(
+            np.zeros(SAMPLE_RATE, dtype=np.float32) if audio is None else audio, sample_rate
+        )
+        warnings: list[str] = []
+        t0 = time.perf_counter()
+        ctx, status = self.prepare_context(
+            repo=repo,
+            markdown=markdown,
+            chat=chat,
+            refresh=refresh_context,
+            warnings=warnings,
+            context_revision=context_revision,
+            context_files=context_files,
+            context_query=context_query,
+            context_top_k=context_top_k,
+        )
+        context_ms = (time.perf_counter() - t0) * 1000
+        from contextvoice.util import gpu_lock
+
+        t0 = time.perf_counter()
+        with gpu_lock() if self.use_gpu_lock else contextlib.nullcontext():
+            if self._before_asr is not None:
+                self._before_asr()
+            # Discard probe output; hints must not turn silence into project terms.
+            transcript = self.asr.transcribe(samples, None)
+            if not isinstance(transcript, Transcript):
+                raise PipelineError("ASR engine must return Transcript")
+        return {
+            "timings_ms": {
+                "context": context_ms,
+                "asr": (time.perf_counter() - t0) * 1000,
+                "total": (time.perf_counter() - started) * 1000,
+            },
+            "context_status": status,
+            "terms": len(ctx.terms),
+            "retained": self._before_asr is not None,
+            "warnings": warnings,
+            "probe": "silence" if audio is None else "provided",
+        }
 
     def transcribe_file(self, path: str | Path, **kwargs: Any) -> PipelineResult:
         audio, sample_rate = read_audio(path)
@@ -426,6 +564,10 @@ class Pipeline:
         markdown: list[str | Path] | None = None,
         chat: str | Path | None = None,
         refresh_context: bool = False,
+        context_revision=None,
+        context_files=None,
+        context_query=None,
+        context_top_k=64,
     ) -> PipelineResult:
         started = time.perf_counter()
         timings: dict[str, float] = {}
@@ -448,6 +590,10 @@ class Pipeline:
                     chat=chat,
                     refresh=refresh_context,
                     warnings=warnings,
+                    context_revision=context_revision,
+                    context_files=context_files,
+                    context_query=context_query,
+                    context_top_k=context_top_k,
                 ),
             )
         else:
@@ -586,19 +732,27 @@ class Pipeline:
     def close(self) -> None:
         self.clear_context()
         # Only release engines assembled here; injected engines stay caller-owned.
+        engines = [
+            engine
+            for engine in (self.asr, self.phonetic)
+            if isinstance(engine, _LazyEngine) and engine.instance is not None
+        ]
+        if not engines:
+            # An unused worker owns no native resources. In particular, a
+            # failed nonblocking GPU lease must not block on an empty shutdown.
+            return
         from contextvoice.util import gpu_lock
 
         with gpu_lock() if self.use_gpu_lock else contextlib.nullcontext():
             failure = None
-            for engine in (self.asr, self.phonetic):
-                if isinstance(engine, _LazyEngine):
-                    try:
-                        engine.close()
-                    except BaseException as exc:  # noqa: BLE001 - cleanup must survive interrupts
-                        # Give every owned engine its cleanup opportunity, then
-                        # propagate the first failure with its original traceback.
-                        if failure is None:
-                            failure = exc
+            for engine in engines:
+                try:
+                    engine.close()
+                except BaseException as exc:  # noqa: BLE001 - cleanup must survive interrupts
+                    # Give every owned engine its cleanup opportunity, then
+                    # propagate the first failure with its original traceback.
+                    if failure is None:
+                        failure = exc
             if failure is not None:
                 raise failure
 
@@ -664,11 +818,15 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
     asr_targets = {
         "whisper": ["contextvoice.asr:WhisperEngine", "contextvoice.asr.whisper:WhisperEngine"],
         "parakeet": ["contextvoice.asr:ParakeetEngine", "contextvoice.asr.parakeet:ParakeetEngine"],
+        "gemini-audio": ["contextvoice.asr.cloud:GeminiAudioEngine"],
+        "openai-transcribe": ["contextvoice.asr.cloud:OpenAITranscribeEngine"],
     }
     targets = asr_targets.get(options.asr)
     if targets is None:
         if ":" not in options.asr:
-            raise PipelineError("asr must be whisper, parakeet, or module:EngineClass")
+            raise PipelineError(
+                "asr must be whisper, parakeet, gemini-audio, openai-transcribe, or module:EngineClass"
+            )
         targets = [options.asr]
     phonetic = None
     if options.phonetic != "none":
@@ -720,7 +878,15 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
             raise PipelineError("resolver must be none, llm, or module:function")
         resolver = _lazy_function(resolver_targets, llm=True)
     return Pipeline(
-        _LazyEngine(targets, options.device),
+        _LazyEngine(
+            targets,
+            options.device,
+            allow_cloud=options.allow_cloud,
+            cloud=options.asr in {"gemini-audio", "openai-transcribe"},
+            model=options.model
+            if options.asr == "gemini-audio" and options.model.startswith("google/gemini-")
+            else None,
+        ),
         phonetic=phonetic,
         fusion=fusion,
         decoder=decoder,
