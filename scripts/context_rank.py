@@ -40,6 +40,53 @@ def readme_query(repo: Path) -> str:
     return f"Working on the {repo.name} repository."
 
 
+def prepare(args, ranker):
+    """Freeze selections from context files alone, without opening a manifest."""
+    from contextvoice.context import load_context, save_context
+    from contextvoice.types import ContextBundle
+
+    source = Path(args.contexts).resolve()
+    paths = sorted(source.glob("*.json"))
+    if not source.is_dir() or not paths:
+        raise ValueError("contexts must be a nonempty frozen context directory")
+    output = output_on_d(args.output)
+    if output.exists():
+        raise FileExistsError("choose a fresh preparation output directory")
+    output.mkdir(parents=True)
+    details = {}
+    for path in paths:
+        ctx = load_context(path)
+        prior = ctx.snippets[-8:]
+        ranked = ranker.rank_context(ctx, query=ctx.summary, recent_messages=prior, top_k=64)
+        first = asdict(ranker.last_stats)
+        ranker.rank_context(ctx, query=ctx.summary, recent_messages=prior, top_k=64)
+        for budget in (16, 64):
+            selected = ContextBundle(ranked.top_terms(budget), list(ctx.snippets), ctx.summary)
+            save_context(selected, output / f"ranked-{budget}" / "contexts" / path.name)
+        details[path.stem] = {
+            "source_context_sha256": sha(path),
+            "query": ctx.summary,
+            "prior_message_count": len(prior),
+            "prior_sha256": hashlib.sha256(json.dumps(prior).encode()).hexdigest(),
+            "candidate_count": len(ctx.terms),
+            "first_rank": first,
+            "repeat_rank": asdict(ranker.last_stats),
+            "top16": [t.text for t in ranked.top_terms(16)],
+            "top64": [t.text for t in ranked.top_terms(64)],
+        }
+    evidence = {
+        "source": str(source),
+        "query_policy": "frozen summary as query; last8 complete prior snippets as recent_messages",
+        "ranking_weights": "unchanged ranking-v1; no DEV/TEST tuning",
+        "requested_backend": args.backend,
+        "cache_only": args.cache_only,
+        "actual_backend_counts": dict(Counter(r["first_rank"]["backend"] for r in details.values())),
+        "contexts": details,
+    }
+    (output / "frozen-selection.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"selected_contexts": len(details), "output": str(output)}))
+
+
 def compare(args, ranker):
     from contextvoice.context import CollectOptions, collect, load_context, save_context
     from contextvoice.context.ranking import MODEL_ID, MODEL_REVISION
@@ -246,7 +293,10 @@ def main():
         "--candidate-pool", help="reuse independently collected contexts; missing repos recollected"
     )
     comparison.add_argument("--output", required=True)
-    for command in (rank, comparison):
+    preparation = sub.add_parser("prepare", help="freeze top16/64 from independent context files")
+    preparation.add_argument("--contexts", required=True)
+    preparation.add_argument("--output", required=True)
+    for command in (rank, comparison, preparation):
         command.add_argument("--backend", choices=["auto", "embedding", "lexical"], default="auto")
         command.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
         command.add_argument("--gpu-timeout", type=float, default=0)
@@ -259,6 +309,8 @@ def main():
         command.add_argument(
             "--cache", default="D:/contextvoice-data/runs/s2-ranking/embeddings.sqlite3"
         )
+    # Frozen dataset preparation is safe alongside a GPU miner by default.
+    preparation.set_defaults(backend="lexical", cache_only=True)
     args = parser.parse_args()
     if args.cpu_threads < 1:
         parser.error("cpu-threads must be positive")
@@ -283,6 +335,8 @@ def main():
     try:
         if args.command == "compare":
             compare(args, ranker)
+        elif args.command == "prepare":
+            prepare(args, ranker)
         else:
             messages = json.loads(Path(args.messages).read_text()) if args.messages else []
             live = collect(chat=messages) if messages else None
