@@ -279,9 +279,14 @@ class GeminiAudioEngine(_CloudEngine):
                 max_tokens=self.max_tokens,
                 timeout=self.timeout,
                 budget_usd=self.budget_usd,
+                reasoning={"effort": "low"},
             )
         except llm.BudgetExceeded:
             raise
+        except httpx.HTTPStatusError as exc:
+            raise CloudASRError(
+                f"Gemini audio request rejected (HTTP {exc.response.status_code})"
+            ) from None
         except Exception:  # noqa: BLE001 -- redact provider failures at cloud boundary.
             raise CloudASRError(
                 "Gemini audio request failed; verify multimodal llm.chat support and model availability"

@@ -80,3 +80,9 @@ Live OpenAI accuracy/latency is unmeasured without the key. Cloud words/timing,
 streaming, long-recording chunking, pipeline/CLI selection and warm product latency
 are separate integration work. Public speech benchmarks do not establish private
 coding-dictation quality.
+
+Gemini requests low reasoning effort rather than disabling reasoning: the current
+3.8 endpoint requires it. See [Google thinking levels](https://ai.google.dev/gemini-api/docs/thinking).
+After three consecutive cloud failures, the benchmark marks remaining rows as
+skipped errors without dispatch. Failed or interrupted experiments remain separate
+from successful cohorts and are not promoted to accuracy evidence.

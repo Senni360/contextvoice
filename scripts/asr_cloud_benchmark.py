@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import time
-from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 
@@ -139,25 +138,40 @@ def main(argv=None) -> int:
         ).hexdigest(),
     }
     records = []
-    budget_stopped = False
+    cloud_stop_error = None
+    consecutive_cloud_failures = 0
 
-    def run(engine, backend, context_enabled):
-        nonlocal budget_stopped
+    def run(engine, backend, context_enabled, unavailable_type=None):
+        nonlocal cloud_stop_error, consecutive_cloud_failures
         for utterance, audio, ctx, load_ms, audio_sha in prepared:
             result, error = None, None
             started = time.perf_counter()
             try:
-                if budget_stopped and engine is cloud:
-                    raise llm.BudgetExceeded(
-                        "Remaining batch skipped after shared spend guard refused a call"
-                    )
-                result = engine.transcribe(audio, ctx if context_enabled else None)
+                if unavailable_type:
+                    raise RuntimeError("Local model session unavailable")
+                if cloud_stop_error and engine is cloud:
+                    error = dict(cloud_stop_error)
+                else:
+                    result = engine.transcribe(audio, ctx if context_enabled else None)
+                    if engine is cloud:
+                        consecutive_cloud_failures = 0
             except llm.BudgetExceeded:
-                budget_stopped = True
                 error = {"type": "BudgetExceeded", "message": "Shared guard refused call; no retry"}
+                cloud_stop_error = error
             except Exception as exc:  # noqa: BLE001 -- retain failed rows without provider data.
                 # Provider exception bodies can contain request/response data. Store type only.
-                error = {"type": type(exc).__name__, "message": "ASR failed; no retry"}
+                error = {
+                    "type": unavailable_type or type(exc).__name__,
+                    "message": "ASR failed; no retry",
+                }
+                if engine is cloud:
+                    consecutive_cloud_failures += 1
+                    if consecutive_cloud_failures >= 3:
+                        cloud_stop_error = {
+                            "type": "CloudBatchStopped",
+                            "message": "Skipped after three consecutive cloud failures",
+                        }
+                        metadata["cloud_batch_stop"] = cloud_stop_error
             elapsed = (time.perf_counter() - started) * 1000
             hypothesis = {
                 "schema": "contextvoice.sprint2.hypothesis.v1",
@@ -203,12 +217,21 @@ def main(argv=None) -> int:
     if not args.cloud_only:
         local = WhisperEngine(device=args.local_device, local_files_only=True, lock_timeout=30)
         started = time.perf_counter()
+        session_entered = False
         try:
-            with local.session() if hasattr(local, "session") else nullcontext():
+            with local.session():
+                session_entered = True
                 metadata["local_session_setup_ms"] = (time.perf_counter() - started) * 1000
                 run(local, "whisper", False)
                 if args.compare_local_hints:
                     run(local, "whisper-context", True)
+        except Exception as exc:
+            if session_entered:
+                raise
+            metadata["local_session_error_type"] = type(exc).__name__
+            run(local, "whisper", False, type(exc).__name__)
+            if args.compare_local_hints:
+                run(local, "whisper-context", True, type(exc).__name__)
         finally:
             local.close()
     metadata["shared_spend_after_usd"] = llm.spent_usd()
