@@ -67,8 +67,28 @@ Progress and a small summary go to `D:/contextvoice-data/runs/s2-hard-synth`.
 ## Measured results
 
 Focused offline tests: **15 passed in 66.81 s** using the shared venv and a unique
-D: pytest temporary directory. Scoped Ruff checks pass. CPU generation is in progress.
-ASR TermAcc, TermFA, WER, latency and
-human-speech realism are **unmeasured** by this builder. Consumers should tune on DEV
+D: pytest temporary directory. Scoped Ruff checks pass.
+
+Completed 2026-10-13 at approximately 16:27 CEST. **READY.json is true:** all 96 WAVs
+passed physical format/sample, hash, context and reference validation. The corpus
+contains **582.210 seconds (9.70 minutes)** of audio in **18,634,930 WAV bytes**, with
+144 target occurrences and 72 distinct targets. Each of eight voices has 12 clips;
+each of four conditions has 24 clips; every voice/condition pair has three clips.
+The recorded provider is **CPUExecutionProvider** and total spend is **$0**.
+
+The final resumed build took **333.521 s**, generating 69 clips and reusing 27 verified
+clips from the initial segment. This is resumed-run wall time, not total corpus
+generation time. The initial segment was stopped to load a correction for the
+jittered final reverb tap exceeding the retained tail; completed clips were preserved.
+No ASR inference was run. Small generation evidence is in
+`D:/contextvoice-data/runs/s2-hard-synth/summary.json`; the consumer readiness marker is
+`D:/contextvoice-data/datasets/s2-hard-synth/READY.json`.
+
+Case/punctuation-normalized written and spoken request comparisons found **zero
+exact overlaps** against the existing pilot (30 rows), full synthesis (600 rows)
+and controls (250 rows). This checks request duplication, not semantic independence.
+Small evidence: `D:/contextvoice-data/runs/s2-hard-synth/request_overlap.json`.
+ASR TermAcc, TermFA, WER, latency and human-speech realism are **unmeasured** by this
+builder. Consumers should tune on DEV
 and freeze their settings before evaluating TEST; publishing TEST prompt definitions
 does not make the set a blind benchmark.
