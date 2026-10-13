@@ -87,6 +87,39 @@ After three consecutive cloud failures, the benchmark marks remaining rows as
 skipped errors without dispatch. Failed or interrupted experiments remain separate
 from successful cohorts and are not promoted to accuracy evidence.
 
+## Balanced hard technical run
+
+`scripts/asr_cloud_s2.py` runs Gemini only, without GPU work, from an immutable
+technical manifest and source assignment frozen before cloud inference. It accepts
+the paired evaluator's exact dataset label (`hard-human`) and split, requires the
+full fixed FA inventory, and saves portable v1 hypotheses under the actual backend
+`google/gemini-3.8-flash`. Only bounded pre-clip context is sent; reference and
+target labels are used solely for scoring. Outputs include `policy.json`, incremental
+`summary.json`, `hypotheses.jsonl`, `scores.jsonl`, and `READY.json`.
+
+The new fixed `s2-hard-cloud` tag has a **$2 cumulative cap**, across TEST/DEV and
+all invocations. It does not alter the old `s2-cloud` ledger or its two unresolved
+reservations. Summaries distinguish settled cost, unresolved reserved cost, and
+their total. Three consecutive failures stop dispatch; failed/skipped rows retain
+all target/WER denominators and unknown FA. Skipped rows have no measured ASR
+timing. Client p50/p95 include encoding, network and spend-lock wait, exclude audio
+loading, and use successful requests only. No automatic retry or local ASR occurs.
+
+```powershell
+$env:PYTHONPATH = 'C:/Users/senni/contextvoice-wt/s2-cloud/src'
+$env:CONTEXTVOICE_ENV = 'C:/Users/senni/contextvoice/.env'
+& D:/contextvoice-data/venv/Scripts/python.exe scripts/asr_cloud_s2.py `
+  --manifest D:/contextvoice-data/datasets/IMMUTABLE/technical-lexical-manifest.jsonl `
+  --source-assignment D:/contextvoice-data/datasets/IMMUTABLE/source-assignment.json `
+  --fa-inventory D:/contextvoice-data/datasets/IMMUTABLE/fa-inventory.jsonl `
+  --dataset hard-human --split test --limit 250 --allow-cloud `
+  --out D:/contextvoice-data/runs/s2-cloud/IMMUTABLE-test-v1
+```
+
+Replace `IMMUTABLE` with the exact balanced publication; do not infer its split
+from previous mutable READY files. Prior ContextVoice-exposed speech reassigned
+to TEST is replay evidence; fresh incoming sources must be reported separately.
+
 ## Matched real-speech result (2026-10-13)
 
 On all 50 MIT algorithms TEST clips, Gemini recovered 46/51 exact target terms
