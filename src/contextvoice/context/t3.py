@@ -218,8 +218,9 @@ class T3ContextProvider:
         databases = [
             p for name in ("statev2.sqlite", "state.sqlite") if (p := directory / name).is_file()
         ]
-        # A busy v2 store must not silently send us into stale legacy data.
-        return databases if self.thread_id is not None else databases[:1]
+        # The current v2 store must not silently send us into stale legacy data,
+        # even when an explicit ID has been deleted from its current projection.
+        return databases[:1]
 
     def _copy(self, source: Path) -> Path:
         source = source.resolve()
@@ -327,6 +328,10 @@ class T3ContextProvider:
                     break
                 except OSError:
                     warnings.append("snapshot_io_error")
+                    self._base = None
+                    break
+                except MemoryError:
+                    warnings.append("snapshot_resource_error")
                     self._base = None
                     break
             return self._finish(
@@ -443,8 +448,9 @@ class T3ContextProvider:
             thread = self._thread(db, v2)
             if thread is not None:
                 break
-            if v2 and self.thread_id is None:
-                return T3ThreadSnapshot(warnings=["no_recent_thread"])
+            if v2:
+                code = "thread_not_found" if self.thread_id is not None else "no_recent_thread"
+                return T3ThreadSnapshot(warnings=[code])
         else:
             code = "thread_not_found" if self.thread_id is not None else "no_recent_thread"
             return T3ThreadSnapshot(warnings=[code])

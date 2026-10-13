@@ -19,7 +19,9 @@ bundle = collect_t3_context(thread_id="your-thread-id")
 ```
 
 `root` accepts the T3 home (default `~/.t3`), its `userdata` directory or a direct
-SQLite filename. `statev2.sqlite` is preferred, with legacy `state.sqlite` support.
+SQLite filename. `statev2.sqlite` is preferred; legacy `state.sqlite` is used when
+v2 is absent (or when explicitly supplied as `root`). A busy/current v2 store or a
+missing/deleted v2 ID never falls through into older legacy state.
 Import directly from `contextvoice.context.t3`; no package-level export is required.
 
 ## Selection and app integration
@@ -37,8 +39,9 @@ when present; otherwise it uses the project's workspace root.
   unsettled top-level threads, ranks recent user messages/recorded visits and uses
   update time only when user/visit activity is absent. If all eligible threads are
   settled, it follows the most recent one.
-- `unavailable`: empty context with short warning codes for missing, busy, corrupt
-  or unsupported local state.
+- `unavailable`: empty context with short warning codes for missing, busy, corrupt,
+  unsupported or resource-exhausted local state. Failed refreshes never silently
+  serve a previously cached conversation.
 
 **Neither default selection nor an explicit ID proves UI focus.** `is_active` is
 `None`; inferred selection carries `ui_active_thread_unknown`. The observed client
