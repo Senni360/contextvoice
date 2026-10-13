@@ -175,3 +175,53 @@ fetch timings, not a guarantee under contention or a measurement of the complete
 hotkey/product path. Only counts, selection/status and timings were recorded in
 `D:/contextvoice-data/runs/s2-t3/readonly-live-smoke.json`; no message bodies were
 logged. The app's retained background sampler owns the cached hotkey route.
+
+## Shared T3 term extraction
+
+`collect_t3_messages(messages, *, title='', touched_files=(), project_path=None,
+max_messages=20, max_message_chars=4000, max_total_message_chars=24000,
+max_terms=256)` is exported from `contextvoice.context.t3`. It accepts chronological
+`T3Message` objects or composer `role`/`text`/optional `message_id` mappings. The
+SQLite provider uses this helper; composer sessions should use the same helper.
+It performs no repository reads, DB access, downloads, network calls or GPU work.
+
+Plain prose words are excluded from the substitution inventory entirely. This
+fails closed without an incomplete downloaded dictionary. Eligible evidence is
+simple backticked identifiers (`mode`), camelCase/PascalCase with internal case
+transitions, snake_case, supported filenames, and a small explicit set of known
+technologies/acronyms. Sentence-start capitalisation does not qualify a word.
+Observed `Whisper`, `T3` and `EmbeddingGemma` are explicit technology exceptions.
+Unambiguous T3/Embedding Gemma variants preserve their observed spelling; lowercase
+`whisper` qualifies only in model/acoustic prose (audio, ASR, transcription, model,
+speech or another central technology cue). A quiet ordinary whisper is excluded.
+The collector never promotes `users` to `Users` or normalises entity case.
+
+Paths are removed before code extraction; only actual supported filename
+basenames survive. Directory names and OS account names cannot become terms.
+Account names are derived dynamically from the OS environment, home/getpass and
+project Users/home metadata, including code-styled occurrences. No account name
+is hardcoded. Sensitive files remain excluded. Sanitized prose remains available
+as bounded snippets even when it contributes no substitution candidates.
+
+User evidence outweighs assistant evidence. Recurrence uses distinct message IDs
+(or distinct role/text when IDs are absent), with logarithmic boosts; repeating a
+term many times within one message contributes once. Titles add supporting terms
+but do not count as user evidence or recurrence. Terms retain exact observed case.
+
+## Local evaluation handoff
+
+`scripts/context_t3_eval_s2.py freeze`, `synth`, and `replay --hypotheses <D:path>`
+prepare and measure **real T3 messages + synthetic voices**. Private manifests,
+limited sanitized prior messages, audio, contexts and raw hypotheses stay on D:;
+none belong in repository artifacts. Freeze reads exact selected threads through
+indexed original `mode=ro` SQLite with query-only and the 25 ms busy timeout.
+Each context contains only that target's own strictly earlier messages (latest
+20, usual bounds). Titles and touched files are omitted because their historical
+availability cannot be established. Labels use observed target identifiers and
+technology entities, without intersecting with either inventory; missing context
+targets remain in the denominator. Selection and both contexts are hashed before
+CPU-only Kokoro audio generation or ASR. Old/new TermFA uses the identical union
+inventory plus common-word controls. Replay uses the same unhinted raw transcript
+for both conservative no-phone fusion variants; actual hinted decodes are separate
+measurements owned by the eval worker. These are synthetic voice results, not
+real-human or live-coding acoustic accuracy.
