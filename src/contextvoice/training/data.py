@@ -188,18 +188,20 @@ def partition_dev(utterances: list[Utterance]) -> tuple[dict[str, list[Utterance
     }
 
 
-def make_examples(utterances: list[Utterance]) -> list[dict]:
+def make_examples(utterances: list[Utterance], *, proposal_builder=fuse_no_phones) -> list[dict]:
     examples = []
     for utterance in utterances:
         row, ctx, transcript = utterance.row, utterance.context, utterance.transcript
-        rich = fuse_no_phones(transcript, ctx)
+        rich = proposal_builder(transcript, ctx)
+        if "".join(s.heard for s in rich.spans) != transcript.text:
+            raise ValueError("proposals must preserve exact heard text partition")
         offset = 0
         inventory = [t.text for t in ctx.terms]
         base_metrics = score_text(
             row["text"], transcript.text, row.get("target_terms", []), inventory
         )
         for i, span in enumerate(rich.spans):
-            candidates = {c.text: c for c in span.candidates if c.text != span.heard}
+            candidates = {c.text: c for c in span.candidates if c.text != span.heard and c.text in inventory}
             for candidate in candidates.values():
                 replaced = (
                     transcript.text[:offset]
@@ -221,6 +223,7 @@ def make_examples(utterances: list[Utterance]) -> list[dict]:
                             span, candidate, ctx, transcript=transcript.text
                         ),
                         "label": int(safe),
+                        "lexical_recovery": bool(safe and candidate.text in row.get("lexical_misses", [])),
                         "split": row["split"],
                         "utterance_id": f"{row.get('source', '')}:{row['id']}",
                         "source_group": utterance.source_group,
@@ -232,21 +235,25 @@ def make_examples(utterances: list[Utterance]) -> list[dict]:
     return examples
 
 
-def evaluate_text(utterances: list[Utterance], model: DecisionModel) -> dict:
+def evaluate_text(utterances: list[Utterance], model: DecisionModel, *, proposal_builder=fuse_no_phones) -> dict:
     totals = {name: Counter() for name in ("raw", "conservative", "eager", "trained")}
     if not utterances:
         raise ValueError("no saved ASR rows available for matched evaluation")
     for utterance in utterances:
         transcript, ctx, row = utterance.transcript, utterance.context, utterance.row
         rich = fuse_no_phones(transcript, ctx)
+        proposed = rich if proposal_builder is fuse_no_phones else proposal_builder(transcript, ctx)
+        if "".join(s.heard for s in proposed.spans) != transcript.text:
+            raise ValueError("proposals must preserve exact heard text partition")
+        inventory = {t.text for t in ctx.terms}
         eager, trained = [], []
         opportunities = 0
         changes = Counter()
         abstained = 0
-        for span in rich.spans:
-            alternatives = [c for c in span.candidates if c.text != span.heard]
+        changes["conservative"] = sum(span.best != span.heard for span in rich.spans)
+        for span in proposed.spans:
+            alternatives = [c for c in span.candidates if c.text != span.heard and c.text in inventory]
             opportunities += bool(alternatives)
-            changes["conservative"] += span.best != span.heard
             changes["eager"] += bool(alternatives)
             eager.append(alternatives[0].text if alternatives else span.heard)
             decision = model.decide(span, span.candidates, ctx, transcript=transcript.text)

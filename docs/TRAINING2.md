@@ -173,3 +173,79 @@ provide three fictional families and eight voices, but all eight voices overlap
 the declared TEST split. An independent speaker test would require reserving
 voices before fitting and reporting the reduced cohort; do not call a full96
 same-voice replay a source-and-speaker-disjoint result.
+
+## Hard-real follow-up: consumption and first support checkpoint
+
+`scripts/training_hard_real.py` consumes cached portable v1 raw Whisper rows.
+It imports no speech model, uses no GPU/LLM and adds no dependencies. `inspect`
+snapshots complete flushed JSONL rows and examines **DEV only**. A later append
+cannot change a run. `--ready` consumes the screened immutable miner publication,
+checks its manifest hash, and matches every policy's FA inventory to the same
+full frozen context. Flagged references and failed ASR are excluded and counted;
+these are eligible-success stress results, not population accuracy.
+
+Initial checkpoint at 17:26 (before the 18:15 deadline): 92 eligible raw DEV
+clips, three source groups/nine speakers, six proposal examples, all safe and
+none unsafe. `hard-real-checkpoint-1726` therefore saved a **separate untrained,
+disabled policy**, threshold `1.000001`, not a learned/calibrated model. TEST
+remains unscored. Raw rows are a preliminary diagnostic; the final experiment
+uses the miner's screened publication, whose references remain provisional
+publisher transcripts rather than independently listened gold.
+
+Published v000 DEV has 19 clips: five genuine lexical-miss clips, four formatting
+clips and ten controls. Its five existing-fusion proposals are **all formatting**;
+there are zero proposed lexical recoveries, one source family and four speakers.
+This cannot support learning a lexical correction policy.
+
+The optional `--proposals repair` imports
+`contextvoice.fusion.suggestions.suggest` explicitly. The generator remains
+heard-first/lossless and supplies ambiguous context alternatives. Its scores are
+text/G2P similarity heuristics, not acoustic evidence or probabilities. Training
+uses exactly those proposals with the existing 22-feature contract. The
+conservative comparison still runs the unchanged conservative fusion; eager and
+trained comparisons consume the selected generator. No product default or
+shared pipeline changes are made by this experiment.
+
+DEV partitions use lexicographically sorted connected components of sources and
+speakers, assigned round robin to train/calibration/validation. Every linked
+lecture or meeting speaker stays in one partition. No references, ASR scores or
+targets determine assignment. This avoids discarding scarce clips merely because
+independent source/speaker sorts disagree. At least three independent components
+are required. Known audio hashes must also be disjoint.
+
+Predeclared hard-real support gates require at least 20/10/10 candidate examples
+in train/calibration/validation; train and calibration each need three safe and
+three unsafe examples and three safe recoveries of **originally lexically missing
+targets**. Insufficient support saves an explicitly untrained disabled policy;
+Brier/calibration estimates are unavailable. Supported fitting uses the existing
+CPU logistic/Platt implementation and its minimum five error-free calibration
+accepts. Validation remains untouched by parameter/threshold selection.
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+$python = 'D:\contextvoice-data\venv\Scripts\python.exe'
+& $python scripts/training_hard_real.py inspect `
+  --ready D:/contextvoice-data/runs/s2-hard-human/READY.json `
+  --proposals repair --output D:/contextvoice-data/runs/s2-training/hard-real-inspect-NEW
+& $python scripts/training_hard_real.py fit `
+  --ready D:/contextvoice-data/runs/s2-hard-human/READY.json `
+  --proposals repair --output D:/contextvoice-data/runs/s2-training/hard-real-final-NEW
+# Run only after final DEV fit/support decision; do not refit after this score.
+& $python scripts/training_hard_real.py score `
+  --run D:/contextvoice-data/runs/s2-training/hard-real-final-NEW `
+  --output D:/contextvoice-data/runs/s2-training/hard-real-test-NEW
+```
+
+`OPPORTUNITIES.json` is written before fitting. `FREEZE.json` retains the artifact
+SHA256, input snapshots/hashes, publication metadata, ordered group assignments,
+proposal mode and code hashes **before TEST scoring**. Scoring refuses changed
+artifact/code/snapshot bytes or shared DEV/TEST sources, speakers, clips or audio.
+Reports include raw/conservative/eager/trained TermAcc, full-context FA, WER,
+proposal/substitution/abstention counts, source/speaker counts and probability
+support/Brier when a fit exists. Separate lexical-clip and originally missing
+lexical-target metrics prevent case-only wins being presented as lexical recovery.
+No lexical TEST clips means lexical TEST evidence is unavailable, not zero errors.
+
+Both old artifact bytes remain fixed: production SHA256
+`aea4dc750a5068d056d6190befdf3ccf54847614992344ca3426320656207e48`,
+standin SHA256 `d0e202b29f760ffb4025de1ca6c591872d2d8dcee690818bb28216b88c4b9284`.

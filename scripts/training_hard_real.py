@@ -1,0 +1,157 @@
+"""Inspect, fit/freeze, then separately score cached hard-human Whisper rows."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from contextvoice.training import DecisionModel
+from contextvoice.fusion import fuse_no_phones
+from contextvoice.training.data import make_examples
+from contextvoice.training.hard_real import (
+    fit_hard, load_hard_rows, replay, require_heldout, snapshot_inputs, support,
+)
+
+
+def write(path: Path, value: dict) -> None:
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+                    encoding="utf-8")
+
+
+def proposal_builder(mode: str):
+    if mode == "fusion":
+        return fuse_no_phones
+    from contextvoice.fusion.suggestions import suggest
+    return suggest
+
+
+def publication(marker: Path, output: Path) -> tuple[list[Path], dict]:
+    data = marker.read_bytes()
+    value = json.loads(data)
+    if value.get("status") != "ready" or not value.get("real_human_audio"):
+        raise ValueError("READY must describe published real human speech")
+    manifest = Path(value["manifest"])
+    manifest_data = manifest.read_bytes()
+    if hashlib.sha256(manifest_data).hexdigest() != value["manifest_sha256"]:
+        raise ValueError("READY manifest hash changed")
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "READY.json").write_bytes(data)
+    (output / "manifest.jsonl").write_bytes(manifest_data)
+    fa_data = Path(value["fa_inventory"]).read_bytes()
+    (output / "fa-inventory.jsonl").write_bytes(fa_data)
+    return [Path(value["hypotheses"])], {
+        "marker_sha256": hashlib.sha256(data).hexdigest(),
+        "manifest_sha256": value["manifest_sha256"],
+        "fa_inventory_sha256": hashlib.sha256(fa_data).hexdigest(),
+        "manifest_snapshot": str(output / "manifest.jsonl"),
+        "fa_inventory_snapshot": str(output / "fa-inventory.jsonl"),
+        "published": value,
+    }
+
+
+def check_publication(rows, value):
+    if not value:
+        return
+    manifest = {r["id"]: r for r in (json.loads(s) for s in
+                Path(value["manifest_snapshot"]).read_text(encoding="utf-8-sig").splitlines())}
+    inventory = {r["id"]: r["context_terms"] for r in (json.loads(s) for s in
+                 Path(value["fa_inventory_snapshot"]).read_text(encoding="utf-8-sig").splitlines())}
+    for u in rows:
+        # Published hypotheses retain full pool rows and the publication ID.
+        published_id = u.row.get("publication_id", u.row["id"])
+        item = manifest[published_id]
+        if (item["text"], item["target_terms"], item["source"], item["speaker"], item["split"]) != (
+            u.row["text"], u.row["target_terms"], u.row["source"], u.speaker, u.row["split"]):
+            raise ValueError("hypothesis metadata differs from published manifest")
+        if inventory[published_id] != [t.text for t in u.context.terms]:
+            raise ValueError("FA inventory differs from full frozen context")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("inspect", "fit", "score"))
+    parser.add_argument("--predictions", type=Path, nargs="+")
+    parser.add_argument("--ready", type=Path, help="Screened immutable publication marker")
+    parser.add_argument("--proposals", choices=("fusion", "repair"), default="fusion")
+    parser.add_argument("--output", type=Path, required=True, help="New immutable output directory")
+    parser.add_argument("--run", type=Path, help="Previously frozen hard-real run (score only)")
+    args = parser.parse_args()
+    start = time.perf_counter()
+    if args.action == "score":
+        if not args.run or args.predictions or args.ready:
+            parser.error("score requires --run and reuses its frozen inputs")
+        freeze_path = args.run / "FREEZE.json"
+        freeze = json.loads(freeze_path.read_text(encoding="utf-8"))
+        code_root = Path(__file__).resolve().parents[1]
+        for name, expected in freeze["code_sha256"].items():
+            if hashlib.sha256((code_root / name).read_bytes()).hexdigest() != expected:
+                raise ValueError(f"frozen inference/experiment code changed: {name}")
+        model_path = args.run / "model.json"
+        if hashlib.sha256(model_path.read_bytes()).hexdigest() != freeze["model_sha256"]:
+            raise ValueError("frozen artifact changed before TEST scoring")
+        model = DecisionModel.load(model_path)
+        builder = proposal_builder(freeze["proposals"])
+        rows, loaded = load_hard_rows(freeze["inputs"], split="test")
+        check_publication(rows, freeze.get("publication"))
+        require_heldout(rows, model.metadata["dev_identities"])
+        if not rows:
+            raise ValueError("no eligible TEST rows; no score published")
+        args.output.mkdir(parents=True, exist_ok=False)
+        report = {"scope": "frozen TEST matched replay; no fit/tuning", "inputs": freeze["inputs"],
+                  "freeze_sha256": hashlib.sha256(freeze_path.read_bytes()).hexdigest(),
+                  "model_sha256": freeze["model_sha256"], "loaded": loaded,
+                  "publication": freeze.get("publication"), "proposals": freeze["proposals"],
+                  **replay(rows, model, proposal_builder=builder)}
+    else:
+        if bool(args.predictions) == bool(args.ready) or args.run:
+            parser.error("inspect/fit require exactly one of --predictions or --ready, without --run")
+        args.output.mkdir(parents=True, exist_ok=False)
+        published = None
+        if args.ready:
+            args.predictions, published = publication(args.ready, args.output / "publication")
+        builder = proposal_builder(args.proposals)
+        inputs = snapshot_inputs(args.predictions, args.output / "inputs")
+        rows, loaded = load_hard_rows(inputs, split="dev")
+        check_publication(rows, published)
+        examples = make_examples(rows, proposal_builder=builder)
+        report = {"inputs": inputs, "loaded": loaded, "support": support(rows, examples),
+                  "publication": published, "proposals": args.proposals}
+        write(args.output / "OPPORTUNITIES.json", report)  # concrete support before fitting
+        if args.action == "fit":
+            model, fitted = fit_hard(rows, proposal_builder=builder)
+            model.metadata["inputs"] = inputs
+            model.metadata["proposals"] = args.proposals
+            model.save(args.output / "model.json")
+            model_sha = hashlib.sha256((args.output / "model.json").read_bytes()).hexdigest()
+            code_root = Path(__file__).resolve().parents[1]
+            files = [*sorted((code_root / "src/contextvoice/training").glob("*.py")),
+                     *sorted((code_root / "src/contextvoice/fusion").glob("*.py")),
+                     *sorted((code_root / "src/contextvoice/phonetics").glob("*.py")),
+                     code_root / "src/contextvoice/eval/metrics.py", code_root / "src/contextvoice/types.py",
+                     Path(__file__).resolve()]
+            freeze = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "inputs": inputs,
+                      "model_sha256": model_sha, "threshold": model.threshold,
+                      "fit_performed": fitted["fit_performed"],
+                      "publication": published, "proposals": args.proposals,
+                      "dev_identities": model.metadata["dev_identities"],
+                      "code_sha256": {str(p.relative_to(code_root)): hashlib.sha256(p.read_bytes()).hexdigest()
+                                      for p in files},
+                      "policy": "artifact fixed before TEST scoring; no TEST tuning"}
+            write(args.output / "FREEZE.json", freeze)
+            report.update(fit=fitted, model_sha256=model_sha,
+                          dev_replay=replay(rows, model, proposal_builder=builder))
+    report.update(wall_seconds=time.perf_counter()-start,
+                  resources={"llm_spend_usd": 0, "gpu_used": False, "new_dependencies": []})
+    write(args.output / "report.json", report)
+    print(json.dumps({"report": str(args.output / "report.json"),
+                      "wall_seconds": report["wall_seconds"],
+                      "support": {k: v for k, v in report.get("support", {}).items()
+                                  if k not in ("clips", "audio_sha256")},
+                      "fit_performed": report.get("fit", {}).get("fit_performed")}))
+
+
+if __name__ == "__main__":
+    main()
