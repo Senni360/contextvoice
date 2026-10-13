@@ -72,10 +72,17 @@ class PipelineOptions:
     asr_hints: bool = False
     fusion_mode: str = "conservative"
     keep_model_loaded: bool = False
+    acoustic_verify: bool = False
     decision: str = "none"
     decision_model: str | None = None
 
     def validate(self) -> None:
+        if not isinstance(self.acoustic_verify, bool):
+            raise ConfigurationError("acoustic_verify must be a boolean")
+        if self.acoustic_verify and self.asr not in {"whisper", "hybrid"}:
+            raise ConfigurationError("acoustic verification requires Whisper or hybrid ASR")
+        if self.acoustic_verify and self.decision != "none":
+            raise ConfigurationError("acoustic verification cannot override a decision policy")
         if self.decision not in {"none", "heard-first", "trained", "llm", "jev"}:
             raise ConfigurationError("decision must be none, heard-first, trained, llm, or jev")
         if self.decision != "none" and self.resolver != "none":
@@ -282,7 +289,7 @@ def _invoke_decoder(function: Callable, values: dict[str, Any]) -> Any:
 class _LazyEngine:
     def __init__(
         self, targets: list[str], device: str, *, allow_cloud=False, cloud=False, model=None,
-        needs_context_for_routing=False, owns_gpu_lock=False
+        needs_context_for_routing=False, owns_gpu_lock=False, acoustic_verify=False
     ) -> None:
         self.targets = targets
         self.device = device
@@ -292,11 +299,17 @@ class _LazyEngine:
         self.model = model
         self.needs_context_for_routing = needs_context_for_routing
         self.owns_gpu_lock = owns_gpu_lock
+        self.acoustic_verify = acoustic_verify
 
     def _get(self) -> Any:
         if self.instance is None:
             constructor = _symbol(self.targets)
             values = {"device": self.device}
+            if self.acoustic_verify and self.needs_context_for_routing:
+                values.update(
+                    verifier=_symbol(["contextvoice.acoustic_verify.bridge:hybrid_verifier"]),
+                    acoustic_policy="s2-acoustic-v1",
+                )
             if self.is_cloud or getattr(constructor, "is_cloud", False):
                 if self.allow_cloud is not True:
                     raise CloudNotAllowed("Cloud ASR requires explicit allow_cloud=true.")
@@ -666,6 +679,7 @@ class Pipeline:
             transcript = stage("asr", run_asr)
             if not isinstance(transcript, Transcript):
                 raise PipelineError("ASR engine must return Transcript")
+            raw_transcript = transcript
             if getattr(self.asr, "needs_context_for_routing", False):
                 owner = getattr(self.asr, "instance", self.asr)
                 trace = getattr(owner, "last_result", None)
@@ -778,6 +792,57 @@ class Pipeline:
             )
             if resolved is not None and not isinstance(resolved, str):
                 raise PipelineError("Resolver must return str")
+        if self.options.acoustic_verify:
+            if getattr(self.asr, "needs_context_for_routing", False):
+                owner = getattr(self.asr, "instance", self.asr)
+                trace = getattr(owner, "last_result", None)
+                stage_status["acoustic_verify"] = (
+                    "hybrid:" + trace.verification_policy
+                    if getattr(trace, "verification_policy", None) else "hybrid:unavailable"
+                )
+            else:
+                previous = resolved if resolved is not None else rich.plain()
+
+                def verify_acoustics():
+                    from contextvoice.acoustic_verify.stage import VerificationResult, verify_local
+
+                    owner = self.asr._get() if isinstance(self.asr, _LazyEngine) else self.asr
+                    session = getattr(owner, "session", None)
+                    if not callable(session):
+                        return VerificationResult(previous, "unsupported:no_local_session")
+                    try:
+                        with session():
+                            return verify_local(
+                                samples, raw_transcript, ctx, owner, local_text=previous
+                            )
+                    except Exception:
+                        return VerificationResult(previous, "fallback:local_model_unavailable")
+
+                verified = stage("acoustic_verify", verify_acoustics)
+                stage_status["acoustic_verify"] = verified.status
+                bounds, offset = [], 0
+                for index, span in enumerate(rich.spans):
+                    bounds.append((index, offset, offset + len(span.heard)))
+                    offset += len(span.heard)
+                for span in verified.verified_spans:
+                    index = next(
+                        (i for i, a, b in bounds if a <= span.start_char < span.end_char <= b),
+                        None,
+                    )
+                    decisions.append({
+                        "backend": "acoustic", "experimental": True, "policy": verified.policy_id,
+                        "span_index": index, "start_char": span.start_char,
+                        "end_char": span.end_char, "heard": span.heard,
+                        "selected": span.selected_text if span.outcome == "candidate" else None,
+                        "choice": span.selected_text if span.outcome == "candidate" else span.heard,
+                        "action": "suggest" if span.outcome == "candidate" else "abstain",
+                        "candidate": span.selected_text, "probability": None,
+                        "reason": "acoustic_candidate" if span.outcome == "candidate" else "acoustic_unresolved",
+                    })
+                if verified.text != previous:
+                    resolved = verified.text
+                if verified.status.startswith(("fallback:", "unsupported:")):
+                    warnings.append("Acoustic verification unavailable; previous text was kept.")
         timings["total"] = (time.perf_counter() - started) * 1000
         return PipelineResult(rich, ctx, timings, warnings, resolved, stage_status, decisions)
 
@@ -985,6 +1050,7 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
             else None,
             needs_context_for_routing=options.asr == "hybrid",
             owns_gpu_lock=options.asr == "hybrid",
+            acoustic_verify=options.acoustic_verify,
         ),
         phonetic=phonetic,
         fusion=fusion,

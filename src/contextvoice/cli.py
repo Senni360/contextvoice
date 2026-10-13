@@ -43,6 +43,10 @@ def _engines(parser: argparse.ArgumentParser) -> None:
         help="Optional uncertain-span decision policy (default none)",
     )
     parser.add_argument(
+        "--acoustic-verify", action="store_true",
+        help="Experimental frozen Whisper teacher-forced correction; may introduce false terms",
+    )
+    parser.add_argument(
         "--decision-model", help="Local trained-decision artifact path (store artifacts on D:)"
     )
     parser.add_argument(
