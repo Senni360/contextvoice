@@ -471,6 +471,38 @@ def test_busy_current_database_does_not_follow_stale_legacy(tmp_path, monkeypatc
     assert result.selection == "unavailable" and result.warnings == ["snapshot_busy"]
 
 
+def test_explicit_deleted_v2_thread_is_not_resurrected_from_legacy_projection(tmp_path):
+    root = tmp_path / "t3"
+    _, db = database(root)
+    thread(db, deleted_at="now")
+    db.execute(
+        "CREATE TABLE projection_threads(thread_id TEXT PRIMARY KEY,project_id TEXT,title TEXT,updated_at TEXT)"
+    )
+    db.execute("INSERT INTO projection_threads VALUES('parent','p','Old title','old')")
+    db.commit()
+    db.close()
+    with provider(root, thread_id="parent") as p:
+        result = p.snapshot()
+    assert result.thread_id is None and result.warnings == ["thread_not_found"]
+
+
+def test_memory_pressure_returns_unavailable_instead_of_crashing(tmp_path, monkeypatch):
+    root = tmp_path / "t3"
+    _, db = database(root)
+    thread(db)
+    db.commit()
+    db.close()
+    with provider(root) as p:
+
+        def exhausted(path):
+            raise MemoryError()
+
+        monkeypatch.setattr(p, "_copy", exhausted)
+        result = p.snapshot()
+    assert result.context.terms == []
+    assert result.warnings == ["snapshot_resource_error"]
+
+
 def test_one_shot_collection_and_snapshot_destination_guard(tmp_path):
     root = tmp_path / "t3"
     _, db = database(root)
