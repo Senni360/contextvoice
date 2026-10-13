@@ -64,10 +64,10 @@ test('untrusted health is not accepted and local bounds stay below sixty seconds
   assert.equal(healthLimits({ limits: { max_duration_seconds: '120' } }).maxSeconds, 60);
 });
 
-test('plain selections preserve original exact text until changed; annotated evidence stays untouched', () => {
+test('plain pending alternatives use heard wording; annotated evidence stays untouched', () => {
   const result = verifyResult({ plain: 'rename  useState', annotated: 'rename [[heard "use state" | useState 0.9 | use state 0.4]]', rich: { spans: [{ heard: 'rename', candidates: [] }, { heard: 'use state', candidates: [{ text: 'useState' }, { text: 'use state' }] }] } });
-  assert.equal(outputText(result, 'plain'), 'rename  useState');
-  const choices = new Map([[1, 1]]);
+  assert.equal(outputText(result, 'plain'), 'rename use state');
+  const choices = new Map([[1, -1]]);
   assert.equal(outputText(result, 'plain', choices), 'rename use state');
   assert.equal(outputText(result, 'annotated', choices), result.annotated);
   assert.equal(outputText(result, 'resolved'), '');

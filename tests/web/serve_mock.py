@@ -85,7 +85,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             self.wfile.write(body)
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
             pass
 
     def send_json(self, data: dict, status: int = 200):
@@ -103,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                     {
                         "status": "ok",
                         "busy": BUSY or MODE["health"] == "busy",
-                        "local_only": True,
+                        "local_only": None if MODE["health"] == "unknown" else MODE["health"] != "cloud",
                         "engines": {
                             "asr": "MOCK / no model",
                             "phonetic": "none",
@@ -246,6 +246,23 @@ class Handler(BaseHTTPRequestHandler):
                 result.update(plain="", annotated="", rich={"spans": []})
             elif MODE["transcribe"] == "resolved":
                 result["resolved"] = "Rename useState in AuthProvider.tsx."
+            elif MODE["transcribe"] == "review":
+                result.update(
+                    plain="Ask Claude about useState.",
+                    annotated='Ask [[heard "cloud" | Claude 0.80 | cloud 0.40]] about useState.',
+                    resolved="Ask Claude about useState.",
+                    rich={"spans": [
+                        {"heard": "Ask", "candidates": []},
+                        {"heard": "cloud", "candidates": [
+                            {"text": "Claude", "score": 0.8, "source": "context"},
+                            {"text": "cloud", "score": 0.4, "source": "asr"},
+                            {"text": "Claud", "score": 0.3, "source": "context"},
+                            {"text": "Claude", "score": 0.2, "source": "context"},
+                        ]},
+                        {"heard": "about", "candidates": []},
+                        {"heard": "use state.", "candidates": [{"text": "useState.", "score": 0.9, "source": "context"}]},
+                    ]},
+                )
             self.send_json(result)
         finally:
             BUSY = False
