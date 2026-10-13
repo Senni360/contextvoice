@@ -127,3 +127,18 @@ def test_focused_context_transports_candidate_terms_and_verbatim_prior_mentions(
     assert any("NITE object model" in s for s in focused.snippets)
     assert all(s in prior for s in focused.snippets)
     assert all("Use night objects" not in s for s in focused.snippets)
+
+
+@pytest.mark.parametrize("heard", ["Open C:/barsh next.", "Use _barsh next.", "Use do-not next."])
+def test_memory_does_not_replace_path_fragments_or_hyphenated_negation(heard):
+    rich = suggest(
+        Transcript(heard),
+        ContextBundle([Term("Bash")]),
+        config=SpokenConfig(memory=True),
+        memory=[
+            {"heard": "barsh", "term": "Bash", "count": 10},
+            {"heard": "do-not", "term": "Bash", "count": 10},
+        ],
+    )
+    assert not offers(rich)
+    assert rich.plain() == heard

@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 from collections import Counter, defaultdict
+from dataclasses import asdict
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -34,6 +35,11 @@ SOURCE_FILES = [
     "src/contextvoice/resolve/resolver.py",
     "src/contextvoice/phonetics/g2p.py",
     "src/contextvoice/phonetics/phones.py",
+    "src/contextvoice/eval/sprint2.py",
+    "src/contextvoice/eval/metrics.py",
+    "src/contextvoice/fusion/result.py",
+    "src/contextvoice/types.py",
+    "src/contextvoice/llm.py",
 ]
 
 
@@ -488,10 +494,13 @@ def main():
     p.add_argument("--output", type=Path)
     p.add_argument("--config", type=Path, default=RUN / "frozen.json")
     p.add_argument("--variants", nargs="+")
+    p.add_argument("--primary", help="Primary arm chosen on DEV, before TEST")
     args = p.parse_args()
     RUN.mkdir(parents=True, exist_ok=True)
     if args.output and args.output.resolve().drive.upper() != "D:":
         p.error("artifacts must stay on D:")
+    if args.config.resolve().drive.upper() != "D:":
+        p.error("freeze artifacts must stay on D:")
     if args.command == "diagnose":
         diagnose()
     elif args.command == "expand":
@@ -509,13 +518,17 @@ def main():
         config = json.loads((args.output / "config.json").read_text())
         # Preserve all selected ablations; freeze after successful DEV results.
         results = json.loads((args.output / "resolved-summary.json").read_text())
-        if any(g["all"]["clips"] != 65 or g["all"]["errors"] for g in results.values()):
-            raise ValueError("DEV incomplete or failed")
         variants = args.variants or list(results)
+        if args.primary and args.primary not in variants:
+            raise ValueError("primary arm must be selected")
+        if any(results[v]["all"]["clips"] != 65 or results[v]["all"]["errors"] for v in variants):
+            raise ValueError("DEV incomplete or failed")
         config["variants"] = {
             v: {k: val for k, val in config["variants"][v].items() if k != "leave_one_out"}
             for v in variants
         }
+        for spec in config["variants"].values():
+            spec["config"] = asdict(spoken.SpokenConfig(**spec.get("config", {})))
         config.update(
             frozen_utc=datetime.now(UTC).isoformat(),
             sources=sources(),
@@ -524,8 +537,13 @@ def main():
             dev_results=results,
             tag=TAG,
             cap_usd=CAP,
+            primary_variant=args.primary or variants[0],
         )
         write(args.config, config)
+        for source in SOURCE_FILES:
+            target = args.config.parent / "frozen-sources" / source
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((REPO / source).read_bytes())
         print("frozen", args.config, flush=True)
     elif args.command == "test":
         config = json.loads(args.config.read_text())

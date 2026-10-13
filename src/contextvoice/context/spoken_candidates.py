@@ -287,15 +287,18 @@ def suggest(
                 ):
                     break
                 start, end = subset[0].start(), subset[-1].end()
+                if code_suggestions._boundary(transcript.text, start, end):
+                    continue
                 if any(a < end and b > start for a, b in protected):
                     continue
                 heard = transcript.text[start:end]
                 words = normal(heard).split()
+                syntax_words = spoken_text(heard).casefold().split()
                 # Keep negation/function words protected, except explicit letter
                 # runs such as N I T E. Never match a bare single-letter pronoun.
                 letter_run = len(words) >= 2 and all(len(w) == 1 for w in words)
                 if not letter_run and (
-                    any(w in suggestions._SYNTAX for w in words) or len("".join(words)) < 3
+                    any(w in suggestions._SYNTAX for w in syntax_words) or len("".join(words)) < 3
                 ):
                     continue
                 found = list(proposals.get((start, end), []))
