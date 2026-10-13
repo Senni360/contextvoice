@@ -371,5 +371,6 @@ def summarize(rows):
         })
     return {"schema": "contextvoice.sprint2.summary.v1", "groups": result,
             "spend_usd": 0, "comparison": "paired policies share unprompted raw ASR",
+            "spend_scope": "this evaluator only; imported cloud hypotheses have separate producer cost",
             "timing_note": "composed warm request; not fresh HTTP E2E; no context collection/load/wait"}
 

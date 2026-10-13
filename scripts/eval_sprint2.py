@@ -55,13 +55,14 @@ def ready_manifest(marker):
     return path if path.is_absolute() else marker.parent / path
 
 
-def make_engine(backend, device, lock_timeout):
+def make_engine(backend, device, lock_timeout, cpu_threads=2):
     """Prepare DLL discovery outside gpu_lock; model allocation stays in session()."""
     from contextvoice.asr import ParakeetEngine, WhisperEngine
     if backend == "whisper":
-        return WhisperEngine(device=device, local_files_only=True, lock_timeout=lock_timeout)
+        return WhisperEngine(device=device, local_files_only=True, lock_timeout=lock_timeout,
+                             cpu_threads=cpu_threads)
     if device == "cpu":
-        return ParakeetEngine(device=device, cpu_threads=2, lock_timeout=lock_timeout)
+        return ParakeetEngine(device=device, cpu_threads=cpu_threads, lock_timeout=lock_timeout)
     import onnx_asr
     import onnxruntime as ort
     import torch
@@ -70,7 +71,7 @@ def make_engine(backend, device, lock_timeout):
     # expensive filesystem discovery while holding the shared GPU lock.
     ort.preload_dlls(directory=str(Path(torch.__file__).resolve().parent / "lib"))
     options = ort.SessionOptions()
-    options.intra_op_num_threads = 2
+    options.intra_op_num_threads = cpu_threads
     options.inter_op_num_threads = 1
 
     def factory(model, **kwargs):
@@ -112,6 +113,8 @@ def main(argv=None):
     parser.add_argument("--session-seconds", type=float, default=120)
     parser.add_argument("--lock-timeout", type=float, default=30)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
+    parser.add_argument("--cpu-threads", type=int, default=2,
+                        help="Bound ASR host threads and local ranking CPU parallelism")
     args = parser.parse_args(argv)
     if args.hypotheses and args.reuse_hypotheses:
         parser.error("choose replay --hypotheses or fresh --reuse-hypotheses")
@@ -119,7 +122,8 @@ def main(argv=None):
         parser.error("retry-failures requires reuse-hypotheses")
     if not args.manifest and not args.ready:
         parser.error("provide --manifest or --ready")
-    if args.top_k < 1 or args.batch_size < 1 or not 0 < args.session_seconds <= 300:
+    if (args.top_k < 1 or args.batch_size < 1 or args.cpu_threads < 1
+            or not 0 < args.session_seconds <= 300):
         parser.error("top-k/batch-size positive; session-seconds between 0 and 300")
     if args.output.resolve().drive.upper() != "D:":
         parser.error("all run outputs must be on D:")
@@ -176,6 +180,9 @@ def main(argv=None):
             decision[name] = lambda rich, ctx, decider=decider: apply_decisions(
                 rich, ctx, decider=decider)
     ranker = adapter(args.rank_adapter) if args.rank_adapter else None
+    if ranker:
+        import torch
+        torch.set_num_threads(args.cpu_threads)
     queries = {}
     if args.queries:
         for row in read_jsonl(args.queries):
@@ -223,7 +230,7 @@ def main(argv=None):
                 if not any(missing.values()):
                     continue
                 try:
-                    engine = make_engine(backend, args.device, args.lock_timeout)
+                    engine = make_engine(backend, args.device, args.lock_timeout, args.cpu_threads)
                 except Exception as error:  # noqa: BLE001 - keep initialization failures visible
                     for name, utterances in missing.items():
                         for utterance in utterances:
@@ -266,6 +273,9 @@ def main(argv=None):
         "lock_timeout": args.lock_timeout, "reused_hypotheses": len(reused_keys),
         "decision_variants": list(decision), "rank_adapter": args.rank_adapter,
         "product_source": str(args.product_source) if args.product_source else None,
+        "cpu_threads": args.cpu_threads,
+        "decision_model_paths": {name: str(path) for name, path in
+                                 map(named_path, args.decision_model)},
     }
     (args.output / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
