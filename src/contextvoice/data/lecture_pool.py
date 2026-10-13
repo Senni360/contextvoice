@@ -105,6 +105,63 @@ ADVANCED_SOURCES = (
 )
 ALL_SOURCES = BASE_SOURCES + ADVANCED_SOURCES
 
+# Supplemental TEST-only family, selected before ASR. Never extend ALL_SOURCES:
+# existing builder defaults and the original v3 inventory remain unchanged.
+PERFORMANCE = "https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/"
+ASSEMBLY = ("C", "C++", "Clang", "LLVM", "LLVM IR", "GCC", "Intel", "AMD",
+            "x86", "x86-64", "x87", "ISA", "ALU", "ILP", "RISC", "CISC",
+            "SSE", "AVX", "AVX2", "AVX3", "AVX-512", "SIMD", "MIMD",
+            "XMM", "XMM2", "YMM", "RFLAGS", "EFLAGS", "ZF", "ABI", "GPR",
+            "IR", "NSW", "i1", "i64", "r12", "r14", "r15", "rax", "rbx",
+            "rcx", "rdx", "rsi", "rdi", "rsp", "rbp", "rip", "eax", "ebx",
+            "movq", "movl", "leaq", "pushq", "popq", "retq", "jmp", "jne",
+            "getelementptr", "alloca", "Fibonacci", "fib", "Haswell", "Xeon",
+            "AWS", "Amazon", "Moore's law", "von Neumann", "assembly language",
+            "machine code", "instruction set", "stack pointer", "base pointer",
+            "instruction pointer", "program counter", "cache line", "cache lines",
+            "floating point", "floating-point", "static single assignment",
+            "phi function", "pointer arithmetic", "branch prediction",
+            "superscalar", "pipelining", "out-of-order", "register allocation")
+PARALLEL = ("C", "C++", "Cilk", "Cilk Plus", "Cilk5", "Cilk-5", "OpenMP",
+            "pthread", "pthreads", "POSIX", "TBB", "GCC", "ICC", "LLVM",
+            "LLVM IR", "Clang", "Intel", "AMD", "ANSI", "IEEE", "API", "L3",
+            "CMP", "MSI", "MESI", "MOESI", "DAG", "DFS", "BFS", "Fibonacci",
+            "cilk_spawn", "cilk_sync", "cilk_for", "cilk_fors", "parallel_for",
+            "parallel_reduce", "pthread_t", "pthread_attr_t", "pthread_create",
+            "pthread_join", "thread_args", "thread_func", "set_ref_count",
+            "spawn_and_wait_for_all", "spawn_root_and_wait", "REDUCER_VIEW",
+            "CILK_C_REDUCER_OPADD", "CILK_C_REGISTER_REDUCER",
+            "CILK_C_UNREGISTER_REDUCER", "malloc", "RBP", "RSP", "RIP",
+            "RTS", "spawn_bar", "stack pointer", "base pointer", "return address",
+            "work stealing", "work-stealing", "work-first", "race condition",
+            "race conditions", "data race", "data races", "false sharing",
+            "cache coherence", "cache line", "cache lines", "fork-join",
+            "fork join", "serial elision", "continuation passing", "tail recursion",
+            "compare-and-swap", "compare and swap", "activation record",
+            "activation records", "call stack", "spawn tree", "Amdahl", "Tapir")
+TEST_EXPANSION_SOURCES = (
+    _advanced("mit-performance-l4", PERFORMANCE, "lecture-4-assembly-language-computer-architecture",
+              "MIT6.172F18/MIT6_172F18_lecture_04_300k.mp4",
+              "cb638d7831d955cf9e6b2330f7a950fd_L1ung0wil9Y.vtt", "Charles Leiserson", "test",
+              "Lecture 4: Assembly Language and Computer Architecture. Source code compilation, machine code, hardware interpretation and execution.",
+              "performance-systems", ASSEMBLY),
+    _advanced("mit-performance-l5", PERFORMANCE, "lecture-5-c-to-assembly",
+              "MIT6.172F18/MIT6_172F18_lecture_05_300k.mp4",
+              "12710d95dd4051829c17871868dd9929_wt7a5BOztuM.vtt", "Tao B. Schardl", "test",
+              "Lecture 5: C to Assembly. C code implementation in x86-64 assembly, via C to LLVM IR and LLVM IR to assembly.",
+              "performance-systems", ASSEMBLY),
+    _advanced("mit-performance-l6", PERFORMANCE, "lecture-6-multicore-programming",
+              "MIT6.172F18/MIT6_172F18_lecture_06_300k.mp4",
+              "ea314a908b7655189db1934d9a4726c1_dx98pqJvZVk.vtt", "Julian Shun", "test",
+              "Lecture 6: Multicore Programming. Modern multicore processors and Cilk abstractions for processor cores, synchronization, communication protocols and efficient load balancing.",
+              "performance-systems", PARALLEL),
+    _advanced("mit-performance-l13", PERFORMANCE, "lecture-13-the-cilk-runtime-system",
+              "MIT6.172F18/MIT6_172F18_lecture_13_300k.mp4",
+              "74068e9599d459ca84adb1849534f29d_Z7r4aAZ9Vqo.vtt", "Tao B. Schardl", "test",
+              "Lecture 13: The Cilk Runtime System. The work-first principle optimizes ordinary serial execution at the expense of extra computation in steals. Performance models and parallel runtime systems.",
+              "performance-systems", PARALLEL),
+)
+
 
 def terms_in(text: str, vocabulary: tuple[str, ...]) -> list[str]:
     pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(t) for t in
@@ -184,7 +241,8 @@ def download_sources(directory: Path, sources=ADVANCED_SOURCES, workers: int = 3
 
 @atomic_build
 def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURCES,
-               ffmpeg: str = "ffmpeg", reuse_pool: Path | None = None) -> dict:
+               ffmpeg: str = "ffmpeg", reuse_pool: Path | None = None,
+               split_policy: str = "Fixed before extraction: Python/security DEV, algorithms/AI TEST; source, speaker and family disjoint.") -> dict:
     import soundfile as sf
     _check_splits(sources)
     root.mkdir(parents=True, exist_ok=True)
@@ -295,7 +353,7 @@ def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURC
                "license_url": LICENSE_URL, "terms_url": TERMS_URL, "sources": source_records,
                "context_policy": "Frozen abstract plus ALL strictly preceding complete captions; no current/future text or target injection.",
                "selection": "All eligible non-overlapping 4-20s complete sentence groups; shared license/donation announcer excluded; no ASR selection.",
-               "split_policy": "Fixed before extraction: Python/security DEV, algorithms/AI TEST; source, speaker and family disjoint.",
+               "split_policy": split_policy,
                "reference_limitations": "Publisher captions, manual creation unverified, spelling errors possible; no independent listening. Speaker labels/stage directions excluded from clips.",
                "changes": "Grouping/excerpting; markup/whitespace normalization; mono PCM16 16kHz; no spelling changes.",
                "asr_quality": "not measured", "llm_spend_usd": 0,

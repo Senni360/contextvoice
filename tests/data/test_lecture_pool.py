@@ -44,6 +44,18 @@ def test_predeclared_family_and_speaker_split():
                            replace(pool.BASE_SOURCES[1], speaker="Ana Bell")])
 
 
+def test_expansion_is_new_test_only_and_literal():
+    sources = pool.TEST_EXPANSION_SOURCES
+    assert len(sources) == 4 and {s.split for s in sources} == {"test"}
+    for attr in ("id", "speaker", "family", "media"):
+        assert not {getattr(s, attr) for s in sources} & {getattr(s, attr) for s in pool.ALL_SOURCES}
+    pool._check_splits(pool.ALL_SOURCES + sources)
+    assert pool.terms_in("clang emits LLVM IR with getelementptr.", pool.ASSEMBLY) == ["clang", "LLVM IR", "getelementptr"]
+    assert not pool.terms_in("Free work runs fast in parallel.", pool.PARALLEL)
+    context, _ = pool.frozen_context(sources[2], [Cue(30, 35, "pthread_create starts a thread.")], 30)
+    assert "pthread_create" not in str(context)
+
+
 def test_standalone_manifest_audio_and_atomic_ready(tmp_path, monkeypatch):
     inputs = tmp_path / "inputs"
     inputs.mkdir()
