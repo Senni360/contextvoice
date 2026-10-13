@@ -1,5 +1,5 @@
 # ContextVoice sprint 2
-Updated 2026-10-13 19:05 CEST. Work continues; build stop21:30, final push21:50.
+Updated 2026-10-13 20:35 CEST. Work continues; build stop21:30, final push21:50.
 
 ## What a user can do
 
@@ -42,8 +42,8 @@ Experimental selective cloud routing is available with --asr hybrid --allow-clou
 --context-ranking lexical --context-top-k64. It keeps local Whisper unhinted,
 sends only routed clips with ranked context, and keeps heard text on cloud failure.
 Use it without --warm-model: local GPU ownership ends before network inference.
-JSON reports routing-only context and actual cloud status. Measured TEST results
-are still pending; this is an opt-in experiment.
+JSON reports routing-only context and actual cloud status. TEST quality, controls
+and latency regressions keep this an opt-in experiment.
 
 ## Hard real technical speech
 
@@ -66,9 +66,11 @@ holdout assigned before ASR. Policies froze on balanced DEV before fresh scoring
 | Code suggestions + GPT-6 Luna | 19/58 | 1 | 14.90% | 114/237 | 12 observed;2 unknown | 9.05% |
 | Local + acoustic augmentation (opt-in integration pending) | 28/58 | 1 | 14.09% | 141/237 | 13 | 7.79% |
 | Acoustic-only correction (research) | Pending | Pending | Pending | 139/237 | 14 | 7.85% |
+| Phone windows + local acoustic augmentation (research) | 29/58 | 1 | 13.92% | 149/237 | 14 | 7.52% |
 | Gemini3.8 audio + context | 40/58 | 3 | 15.52% | 172/237 | 6 observed;1 unknown | 13.42% |
 | Gemini3.1 Lite short ranked16 | 45/58 | 4 | 13.56% | 156/237 | 6 | 14.27% |
-| Generative Sol, raw Whisper + prior context | 46/58 | 0 | 12.13% | 225/237* | 4 | 3.92% |
+| Generative Sol, raw Whisper + prior context | 46/58 | 0 | 12.13% | 225/237 | 4 | 3.92% |
+| Ranked selective Gemini hybrid | 24/58 | 1 | 15.52% | 92/237 | 4 | 12.91% |
 | Gemini + conservative | 40/58 | 3 | 15.52% | 173/237 | 6 observed;1 unknown | 13.38% |
 | Fitted decision diagnostic, disabled | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 
@@ -78,10 +80,15 @@ Balanced cloud and resolver had no failures. On20 fresh raw-correct controls,
 Luna retains24/24 targets but adds FA1 and two word errors; cloud controls are
 unmeasured. No unconditional automatic-safe claim is supported.
 
-*Generative225/237 is **pending leakage/memorization check**. It must be read
-with that check's result when available, not as an independently established
-headline yet. Fresh mean text-client latency is about3.0s; flash-span correction
-reaches161/237 at about2.2s. Adding acoustic evidence did not help.
+Generative validity check found no caption/crop leakage. Removing18 clips with
+any context match of six or more words leaves208/219 targets, FA4, WER3.99%.
+Matched raw-only Sol without context gets185/237, FA7, WER5.63%; the separate
+n-best/Parakeet no-context arm gets183/237, FA8. General LLM knowledge supplies
+much of the public-vocabulary gain; prior context adds about40 targets. A small
+completion probe has0/20 verbatim completions and longest match three words;
+it cannot exclude public-lecture training exposure. Fresh mean text-client
+latency is about3.0s; flash spans reach161/237 at2.2s. Acoustic stacking adds no gain.
+See [the validity check](ideas/wildcard-validity.md).
 
 Cloud recovers more exact terms; Luna has better fresh WER. Balanced warm local
 ASR p50/p95:0.427/0.589s. Gemini client p50/p95:2.143/10.434s balanced,
@@ -89,9 +96,12 @@ ASR p50/p95:0.427/0.589s. Gemini client p50/p95:2.143/10.434s balanced,
 not full E2E). The older easy MIT50 cloud baseline ran12.804/29.034s and was
 worse than local46/51 versus50/51; it is a different cohort.
 
-Hybrid routing, faster audio tiers and local miss analysis are active; their
-independent results will be added. Exact paired tables:
-D:/contextvoice-data/runs/s2-eval/comparison-1900.json.
+Hybrid routes30/55 balanced and142/219 fresh clips; five/24 cloud failures retain
+heard text, so every hybrid FA remains known. Fresh controls gain FA1/seven word
+errors. Estimated serial fresh p50/p95 is3.17/30.75s; six separate public cold
+end-to-end calls measure12.05/32.64s, with three routed and two cloud failures.
+This misses the latency target and does not justify a default. [HYBRID2.md](HYBRID2.md)
+keeps replay estimates separate from actual end-to-end timing.
 
 Fast-audio DEV policies froze before TEST. Gemini3.1 Lite short/ranked16 achieved
 45/58 on balanced TEST, HTTP p50/p95 1.280/1.545s; total client1.667/9.561s
@@ -152,16 +162,28 @@ calls succeeded, including actual hinted and semantic-ranked hinted conditions:
 | Actual semantic64 hints | 36/85 | 21 | 212 | 6 |
 | Full conservative pipeline + semantic hints | 37/85 | 21 | 210 | 6 |
 | Heard-first or either disabled decision gate | 36/85 | 21 | 212 | 6 |
+| Generative Sol, raw + semantic64 prior | 55/85 | 33 | 151 | 13 |
+| Flash spans, raw + semantic64 prior | 43/85 | 29 | 170 | 11 |
 
 Semantic ranking used89 nonempty views and33 empty identity views, no fallback.
 New semantic-hinted warm ASR p50/p95 0.518/2.603s; clips span up to36.3s.
 Full fusion/decision timing is CPU replay with saved ASR, not measured E2E.
-Private text/audio stays on D: and no cloud calls were made.
+The305 local-only conditions made no uploads. Under the user's20:00 authorization,
+the frozen public Sol/Flash policies then sent saved transcript/prior context,
+with no audio upload or new ASR. All61 messages remain scored; Sol61 successful
+requests, Flash45 requests plus16 no-uncertainty skips. Resolver client p50/p95:
+Sol4.968/9.816s; Flash1.898/7.580s, excluding saved ASR/context and delivery.
 
-Under the user's new20:00 authorization, frozen Sol/flash text correction is now
-running on this same61 cohort with saved ASR and prior context. No private audio
-upload or new ASR. Results and strict-FA versus surface-format/spoken-reference
-diagnosis are pending; earlier local-only conditions remain unchanged.
+Production's21 strict FA events are19 case/form artifacts and two inherited
+genuine ASR substitutions; production adds no genuine wrong term. Sol's33 FA
+include12 genuine wrong events (ten newly generated); Flash's29 include eight
+(five new). Genuine control errors rise from zero to five/two. Public examples
+include Sol/Claude/Gemma confusions; private identifiers stay private. Thus the
+recall gain is real but automatic safety does not follow. Only7/85 targets are
+literal prior-term entries, so general knowledge versus prior snippets is not
+isolated here. [T3_GENERATIVE2.md](T3_GENERATIVE2.md) keeps the strict metric and
+the separate case/form diagnosis; hinted-input secondary scores54/85 and50/85,
+both FA34. This does not select a new private-data default.
 
 The isolated fork was actually launched and used: generated speech→MediaRecorder
 →WAV→localhost→real CUDA Whisper→editable composer. Heard “Rename you state an
@@ -189,9 +211,9 @@ Latest merged hard/ranking/training checks203 pass; cloud/eval/CLI/concurrency
 checks175 pass. The spend guard now reserves atomically, releases its lock during
 provider inference, and settles under lock; outstanding reservations enforce caps.
 
-Recorded ledger about$2.873 at19:05, roughly$0.616 above$2.256497 starting balance;
-unresolved reservations included. Hard cloud settled$0.230616, resolver$0.049779.
-Final spend and validation will be refreshed. Large data/models remain on D:;
+Recorded ledger$6.952566 at20:35, $4.696069 above$2.256497 starting balance;
+unresolved reservations included. Hard cloud settled$0.230616, resolver$0.049779,
+private generative$0.341024. Final spend/validation will be refreshed. Data/models stay on D:;
 secrets stay uncommitted.
 
 Research acoustic augmentation measured28/58 FA1 on balanced replay versus
@@ -201,11 +223,16 @@ FA1/two word errors. Fresh added warm stage mean309ms, p50/p95 289/410ms.
 It uses Whisper teacher-forced text compatibility, not calibrated acoustic
 probability. Opt-in integration is pending; the hybrid hook can suppress routing
 only for exact spans settled by the frozen policy. Neither policy is automatic-safe.
-Other research tracks review21:15: contextual spoken forms/confusion memory and
-generative/disagreement/local audio-LLM. Generative GPT-6.1 Sol correction using
-a single raw Whisper hypothesis and prior context measured46/58 FA0 WER12.13% on balanced replay,
-with ten clean controls and roughly5s latency. Fresh validation, faster-model
-stacking and opt-in integration remain pending; it is a candidate headline pipeline.
+Phone windows add one balanced/eight fresh recoveries with one extra fresh FA;
+audio retrieval adds no recovery beyond phones. All acoustic arms retain one
+fresh control FA. Focused-context/spoken-form primary gets20/58 FA1; a frozen
+memory ablation gets23/58 FA1, exploratory rather than a new primary selection.
+See [context union](ideas/context-union.md). Product defaults remain unchanged.
+Research tracks review21:15: contextual spoken forms/confusion memory and
+generative/disagreement/local audio-LLM. Generative GPT-6.1 Sol uses a single
+raw Whisper hypothesis and prior context, with ten clean balanced controls.
+Public validity results accompany the225/237 headline above; private correction
+remains less reliable. Opt-in integration is prepared and tested separately.
 The Parakeet/five-best pilot did not improve the objective and was dropped before TEST.
 
 Next three steps: improve local candidate coverage with safe negatives; deploy
