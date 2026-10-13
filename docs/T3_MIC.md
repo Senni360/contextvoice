@@ -43,12 +43,12 @@ authentication is configured, inherit its token into the launcher process throug
 ```powershell
 Set-Location C:\Users\senni\contextvoice
 $env:PYTHONPATH = "$PWD\src"
-& D:\contextvoice-data\venv\Scripts\python.exe -m contextvoice serve --host 127.0.0.1 --port 8765 --asr whisper --device cpu --phonetic none --decoder none --resolver none
+& D:\contextvoice-data\venv\Scripts\python.exe -m contextvoice.cli serve --host 127.0.0.1 --port 8765 --asr whisper --device cpu --phonetic none --decoder none --resolver none
 ```
 
 CPU avoids reserving the shared training GPU. For a coordinated GPU window, use
-`--device cuda --warm-model`; the existing pipeline owns its GPU lock. Warm inference
-retains the model after first use, not before. Do not claim the latency target without measurement.
+`--device cuda --warm-model --warmup`; the existing pipeline owns its GPU lock.
+`--warmup` loads/tests ASR before accepting audio. Do not claim the latency target without measurement.
 
 Then start the separate T3 instance:
 
@@ -110,7 +110,7 @@ the mic fork sends the published session API, not a filesystem `chat` export.
 Native metadata uses `selection=composer_supplied`, `ui_active_verified=false`:
 the UI supplies the selection, without claiming independent OS focus verification.
 
-## Verification
+## Earlier contract verification (before the real ASR demo)
 
 - Browser WAV encoder output read by the shared Python `soundfile`: 16,000 samples,
   one channel, 16 kHz, 1.000 seconds, peak 0.25 (synthetic 440 Hz tone).
@@ -163,6 +163,61 @@ the UI supplies the selection, without claiming independent OS focus verificatio
 - Real microphone hardware, human speech accuracy, model inference latency, and
   end-to-end live-conversation TermAcc/TermFA: **not measured**.
 
-No new dependencies. Native session routing/transcription handling must be integrated
-from the app/context-session workers before using this mic with real ASR. Fork dependencies
-come from the upstream frozen lockfile; web/server plus scripts/lint tooling are installed under D:.
+No new dependencies. Native session routing/transcription handling is now integrated on main.
+Fork dependencies come from the upstream frozen lockfile; web/server plus scripts/lint tooling
+are installed under D:.
+
+## Real ASR end-to-end demo — 2026-10-13, 18:52
+
+**Completed with synthetic spoken audio and real ASR; physical human microphone capture
+is unverified.** [Screenshot](results/t3-mic-real-asr.png) is a reviewed 1280×800 PNG,
+284,198 bytes. Its green evidence label was added to the browser for the screenshot;
+the composer text is the actual unedited recognition result.
+
+The isolated fork was actually launched with the existing `-Action Dev` command above
+(web 7733, backend 15773, separate D: home). Native ContextVoice used the current main
+Python environment, with this local-only command:
+
+```powershell
+$env:PYTHONPATH = 'C:\Users\senni\contextvoice\src'
+$env:HF_HUB_OFFLINE = '1'
+$env:TRANSFORMERS_OFFLINE = '1'
+& D:\contextvoice-data\venv\Scripts\python.exe -m contextvoice.cli serve --host 127.0.0.1 --port 8765 --asr whisper --device cuda --warm-model --warmup --no-asr-hints --phonetic none --fusion contextvoice.fusion.code_suggestions:suggest --decision heard-first --decoder none --resolver none
+```
+
+CPU-only cached Kokoro (`af_bella`, speed 1.0) spoke **“Rename use state in Auth Provider.”**
+Only `getUserMedia`'s audio stream was substituted, using WAV → AudioContext →
+MediaStreamDestination. The unchanged mic then ran actual MediaRecorder → browser
+mono PCM16 16 kHz WAV → same-origin Vite bridge → native context session/Whisper
+large-v3-turbo CUDA → editable composer. No synthetic HTTP transcript or ASR mock was used.
+Recognized/composer text: **“Rename you state an auth provider.”** Heard-first retained
+the recognition; this run did not correctly recover `useState` or `AuthProvider`.
+
+- Selected allocated draft ID: `cac93a58-35ba-4e99-a9f6-0b4dc7920ddb`; project
+  `D:\contextvoice-data\t3code-fork`. Registration returned 201; audio returned 200
+  with `X-ContextVoice-T3-Selection: composer_supplied`. Session was consumed before
+  ASR, with `ui_active_verified=false`. **0 prior messages, files, and terms**:
+  this proves selected-draft routing, not contextual correction or live-history accuracy.
+  The optional seeded-prior-context second run was not performed.
+- Real engine reported `whisper`, word timestamps/probabilities, ASR hints disabled,
+  decision `heard-first`, no warnings. Warm ASR **565.3 ms**, pipeline **614.9 ms**,
+  native HTTP **629.5 ms**, browser audio HTTP **851.9 ms**, registration **436.3 ms**,
+  Stop/transcribing → idle/editable composer **1448.5 ms**. One warm sample only.
+- Source: 24 kHz mono PCM16, 61,856 samples / 2.5773 s / 123,756 bytes;
+  SHA-256 `30fb38f77360e8ea284114b6be3c61e504cc580270107799a73e200272927043`.
+  Actual native upload: 16 kHz mono PCM16, 48,960 samples / 3.06 s / 97,964 bytes,
+  peak 0.5872; SHA-256 `c11e24f98fbfe9d3884370f32749256f72ea3dd13f636c6b45c8aa7bbfc20fe5`.
+- Browser console: **23 startup errors** (16 backend-not-ready 502s, 7 pre-pairing
+  WebSocket authentication errors), **0 after authentication / during the real demo**.
+  No horizontal overflow. Recording track ended. No Send/provider turn, remote/cloud
+  transcription, new dependency, build repetition, or installed-state migration.
+- Owned browser tabs and all three owned services stopped at **18:54:48**; GPU released.
+  Fork source/launcher were unchanged, so prior Node tests/typecheck/build remain applicable.
+  Only this documentation and screenshot changed. Spend: **$0**.
+
+Audio, generated-speech recipe, real request/context/pipeline/browser evidence, and the
+optional observer all remain under `D:\contextvoice-data\t3-mic-runtime\real-*` and
+`t3_mic_observe.py`. The observer saved actual outputs without replacing recognition or
+responses; `real-native.ps1` reproduces its observed server launch. Installed T3 data
+was not copied or modified. Physical capture, real-human accuracy, populated-history
+context correction, and latency distributions remain unmeasured.

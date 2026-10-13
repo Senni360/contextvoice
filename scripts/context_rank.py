@@ -43,6 +43,7 @@ def readme_query(repo: Path) -> str:
 def prepare(args, ranker):
     """Freeze selections from context files alone, without opening a manifest."""
     from contextvoice.context import load_context, save_context
+    from contextvoice.context.ranking import MODEL_ID, MODEL_REVISION
     from contextvoice.types import ContextBundle
 
     source = Path(args.contexts).resolve()
@@ -74,13 +75,31 @@ def prepare(args, ranker):
             "top16": [t.text for t in ranked.top_terms(16)],
             "top64": [t.text for t in ranked.top_terms(64)],
         }
+        print(
+            json.dumps({
+                "context": path.stem,
+                "backend": first["backend"],
+                "fallback_reason": first["fallback_reason"],
+                "encoded": first["encoded"],
+                "rank_ms": round(first["elapsed_ms"], 1),
+            }),
+            flush=True,
+        )
     evidence = {
         "source": str(source),
         "query_policy": "frozen summary as query; last8 complete prior snippets as recent_messages",
         "ranking_weights": "unchanged ranking-v1; no DEV/TEST tuning",
         "requested_backend": args.backend,
+        "model": MODEL_ID,
+        "model_revision": MODEL_REVISION,
+        "device": args.device,
         "cache_only": args.cache_only,
         "actual_backend_counts": dict(Counter(r["first_rank"]["backend"] for r in details.values())),
+        "fallback_counts": dict(Counter(
+            r["first_rank"]["fallback_reason"] for r in details.values()
+            if r["first_rank"]["fallback_reason"]
+        )),
+        "encoded_vectors": sum(r["first_rank"]["encoded"] for r in details.values()),
         "contexts": details,
     }
     (output / "frozen-selection.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
@@ -302,7 +321,7 @@ def main():
         command.add_argument("--gpu-timeout", type=float, default=0)
         command.add_argument("--cpu-threads", type=int, default=2)
         command.add_argument(
-            "--cache-only", action="store_true",
+            "--cache-only", action=argparse.BooleanOptionalAction, default=False,
             help="use prepared vectors only; lexical fallback on misses, never load a model",
         )
         command.add_argument("--model-path", default="D:/contextvoice-data/models/embeddinggemma-2")
