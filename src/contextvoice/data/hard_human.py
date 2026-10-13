@@ -123,6 +123,17 @@ def compact(text: str) -> str:
     return "".join(c for c in text.casefold() if c.isalnum())
 
 
+def selected_targets(targets: list[str], ctx: dict, dataset: str) -> list[str]:
+    selected = [t for t in targets if t.upper() not in NON_TERMS]
+    if "talk-pool" in dataset:
+        named = {t["text"] for t in ctx["terms"] if t.get("kind") == "proper_noun"
+                 and t["text"].casefold().strip(".,:;!?") not in NAME_STOP}
+        selected = [t for t in selected if t in named]
+    # Do not count Camp, Ashraf and Camp Ashraf as three independent targets.
+    return [t for t in selected if not any(len(other) > len(t) and contains_term(other, t)
+                                          for other in selected)]
+
+
 def seed_cache(run: Path, caches: list[Path]) -> int:
     """Carry identical audio hypotheses into an expanded frozen pool, no re-ASR.
 
@@ -161,36 +172,48 @@ def brief_record(record: dict) -> dict:
     """Keep publication and timing evidence, not every preceding turn object."""
     keys = ("id", "family", "source_id", "start_s", "end_s", "context_prior_end_s",
             "license", "license_url", "page", "reference_status", "rare_target_terms",
-            "prior_name_evidence", "source_split", "xml_member", "upstream")
+            "prior_name_evidence", "source_split", "xml_member", "upstream", "annotation")
     return {k: record[k] for k in keys if k in record}
 
 
 def difficulty(reference: str, heard: str, targets: list[str]) -> dict:
     """Ignore case/spacing/punctuation-only matches for lexical headline."""
-    lexical, formatting, correct = [], [], []
+    lexical, formatting, inflection, correct = [], [], [], []
     words = re.findall(r"[\w+#]+", heard)
+    written_aliases = {"C++": ("c plus plus",), "C#": ("c sharp",),
+                       "F#": ("f sharp",), ".NET": ("dot net",)}
     for target in targets:
         # A target that is a punctuation-delimited part of a compound (chip in
         # chip-set) must not become a lexical win when ASR joins the compound.
-        ref_tokens = [t for t in reference.split() if contains_term(t, target)]
+        ref_words = reference.split()
+        ref_tokens = [" ".join(ref_words[i:j]) for i in range(len(ref_words))
+                      for j in range(i+1, min(len(ref_words), i+3)+1)
+                      if contains_term(" ".join(ref_words[i:j]), target)]
         compound_format = any(compact(t) != compact(target) and compact(t) == compact(w)
                               for t in ref_tokens for w in words)
         if contains_term(heard, target):
             correct.append(target)
-        elif compound_format or any(compact(" ".join(words[i:j])) == compact(target)
+        elif any(compact(" ".join(words[i:j])) in {compact(target) + "s", compact(target)[:-1]}
+                 and (compact(target).endswith("s") or compact(" ".join(words[i:j])).endswith("s"))
+                 for i in range(len(words)) for j in range(i + 1, min(len(words), i + 8) + 1)):
+            inflection.append(target)
+        elif compound_format or any(contains_term(heard.casefold(), alias)
+                                   for alias in written_aliases.get(target, ())) or any(compact(" ".join(words[i:j])) == compact(target)
                  for i in range(len(words)) for j in range(i + 1, min(len(words), i + 8) + 1)):
             formatting.append(target)
         else:
             lexical.append(target)
-    return {"lexical_misses": lexical, "formatting_misses": formatting, "raw_correct": correct,
-            "cohort": "lexical" if lexical else "formatting" if formatting else "negative_control"}
+    return {"lexical_misses": lexical, "formatting_misses": formatting,
+            "minor_inflection_misses": inflection, "raw_correct": correct,
+            "cohort": "lexical" if lexical else "formatting" if formatting else
+                      "minor_inflection" if inflection else "negative_control"}
 
 
 def reclassify(run: Path) -> dict:
     """Annotation fix only: preserve every immutable raw hypothesis and context."""
     rows = read_jsonl(run / "pool-heard.jsonl", live=True)
     for row in rows:
-        row["target_terms"] = [t for t in row["target_terms"] if t.upper() not in NON_TERMS]
+        row["target_terms"] = selected_targets(row["target_terms"], row["context"], row["dataset"])
         if row["status"] == "ok":
             row.update(difficulty(row["reference"], row["heard_text"], row["target_terms"]))
     write_jsonl(run / "classified-heard.jsonl", rows)
@@ -205,18 +228,20 @@ def freeze_pool(manifests: list[Path], run: Path) -> list[dict]:
     frozen = run / "pool.jsonl"
     if frozen.exists():
         return read_jsonl(frozen)
-    rows, seen, split_groups = [], set(), {}
+    rows, seen, split_groups, seen_audio = [], set(), {}, set()
     for manifest in manifests:
         dataset = load_manifest(manifest)
         label = manifest.parent.name
         records = {r["id"]: r for r in read_jsonl(manifest.parent / "records.jsonl")} if (manifest.parent / "records.jsonl").exists() else {}
         provenance = json.loads((manifest.parent / "provenance.json").read_text(encoding="utf-8")) if (manifest.parent / "provenance.json").exists() else {}
         for row in dataset:
+            record = records.get(row.id, {})
             key = (row.source, row.id)
+            if record.get("annotation", {}).get("id_"):
+                key = (row.speaker, record["annotation"]["id_"])
             if key in seen:
                 continue
             seen.add(key)
-            record = records.get(row.id, {})
             # AMI's manifest source is a corpus label; meeting family is the
             # predefined independent source (from the data worker's records).
             source = row.source + ":" + record["family"] if record.get("family") else row.source
@@ -228,17 +253,15 @@ def freeze_pool(manifests: list[Path], run: Path) -> list[dict]:
                     raise ValueError("Source/speaker overlaps DEV and TEST")
                 split_groups[k] = row.split
             ctx = json.loads(row.context_path.read_text(encoding="utf-8"))
-            targets = [t for t in row.target_terms if t.upper() not in NON_TERMS]
-            if "talk-pool" in label:
-                # Public-talk expansion is a secondary named-entity stratum.
-                # Long ordinary words labelled "jargon" do not pad hard counts.
-                named = {t["text"] for t in ctx["terms"] if t.get("kind") == "proper_noun"
-                         and t["text"].casefold().strip(".,:;!?") not in NAME_STOP}
-                targets = [t for t in targets if t in named]
+            targets = selected_targets(list(row.target_terms), ctx, label)
             # Labelled captions and stage/slide directives are never admitted as hard wins.
             bad_ref = bool(re.search(r"\[[^]]*\]|\b[A-Z][A-Z .-]{2,}:|<[^>]+>", row.text))
+            audio_hash = file_hash(row.audio_path)
+            if audio_hash in seen_audio:
+                continue
+            seen_audio.add(audio_hash)
             rows.append({"dataset": label, "id": row.id, "audio": str(row.audio_path),
-                         "audio_sha256": file_hash(row.audio_path), "reference": row.text,
+                         "audio_sha256": audio_hash, "reference": row.text,
                          "context_id": row.context_id, "target_terms": targets, "context": ctx,
                          "context_sha256": digest(ctx), "source": source, "speaker": row.speaker,
                          "split": row.split, "record": brief_record(record),
@@ -348,23 +371,42 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
     """Immutable provisional increment; never pad hard count with other cohorts."""
     all_rows = read_jsonl(run / "pool-heard.jsonl", live=True)
     for row in all_rows:
-        row["target_terms"] = [t for t in row["target_terms"] if t.upper() not in NON_TERMS]
+        row["target_terms"] = selected_targets(row["target_terms"], row["context"], row["dataset"])
         if row["status"] == "ok":
             row.update(difficulty(row["reference"], row["heard_text"], row["target_terms"]))
+    # Deduplicate the same manual public-talk segment recorded under alternate
+    # session IDs, as well as byte-identical audio. This is ASR-independent.
+    unique, seen_events, seen_audio, source_records = [], set(), set(), {}
+    for row in all_rows:
+        record = row["record"]
+        if "talk-pool" in row["dataset"] and "annotation" not in record:
+            path = row.get("pool_records_path")
+            if path and Path(path).exists():
+                if path not in source_records:
+                    source_records[path] = {r["id"]: r for r in read_jsonl(Path(path))}
+                record = source_records[path].get(row["id"], record)
+        event = (row["speaker"], record.get("annotation", {}).get("id_", row["id"]))
+        if event in seen_events or row["audio_sha256"] in seen_audio:
+            continue
+        seen_events.add(event)
+        seen_audio.add(row["audio_sha256"])
+        unique.append(row)
+    duplicate_count = len(all_rows) - len(unique)
     review = {(r["dataset"], r["id"]): r for r in read_jsonl(review_path)} if review_path else {}
-    good = [r for r in all_rows if r["status"] == "ok" and not r.get("reference_flag")
+    good = [r for r in unique if r["status"] == "ok" and not r.get("reference_flag")
             and review.get((r["dataset"], r["id"]), {}).get("status") != "exclude"]
     hard = [r for r in good if r["cohort"] == "lexical"][:hard_limit]
     negatives = {s: [r for r in good if r["cohort"] == "negative_control" and r["split"] == s]
                  for s in ("dev", "test")}
     negative = [negatives[s][i] for i in range(max(map(len, negatives.values()), default=0))
                 for s in ("dev", "test") if i < len(negatives[s])][:controls]
-    formatting = [r for r in good if r["cohort"] == "formatting"][:formatting_limit]
+    formatting = [r for r in good if r["cohort"] in {"formatting", "minor_inflection"}][:formatting_limit]
     if not hard:
         raise ValueError("No eligible lexical errors; cannot publish a hard increment")
     selected = hard + negative + formatting
     root.mkdir(parents=True)
     manifests, records, hypotheses, fa = [], [], [], []
+    technical, public_names = [], []
     for row in selected:
         uid = row["dataset"] + "--" + row["id"]
         audio_rel = "audio/" + uid + ".wav"
@@ -375,9 +417,13 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
         manifests.append({"id": uid, "audio": audio_rel, "text": row["reference"], "spoken": "",
                           "context_id": uid, "target_terms": scored_targets,
                           "source": row["source"], "speaker": row["speaker"], "split": row["split"]})
+        stratum = "public_names" if "talk-pool" in row["dataset"] else "technical"
+        if row["cohort"] == "lexical":
+            (public_names if stratum == "public_names" else technical).append(manifests[-1])
         records.append({"id": uid, "pool_id": row["id"], "pool_dataset": row["dataset"],
-                        "cohort": row["cohort"], "lexical_misses": row["lexical_misses"],
+                        "cohort": row["cohort"], "stratum": stratum, "lexical_misses": row["lexical_misses"],
                         "formatting_misses": row["formatting_misses"], "pool_target_terms": row["target_terms"],
+                        "minor_inflection_misses": row["minor_inflection_misses"],
                         "context_sha256": row["context_sha256"],
                         "reference_status": "publisher-transcript-not-independently-listened",
                         "reference_review": review.get((row["dataset"], row["id"])),
@@ -391,12 +437,18 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
     write_jsonl(root / "hypotheses.jsonl", hypotheses)
     write_jsonl(root / "fa-inventory.jsonl", fa)
     write_jsonl(root / "lexical-manifest.jsonl", manifests[:len(hard)])
+    write_jsonl(root / "technical-lexical-manifest.jsonl", technical)
+    write_jsonl(root / "public-names-lexical-manifest.jsonl", public_names)
     summary = {**summarize(all_rows, len(read_jsonl(run / "pool.jsonl"))),
                "hard_clips": len(hard), "negative_controls": len(negative),
+               "hard_technical_clips": len(technical), "hard_public_name_clips": len(public_names),
+               "technical_lexical_splits": dict(Counter(r["split"] for r in technical)),
+               "public_names_lexical_splits": dict(Counter(r["split"] for r in public_names)),
                "formatting_clips": len(formatting), "clips": len(selected),
                "splits": dict(Counter(r["split"] for r in selected)),
                "lexical_splits": dict(Counter(r["split"] for r in hard)),
                "manual_reference_exclusions": sum(r.get("status") == "exclude" for r in review.values()),
+               "duplicate_speech_events_excluded": duplicate_count,
                "lexical_target_entries": sum(len(r["lexical_misses"]) for r in hard),
                "lexical_distinct_terms": sorted({t for r in hard for t in r["lexical_misses"]}),
                "lexical_source_counts": dict(Counter(r["source"] for r in hard)),
@@ -415,6 +467,8 @@ def write_ready(root: Path, marker: Path, summary: dict) -> None:
     atomic_json(marker, {"status": "ready", "manifest": str(root / "manifest.jsonl"),
                          "manifest_path": str(root / "manifest.jsonl"),
                          "lexical_manifest": str(root / "lexical-manifest.jsonl"),
+                         "technical_lexical_manifest": str(root / "technical-lexical-manifest.jsonl"),
+                         "public_names_lexical_manifest": str(root / "public-names-lexical-manifest.jsonl"),
                          "hypotheses": str(root / "hypotheses.jsonl"), "dataset": "hard-human",
                          "fa_inventory": str(root / "fa-inventory.jsonl"),
                          "manifest_sha256": file_hash(root / "manifest.jsonl"), **summary})

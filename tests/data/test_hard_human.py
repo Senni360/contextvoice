@@ -15,6 +15,9 @@ def test_lexical_not_formatting():
     assert difficulty("Use state", "useState", ["Use state"])["cohort"] == "formatting"
     assert difficulty("MIT", "permit", ["MIT"])["cohort"] == "lexical"
     assert difficulty("chip-set", "chipset", ["chip"])["cohort"] == "formatting"
+    assert difficulty("Ur/Web code", "UrWebCode", ["Ur/Web"])["cohort"] == "formatting"
+    assert difficulty("C++", "C plus plus", ["C++"])["cohort"] == "formatting"
+    assert difficulty("IDs", "ID", ["IDs"])["cohort"] == "minor_inflection"
 
 
 def test_all_prior_context_excludes_current_future():
@@ -33,7 +36,7 @@ def pool(tmp_path):
     (src / "contexts").mkdir()
     rows = []
     for i, reference in enumerate(["We should use MATLAB for this now.", "Python works."]):
-        sf.write(src / f"{i}.wav", np.zeros(16000, dtype="float32"), 16000)
+        sf.write(src / f"{i}.wav", np.full(16000, i * .01, dtype="float32"), 16000)
         (src / "contexts" / f"{i}.json").write_text(json.dumps({"summary": "MATLAB Python",
             "snippets": [], "terms": [{"text": "MATLAB"}, {"text": "Python"}]}))
         rows.append({"id": str(i), "audio": f"{i}.wav", "text": reference,
@@ -97,3 +100,11 @@ def test_live_checkpoint_tail_and_identical_audio_reuse(tmp_path):
     freeze_pool([src / "manifest.jsonl"], expanded)
     assert seed_cache(expanded, [first / "pool-heard.jsonl"]) == 2
     assert seed_cache(expanded, [first / "pool-heard.jsonl"]) == 0
+
+
+def test_duplicate_audio_not_counted_as_another_hard_clip(tmp_path):
+    src = pool(tmp_path)
+    rows = read_jsonl(src / "manifest.jsonl")
+    rows.append({**rows[0], "id": "duplicate"})
+    (src / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    assert len(freeze_pool([src / "manifest.jsonl"], tmp_path / "run")) == 2
