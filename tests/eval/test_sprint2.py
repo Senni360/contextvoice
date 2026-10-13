@@ -182,6 +182,31 @@ def test_inference_loads_audio_outside_session_and_publishes_after_release(utter
     assert len(rows) == 3 and engine.sessions == 3
 
 
+def test_hinted_inference_uses_only_prebuilt_context_and_freezes_transport(utterance):
+    context = ContextBundle([Term("AuthProvider")])
+
+    class Engine:
+        def __init__(self):
+            self.hint_diagnostics = {"effective_terms": ["AuthProvider"]}
+
+        @contextmanager
+        def session(self):
+            yield self
+
+        def transcribe(self, audio, ctx):
+            assert ctx is context
+            return Transcript("AuthProvider")
+
+    engine = Engine()
+    row = next(infer_hypotheses("fixture", [utterance], "whisper-hinted", engine,
+                               audio_loader=lambda _: ("audio", 2),
+                               asr_contexts={utterance.id: context}))
+    assert row["status"] == "ok" and row["asr_context"] == "provided"
+    assert row["asr_context_bundle"]["terms"][0]["text"] == "AuthProvider"
+    engine.hint_diagnostics["effective_terms"].clear()
+    assert row["hint_diagnostics"]["effective_terms"] == ["AuthProvider"]
+
+
 def test_model_load_failure_is_saved_for_each_selected_utterance(utterance):
     class Engine:
         @contextmanager

@@ -125,12 +125,15 @@ def hypothesis_row(dataset, utterance, backend):
 
 
 def infer_hypotheses(dataset, utterances, backend, engine, *, batch_size=8,
-                     session_seconds=120, audio_loader=load_audio, on_row=None):
+                     session_seconds=120, audio_loader=load_audio, on_row=None,
+                     asr_contexts=None):
     """Yield portable rows; release the engine before yielding/postprocessing.
 
     engine.session() acquires the shared gpu_lock and releases VRAM on exit.
     Limits are checked between calls; a single model load/utterance can overrun.
     Load audio before acquiring the lock, never fuse/score while holding it.
+    Optional prebuilt asr_contexts maps IDs to frozen bundles for a separately
+    named hinted backend. The default remains unhinted; never build/rank here.
     """
     if batch_size < 1 or not math.isfinite(session_seconds) or session_seconds <= 0:
         raise ValueError("batch_size/session_seconds must be positive")
@@ -140,6 +143,10 @@ def infer_hypotheses(dataset, utterances, backend, engine, *, batch_size=8,
         prepared = []
         for utterance in utterances[position:position + batch_size]:
             row = hypothesis_row(dataset, utterance, backend)
+            context = (asr_contexts or {}).get(utterance.id)
+            row["asr_context"] = "provided" if context is not None else "none"
+            if context is not None:
+                row["asr_context_bundle"] = asdict(context)
             start = time.perf_counter()
             try:
                 row["audio_sha256"] = audio_hash(utterance.audio_path)
@@ -175,13 +182,18 @@ def infer_hypotheses(dataset, utterances, backend, engine, *, batch_size=8,
                             if audio is not None:
                                 start = time.perf_counter()
                                 try:
-                                    transcript = engine.transcribe(audio, None)
+                                    context = (asr_contexts or {}).get(row["id"])
+                                    transcript = engine.transcribe(audio, context)
                                     if not isinstance(transcript, Transcript):
                                         raise TypeError("ASR must return Transcript")
                                     if not isinstance(transcript.text, str):
                                         raise TypeError("ASR text must be str")
                                     row.update(status="ok", heard_text=transcript.text,
                                                transcript=asdict(transcript))
+                                    if context is not None:
+                                        diagnostics = getattr(engine, "hint_diagnostics", None)
+                                        if diagnostics is not None:
+                                            row["hint_diagnostics"] = deepcopy(diagnostics)
                                 except Exception as error:  # noqa: BLE001 - keep ASR failures
                                     row["error"] = failure(error)
                                 row["timings_ms"]["asr"] = (time.perf_counter() - start) * 1000
