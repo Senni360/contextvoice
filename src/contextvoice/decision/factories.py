@@ -30,5 +30,5 @@ def llm(
     thresholds: Thresholds | None = None,
     calibration: EmpiricalCalibration | None = None,
 ) -> Decider:
-    """Optional paid/local candidate-only backend; uncalibrated proposals only ask."""
+    """Optional cloud candidate-only backend; uncalibrated proposals only ask."""
     return Decider(LLMBackend(model, limits=limits), thresholds=thresholds, calibration=calibration)

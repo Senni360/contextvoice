@@ -33,6 +33,19 @@ def test_shared_rich_adapter_keeps_existing_join_contract():
     assert apply_decisions(rich).plain() == "hello world"
 
 
+def test_adapter_preserves_real_heard_score_and_does_not_invent_confidence():
+    heard = Candidate("cloud", 0.61, "asr")
+    alternative = Candidate("Claude", 0.99, "context")
+    rich = RichTranscript(spans=[Span("cloud", 0, 1, [alternative, heard])])
+    output = apply_decisions(rich)
+    assert output.spans[0].candidates[0] is heard
+    assert output.spans[0].candidates[1] is alternative
+    rich.spans[0].candidates = [alternative]
+    output = apply_decisions(rich)
+    assert output.spans[0].candidates[0].score == 0.0
+    assert output.spans[0].candidates[1] is alternative
+
+
 def model(action):
     return SimpleNamespace(
         predict=lambda features: 0.999,

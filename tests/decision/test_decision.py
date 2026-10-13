@@ -169,6 +169,32 @@ def test_llm_boundaries_skip_call(span, monkeypatch):
     assert decide(span, backend=backend).reason == "llm_candidate_limit"
 
 
+@pytest.mark.parametrize("action,expected", [("substitute", "substitute"), ("ask", "ask")])
+def test_llm_only_uses_fitted_probability_and_honors_ask(span, monkeypatch, action, expected):
+    from contextvoice import llm
+
+    monkeypatch.setattr(
+        llm,
+        "chat",
+        lambda *args, **kwargs: SimpleNamespace(
+            text=f'{{"action":"{action}","index":1,"confidence":0.95}}'
+        ),
+    )
+    backend = LLMBackend("fixture")
+    result = decide(
+        span,
+        backend=backend,
+        calibration=calibration(backend=backend.backend_id),
+        thresholds=Thresholds(min_margin=0),
+    )
+    assert result.action == expected and result.p == 1.0 and result.raw_score == 0.95
+
+
+def test_local_llm_is_not_started_in_shared_gpu_lane():
+    with pytest.raises(ValueError, match="cloud only"):
+        LLMBackend("ollama/fixture")
+
+
 def test_jev_missing_key_skips(span, monkeypatch):
     from contextvoice import config
 

@@ -16,14 +16,20 @@ from .contracts import Backend, Decision, DecisionContext, Proposal, Thresholds,
 def offered(span: Span, candidates: Sequence[Candidate | str] | None) -> tuple[Candidate, ...]:
     if not isinstance(span, Span) or not isinstance(span.heard, str):
         raise TypeError("span must be a Span with string heard text")
-    options = [Candidate(span.heard, 1.0, "asr")]
+    # Missing heard confidence is unknown, not invented certainty. Preserve an
+    # original heard candidate below when supplied (including its score/source).
+    options = [Candidate(span.heard, 0.0, "asr")]
     seen = {span.heard}
+    found_heard = False
     for item in span.candidates if candidates is None else candidates:
         candidate = Candidate(item, 0.0, "context") if isinstance(item, str) else item
         if not isinstance(candidate, Candidate) or not isinstance(candidate.text, str):
             raise TypeError("candidates must contain Candidate objects or strings")
         unit(candidate.score, "candidate score")
-        if candidate.text not in seen and candidate.text.strip():
+        if candidate.text == span.heard and not found_heard:
+            options[0] = candidate
+            found_heard = True
+        elif candidate.text not in seen and candidate.text.strip():
             options.append(candidate)
             seen.add(candidate.text)
     return tuple(options)

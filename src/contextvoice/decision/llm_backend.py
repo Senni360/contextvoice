@@ -57,10 +57,14 @@ class LLMBackend:
     def __init__(self, model: str, *, limits: LLMLimits | None = None):
         if not isinstance(model, str) or not model.strip():
             raise ValueError("model must be an explicit model id")
+        if model.startswith("ollama/"):
+            raise ValueError("decision LLM backend uses cloud only; no local GPU residency lane")
         self.model = model
         self.limits = limits or LLMLimits()
         # Prompt/model changes invalidate score calibration. No key is in this ID.
-        digest = hashlib.sha256((SYSTEM + model).encode()).hexdigest()
+        digest = hashlib.sha256(
+            (SYSTEM + model + str(self.limits.context_chars)).encode()
+        ).hexdigest()
         self.backend_id = f"llm-self-rating-v1:{digest}"
 
     def propose(self, span, options, ctx) -> Proposal:

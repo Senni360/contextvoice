@@ -41,6 +41,10 @@ Candidate scores remain their original raw evidence, including in `.annotated()`
 use `Decision.p` for a probability label in UI. The shared span format has no
 calibration/action fields. Integration must respect these decisions rather than
 send ask alternatives to another stage that silently selects them.
+An existing heard candidate retains its original score. When it is absent, a
+new heard anchor has score 0 as a missing-evidence placeholder, never confidence.
+This placeholder can be filtered by legacy `.annotated()` score thresholds;
+the `decisions` list is the reliable source of ask hints for the app.
 
 ## Probabilities and thresholds
 
@@ -89,6 +93,8 @@ timeout or budget errors preserve heard without logging exception text. Calls us
 20-second timeout and a cumulative tag budget at most $0.75. No raw response is
 stored. `JevBackend` returns `jev_key_missing` when absent, otherwise
 `jev_not_implemented`; the stub never makes a request.
+The LLM adapter accepts cloud model IDs; local Ollama requests are rejected to
+keep this worker's interface out of the shared GPU residency lane.
 
 ## Measured DEV controls (2026-10-13)
 
@@ -131,3 +137,8 @@ Human accuracy, confirm-accept accuracy, warm latency and held-out performance
 are unmeasured. Evidence: `D:/contextvoice-data/runs/s2-decision/controls-dev.json`,
 `calibration.json`, `thresholds.json`. No default semantic substitution is justified
 by these controls; revisit with the training worker's fresh data and held-out groups.
+
+The real training prototype was loaded after merging main into this worker branch.
+A `use state` smoke decision gave p=0.586093 and `ask`, preserving `use state`
+through `apply_decisions`. This checks integration and its disabled-threshold
+veto; it is an authored smoke input, not acoustic or calibration performance.
