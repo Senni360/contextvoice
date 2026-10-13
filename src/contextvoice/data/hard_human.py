@@ -49,8 +49,13 @@ def digest(value: dict) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def read_jsonl(path: Path) -> list[dict]:
-    return [json.loads(s) for s in path.read_text(encoding="utf-8-sig").splitlines() if s.strip()]
+def read_jsonl(path: Path, *, live: bool = False) -> list[dict]:
+    raw = path.read_bytes()
+    # A concurrently appended checkpoint can end midway through one UTF-8 row.
+    # Only newline-terminated rows have been flushed by the miner.
+    if live and raw and not raw.endswith(b"\n"):
+        raw = raw[:raw.rfind(b"\n") + 1]
+    return [json.loads(s) for s in raw.decode("utf-8-sig").split("\n") if s.strip()]
 
 
 def atomic_json(path: Path, value: dict) -> None:
@@ -124,7 +129,7 @@ def seed_cache(run: Path, caches: list[Path]) -> int:
     done = {(r["dataset"], r["id"]) for r in done_rows}
     saved = {}
     for cache in caches:
-        for row in read_jsonl(cache):
+        for row in read_jsonl(cache, live=True):
             if row.get("status") == "ok" and row.get("backend") == "whisper" and row.get("audio_sha256"):
                 saved.setdefault(row["audio_sha256"], row)
     additions = []
@@ -307,12 +312,17 @@ def mine(run: Path, *, session_seconds: float = 100, batch_size: int = 128,
 
 @atomic_build
 def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
-            formatting_limit: int = 30) -> dict:
+            formatting_limit: int = 30, review_path: Path | None = None) -> dict:
     """Immutable provisional increment; never pad hard count with other cohorts."""
-    all_rows = read_jsonl(run / "pool-heard.jsonl")
-    good = [r for r in all_rows if r["status"] == "ok" and not r.get("reference_flag")]
+    all_rows = read_jsonl(run / "pool-heard.jsonl", live=True)
+    review = {(r["dataset"], r["id"]): r for r in read_jsonl(review_path)} if review_path else {}
+    good = [r for r in all_rows if r["status"] == "ok" and not r.get("reference_flag")
+            and review.get((r["dataset"], r["id"]), {}).get("status") != "exclude"]
     hard = [r for r in good if r["cohort"] == "lexical"][:hard_limit]
-    negative = [r for r in good if r["cohort"] == "negative_control"][:controls]
+    negatives = {s: [r for r in good if r["cohort"] == "negative_control" and r["split"] == s]
+                 for s in ("dev", "test")}
+    negative = [negatives[s][i] for i in range(max(map(len, negatives.values()), default=0))
+                for s in ("dev", "test") if i < len(negatives[s])][:controls]
     formatting = [r for r in good if r["cohort"] == "formatting"][:formatting_limit]
     if not hard:
         raise ValueError("No eligible lexical errors; cannot publish a hard increment")
@@ -334,6 +344,7 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
                         "formatting_misses": row["formatting_misses"], "pool_target_terms": row["target_terms"],
                         "context_sha256": row["context_sha256"],
                         "reference_status": "publisher-transcript-not-independently-listened",
+                        "reference_review": review.get((row["dataset"], row["id"])),
                         "record": row["record"], "provenance": row["provenance"]})
         hypotheses.append({**row, "dataset": "hard-human", "id": uid, "context_id": uid,
                            "audio": audio_rel, "target_terms": scored_targets})
@@ -349,10 +360,14 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
                "formatting_clips": len(formatting), "clips": len(selected),
                "splits": dict(Counter(r["split"] for r in selected)),
                "lexical_splits": dict(Counter(r["split"] for r in hard)),
+               "manual_reference_exclusions": sum(r.get("status") == "exclude" for r in review.values()),
+               "lexical_target_entries": sum(len(r["lexical_misses"]) for r in hard),
                "real_human_audio": True, "provisional": True,
                "selection": "raw lexical target error, fixed context and split before ASR; caption flags excluded",
                "contextvoice_results": "not measured", "llm_spend_usd": 0}
     write_json(root / "provenance.json", summary)
+    if review_path:
+        shutil.copyfile(review_path, root / "reference-review.jsonl")
     load_manifest(root / "manifest.jsonl")
     return summary
 

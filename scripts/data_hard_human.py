@@ -14,6 +14,7 @@ def main():
     p.add_argument("--manifest", type=Path, action="append", default=[])
     p.add_argument("--reuse-hypotheses", type=Path, action="append", default=[])
     p.add_argument("--ready", type=Path)
+    p.add_argument("--reference-review", type=Path)
     p.add_argument("--session-seconds", type=float, default=100)
     p.add_argument("--batch-size", type=int, default=128)
     p.add_argument("--max-batches", type=int, default=0)
@@ -30,7 +31,7 @@ def main():
         result = mine(a.run, session_seconds=a.session_seconds, batch_size=a.batch_size,
                       max_batches=a.max_batches, all_clips=a.all_clips)
     else:
-        result = publish(a.output, a.run, hard_limit=a.hard_limit)
+        result = publish(a.output, a.run, hard_limit=a.hard_limit, review_path=a.reference_review)
         write_ready(a.output, a.ready or Path("D:/contextvoice-data/runs/s2-hard-human/READY.json"), result)
     print(json.dumps(result, indent=2))
 
