@@ -1,6 +1,7 @@
 """Loopback HTTP API. Raw audio bodies avoid multipart and temporary recording files."""
 
 import asyncio
+import inspect
 import io
 import re
 import secrets
@@ -27,13 +28,66 @@ from .pipeline import (
 from .worker import PipelineWorker
 
 
+class LiveContextRanking:
+    """One delayed CPU ranker service, shared across thread selections."""
+
+    def __init__(self, mode="none", factory=None):
+        if mode not in {"none", "lexical", "embedding"}:
+            raise ConfigurationError("context_ranking must be none, lexical, or embedding")
+        self.mode, self.factory = mode, factory
+        self._service = None
+        self._lock = threading.RLock()
+
+    def rank(self, bundle, *, top_k, messages, files):
+        if self.mode == "none":
+            return bundle, {"ranking": "none", "ranking_backend": "none"}
+        with self._lock:
+            if self._service is None:
+                factory = self.factory
+                if factory is None:
+                    from contextvoice.context.ranking import ContextRanker
+
+                    factory = ContextRanker
+                # A retained ASR worker may own gpu_lock on another thread.
+                self._service = factory(backend=self.mode, device="cpu")
+            ranked = self._service.rank_context(
+                bundle, query="", top_k=top_k, recent_messages=messages, recent_files=files
+            )
+            stats = getattr(self._service, "last_stats", None)
+            backend = getattr(stats, "backend", None)
+            return ranked, {
+                "ranking": self.mode,
+                "ranking_backend": backend if backend in {"lexical", "embedding"} else None,
+                "ranking_fallback": bool(getattr(stats, "fallback_reason", None)),
+                "context_top_k": top_k,
+                "ranking_device": "cpu",
+            }
+
+    def close(self):
+        with self._lock:
+            service, self._service = self._service, None
+        close = getattr(service, "close", None)
+        if callable(close):
+            close()
+
+
 class LiveT3Context:
     """Refresh the read-only collector on demand; never equate recency with UI focus.
 
     Kept at the app boundary so the pipeline/context-cache contracts stay unchanged.
     """
 
-    def __init__(self, *, follow_t3=False, thread_id=None, provider_factory=None):
+    def __init__(
+        self,
+        *,
+        follow_t3=False,
+        thread_id=None,
+        provider_factory=None,
+        context_ranking="none",
+        context_top_k=64,
+        ranker_factory=None,
+        ranking_service=None,
+    ):
         if not isinstance(follow_t3, bool):
             raise ConfigurationError("follow_t3 must be a boolean")
         if thread_id is not None and (not isinstance(thread_id, str) or not thread_id.strip()):
@@ -41,6 +95,17 @@ class LiveT3Context:
         self.enabled = follow_t3 or thread_id is not None
         self.thread_id = thread_id
         self.provider_factory = provider_factory
+        if (
+            isinstance(context_top_k, bool)
+            or not isinstance(context_top_k, int)
+            or context_top_k < 0
+        ):
+            raise ConfigurationError("context_top_k must be a nonnegative integer")
+        self.context_ranking, self.context_top_k = context_ranking, context_top_k
+        self._owns_ranker = ranking_service is None
+        self._ranking_service = ranking_service or LiveContextRanking(
+            context_ranking, ranker_factory
+        )
         self._provider = None
         self._closed = False
         self._lock = threading.Lock()
@@ -55,6 +120,7 @@ class LiveT3Context:
             else None,
             "thread_id": self.thread_id,
             "ui_active_verified": False,
+            "ranking": self.context_ranking,
         }
 
     @property
@@ -69,8 +135,19 @@ class LiveT3Context:
         close = getattr(provider, "close", None)
         if callable(close):
             close()
+        if self._owns_ranker:
+            self._ranking_service.close()
 
-    def prepare(self, pipeline, *, repo=None, markdown=None, chat=None, refresh=False):
+    def prepare(
+        self,
+        pipeline,
+        *,
+        repo=None,
+        markdown=None,
+        chat=None,
+        refresh=False,
+        prepare_context=None,
+    ):
         from contextvoice.types import ContextBundle
 
         started = time.perf_counter()
@@ -105,11 +182,29 @@ class LiveT3Context:
                 raise ValueError("Missing T3 context")
             if self.thread_id is not None and selected != self.thread_id:
                 raise ValueError("Collector selected a different thread")
-            # The provider owns repo/worktree collection. Explicit extra sources are additive.
-            if repo or markdown or chat:
-                extra, _ = pipeline.prepare_context(
-                    repo=repo, markdown=markdown, chat=chat, refresh=refresh
+            # The provider deliberately collects chat/files only. Repository scans
+            # use the normal bounded app cache, with an explicit repo override.
+            selected_repo = repo or field("project_path")
+            messages = field("messages", []) or []
+            files = field("touched_files", []) or []
+            if selected_repo or markdown or chat:
+                inputs = {
+                    "repo": selected_repo,
+                    "markdown": markdown,
+                    "chat": chat,
+                    "refresh": refresh,
+                }
+                optional = {
+                    "context_revision": ("t3-project", selected, str(selected_repo)),
+                    "context_files": [str(Path(selected_repo) / path) for path in files]
+                    if selected_repo
+                    else files,
+                }
+                parameters = inspect.signature(pipeline.prepare_context).parameters
+                inputs.update(
+                    {name: value for name, value in optional.items() if name in parameters}
                 )
+                extra, _ = (prepare_context or pipeline.prepare_context)(**inputs)
                 terms = {term.text: term for term in bundle.terms}
                 for term in extra.terms:
                     if term.text not in terms or term.weight > terms[term.text].weight:
@@ -119,21 +214,46 @@ class LiveT3Context:
                     snippets=[*bundle.snippets, *extra.snippets],
                     summary="\n".join(filter(None, [bundle.summary, extra.summary])),
                 )
+            candidate_count = len(bundle.terms)
+            recent_messages = []
+            for message in messages:
+                text = (
+                    message
+                    if isinstance(message, str)
+                    else (
+                        message.get("text", "")
+                        if isinstance(message, dict)
+                        else getattr(message, "text", "")
+                    )
+                )
+                if isinstance(text, str):
+                    recent_messages.append(text)
+            bundle, ranking_metadata = self._ranking_service.rank(
+                bundle,
+                top_k=self.context_top_k,
+                messages=recent_messages,
+                files=files,
+            )
+            if not isinstance(bundle, ContextBundle):
+                raise TypeError("Ranker must return ContextBundle")
             metadata = {
                 **self._initial_metadata(),
                 "status": "ready",
                 "thread_id": selected,
                 "project_path": str(field("project_path")) if field("project_path") else None,
-                "message_count": len(field("messages", []) or []),
-                "touched_file_count": len(field("touched_files", []) or []),
+                "message_count": len(messages),
+                "touched_file_count": len(files),
                 "term_count": len(bundle.terms),
+                "candidate_term_count": candidate_count,
+                "revision": field("revision") or None,
+                **ranking_metadata,
                 "refresh_ms": round((time.perf_counter() - started) * 1000, 3),
             }
         except Exception:  # noqa: BLE001 - collector errors may contain private conversation data
             with self._lock:
                 self._metadata = {**self._initial_metadata(), "status": "unavailable"}
             raise ComponentUnavailable(
-                "T3 context unavailable; check the collector and thread ID. Nothing transcribed."
+                "T3 context unavailable; check the thread, collector, and ranking configuration. Nothing transcribed."
             ) from None
         with self._lock:
             self._metadata = metadata
@@ -156,14 +276,24 @@ def t3_result_payload(result, metadata):
 def _cloud_asr(options, engine=None):
     """Cloud adapters advertise requires_cloud; also recognize built-in CLI choices."""
     name = options.asr.lower()
-    return bool(
-        getattr(engine, "requires_cloud", False) or getattr(engine, "is_cloud", False)
-    ) or name.startswith(("cloud", "gemini", "openai", "contextvoice.asr.cloud:"))
+    return (
+        bool(getattr(engine, "requires_cloud", False) or getattr(engine, "is_cloud", False))
+        or name in {"cloud", "gemini", "gemini-audio", "openai", "openai-transcribe"}
+        or name.startswith("contextvoice.asr.cloud:")
+    )
 
 
 def _check_server_cloud(options, engine=None):
     if _cloud_asr(options, engine) and not options.allow_cloud:
         raise CloudNotAllowed("Cloud ASR requires explicit --allow-cloud / allow_cloud=true.")
+    if (
+        getattr(options, "decision", "none") == "llm"
+        and not options.model.startswith("ollama/")
+        and not options.allow_cloud
+    ):
+        raise CloudNotAllowed(
+            "Cloud LLM decision requires explicit --allow-cloud / allow_cloud=true."
+        )
 
 
 def _loopback_authority(url: str, *, origin: bool = False) -> tuple[str, str, int] | None:
@@ -213,6 +343,9 @@ def create_app(
     t3_thread: str | None = None,
     t3_provider_factory: Any = None,
     warmup: bool = False,
+    context_ranking: str = "none",
+    context_top_k: int = 64,
+    context_ranker_factory: Any = None,
 ) -> Any:
     """Build a testable FastAPI app. Engine selection is server-owned, never request-owned."""
     try:
@@ -235,8 +368,16 @@ def create_app(
         raise ConfigurationError("Bearer token must contain only visible ASCII characters")
     if pipeline is not None and options is not None:
         raise ValueError("Pass pipeline or options, not both")
+    ranking_services = {
+        context_ranking: LiveContextRanking(context_ranking, context_ranker_factory)
+    }
     live_context = LiveT3Context(
-        follow_t3=follow_t3, thread_id=t3_thread, provider_factory=t3_provider_factory
+        follow_t3=follow_t3,
+        thread_id=t3_thread,
+        provider_factory=t3_provider_factory,
+        context_ranking=context_ranking,
+        context_top_k=context_top_k,
+        ranking_service=ranking_services[context_ranking],
     )
     owned = pipeline is None
     _check_server_cloud(
@@ -264,6 +405,8 @@ def create_app(
             finally:
                 for context in [live_context, *context_overrides.values()]:
                     await run_in_threadpool(context.close)
+                for service in ranking_services.values():
+                    await run_in_threadpool(service.close)
 
     app = FastAPI(
         title="ContextVoice local API",
@@ -276,24 +419,36 @@ def create_app(
     app.state.worker = worker
     app.state.t3_context = live_context
 
-    async def request_context(follow, thread):
-        if follow is None and thread is None:
+    async def request_context(follow, thread, ranking, top_k):
+        if follow is None and thread is None and ranking is None and top_k is None:
             return live_context
+        ranking = live_context.context_ranking if ranking is None else ranking
+        top_k = live_context.context_top_k if top_k is None else top_k
+        if ranking not in ranking_services:
+            ranking_services[ranking] = LiveContextRanking(ranking, context_ranker_factory)
         context = LiveT3Context(
             follow_t3=live_context.enabled if follow is None else follow,
             thread_id=thread
             if thread is not None
             else (live_context.thread_id if follow is not False else None),
             provider_factory=t3_provider_factory,
+            context_ranking=ranking,
+            context_top_k=top_k,
+            ranking_service=ranking_services[ranking],
         )
-        if context.enabled == live_context.enabled and context.thread_id == live_context.thread_id:
+        key = (context.thread_id, ranking, top_k)
+        if context.enabled == live_context.enabled and key == (
+            live_context.thread_id,
+            live_context.context_ranking,
+            live_context.context_top_k,
+        ):
             return live_context
         if not context.enabled:
             return context
-        if context.thread_id in context_overrides:
-            context_overrides.move_to_end(context.thread_id)
-            return context_overrides[context.thread_id]
-        context_overrides[context.thread_id] = context
+        if key in context_overrides:
+            context_overrides.move_to_end(key)
+            return context_overrides[key]
+        context_overrides[key] = context
         if len(context_overrides) > 8:
             _, expired = context_overrides.popitem(last=False)
             await run_in_threadpool(expired.close)
@@ -363,6 +518,8 @@ def create_app(
         refresh_context: bool = False,
         follow_t3: bool | None = None,
         t3_thread: str | None = None,
+        context_ranking: str | None = None,
+        context_top_k: int | None = None,
     ):
         if output not in {"plain", "annotated", "json"}:
             raise HTTPException(422, "output must be plain, annotated, or json")
@@ -407,7 +564,9 @@ def create_app(
 
             try:
                 audio, sample_rate = await run_in_threadpool(run)
-                context = await request_context(follow_t3, t3_thread)
+                context = await request_context(
+                    follow_t3, t3_thread, context_ranking, context_top_k
+                )
                 kwargs = {}
                 metadata = None
                 if context.enabled:
@@ -418,6 +577,7 @@ def create_app(
                         markdown=markdown,
                         chat=chat,
                         refresh=refresh_context,
+                        prepare_context=lambda **inputs: worker.call("prepare_context", **inputs),
                     )
                     kwargs["ctx"] = bundle
                 result = await worker.acall(
@@ -461,12 +621,16 @@ def create_app(
         chat: str | None = None,
         follow_t3: bool | None = None,
         t3_thread: str | None = None,
+        context_ranking: str | None = None,
+        context_top_k: int | None = None,
     ):
         if gate.locked():
             raise HTTPException(409, "Transcription busy; retry after the current recording")
         async with gate:
             try:
-                context = await request_context(follow_t3, t3_thread)
+                context = await request_context(
+                    follow_t3, t3_thread, context_ranking, context_top_k
+                )
                 if context.enabled:
                     bundle, metadata = await run_in_threadpool(
                         context.prepare,
@@ -475,6 +639,7 @@ def create_app(
                         markdown=markdown,
                         chat=chat,
                         refresh=True,
+                        prepare_context=lambda **inputs: worker.call("prepare_context", **inputs),
                     )
                     return {
                         "status": "refresh",

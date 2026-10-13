@@ -367,11 +367,18 @@ class RemoteTranscriber:
         output: str = "plain",
         follow_t3: bool = False,
         t3_thread: str | None = None,
+        context_ranking: str = "none",
+        context_top_k: int = 64,
     ) -> None:
         _validate_output(output)
         from .server import LiveT3Context
 
-        live = LiveT3Context(follow_t3=follow_t3, thread_id=t3_thread)
+        live = LiveT3Context(
+            follow_t3=follow_t3,
+            thread_id=t3_thread,
+            context_ranking=context_ranking,
+            context_top_k=context_top_k,
+        )
         parsed = urlparse(base_url)
         if (
             parsed.scheme not in {"http", "https"}
@@ -394,6 +401,8 @@ class RemoteTranscriber:
             self.params.append(("chat", chat))
         if live.enabled:
             self.params.append(("follow_t3", "true"))
+            self.params.append(("context_ranking", context_ranking))
+            self.params.append(("context_top_k", str(context_top_k)))
         if t3_thread is not None:
             self.params.append(("t3_thread", t3_thread))
         self.token = token
@@ -452,12 +461,19 @@ def run_desktop(
     follow_t3: bool = False,
     t3_thread: str | None = None,
     warmup: bool = False,
+    context_ranking: str = "none",
+    context_top_k: int = 64,
 ) -> None:
     _validate_output(output, include_system_note)
     validate_duration_limit(max_seconds, name="max-seconds")
     from .server import LiveT3Context
 
-    live = LiveT3Context(follow_t3=follow_t3, thread_id=t3_thread)
+    live = LiveT3Context(
+        follow_t3=follow_t3,
+        thread_id=t3_thread,
+        context_ranking=context_ranking,
+        context_top_k=context_top_k,
+    )
     if server_url and options and options.keep_model_loaded:
         raise PipelineError("With --server-url, enable --warm-model on contextvoice serve instead.")
     if server_url and warmup:
@@ -494,6 +510,8 @@ def run_desktop(
             output=output,
             follow_t3=follow_t3,
             t3_thread=t3_thread,
+            context_ranking=context_ranking,
+            context_top_k=context_top_k,
         )
     else:
         # Prepare before listening; repeated clips reuse context up to its age bound.
@@ -514,7 +532,13 @@ def run_desktop(
         def transcribe(audio, sr):
             kwargs = {}
             if live.enabled:
-                bundle, metadata = live.prepare(pipeline, repo=repo, markdown=markdown, chat=chat)
+                bundle, metadata = live.prepare(
+                    pipeline,
+                    repo=repo,
+                    markdown=markdown,
+                    chat=chat,
+                    prepare_context=lambda **inputs: worker.call("prepare_context", **inputs),
+                )
                 kwargs["ctx"] = bundle
                 print(
                     f"T3 context: {metadata['thread_id']} ({metadata['selection']}); "
