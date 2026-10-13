@@ -56,6 +56,34 @@ test('no alternative keeps exact server whitespace; empty result stays empty', (
   assert.equal(outputText({ plain: '', rich: { spans: [] } }, 'plain'), '');
 });
 
+test('native contiguous spans preserve punctuation and whitespace through accept and keep', () => {
+  const data = {
+    plain: '  use state(),\n  cloud?  ',
+    rich: { base: { text: '  use state(),\n  cloud?  ' }, spans: [
+      { heard: '  ', candidates: [] },
+      { heard: 'use state', candidates: [{ text: 'use state' }, { text: 'useState' }] },
+      { heard: '(),\n  ', candidates: [] },
+      { heard: 'cloud', candidates: [{ text: 'cloud' }, { text: 'Claude' }] },
+      { heard: '?  ', candidates: [] },
+    ] },
+  };
+  const decisions = new Map();
+  assert.equal(outputText(data, 'plain', decisions), data.rich.base.text);
+  chooseWording(data, decisions, 1, 1);
+  chooseWording(data, decisions, 3, KEEP_HEARD);
+  assert.equal(outputText(data, 'plain', decisions), '  useState(),\n  cloud?  ');
+});
+
+test('word spans preserve original gaps and unsupported anchors keep the ASR text', () => {
+  const data = result();
+  data.rich.base = { text: 'Ask  cloud\nabout use state.' };
+  assert.equal(outputText(data, 'plain'), data.rich.base.text);
+  const decisions = new Map([[1, 0]]);
+  assert.equal(outputText(data, 'plain', decisions), 'Ask  Claude\nabout use state.');
+  data.rich.spans[1].heard = 'missing anchor';
+  assert.equal(outputText(data, 'plain', decisions), data.rich.base.text);
+});
+
 test('one-key choices ignore repeats, composition, modifiers and typing fields', () => {
   const span = result().rich.spans[1];
   assert.equal(reviewShortcut({ key: 'a' }, span), 0);

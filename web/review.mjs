@@ -30,11 +30,28 @@ export function chooseWording(result, selections, index, choice) {
 
 export function reviewPlain(result, selections = new Map()) {
   if (!result.rich.spans.some(needsReview) && !selections.size) return result.plain;
-  return result.rich.spans.map((span, index) => {
+  const wording = result.rich.spans.map((span, index) => {
     const choice = selections.get(index);
     if (choice === KEEP_HEARD || (choice === undefined && needsReview(span))) return span.heard;
     return span.candidates[choice ?? 0]?.text ?? span.heard;
-  }).join(' ').trim();
+  });
+  // Native fusion partitions the original text, including separators. Other
+  // adapters supply word spans. Align both to the ASR anchor instead of adding
+  // spaces around punctuation or discarding the user's original whitespace.
+  const original = result.rich.base?.text;
+  if (typeof original === 'string') {
+    let cursor = 0;
+    let rendered = '';
+    for (const [index, span] of result.rich.spans.entries()) {
+      if (!span.heard) continue;
+      const start = original.indexOf(span.heard, cursor);
+      if (start < 0) return original;
+      rendered += original.slice(cursor, start) + wording[index];
+      cursor = start + span.heard.length;
+    }
+    return rendered + original.slice(cursor);
+  }
+  return wording.join(' ').trim();
 }
 
 /** Shortcuts are scoped to a focused review row, never to the whole document. */

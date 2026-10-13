@@ -200,3 +200,13 @@ TEST control/formatting clips scores13/16, FA0, WER26/283 for every variant;
 there are no hard TEST clips in v000. Coverage alone has not yielded a correction
 gain. The set is error-conditioned and provisional, with publisher captions,
 not independently listened references; no population-accuracy claim follows.
+
+Freeze a new dataset's maps with `scripts/context_rank.py prepare --contexts
+D:/dataset/contexts --output D:/fresh-ranking-run --cpu-threads 2`. This mode
+defaults to lexical/cache-only and reads context files alone, using the same
+summary/last8-prior-snippet recipe; no manifest or scoring labels enter selection.
+Its top16/top64 maps matched the initial v003 preparation for all175 contexts.
+V003 is already-scored replay: repair-v2 offered18/98 technical DEV targets with
+full context or rank64, versus11/98 with rank16. On its9 TEST targets, offerings
+fell2→1 under either budget. Raw/off/heard-first all remain0/N; offering a
+candidate is not a correction gain. No ranking feature or weight was retuned.

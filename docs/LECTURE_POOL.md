@@ -97,3 +97,33 @@ Fifteen combined offline lecture-pool/existing human-data tests pass, including
 full-history/no-current-context, fixed splits, standard evaluator loading, frozen
 version reuse, vocabulary reannotation isolation and shared-announcer exclusion.
 No new dependencies or changes to shared contracts. GPU use and paid spend: zero.
+
+## Supplemental TEST expansion
+
+MIT 6.172 Fall 2018, new **performance-systems** family, all original labels TEST:
+[4, assembly (Charles Leiserson)](https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/resources/lecture-4-assembly-language-computer-architecture/),
+[5, C/LLVM (Tao B. Schardl)](https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/resources/lecture-5-c-to-assembly/),
+[6, multicore (Julian Shun)](https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/resources/lecture-6-multicore-programming/),
+[13, Cilk runtime (Tao B. Schardl)](https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/resources/lecture-13-the-cilk-runtime-system/).
+
+Provenance: publisher captions, literal spelling, abstract plus ALL strictly prior cues; source/split/vocabulary frozen in commit 556e7a5 before ASR; [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+**2,050 clips, 695 positive groups (33.9%), 1,355 controls; 952 targets,
+811 context-covered, 619 groups with a covered target.** All three lecturers and
+all source sessions are new to v3. Original v3 and READY.json remain unchanged.
+ASR hardness/correction gains are unmeasured. The miner owns the separate,
+user-authorized whole-lecture 50/50 experiment with seed **20261013**; this
+supplemental pool's TEST labels remain immutable.
+
+```powershell
+$env:PYTHONPATH='C:\Users\senni\contextvoice-wt\s2-lecture-pool\src'
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/data_lecture_pool.py `
+  --test-expansion --download `
+  --output D:/contextvoice-data/datasets/s2-lecture-test-expansion-v1
+```
+
+Separate atomic marker:
+`D:/contextvoice-data/runs/s2-lecture-pool/READY_TEST_EXPANSION.json`.
+Published **18:06 CEST**, 4.604 hours, 609,955,956 dataset bytes; total new D:
+footprint **1,677,771,804 bytes** including source media and retained interrupted
+staging. Sixteen offline tests pass; no new dependencies, GPU/ASR use or paid calls.
