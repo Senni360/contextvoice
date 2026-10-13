@@ -17,14 +17,21 @@ def main() -> None:
     parser.add_argument("--predictions", required=True, type=Path)
     parser.add_argument("--dataset", required=True, type=Path)
     parser.add_argument("--backend")
+    parser.add_argument("--split", help="Score one preserved manifest split (evaluation only)")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument(
         "--evaluate-model", type=Path, help="Evaluation only; may read heldout splits"
     )
     args = parser.parse_args()
+    if args.split and not args.evaluate_model:
+        parser.error("--split is evaluation-only; fitting always uses development rows")
     start = time.perf_counter()
     utterances, inputs = load_utterances(
-        args.predictions, args.dataset, backend=args.backend, dev_only=args.evaluate_model is None
+        args.predictions,
+        args.dataset,
+        backend=args.backend,
+        dev_only=args.evaluate_model is None,
+        split=args.split,
     )
     args.output.mkdir(parents=True, exist_ok=True)
     if args.evaluate_model:

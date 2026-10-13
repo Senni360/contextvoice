@@ -33,18 +33,19 @@ def load_utterances(
     context_view: str = "production",
     backend: str | None = None,
     dev_only: bool = True,
+    split: str | None = None,
 ) -> tuple[list[Utterance], dict]:
     dataset = Path(dataset)
     manifest_path = dataset if dataset.is_file() else dataset / "manifest.jsonl"
     root = manifest_path.parent
-    manifest = {
-        r["id"]: r
-        for r in (
-            json.loads(line)
-            for line in manifest_path.read_text(encoding="utf-8-sig").splitlines()
-            if line.strip()
-        )
-    }
+    manifest_rows = [
+        json.loads(line)
+        for line in manifest_path.read_text(encoding="utf-8-sig").splitlines()
+        if line.strip()
+    ]
+    manifest = {r["id"]: r for r in manifest_rows}
+    if len(manifest) != len(manifest_rows):
+        raise ValueError("duplicate manifest IDs")
     contexts = {}
     result, skipped = [], Counter()
     seen = set()
@@ -62,7 +63,11 @@ def load_utterances(
         if backend is not None and row.get("backend", backend) != backend:
             skipped["other_backend"] += 1
             continue
-        if row.get("status", "ok") != "ok":
+        if split is not None and item.get("split") != split:
+            skipped["other_split"] += 1
+            continue
+        failed = row.get("status", "ok") != "ok"
+        if failed and dev_only:
             skipped["failed_asr"] += 1
             continue
         # paired exports repeat ASR under multiple decision/context views.
@@ -70,7 +75,7 @@ def load_utterances(
             skipped["decision_on"] += 1
             continue
         if row["id"] in seen:
-            raise ValueError("duplicate successful utterance in hypotheses input")
+            raise ValueError("duplicate utterance in hypotheses input")
         seen.add(row["id"])
         ctx_id = item["context_id"]
         if ctx_id not in contexts:
@@ -84,7 +89,9 @@ def load_utterances(
             )
         base = row.get("transcript") or row.get("base_transcript")
         heard = row.get("heard_text") if "heard_text" in row else row.get("hypothesis")
-        if base:
+        if failed:
+            transcript = Transcript("", engine=row.get("backend", "saved"))
+        elif base:
             transcript = Transcript(
                 text=base["text"],
                 words=[WordHyp(**w) for w in base.get("words", [])],
@@ -104,19 +111,32 @@ def load_utterances(
         )
         if not source_group or not item.get("speaker"):
             raise ValueError("source group and speaker required for independent partitions")
-        item = {**item, "audio_sha256": row.get("audio_sha256", item.get("audio_sha256"))}
+        item = {
+            **item,
+            "audio_sha256": row.get("audio_sha256", item.get("audio_sha256")),
+            "asr_failed": failed,
+        }
         key = f"{root.name}:{item['id']}:{row.get('backend', backend or 'saved')}:{context_view}"
         result.append(
             Utterance(
                 key, item, transcript, contexts[ctx_id], str(source_group), str(item["speaker"])
             )
         )
+    expected_ids = {
+        r["id"]
+        for r in manifest_rows
+        if (split is None or r.get("split") == split)
+        and (not dev_only or r.get("split") in {"dev", "train", "validation", "calibration"})
+    }
     return result, {
         "loaded": len(result),
         "skipped": dict(skipped),
         "predictions": str(predictions),
         "manifest": str(manifest_path),
         "predictions_sha256": hashlib.sha256(Path(predictions).read_bytes()).hexdigest(),
+        "expected_manifest_rows": len(expected_ids),
+        "missing_hypothesis_ids": sorted(expected_ids - {u.row["id"] for u in result}),
+        "failed_asr_rows_retained": sum(u.row["asr_failed"] for u in result),
     }
 
 
@@ -211,6 +231,8 @@ def make_examples(utterances: list[Utterance]) -> list[dict]:
 
 def evaluate_text(utterances: list[Utterance], model: DecisionModel) -> dict:
     totals = {name: Counter() for name in ("raw", "conservative", "eager", "trained")}
+    if not utterances:
+        raise ValueError("no saved ASR rows available for matched evaluation")
     for utterance in utterances:
         transcript, ctx, row = utterance.transcript, utterance.context, utterance.row
         rich = fuse_no_phones(transcript, ctx)
@@ -239,6 +261,7 @@ def evaluate_text(utterances: list[Utterance], model: DecisionModel) -> dict:
                     "term_fa": metrics.term_fa,
                     "word_errors": metrics.word_errors,
                     "reference_words": metrics.reference_words,
+                    "asr_failures": int(row.get("asr_failed", False)),
                 }
             )
     return {
@@ -248,6 +271,7 @@ def evaluate_text(utterances: list[Utterance], model: DecisionModel) -> dict:
             if counts["target_count"]
             else None,
             "wer": counts["word_errors"] / max(1, counts["reference_words"]),
+            "term_fa_unknown_rows": counts["asr_failures"],
         }
         for name, counts in totals.items()
     }
