@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from time import perf_counter
 
 from contextvoice import llm
@@ -266,10 +266,12 @@ class GenerativeResolver:
         self.last_result = result
         if not transcript.text.strip():
             return result
+        other = genuine_alternatives(transcript, alternatives)
+        typed = tuple(ASRAlternative(r["text"], r["engine"], r.get("score")) for r in other)
         messages, windows = build_messages(
-            transcript, ctx, self.config, proposals=proposals, alternatives=alternatives
+            transcript, ctx, self.config, proposals=proposals, alternatives=typed
         )
-        result.alternative_count = len(genuine_alternatives(transcript, alternatives))
+        result.alternative_count = len(other)
         result.asr_engine = transcript.engine
         result.windows = windows
         if self.config.mode == "spans" and not windows:
@@ -318,9 +320,15 @@ class GenerativeResolver:
         result.latency_ms = (perf_counter() - started) * 1000
         return result
 
-    def __call__(self, rich, ctx):
-        """Compatible module-level decision adapter contract (rich,ctx)->str."""
+    def __call__(self, rich, ctx, model=None):
+        """Existing resolver callback contract (rich,ctx,model)->str."""
         raw = rich.base or Transcript("".join(span.heard for span in rich.spans))
+        if model is not None and model != self.config.model:
+            resolver = GenerativeResolver(
+                allow_cloud=True, config=replace(self.config, model=model), chat_fn=self._chat
+            )
+            self.last_result = resolver.resolve(raw, ctx)
+            return self.last_result.text
         return self.resolve(raw, ctx).text
 
 

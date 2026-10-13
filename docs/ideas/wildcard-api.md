@@ -23,9 +23,9 @@ text = result.text
 ```
 
 The root owns shared pipeline/CLI wiring and can pass actual audio/raw/owner to
-this function. Existing `(rich,ctx)` adapters can instead construct
+this function. Existing `(rich,ctx,model)` callbacks can instead construct
 `make_resolver(allow_cloud=True, model=model, tag=..., budget_usd=...)`; its
-`last_result` contains metadata and `__call__` returns text.
+`last_result` contains metadata and `__call__(rich,ctx,model=None)` returns text.
 
 `GenerativeResult` exposes `text`, `heard`, `status`, `llm_calls`, `cost_usd`,
 `latency_ms` (fresh resolver client incl context/window preparation),

@@ -255,3 +255,18 @@ def test_public_api_blocks_active_cuda_and_invalid_data(monkeypatch):
     )
     with pytest.raises(TypeError):
         ASRAlternative(None, "engine")
+
+
+def test_existing_three_argument_callback_and_iterator_metadata():
+    captured = []
+
+    def chat(messages, model, **kwargs):
+        captured.append(model)
+        return reply("fixed")
+
+    raw = Transcript("raw")
+    resolver = GenerativeResolver(allow_cloud=True, chat_fn=chat)
+    assert resolver(SimpleNamespace(base=raw), None, "override") == "fixed"
+    assert captured == ["override"] and resolver.last_result.text == "fixed"
+    result = resolver.resolve(raw, alternatives=iter([ASRAlternative("other", "parakeet")]))
+    assert result.alternative_count == 1
