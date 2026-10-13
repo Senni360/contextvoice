@@ -59,7 +59,8 @@ holdout assigned before ASR. Policies froze on balanced DEV before fresh scoring
 | Heard-first decision | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 | Actual embedding rank16/64 + conservative | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 | Code suggestions + GPT-6 Luna | 19/58 | 1 | 14.90% | 114/237 | 12 observed;2 unknown | 9.05% |
-| Local + acoustic augmentation (research; opt-in integration pending) | 28/58 | 1 | 14.09% | Pending | Pending | Pending |
+| Local + acoustic augmentation (opt-in integration pending) | 28/58 | 1 | 14.09% | 141/237 | 13 | 7.79% |
+| Acoustic-only correction (research) | Pending | Pending | Pending | 139/237 | 14 | 7.85% |
 | Gemini3.8 audio + context | 40/58 | 3 | 15.52% | 172/237 | 6 observed;1 unknown | 13.42% |
 | Gemini + conservative | 40/58 | 3 | 15.52% | 173/237 | 6 observed;1 unknown | 13.38% |
 | Fitted decision diagnostic, disabled | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
@@ -151,10 +152,12 @@ Final spend and validation will be refreshed. Large data/models remain on D:;
 secrets stay uncommitted.
 
 Research acoustic augmentation measured28/58 FA1 on balanced replay versus
-local19/58 FA1, with about350ms added warm stages per hard utterance. It uses
-Whisper teacher-forced text compatibility, not calibrated acoustic probability;
-fresh holdout validation and opt-in integration are pending. The hybrid router
-will treat verified spans as certain when this interface is ready.
+local19/58 FA1, then141/237 FA13 WER7.79% on fresh219. Acoustic-only reaches
+139/237 FA14 WER7.85%. Twenty raw-correct controls retain24/24 targets but gain
+FA1/two word errors. Fresh added warm stage mean309ms, p50/p95 289/410ms.
+It uses Whisper teacher-forced text compatibility, not calibrated acoustic
+probability. Opt-in integration is pending; the hybrid hook can suppress routing
+only for exact spans settled by the frozen policy. Neither policy is automatic-safe.
 Other research tracks review21:15: contextual spoken forms/confusion memory and
 generative/disagreement/local audio-LLM. Pending.
 
