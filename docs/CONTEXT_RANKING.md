@@ -1,0 +1,116 @@
+# Context ranking
+
+Sprint 2 ranks an independently collected **wide candidate pool** before applying
+the ASR vocabulary budget. Reuse `ContextRanker` in the service; ranking never
+collects files or reads T3 state itself. The caller supplies prior conversation,
+recent file paths and working diff. Do not pass an evaluation reference, scoring
+targets, or the future dictation into these inputs.
+
+## Model verified 2026-10-13
+
+The current model is [Google EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2),
+not the older `embeddinggemma-300m`. The Apache-2.0 checkpoint has 740M total
+parameters and a selectively loadable 270M text path. Its projected token
+representations have 768 dimensions. We disable the audio/vision towers, use
+mask-aware mean pooling including prompt tokens, and normalize in float32.
+Inputs use the documented code-retrieval query and titled-document prefixes.
+CPU uses float32; explicit CUDA uses bfloat16, never float16.
+
+Primary implementation references:
+[Google model documentation](https://ai.google.dev/gemma/docs/embeddinggemma/multimodal-embeddinggemma-with-sentence-transformers),
+[Transformers model documentation](https://huggingface.co/docs/transformers/model_doc/embedding_gemma2).
+HF metadata was public/ungated; verified revision
+`914f7f89142e33e77833254d9c9b90c3cef7303b`. Local assets live at
+`D:/contextvoice-data/models/embeddinggemma-2`. Runtime loading is local-only
+and does not download or run remote code. Existing Transformers 5.19.0 and
+PyTorch 2.11.0 suffice; sentence-transformers is not required.
+
+## Service integration
+
+Import directly from `contextvoice.context.ranking`; `context/__init__.py` is unchanged.
+
+```python
+from contextvoice.context import CollectOptions, collect
+from contextvoice.context.ranking import ContextRanker
+
+ranker = ContextRanker(
+    backend="auto", device="cpu", cache_size=8192,
+    cache_path="D:/contextvoice-data/runs/s2-ranking/service-embeddings.sqlite3",
+)
+pool = collect(repo=repo_path, options=CollectOptions(max_terms=5000))
+ranked = ranker.rank_context(
+    pool, query=current_task, top_k=64,
+    recent_messages=prior_messages, recent_files=touched_paths,
+    diff=working_diff, live_context=live_bundle,
+)
+diagnostic = ranker.last_stats
+# At service shutdown:
+ranker.close()
+```
+
+Messages and file paths are chronological, newest last. `live_context` is another
+independently collected `ContextBundle`; the union retains exact case-sensitive
+written terms and merges duplicate aliases/sources. Only supplied candidates can
+be selected. Input terms are copied and output weights preserve ranking through
+the existing `ContextBundle.top_terms()` API. The convenience function is
+`rank_context(ctx, query="", top_k=64, service=ranker, ...) -> ContextBundle`.
+
+`lexical` avoids model inference. `auto` and `embedding` attempt local embeddings
+and fall back to lexical on missing/incompatible assets, invalid vectors or GPU
+contention. A diagnostic reports only the exception class, never error text.
+Use `clear_cache(retry_embedding=True)` to retry an asset/dependency failure.
+Lexical scoring combines exact written/spoken mentions, recent message mentions,
+matching touched-file provenance, IDF-weighted identifier parts and a compressed
+collector prior. Semantic cosine adds a bounded boost below exact-mention boosts.
+These scores are relevance weights, not calibrated correction probabilities.
+
+CPU is the live-service default: warm ASR can already hold the GPU lock on another
+thread. Explicit CUDA inference takes `gpu_lock`, loads weights onto GPU only
+inside it, and moves weights back to CPU before releasing it. Do not use CUDA
+ranking from inside an already-held ASR lock.
+
+The embedding LRU is bounded to 8,192 vectors by default. Optional D: SQLite
+persistence stores hashed document keys and normalized vectors, namespaced by
+verified model revision, local config hash, checkpoint timestamp, device and
+ranking version. It retains at most `cache_size` rows globally. A changed query
+encodes just the query; changed aliases/sources/related snippets invalidate
+affected documents. Sixteen complete ranking results are cached in memory, so
+unchanged requests avoid rescoring. `last_stats.cached_result` distinguishes this
+path. Use different cache files for independent processes; a single service
+serializes concurrent calls with an internal lock.
+
+## Commands and measurement policy
+
+```powershell
+$env:PYTHONPATH='C:/Users/senni/contextvoice-wt/s2-ranking/src'
+$env:CONTEXTVOICE_ENV='C:/Users/senni/contextvoice/.env'
+$env:PYTHONDONTWRITEBYTECODE='1'
+$python='D:/contextvoice-data/venv/Scripts/python.exe'
+& $python scripts/context_rank.py rank --context D:/path/context.json --query 'Fix authentication' --backend lexical --top-k 64 --output D:/contextvoice-data/runs/s2-ranking/ranked.json
+& $python scripts/context_rank.py compare --backend lexical --output D:/contextvoice-data/runs/s2-ranking/new-lexical-run
+& $python scripts/context_rank.py compare --backend embedding --device cuda --gpu-timeout 1 --output D:/contextvoice-data/runs/s2-ranking/new-embedding-run
+& $python -m pytest tests/context/test_ranking.py -q -p no:cacheprovider --basetemp D:/contextvoice-data/tmp/s2-ranking-new-test-run
+```
+
+Comparison verifies unchanged sprint-1 manifest bytes and pinned clean repos,
+collects 5,000 terms per repo within the collector's existing file/byte limits,
+then ranks against fixed repo README text. Optional `--queries` is a JSON mapping
+of context IDs to **independent prior-task queries**; never derive these from the
+manifest. Every selection is finished before the scoring pass reads references
+or targets. No query/settings tuning uses coverage outcomes.
+
+`coverage.json` measures full-inventory, selected top16/top64, and actual
+Whisper token-budgeted hint membership against the same 600 rows/985 targets,
+DEV420 and the existing eligible holdout171/234. It preserves missing targets
+in denominators. It also saves collector/ranking timings and backend/fallback
+diagnostics. `ranked-16` and `ranked-64` are paired dataset views with unchanged
+manifest bytes and hardlinked audio; never modify their WAVs. Audio evaluation
+must retain `context_policy="diagnostic"` for missing targets and the original
+fixed FA inventory when comparing variants.
+
+Coverage is a selection measurement, not acoustic TermAcc/TermFA. README queries
+are repo-level context and do not establish live-thread gains. Collection remains
+bounded by the existing maximum files and bytes; widening term count cannot
+recover candidates from files the collector never read. CPU cold indexing and
+model import cost are outside the intended warm per-utterance path: prepare and
+rank incrementally before recording/transcription.
