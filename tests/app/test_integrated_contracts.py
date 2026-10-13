@@ -86,7 +86,8 @@ def test_real_fusion_and_resolver_with_mocked_local_chat(monkeypatch, asr, audio
     try:
         result = assembled.transcribe(audio, ctx=context)
         assert result.rich.plain() == "rename use state"
-        assert result.text == "rename useState now"
+        # The resolver cannot append an unoffered word; retain the heard-first fallback.
+        assert result.text == "rename use state"
         assert calls == ["resolver"]
     finally:
         assembled.close()
