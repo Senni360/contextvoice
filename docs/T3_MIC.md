@@ -44,7 +44,7 @@ authentication is configured, inherit its token into the launcher process throug
 
 ```powershell
 Set-Location C:\Users\senni\contextvoice-wt\s2-t3-mic
-.\scripts\t3_mic.ps1 -Action Server -ContextVoicePort 8765
+.\scripts\t3_mic.ps1 -Action Server -ContextVoiceRepo 'C:\Users\senni\contextvoice' -ContextVoicePort 8765
 ```
 
 The equivalent exact server command, once the acoustic integration is on main:
@@ -93,7 +93,7 @@ fixture project/thread/audio, restart both owned services with an explicit opt-i
 
 ```powershell
 Set-Location C:\Users\senni\contextvoice-wt\s2-t3-mic
-.\scripts\t3_mic.ps1 -Action Server -AllowCloudCorrection -ContextVoicePort 8765
+.\scripts\t3_mic.ps1 -Action Server -ContextVoiceRepo 'C:\Users\senni\contextvoice' -AllowCloudCorrection -ContextVoicePort 8765
 ```
 
 In the fork terminal (replace the ID if creating a different approved fixture thread):
