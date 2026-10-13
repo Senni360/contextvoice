@@ -89,3 +89,20 @@ def test_spend_snapshot_keeps_unresolved_reservations(tmp_path, monkeypatch):
     assert report["unresolved_reserved_usd"] == .1
     assert report["recorded_reserved_usd"] == pytest.approx(.12)
     assert report["unresolved_requests"] == 1
+
+
+def test_atomic_summary_retries_local_file_only(tmp_path, monkeypatch):
+    module = runpy.run_path(str(Path(__file__).parents[2] / "scripts/asr_cloud_s2.py"))
+    original = Path.replace
+    attempts = []
+
+    def replace(path, target):
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise PermissionError("temporary reader")
+        return original(path, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    module["write_json"](tmp_path / "summary.json", {"rows": 209})
+    assert len(attempts) == 3
+    assert json.loads((tmp_path / "summary.json").read_text()) == {"rows": 209}
