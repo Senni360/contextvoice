@@ -6,11 +6,18 @@ ledger total reaches OPENROUTER_BUDGET_USD, so parallel workers cannot overspend
 
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
+import io
 import json
 import math
 import os
+import re
+import struct
 import time
 import uuid
+import wave
 from dataclasses import dataclass
 
 import httpx
@@ -36,6 +43,7 @@ class ChatResult:
     cost_usd: float
     latency_ms: float
     usage: dict
+    finish_reason: str | None = None
 
 
 def spent_usd() -> float:
@@ -69,8 +77,8 @@ def _append(entry: dict) -> None:
         os.fsync(handle.fileno())
 
 
-def _pricing(model: str) -> dict[str, float]:
-    """Fetch public text-model prices; refuse unknown/dynamic router pricing."""
+def _model_metadata(model: str) -> dict:
+    """Public catalog, cached for one hour; no keys or request content."""
     cache = RUNS_DIR / "openrouter-pricing.json"
     models = []
     if cache.exists() and time.time() - cache.stat().st_mtime < 3600:
@@ -78,19 +86,157 @@ def _pricing(model: str) -> dict[str, float]:
             models = json.loads(cache.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             pass
-    if not models:
+    if not isinstance(models, list) or not models:
         response = httpx.get("https://openrouter.ai/api/v1/models", timeout=30)
         response.raise_for_status()
         models = response.json()["data"]
         # This contains public metadata only, never keys or prompt text.
+        cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(models), encoding="utf-8")
     match = next((row for row in models if row.get("id") == model), None)
-    if match is None or model.startswith("openrouter/"):
+    if match is None or model.startswith(("openrouter/", "~")):
         raise BudgetExceeded(f"No fixed, known model pricing for {model}")
-    prices = {key: float(match["pricing"].get(key, 0)) for key in ("prompt", "completion", "request")}
+    return match
+
+
+def _pricing(model: str) -> dict[str, float]:
+    """Use worst catalog tier; refuse missing, invalid or dynamic prices."""
+    pricing = _model_metadata(model).get("pricing")
+    if not isinstance(pricing, dict) or not ("request" in pricing or {"prompt", "completion"} <= pricing.keys()):
+        raise BudgetExceeded("Missing model pricing")
+    try:
+        tiers = [pricing, *pricing.get("overrides", [])]
+        keys = ["prompt", "completion", "request"]
+        if "audio" in pricing:
+            keys.append("audio")
+        prices = _tier_prices(tiers, pricing, keys)
+    except (TypeError, ValueError, AttributeError):
+        raise BudgetExceeded("Invalid model pricing") from None
     if any(not math.isfinite(value) or value < 0 for value in prices.values()):
         raise BudgetExceeded("Invalid model pricing")
     return prices
+
+
+def _tier_prices(tiers: list[dict], pricing: dict, keys: list[str]) -> dict[str, float]:
+    prices = {}
+    for key in keys:
+        values = [float(tier.get(key, pricing.get(key, 0))) for tier in tiers]
+        if any(not math.isfinite(value) or value < 0 for value in values):
+            raise BudgetExceeded("Invalid model pricing")
+        prices[key] = max(values)
+    return prices
+
+
+def _validated_messages(messages: list[dict]) -> tuple[list[dict], float]:
+    """Return a payload-free accounting copy and validated PCM WAV duration.
+
+    Only text and inline input_audio WAV parts are supported. Header duration is
+    checked against decoded PCM bytes; remote URLs and compressed formats have
+    no trustworthy local duration and are refused. Errors never include payloads.
+    """
+    if not isinstance(messages, list) or not messages:
+        raise ValueError("chat requires nonempty messages")
+    accounting, duration, decoded_bytes = [], 0.0, 0
+    for message in messages:
+        if not isinstance(message, dict) or set(message) != {"role", "content"}:
+            raise ValueError("messages must contain role and content only")
+        if not isinstance(message["role"], str) or message["role"] not in {"system", "developer", "user", "assistant"}:
+            raise ValueError("unsupported message role")
+        content = message["content"]
+        if isinstance(content, str):
+            accounting.append(dict(message))
+            continue
+        if not isinstance(content, list) or not content:
+            raise ValueError("content must be text or nonempty text/audio parts")
+        parts = []
+        for part in content:
+            if not isinstance(part, dict):
+                raise TypeError("invalid content part")
+            if part.get("type") == "text" and set(part) == {"type", "text"} and isinstance(part["text"], str):
+                parts.append(dict(part))
+                continue
+            audio = part.get("input_audio")
+            if (part.get("type") != "input_audio" or set(part) != {"type", "input_audio"}
+                    or not isinstance(audio, dict) or set(audio) != {"data", "format"}
+                    or audio["format"] != "wav" or not isinstance(audio["data"], str)
+                    or not audio["data"] or len(audio["data"]) > 28_000_000):
+                raise ValueError("audio must be inline base64 PCM WAV (at most 20 MB)")
+            try:
+                raw = base64.b64decode(audio["data"], validate=True)
+                decoded_bytes += len(raw)
+                if decoded_bytes > 20_000_000:
+                    raise ValueError
+                if (raw[:4] != b"RIFF" or raw[8:12] != b"WAVE"
+                        or len(raw) < 12 or struct.unpack_from("<I", raw, 4)[0] + 8 != len(raw)):
+                    raise ValueError
+                cursor, data_chunks = 12, 0
+                while cursor < len(raw):
+                    if cursor + 8 > len(raw):
+                        raise ValueError
+                    size = struct.unpack_from("<I", raw, cursor + 4)[0]
+                    data_chunks += raw[cursor:cursor + 4] == b"data"
+                    cursor += 8 + size + (size % 2)
+                if cursor != len(raw) or data_chunks != 1:
+                    raise ValueError
+                with wave.open(io.BytesIO(raw), "rb") as wav:
+                    channels, width, rate, frames = (wav.getnchannels(), wav.getsampwidth(),
+                                                    wav.getframerate(), wav.getnframes())
+                    if (channels not in (1, 2) or width not in (1, 2, 3, 4)
+                            or not 8_000 <= rate <= 192_000 or frames <= 0
+                            or wav.getcomptype() != "NONE"
+                            or len(wav.readframes(frames + 1)) != frames * channels * width):
+                        raise ValueError
+                    seconds = frames / rate
+            except (ValueError, binascii.Error, wave.Error, EOFError, OSError, struct.error):
+                raise ValueError("invalid or truncated PCM WAV payload") from None
+            if duration + seconds > 3600:
+                raise ValueError("audio duration exceeds one hour")
+            duration += seconds
+            parts.append({"type": "input_audio", "input_audio": {"format": "wav"}})
+        accounting.append({"role": message["role"], "content": parts})
+    return accounting, duration
+
+
+def _audio_endpoint_prices(model: str, structured: bool) -> tuple[dict, list[str]]:
+    """Pin audio routing to endpoints whose separate audio tariff is known.
+
+    OpenRouter max_price has no audio field. A text-price filter alone cannot
+    bound audio charges, so fetch endpoint prices and disable provider fallback.
+    """
+    cache = RUNS_DIR / ("openrouter-audio-" + hashlib.sha256(model.encode()).hexdigest()[:16] + ".json")
+    data = None
+    if cache.exists() and time.time() - cache.stat().st_mtime < 3600:
+        try:
+            data = json.loads(cache.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            pass
+    if not isinstance(data, dict):
+        response = httpx.get(f"https://openrouter.ai/api/v1/models/{model}/endpoints", timeout=30)
+        response.raise_for_status()
+        data = response.json()["data"]
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(data), encoding="utf-8")
+    accepted = []
+    for endpoint in data.get("endpoints", []):
+        if endpoint.get("provider_name") not in {"Google", "Google AI Studio"}:
+            continue
+        if structured and "response_format" not in endpoint.get("supported_parameters", []):
+            continue
+        tariff = endpoint.get("pricing", {})
+        try:
+            if "audio" not in tariff or not endpoint.get("tag"):
+                continue
+            tiers = [tariff, *tariff.get("overrides", [])]
+            prices = _tier_prices(tiers, tariff, ["prompt", "completion", "request", "audio"])
+            if any(not math.isfinite(v) or v < 0 for v in prices.values()):
+                continue
+        except (ValueError, TypeError, AttributeError, BudgetExceeded):
+            continue
+        accepted.append((endpoint["tag"], prices))
+    if not accepted:
+        raise BudgetExceeded("No known audio endpoint pricing")
+    return ({k: max(p[k] for _, p in accepted) for k in accepted[0][1]},
+            sorted({tag for tag, _ in accepted}))
 
 
 def chat(
@@ -98,24 +244,42 @@ def chat(
     model: str,
     *,
     tag: str,
-    temperature: float = 0.0,
+    temperature: float | None = 0.0,
     max_tokens: int = 1024,
     json_mode: bool = False,
+    response_schema: dict | None = None,
+    schema_name: str = "contextvoice_response",
+    reasoning: dict | None = None,
     timeout: float = 120,
     budget_usd: float | None = None,
 ) -> ChatResult:
     """model: "ollama/<name>" for local, anything else is an OpenRouter model id.
 
     tag: short label for the ledger, e.g. "synth-data" or "decoder-exp3".
+    response_schema: raw JSON Schema, sent as strict json_schema (takes precedence
+    over json_mode). Callers must still validate output locally. Inline input_audio
+    supports validated PCM WAV on Gemini models only. No input or response text
+    is written to the spend ledger. reasoning is an optional OpenRouter preference.
     """
     if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or max_tokens <= 0:
         raise ValueError("max_tokens must be a positive integer")
-    if not messages or any(not isinstance(m.get("content"), str) for m in messages):
-        raise ValueError("chat supports nonempty text-only messages")
+    accounting, audio_seconds = _validated_messages(messages)
+    if response_schema is not None:
+        if not isinstance(response_schema, dict) or response_schema.get("type") != "object":
+            raise ValueError("response_schema must be a JSON object schema")
+        if not isinstance(schema_name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", schema_name):
+            raise ValueError("invalid schema_name")
+        json.dumps(response_schema, allow_nan=False)
+    if reasoning is not None and (not isinstance(reasoning, dict)
+                                 or set(reasoning) - {"effort", "max_tokens", "exclude", "enabled"}):
+        raise ValueError("invalid reasoning preferences")
     if budget_usd is not None and (not math.isfinite(budget_usd) or budget_usd < 0):
         raise ValueError("budget_usd must be finite and nonnegative")
     if model.startswith("ollama/"):
-        return _ollama(messages, model.removeprefix("ollama/"), temperature, max_tokens, json_mode, timeout)
+        if audio_seconds:
+            raise ValueError("Ollama chat supports text only")
+        return _ollama(messages, model.removeprefix("ollama/"), temperature, max_tokens,
+                       json_mode, timeout, response_schema)
 
     key = secret("OPENROUTER_API_KEY")
     if not key:
@@ -129,16 +293,40 @@ def chat(
         "max_tokens": max_tokens,
         "usage": {"include": True},
     }
-    if json_mode:
+    if response_schema is not None:
+        body["response_format"] = {"type": "json_schema", "json_schema": {
+            "name": schema_name, "strict": True, "schema": response_schema}}
+    elif json_mode:
         body["response_format"] = {"type": "json_object"}
+    if reasoning is not None:
+        body["reasoning"] = reasoning
+    if temperature is None:
+        body.pop("temperature")
     # Serialize paid calls across processes. Reserve before dispatch so a timeout or
     # process crash cannot turn possibly billed work into zero recorded spend.
     t0 = time.perf_counter()
     with _LEDGER_LOCK:
         prices = _pricing(model)
+        audio_bound = 0
+        audio_providers = []
+        if audio_seconds:
+            metadata = _model_metadata(model)
+            if (not model.startswith("google/gemini-") or "audio" not in prices
+                    or "audio" not in metadata.get("architecture", {}).get("input_modalities", [])):
+                raise BudgetExceeded("No supported, known audio pricing/token bound for model")
+            endpoint_prices, audio_providers = _audio_endpoint_prices(model, "response_format" in body)
+            prices = {k: max(v, endpoint_prices.get(k, 0)) for k, v in prices.items()}
+            # Google documents 32 audio tokens/sec. Double this plus per-part
+            # framing; the outer reservation multiplier adds another 2x margin.
+            audio_parts = sum(isinstance(m["content"], list) and
+                              sum(p["type"] == "input_audio" for p in m["content"])
+                              for m in accounting)
+            audio_bound = math.ceil(audio_seconds * 64) + 1024 * audio_parts
         # UTF-8 bytes give a conservative text-token bound, plus framing overhead.
-        input_bound = len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) + 1024
-        reserve = 2 * (input_bound * prices["prompt"] + max_tokens * prices["completion"] + prices["request"])
+        framing = {k: v for k, v in body.items() if k != "messages"}
+        input_bound = len(json.dumps([accounting, framing], ensure_ascii=False).encode("utf-8")) + 1024
+        reserve = 2 * (input_bound * prices["prompt"] + audio_bound * prices.get("audio", 0)
+                       + max_tokens * prices["completion"] + prices["request"])
         if _spent_unlocked() + reserve > OPENROUTER_BUDGET_USD:
             raise BudgetExceeded(f"OpenRouter budget ${OPENROUTER_BUDGET_USD} would be exceeded")
         if budget_usd is not None and _spent_unlocked(tag) + reserve > budget_usd:
@@ -148,6 +336,10 @@ def chat(
             "completion": prices["completion"] * 2_000_000,
             "request": prices["request"] * 2,
         }}
+        if "response_format" in body:
+            body["provider"]["require_parameters"] = True
+        if audio_providers:
+            body["provider"].update(only=audio_providers, allow_fallbacks=False)
         request_id = uuid.uuid4().hex
         common = {"tag": tag, "model": model, "request_id": request_id}
         _append({**common, "status": "reserved", "cost_usd": reserve})
@@ -172,34 +364,45 @@ def chat(
         if not math.isfinite(cost) or cost < 0:
             raise BudgetExceeded("Invalid provider cost; reservation retained")
         _append({**common, "status": "settled", "cost_usd": cost - reserve,
-                 "actual_cost_usd": cost, "estimated": reported is None, "usage": usage})
+                 "actual_cost_usd": cost, "estimated": reported is None,
+                 "usage": {k: usage[k] for k in ("prompt_tokens", "completion_tokens", "total_tokens", "cost")
+                           if k in usage and type(usage[k]) in (int, float) and math.isfinite(usage[k])}})
     ms = (time.perf_counter() - t0) * 1000
     choices = data.get("choices") or []
     if not choices or choices[0].get("finish_reason") == "error" or choices[0].get("error"):
         raise RuntimeError("LLM provider failed during generation; partial output discarded")
+    finish_reason = choices[0].get("finish_reason")
+    if finish_reason in {"length", "content_filter"}:
+        raise RuntimeError("LLM provider did not complete output; partial output discarded")
     text = choices[0].get("message", {}).get("content") or ""
     if not isinstance(text, str):
-        raise RuntimeError("LLM provider returned unsupported non-text content")
-    return ChatResult(text=text, model=data.get("model", model), cost_usd=cost, latency_ms=ms, usage=usage)
+        raise RuntimeError("LLM provider returned unsupported non-text content")  # noqa: TRY004 - legacy contract
+    return ChatResult(text=text, model=data.get("model", model), cost_usd=cost, latency_ms=ms,
+                      usage=usage, finish_reason=finish_reason)
 
 
-def _ollama(messages, model, temperature, max_tokens, json_mode, timeout) -> ChatResult:
+def _ollama(messages, model, temperature, max_tokens, json_mode, timeout, response_schema=None) -> ChatResult:
     body: dict = {
         "model": model,
         "messages": messages,
         "stream": False,
         "options": {"temperature": temperature, "num_predict": max_tokens},
     }
-    if json_mode:
+    if response_schema is not None:
+        body["format"] = response_schema
+    elif json_mode:
         body["format"] = "json"
     t0 = time.perf_counter()
     r = httpx.post(OLLAMA_URL, json=body, timeout=timeout)
     r.raise_for_status()
     data = r.json()
+    if data.get("done_reason") == "length":
+        raise RuntimeError("Ollama did not complete output; partial output discarded")
     return ChatResult(
         text=data["message"]["content"],
         model=f"ollama/{model}",
         cost_usd=0.0,
         latency_ms=(time.perf_counter() - t0) * 1000,
         usage={k: data.get(k) for k in ("prompt_eval_count", "eval_count")},
+        finish_reason=data.get("done_reason"),
     )
