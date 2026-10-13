@@ -88,7 +88,7 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
                 local_ms = (time.perf_counter() - started) * 1000
                 engine.local_engine = SavedLocal()
                 output = engine.transcribe(samples, ctx)
-                actual_ms = audio_load_ms + local_ms + output.latency_ms
+                actual_ms = (time.perf_counter() - audio_started) * 1000
                 result = engine.last_result
                 heard, decision, cloud_transcript = result.heard, result.route, result.cloud
                 status, route_ms = result.cloud_status, result.timings_ms["route"]
@@ -106,7 +106,11 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
                              "audio_sha256": hashlib.sha256(u.audio_path.read_bytes()).hexdigest(),
                              "latency_ms": cloud_ms, "input_context": context_mode,
                              "guard_source_sha256": GUARD_SHA256,
-                             "cost_usd": cloud.last_cost_usd}
+                             "cost_usd": cloud.last_cost_usd,
+                             "requested_model": getattr(cloud, "model", None),
+                             "request_latency_ms": getattr(cloud, "last_request_latency_ms", None) if status == "ok" else None,
+                             "provider": getattr(cloud, "last_provider", None) if status == "ok" else None,
+                             "service_tier": getattr(cloud, "last_service_tier", None) if status == "ok" else None}
             if e2e and decision.escalate:
                 cloud_row = {"id": u.id, "status": status,
                              "transcript": asdict(cloud_transcript) if cloud_transcript else None,
@@ -114,7 +118,11 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
                              "audio_sha256": hashlib.sha256(u.audio_path.read_bytes()).hexdigest(),
                              "latency_ms": cloud_ms, "input_context": context_mode,
                              "guard_source_sha256": GUARD_SHA256,
-                             "cost_usd": cloud.last_cost_usd}
+                             "cost_usd": cloud.last_cost_usd,
+                             "requested_model": getattr(cloud, "model", None),
+                             "request_latency_ms": getattr(cloud, "last_request_latency_ms", None) if status == "ok" else None,
+                             "provider": getattr(cloud, "last_provider", None) if status == "ok" else None,
+                             "service_tier": getattr(cloud, "last_service_tier", None) if status == "ok" else None}
         elif decision.escalate:
             status = "missing" if cloud_row is None else "failed"
             if cloud_row:
@@ -130,6 +138,7 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
         row = dict(id=u.id, cohort=cohort, split=u.split, heard_text=heard.text, text=output.text,
                    guard_source_sha256=GUARD_SHA256,
                    context_mode=context_mode,
+                   local_transcript=asdict(heard) if e2e else None,
                    route=asdict(decision), cloud_status=status,
                    metrics=score_text(u.text, output.text, u.target_terms, inventory).to_dict(),
                    raw_metrics=score_text(u.text, heard.text, u.target_terms, inventory).to_dict(),
@@ -160,6 +169,7 @@ def main(argv=None):
     p.add_argument("--cohort", choices=["all", "lexical", "negative_control", "formatting"], default="all")
     p.add_argument("--cloud-source", choices=["old_unranked_diagnostic", "actual_ranked"], default="old_unranked_diagnostic")
     p.add_argument("--cloud-module", type=Path, help="Root-owned updated cloud.py before integration")
+    p.add_argument("--ranking-label", default="actual-embedding-r3", help="Label the caller-prepared ranking method")
     p.add_argument("--dev-union", action="store_true", help="Collect the DEV-only union of gate variants")
     args = p.parse_args(argv)
     if args.out.resolve().drive.upper() != "D:" or args.out.exists():
@@ -267,6 +277,7 @@ def main(argv=None):
     results["guard_source_sha256"] = GUARD_SHA256
     results["cloud_inputs"] = "actual ranked" if cloud else args.cloud_source
     results["policy"] = asdict(cfg)
+    results["ranking_label"] = args.ranking_label
     results["context_modes"] = {mode: sum(r["context_mode"] == mode for r in rows)
                                 for mode in sorted({r["context_mode"] for r in rows})}
     if cloud:

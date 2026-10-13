@@ -94,6 +94,8 @@ def test_optional_verified_span_only_vetoes_matching_uncertainty():
     local = uncertain()
     span = VerifiedSpan(4, 9, "clank", "Clang")
     assert not route(local, ctx, verified_spans=(span,)).escalate
+    punctuated = Transcript("use clank, here", [WordHyp("clank,", 0, 1, .1)])
+    assert not route(punctuated, ctx, verified_spans=(span,)).escalate
     assert route(local, ctx, verified_spans=(VerifiedSpan(0, 5, "wrong"),)).escalate
     more = Transcript("use clank oddity", [WordHyp("clank", 0, 1, .1), WordHyp("oddity", 1, 2, .1)])
     assert route(more, ctx, verified_spans=(span,)).escalate
