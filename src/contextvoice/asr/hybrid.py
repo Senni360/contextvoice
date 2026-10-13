@@ -27,12 +27,12 @@ _NEGATION = re.compile(r"\b(?:not|no|never|without|cannot|can't|don't|doesn't|di
 @dataclass(frozen=True)
 class HybridConfig:
     candidate_score: float = 0.75
-    low_word_prob: float = 0.60
+    low_word_prob: float = 0.35
     min_low_words: int = 1
     route_candidates: bool = True
     route_uncertain: bool = True
     confidence_content_only: bool = True
-    merge_mode: str = "context"
+    merge_mode: str = "cloud"
     max_edit_words: int = 8
 
     def __post_init__(self):
@@ -156,6 +156,8 @@ class HybridEngine:
     supports_context = True
     supports_nbest = False
     supports_word_timestamps = False
+    needs_context_for_routing = True
+    owns_gpu_lock = True
 
     def __init__(self, local_engine: Engine, cloud_engine: Engine | None = None, *,
                  allow_cloud: bool = False, config: HybridConfig | None = None):
@@ -190,3 +192,35 @@ class HybridEngine:
         output = replace(output, latency_ms=times["total"])
         self.last_result = HybridResult(local, output, decision, cloud, status, times)
         return output
+
+
+class WhisperHybridEngine(HybridEngine):
+    """Lazy product factory; each local call releases its GPU lock before cloud.
+
+    No retained CUDA session is exposed. Selecting this factory alone authorizes
+    no upload: both construction and the runtime require explicit cloud consent.
+    Defaults are the original ranked DEV-frozen policy, without acoustic veto.
+    """
+    supports_local_warmup = True
+
+    def __init__(self, *, device="auto", allow_cloud=False, model=None,
+                 config: HybridConfig | None = None, lock_timeout=5,
+                 timeout=30, cpu_threads=2):
+        from .whisper import WhisperEngine
+        from .cloud import DEFAULT_GEMINI_MODEL, GeminiAudioEngine
+
+        local = WhisperEngine(device=device, local_files_only=True,
+                              lock_timeout=lock_timeout, cpu_threads=cpu_threads)
+        cloud = GeminiAudioEngine(model or DEFAULT_GEMINI_MODEL, allow_cloud=True,
+                                  max_context_terms=64, budget_usd=1.5,
+                                  spend_tag="s2-hybrid", timeout=timeout, max_tokens=512) if allow_cloud is True else None
+        super().__init__(local, cloud, allow_cloud=allow_cloud, config=config)
+        self.is_cloud = allow_cloud is True
+        self.model = model or DEFAULT_GEMINI_MODEL
+
+    def warmup(self, audio):
+        """Local probe only, releasing model on return; no residency claim."""
+        return self.local_engine.transcribe(audio, None)
+
+    def close(self):
+        self.local_engine.close()

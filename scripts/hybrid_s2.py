@@ -242,12 +242,12 @@ def main(argv=None):
             variants.append(s)
             print(json.dumps(s), flush=True)
         # Penalize each false term heavily, prefer fewer cloud requests on ties.
-        eligible = [s for s in variants if s["routing_rate"] <= 0.60]
+        eligible = [s for s in variants if s["routing_rate"] <= 0.60 and s["zero_wer_control_changes"] == 0]
         best = max(eligible, key=lambda s: (s["target_hits"] - 6*s["term_fa"],
                                             -s["word_errors"], -s["routed"]))
         write_json(args.out / "dev-variants.json", variants)
         policy = dict(config=best["config"], frozen_on_split="dev", frozen_at=time.time(),
-                      selection="DEV routing <=60%; maximize target_hits - 6*FA, then minimize word_errors and routed clips",
+                      selection="DEV routing <=60%, zero new word errors on zero-WER controls; maximize target_hits - 6*FA, then minimize word_errors and routed clips",
                       dev_result=best, cloud_inputs=args.cloud_source,
                       candidate_module_sha256=hashlib.sha256(Path(__import__("contextvoice.fusion.code_suggestions", fromlist=["suggest"]).__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
                       manifest=ready["manifest"], ids=[u.id for u, *_ in prepared])

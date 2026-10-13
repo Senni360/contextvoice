@@ -60,9 +60,22 @@ def test_empty_cloud_keeps_original(cloud):
 def test_scoped_merge_preserves_prose_negation_and_rejects_insertions():
     ctx = ContextBundle(terms=[Term("Clang"), Term("XML")])
     local = Transcript("please use clank,  not xml today.")
-    assert merge(local, Transcript("Please use Clang, not XML tomorrow."), ctx).text == "please use Clang,  not XML today."
-    assert merge(Transcript("use clank"), Transcript("not Clang"), ctx).text == "use clank"
-    assert merge(Transcript("use this"), Transcript("use Clang this"), ctx).text == "use this"
+    cfg = HybridConfig(merge_mode="context")
+    assert merge(local, Transcript("Please use Clang, not XML tomorrow."), ctx, cfg).text == "please use Clang,  not XML today."
+    assert merge(Transcript("use clank"), Transcript("not Clang"), ctx, cfg).text == "use clank"
+    assert merge(Transcript("use this"), Transcript("use Clang this"), ctx, cfg).text == "use this"
+
+
+def test_factory_is_lazy_and_warmup_never_dispatches_cloud(monkeypatch):
+    from contextvoice.asr.hybrid import WhisperHybridEngine
+    factory = WhisperHybridEngine(device="cpu")
+    assert factory.cloud_engine is None and not factory.local_engine.loaded
+    assert factory.needs_context_for_routing and not hasattr(factory, "session")
+    factory.local_engine = Stub(uncertain())
+    factory.cloud_engine = Stub(Transcript("changed"))
+    factory.allow_cloud = True
+    assert factory.warmup(np.zeros(160)).text == "use clank here"
+    assert factory.cloud_engine.calls == []
 
 
 def test_real_frozen_candidate_routes_without_word_probabilities():
