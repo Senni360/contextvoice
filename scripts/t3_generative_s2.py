@@ -730,8 +730,9 @@ def analyze(output):
     output = private_directory(output)
     frozen, generated = read(output / "freeze.json"), rows(output / "rows.jsonl")
     sources = {j["item"]["id"]: j for j in frozen["jobs"]}
+    baseline_label = "raw" if frozen["input_view"] == "raw" else "hinted-input"
     variants = {
-        "raw": {i: s["raw"]["text"] for i, s in sources.items()},
+        baseline_label: {i: s["raw"]["text"] for i, s in sources.items()},
         "production": {i: r["output"] for i, r in frozen["pipeline"].items()},
     }
     for path in CACHE.glob("*.jsonl"):
@@ -758,7 +759,7 @@ def analyze(output):
             "strict_fa": len(events),
             "cause_counts": dict(Counter(e["category"] for e in events)),
             "public_term_counts": dict(Counter(e["public_term"] for e in events)),
-            "real_wrong_already_in_raw": sum(
+            "real_wrong_already_in_input": sum(
                 e["category"] == "real_wrong_term" and e["already_in_heard_normalized"]
                 for e in events
             ),
@@ -793,7 +794,7 @@ def analyze(output):
             "word_errors": sum(m.word_errors for m in spoken_metrics),
             "reference_words": sum(m.reference_words for m in spoken_metrics),
         }
-        if variant != "raw":
+        if variant != baseline_label:
             added, removed, gained, lost = 0, 0, 0, 0
             for i, text in texts.items():
                 item = sources[i]["item"]
@@ -812,7 +813,7 @@ def analyze(output):
                     )
                     gained += new_hit and not raw_hit
                     lost += raw_hit and not new_hit
-            summary[variant]["paired_vs_raw"] = {
+            summary[variant]["paired_vs_" + baseline_label] = {
                 "fa_added": added,
                 "fa_removed": removed,
                 "target_gained": gained,

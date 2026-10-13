@@ -20,15 +20,21 @@ Private v7 primary run complete: 36 positive messages/85 labels, 25 controls,
 18 threads, four projects, eight synthetic voices. These are actual written user
 messages rendered with TTS, not real human recordings. No current reference,
 target labels or message identity enters the requests.
+Semantic64 literal term coverage is only7/85:78 targets absent. Eighteen messages
+have empty context term lists and contain48 targets; all remain scored. Sol
+recovers49/78 absent-list targets versus raw26/78; this alone does not isolate
+the effect of prior snippets versus general model knowledge.
 
 | Frozen method | Hits/85 | Strict FA | Written WER errors/1971 | Control FA; errors/690 |
 |---|---:|---:|---:|---:|
-| Saved raw ASR |30|20|223|8; baseline saved|
+| Saved raw ASR |30|20|223|8;61|
 | Cleaned prior hints |34|21|220|6; baseline saved|
 | Semantic64 prior hints |36|21|212|6; baseline saved|
-| Existing production pipeline |37|21|210|6; baseline saved|
+| Existing production pipeline |37|21|210|6;67|
 | Full Sol, raw input + semantic64 prior |55|33|151|13;38|
 | Flash spans, raw input + semantic64 prior |43|29|170|11;38|
+| Secondary full Sol, semantic64 hinted input |54|34|136|10;39|
+| Secondary Flash spans, semantic64 hinted input |50|34|148|10;42|
 
 All 61 Sol outputs succeed. Flash has 45 successful paid requests and 16
 no-uncertainty skips; one identical no-call request is reused and separately
@@ -79,6 +85,21 @@ at the primary output; identical paid call keys are reused, never repeated.
 
 Public 225/237 Sol remains a separate public evaluation with its memorization
 check pending. It does not transfer unchanged to this private message set.
-Optional hinted-input secondary is pending and has distinct policy labels.
+Optional hinted-input secondary has distinct `*-hinted` labels and preserves the
+same 61/85/25 denominators. Sol39 new requests/22 identical receipts reused;
+Flash33 new requests/28 receipts reused (46 successful outputs,15 skips). New
+calls only: Sol HTTP mean/p50/p95 5.526/4.702/9.971s; Flash2.761/1.894/7.574s.
+Reused timing/cost is null/zero; secondary timing is not a full-cohort benchmark.
+Hinted Sol FA34 =17 case +4 form +1 boundary +12 genuine; hinted Flash FA34 =18
+case +4 form +1 boundary +11 genuine. Strict metric remains34 in both arms.
+Hinted Sol's genuine edits are9 substitutions/3 insertions; Flash10/1. Secondary
+does not change the primary policy or justify a private-selected new default.
+Hinted Sol/Flash have4/2 genuine control wrong terms respectively.
+
+Final cumulative tag spend including reservations **$0.3410235/$1** across all178
+paid requests; all178 settled, zero unresolved or rejection releases, no retry
+or duplicate paid call key. Global spend was about$7.30 including other workers,
+below the$15 target/$20 cap. No private audio was read/uploaded for this task;
+no ASR, GPU or new model allocation. Existing T3/app data remained untouched.
 Offline verification: 24 tests pass; scoped Ruff passes. No new dependencies or
 shared-file change requests. Root owns CLI/pipeline integration and merging.
