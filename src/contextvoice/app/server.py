@@ -3,12 +3,14 @@
 import asyncio
 import inspect
 import io
+import math
 import re
 import secrets
 import threading
 import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
+from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any
@@ -164,6 +166,7 @@ class LiveT3Context:
                     self._provider = factory(thread_id=self.thread_id)
                 provider = self._provider
             snapshot = provider.snapshot()
+            captured_at = time.monotonic()
 
             def field(name, default=None):
                 return (
@@ -248,6 +251,7 @@ class LiveT3Context:
                 "revision": field("revision") or None,
                 **ranking_metadata,
                 "refresh_ms": round((time.perf_counter() - started) * 1000, 3),
+                "_captured_at": captured_at,
             }
         except Exception:  # noqa: BLE001 - collector errors may contain private conversation data
             with self._lock:
@@ -260,15 +264,267 @@ class LiveT3Context:
         return bundle, metadata
 
 
+class PreparedT3Context:
+    """One background job and bounded caches; audio never waits for a snapshot.
+
+    Only this thread creates/uses providers and CPU rankers. Repository preparation
+    is dispatched to the existing model owner, before its inference GPU section.
+    """
+
+    def __init__(
+        self,
+        pipeline,
+        worker,
+        *,
+        live,
+        max_age=30.0,
+        refresh_interval=5.0,
+        provider_factory=None,
+        ranker_factory=None,
+        capacity=8,
+    ):
+        for name, value in (("max_age", max_age), ("refresh_interval", refresh_interval)):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value <= 0
+            ):
+                raise ConfigurationError(f"T3 context {name} must be a finite positive number")
+        self.pipeline, self.worker, self.live = pipeline, worker, live
+        self.max_age, self.refresh_interval = float(max_age), float(refresh_interval)
+        self.provider_factory, self.ranker_factory = provider_factory, ranker_factory
+        self.capacity = capacity
+        self._entries = OrderedDict()
+        self._contexts = OrderedDict()
+        self._services = {}
+        self._lock = threading.RLock()
+        self._wake = threading.Event()
+        self._stop = threading.Event()
+        self._thread = None
+
+    def key(
+        self,
+        *,
+        follow=None,
+        thread=None,
+        ranking=None,
+        top_k=None,
+        repo=None,
+        markdown=None,
+        chat=None,
+    ):
+        enabled = self.live.enabled if follow is None else follow
+        thread = (
+            thread if thread is not None else (self.live.thread_id if follow is not False else None)
+        )
+        enabled = enabled or thread is not None
+        ranking = self.live.context_ranking if ranking is None else ranking
+        top_k = self.live.context_top_k if top_k is None else top_k
+        if not isinstance(enabled, bool) or (
+            thread is not None and (not isinstance(thread, str) or not thread.strip())
+        ):
+            raise ConfigurationError("t3_thread must be a nonempty thread ID")
+        if ranking not in {"none", "lexical", "embedding"}:
+            raise ConfigurationError("context_ranking must be none, lexical, or embedding")
+        if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 0:
+            raise ConfigurationError("context_top_k must be a nonnegative integer")
+        if not enabled:
+            return None
+        return (
+            thread,
+            ranking,
+            top_k,
+            str(repo) if repo else None,
+            tuple(str(path) for path in markdown or []),
+            str(chat) if chat else None,
+        )
+
+    def start(self, key=None):
+        with self._lock:
+            if self._stop.is_set():
+                raise ComponentUnavailable("T3 context refresher is closed")
+            if self._thread is None:
+                self._thread = threading.Thread(
+                    target=self._run, name="contextvoice-context", daemon=True
+                )
+                self._thread.start()
+        if key is not None:
+            self.request(key)
+
+    def request(self, key, *, refresh=False):
+        """Coalesce refresh requests, including while this key is in flight."""
+        if key is None:
+            return
+        self.start()
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None:
+                entry = {
+                    "bundle": None,
+                    "metadata": {},
+                    "captured": None,
+                    "due": 0,
+                    "preparing": False,
+                    "error": False,
+                    "refresh": refresh,
+                }
+                self._entries[key] = entry
+                while len(self._entries) > self.capacity:
+                    self._entries.popitem(last=False)
+            else:
+                self._entries.move_to_end(key)
+                if refresh and not entry["preparing"]:
+                    entry["due"], entry["refresh"] = 0, True
+        self._wake.set()
+
+    def status(self, key):
+        if key is None:
+            return self.live.metadata
+        with self._lock:
+            entry = self._entries.get(key)
+            age = (
+                None
+                if not entry or entry["captured"] is None
+                else max(0, time.monotonic() - entry["captured"])
+            )
+            available = age is not None and age <= self.max_age and entry["bundle"] is not None
+            state = "ready" if available else ("stale" if age is not None else "not_ready")
+            return {
+                "source": "t3",
+                "selection": "explicit_thread" if key[0] else "inferred_recent_thread",
+                "thread_id": key[0],
+                "ui_active_verified": False,
+                "ranking": key[1],
+                **(entry["metadata"] if entry else {}),
+                "status": state,
+                "preparing": bool(entry and entry["preparing"]),
+                "refresh_status": "unavailable"
+                if entry and entry["error"]
+                else ("preparing" if entry and entry["preparing"] else "idle"),
+                "age_seconds": round(age, 3) if age is not None else None,
+                "max_age_seconds": self.max_age,
+                "prepared": available,
+            }
+
+    def consume(self, key, *, refresh=False):
+        started = time.perf_counter()
+        self.request(key, refresh=refresh)
+        with self._lock:
+            metadata = self.status(key)
+            if not metadata["prepared"]:
+                raise ComponentUnavailable(
+                    f"T3 context {metadata['status']}; preparation runs in the background. "
+                    "Check /health or POST /context/refresh with the same thread/source options, "
+                    "then retry when ready. Nothing transcribed."
+                )
+            bundle = deepcopy(self._entries[key]["bundle"])
+        metadata["consume_ms"] = round((time.perf_counter() - started) * 1000, 3)
+        return bundle, metadata
+
+    def _run(self):
+        try:
+            while not self._stop.is_set():
+                with self._lock:
+                    job = next(
+                        (
+                            (key, entry)
+                            for key, entry in self._entries.items()
+                            if entry["due"] <= time.monotonic()
+                        ),
+                        None,
+                    )
+                    if job:
+                        key, entry = job
+                        entry["preparing"] = True
+                if not job:
+                    self._wake.wait(min(self.refresh_interval, 0.5))
+                    self._wake.clear()
+                    continue
+                try:
+                    thread, ranking, top_k, repo, markdown, chat = key
+                    with self._lock:
+                        if self._stop.is_set():
+                            break
+                        context = self._contexts.get(thread)
+                        if context is None:
+                            context = LiveT3Context(
+                                follow_t3=True,
+                                thread_id=thread,
+                                provider_factory=self.provider_factory,
+                                ranking_service=self.live._ranking_service,
+                            )
+                            self._contexts[thread] = context
+                        self._contexts.move_to_end(thread)
+                        expired = (
+                            self._contexts.popitem(last=False)[1]
+                            if len(self._contexts) > self.capacity
+                            else None
+                        )
+                    if expired:
+                        expired.close()
+                    if ranking not in self._services:
+                        self._services[ranking] = LiveContextRanking(ranking, self.ranker_factory)
+                    context.context_ranking, context.context_top_k = ranking, top_k
+                    context._ranking_service = self._services[ranking]
+                    bundle, metadata = context.prepare(
+                        self.pipeline,
+                        repo=repo,
+                        markdown=list(markdown),
+                        chat=chat,
+                        refresh=entry["refresh"],
+                        prepare_context=lambda **inputs: self.worker.call(
+                            "prepare_context", **inputs
+                        ),
+                    )
+                    captured = metadata.pop("_captured_at")
+                    with self._lock:
+                        if not self._stop.is_set() and self._entries.get(key) is entry:
+                            entry.update(
+                                bundle=bundle, metadata=metadata, captured=captured, error=False
+                            )
+                except Exception:  # noqa: BLE001 - never expose collector payloads
+                    with self._lock:
+                        entry["error"] = True
+                finally:
+                    with self._lock:
+                        entry.update(
+                            preparing=False,
+                            refresh=False,
+                            due=time.monotonic() + self.refresh_interval,
+                        )
+        finally:
+            for context in list(self._contexts.values()):
+                context.close()
+            for service in self._services.values():
+                service.close()
+
+    def close(self):
+        self._stop.set()
+        self._wake.set()
+        with self._lock:
+            contexts, thread = list(self._contexts.values()), self._thread
+        # Bounded collectors signal cancellation before waiting for their snapshot lock.
+        for context in contexts:
+            context.close()
+        if thread:
+            thread.join()
+        with self._lock:
+            self._entries.clear()
+
+
 def t3_result_payload(result, metadata):
     """Expose selection/counts, never echo live chat snippets or summary in JSON."""
     payload = result.to_dict()
     payload["context"] = {"terms": [], "snippets": [], "summary": ""}
-    payload["context_metadata"] = dict(metadata)
+    payload["context_metadata"] = {
+        key: value for key, value in metadata.items() if not key.startswith("_")
+    }
     payload["timings_ms"] = {
         **payload["timings_ms"],
-        "t3_context": metadata["refresh_ms"],
-        "total": payload["timings_ms"].get("total", 0) + metadata["refresh_ms"],
+        "t3_context": metadata.get("consume_ms", metadata.get("refresh_ms", 0)),
+        "total": payload["timings_ms"].get("total", 0)
+        + metadata.get("consume_ms", metadata.get("refresh_ms", 0)),
     }
     return payload
 
@@ -346,6 +602,9 @@ def create_app(
     context_ranking: str = "none",
     context_top_k: int = 64,
     context_ranker_factory: Any = None,
+    t3_context_max_age: float = 30.0,
+    t3_context_refresh_interval: float = 5.0,
+    context_session_store: Any = None,
 ) -> Any:
     """Build a testable FastAPI app. Engine selection is server-owned, never request-owned."""
     try:
@@ -389,11 +648,22 @@ def create_app(
         raise ConfigurationError("--warmup requires --warm-model / keep_model_loaded=true")
     gate = asyncio.Lock()
     worker = PipelineWorker(pipeline, close_pipeline=owned)
-    context_overrides = OrderedDict()
+    prepared = PreparedT3Context(
+        pipeline,
+        worker,
+        live=live_context,
+        max_age=t3_context_max_age,
+        refresh_interval=t3_context_refresh_interval,
+        provider_factory=t3_provider_factory,
+        ranker_factory=context_ranker_factory,
+    )
+    default_key = prepared.key()
 
     @asynccontextmanager
     async def lifespan(app: Any):
         try:
+            if default_key is not None:
+                prepared.start(default_key)
             if warmup:
                 if not callable(getattr(pipeline, "warmup", None)):
                     raise ComponentUnavailable("Startup warmup requires Pipeline.warmup().")
@@ -401,12 +671,17 @@ def create_app(
             yield
         finally:
             try:
-                await run_in_threadpool(worker.close)
+                await run_in_threadpool(prepared.close)
             finally:
-                for context in [live_context, *context_overrides.values()]:
-                    await run_in_threadpool(context.close)
-                for service in ranking_services.values():
-                    await run_in_threadpool(service.close)
+                try:
+                    await run_in_threadpool(worker.close)
+                finally:
+                    await run_in_threadpool(live_context.close)
+                    for service in ranking_services.values():
+                        await run_in_threadpool(service.close)
+                    close_sessions = getattr(context_session_store, "close", None)
+                    if callable(close_sessions):
+                        await run_in_threadpool(close_sessions)
 
     app = FastAPI(
         title="ContextVoice local API",
@@ -418,41 +693,16 @@ def create_app(
     app.state.pipeline = pipeline
     app.state.worker = worker
     app.state.t3_context = live_context
-
-    async def request_context(follow, thread, ranking, top_k):
-        if follow is None and thread is None and ranking is None and top_k is None:
-            return live_context
-        ranking = live_context.context_ranking if ranking is None else ranking
-        top_k = live_context.context_top_k if top_k is None else top_k
-        if ranking not in ranking_services:
-            ranking_services[ranking] = LiveContextRanking(ranking, context_ranker_factory)
-        context = LiveT3Context(
-            follow_t3=live_context.enabled if follow is None else follow,
-            thread_id=thread
-            if thread is not None
-            else (live_context.thread_id if follow is not False else None),
-            provider_factory=t3_provider_factory,
-            context_ranking=ranking,
-            context_top_k=top_k,
-            ranking_service=ranking_services[ranking],
-        )
-        key = (context.thread_id, ranking, top_k)
-        if context.enabled == live_context.enabled and key == (
-            live_context.thread_id,
-            live_context.context_ranking,
-            live_context.context_top_k,
-        ):
-            return live_context
-        if not context.enabled:
-            return context
-        if key in context_overrides:
-            context_overrides.move_to_end(key)
-            return context_overrides[key]
-        context_overrides[key] = context
-        if len(context_overrides) > 8:
-            _, expired = context_overrides.popitem(last=False)
-            await run_in_threadpool(expired.close)
-        return context
+    app.state.prepared_t3_context = prepared
+    try:
+        from .context_session import ContextSessionStore, install_context_session_routes
+    except ModuleNotFoundError as exc:
+        if exc.name != "contextvoice.app.context_session":
+            raise
+    else:
+        context_session_store = context_session_store or ContextSessionStore()
+        install_context_session_routes(app, context_session_store)
+    app.state.context_session_store = context_session_store
 
     @app.middleware("http")
     async def local_access(request: Request, call_next):
@@ -506,8 +756,33 @@ def create_app(
             "engines": asdict(pipeline.options),
             "busy": gate.locked(),
             "asr_residency": worker.residency,
-            "context_metadata": live_context.metadata,
+            "context_metadata": prepared.status(default_key),
+            "context_sessions_available": context_session_store is not None,
         }
+
+    @app.get("/context/status")
+    def context_status(
+        repo: str | None = None,
+        markdown: Annotated[list[str] | None, Query()] = None,
+        chat: str | None = None,
+        follow_t3: bool | None = None,
+        t3_thread: str | None = None,
+        context_ranking: str | None = None,
+        context_top_k: int | None = None,
+    ):
+        try:
+            key = prepared.key(
+                follow=follow_t3,
+                thread=t3_thread,
+                ranking=context_ranking,
+                top_k=context_top_k,
+                repo=repo,
+                markdown=markdown,
+                chat=chat,
+            )
+        except ConfigurationError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"context_metadata": prepared.status(key)}
 
     async def transcribe(
         request: Request,
@@ -520,6 +795,7 @@ def create_app(
         t3_thread: str | None = None,
         context_ranking: str | None = None,
         context_top_k: int | None = None,
+        context_session: str | None = None,
     ):
         if output not in {"plain", "annotated", "json"}:
             raise HTTPException(422, "output must be plain, annotated, or json")
@@ -564,22 +840,56 @@ def create_app(
 
             try:
                 audio, sample_rate = await run_in_threadpool(run)
-                context = await request_context(
-                    follow_t3, t3_thread, context_ranking, context_top_k
-                )
                 kwargs = {}
                 metadata = None
-                if context.enabled:
-                    bundle, metadata = await run_in_threadpool(
-                        context.prepare,
-                        pipeline,
+                if context_session is not None:
+                    if not context_session.strip():
+                        raise ConfigurationError("context_session must be a nonempty ID")
+                    if (
+                        any(
+                            value is not None
+                            for value in (
+                                follow_t3,
+                                t3_thread,
+                                repo,
+                                markdown,
+                                chat,
+                                context_ranking,
+                                context_top_k,
+                            )
+                        )
+                        or refresh_context
+                    ):
+                        raise ConfigurationError(
+                            "context_session cannot be combined with T3, source, ranking, or refresh overrides"
+                        )
+                    if context_session_store is None:
+                        raise ComponentUnavailable(
+                            "Context session support unavailable; integrate the context_session module"
+                        )
+                    started = time.perf_counter()
+                    bundle, metadata = context_session_store.get(context_session)
+                    metadata = {
+                        **metadata,
+                        "source": "context_session",
+                        "ranking": "none",
+                        "ui_active_verified": False,
+                        "consume_ms": round((time.perf_counter() - started) * 1000, 3),
+                    }
+                    kwargs["ctx"] = bundle
+                else:
+                    key = prepared.key(
+                        follow=follow_t3,
+                        thread=t3_thread,
+                        ranking=context_ranking,
+                        top_k=context_top_k,
                         repo=repo,
                         markdown=markdown,
                         chat=chat,
-                        refresh=refresh_context,
-                        prepare_context=lambda **inputs: worker.call("prepare_context", **inputs),
                     )
-                    kwargs["ctx"] = bundle
+                    if key is not None:
+                        bundle, metadata = prepared.consume(key, refresh=refresh_context)
+                        kwargs["ctx"] = bundle
                 result = await worker.acall(
                     "transcribe",
                     audio,
@@ -624,34 +934,32 @@ def create_app(
         context_ranking: str | None = None,
         context_top_k: int | None = None,
     ):
+        try:
+            key = prepared.key(
+                follow=follow_t3,
+                thread=t3_thread,
+                ranking=context_ranking,
+                top_k=context_top_k,
+                repo=repo,
+                markdown=markdown,
+                chat=chat,
+            )
+            if key is not None:
+                prepared.request(key, refresh=True)
+                return JSONResponse(
+                    {"status": "accepted", "context_metadata": prepared.status(key)},
+                    status_code=202,
+                )
+        except ConfigurationError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except ComponentUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
         if gate.locked():
             raise HTTPException(409, "Transcription busy; retry after the current recording")
         async with gate:
             try:
-                context = await request_context(
-                    follow_t3, t3_thread, context_ranking, context_top_k
-                )
-                if context.enabled:
-                    bundle, metadata = await run_in_threadpool(
-                        context.prepare,
-                        pipeline,
-                        repo=repo,
-                        markdown=markdown,
-                        chat=chat,
-                        refresh=True,
-                        prepare_context=lambda **inputs: worker.call("prepare_context", **inputs),
-                    )
-                    return {
-                        "status": "refresh",
-                        "terms": len(bundle.terms),
-                        "context_metadata": metadata,
-                    }
                 bundle, status = await worker.acall(
-                    "prepare_context",
-                    repo=repo,
-                    markdown=markdown,
-                    chat=chat,
-                    refresh=True,
+                    "prepare_context", repo=repo, markdown=markdown, chat=chat, refresh=True
                 )
             except ComponentUnavailable as exc:
                 raise HTTPException(503, str(exc)) from exc
