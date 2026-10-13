@@ -290,7 +290,12 @@ Mean fixed-raw no-phone fusion times were old 20.01 ms versus new 5.64 ms, as
 measured in this single serial replay. They exclude ASR and context preparation.
 The completed matched aggregate is local at
 `D:/contextvoice-data/runs/s2-eval/t3-v4-acoustic-v1/summary.json`; replay aggregates
-are in the v4 dataset's `replay-summary.json`. Paired outputs, transcripts, hints
+are in the v4 dataset's `replay-summary.json`. The 26 raw results are also archived
+in portable `contextvoice.sprint2.hypothesis.v1` format at
+`D:/contextvoice-data/runs/s2-eval/t3-v4-acoustic-v1/hypotheses.jsonl`. For this
+script's `replay --hypotheses` interface, use the same directory's original
+`raw-hypotheses.jsonl`, which retains top-level `id`, `text` and `words` fields.
+Paired outputs, transcripts, hints
 and audio remain private on D:, with no cloud calls or committed chat text.
 
 This small 11-label evaluation uses actual native user-message excerpts spoken by
