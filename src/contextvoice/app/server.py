@@ -418,7 +418,11 @@ class PreparedT3Context:
                     "Check /health or POST /context/refresh with the same thread/source options, "
                     "then retry when ready. Nothing transcribed."
                 )
-            bundle = deepcopy(self._entries[key]["bundle"])
+            # Refresh publishes a new bundle atomically; retained bundles are not
+            # mutated. Keep only lookup/status under the lock so copying a large
+            # context cannot delay another hotkey or the background publisher.
+            prepared_bundle = self._entries[key]["bundle"]
+        bundle = deepcopy(prepared_bundle)
         metadata["consume_ms"] = round((time.perf_counter() - started) * 1000, 3)
         return bundle, metadata
 
