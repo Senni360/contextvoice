@@ -275,3 +275,39 @@ TEST cohort comes solely from the screened immutable publication.
 Both old artifact bytes remain fixed: production SHA256
 `aea4dc750a5068d056d6190befdf3ccf54847614992344ca3426320656207e48`,
 standin SHA256 `d0e202b29f760ffb4025de1ca6c591872d2d8dcee690818bb28216b88c4b9284`.
+
+## Actual hard-real fit checkpoint (17:53)
+
+`runs/s2-training/hard-real-v003-actual-fit-checkpoint` is an actual new CPU
+logistic fit, distinct from the earlier unfitted support checkpoints. It uses
+screened v003 positives/formatting cases/controls plus 1,005 additional raw DEV
+negative controls. Total DEV: 1,137 clips, 115 source groups and 85 speakers.
+Train/calibration/validation contain 300/361/476 clips, 36/39/40 source groups,
+30/29/26 speakers and 67/50/82 candidate examples. Safe examples: 18/11/9;
+safe genuine lexical recoveries: 10/6/5. Partitions share no source/speaker/audio.
+CPU wall time: 57.43 seconds; GPU/LLM spend $0 and no new dependencies.
+
+The fit **fails to generalize into an automatic correction policy**. Calibration
+requires a negative slope, so the existing monotone calibrator falls back to a
+constant safe-replacement probability of 0.230769. Threshold stays `1.000001`:
+zero substitutions, all 189 DEV proposal spans abstained. Validation raw-model
+Brier is 0.08508; calibrated Brier worsens to 0.11235 (82 examples, nine safe).
+Calibration Brier is 0.28144 raw / 0.17172 calibrated (50 examples, 11 safe).
+The calibration set does not identify a useful transferable ranking. Lower
+training loss is not evidence of a correction win.
+
+Screened DEV132 matched replay, using identical full frozen FA inventories:
+
+| Policy | Hits / targets | FA | Word errors / words | Substitutions / abstentions |
+|---|---:|---:|---:|---:|
+| Raw | 15/151 | 7 | 360/2852 | 0/0 |
+| Conservative | 15/151 | 8 | 360/2852 | 1/0 |
+| Eager repair | 36/151 | 17 | 346/2852 | 36/0 |
+| Trained, disabled by calibration | 15/151 | 7 | 360/2852 | 0/36 |
+
+On 99 genuine lexical-miss DEV clips, eager recovers 19/113 missing targets,
+FA16, WER309/2078, with 33 substituted spans. Raw/disabled recover 0/113,
+FA6, WER323/2078. These are conditional stress metrics and **DEV** results;
+eager gains cost false insertions, and no learned improvement is established.
+TEST is still unscored at this checkpoint. Artifact SHA256:
+`f31a42faf118da5c6ead7640c682a21b5b003987f129f19fa0270ef19123ef7e`.
