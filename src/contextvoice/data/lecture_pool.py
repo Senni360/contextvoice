@@ -18,7 +18,6 @@ from pathlib import Path
 from contextvoice.data.public import atomic_build, file_hash, write_json, write_jsonl
 from contextvoice.data.tech_human import Cue, LICENSE_URL, SOURCES, TERMS_URL, parse_vtt
 from contextvoice.eval.manifest import load_context, load_manifest
-from contextvoice.eval.metrics import contains_term
 
 
 @dataclass(frozen=True)
@@ -312,6 +311,8 @@ def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURC
 def validate_pool(root: Path) -> dict:
     import soundfile as sf
     dataset = load_manifest(root / "manifest.jsonl")
+    source_vocab = {s["id"]: tuple(s["vocabulary"]) for s in
+                    json.loads((root / "sources.json").read_text(encoding="utf-8"))}
     splits, source_counts, speakers = Counter(), Counter(), {}
     seconds = targets = covered = negatives = 0
     for row in dataset:
@@ -322,9 +323,9 @@ def validate_pool(root: Path) -> dict:
             raise ValueError("Speaker crosses splits")
         speakers[row.speaker] = row.split
         evidence = ctx.summary + " " + " ".join(ctx.snippets)
-        if any(not contains_term(evidence, t.text) for t in ctx.terms):
-            raise ValueError("Unevidenced context term")
         known = {t.text for t in ctx.terms}
+        if known != set(terms_in(evidence, source_vocab[row.source])):
+            raise ValueError("Unevidenced context term")
         targets += len(row.target_terms)
         covered += sum(t in known for t in row.target_terms)
         negatives += not row.target_terms
@@ -349,6 +350,7 @@ def write_ready(root: Path, marker: Path) -> dict:
             "real_human_audio": True, "license": "CC-BY-NC-SA-4.0",
             "context_frozen_before_mining": True,
             **{key: summary[key] for key in ("clips", "splits", "audio_seconds", "target_entries", "covered_target_entries", "negative_clips", "source_counts", "speakers", "dataset_bytes")}}
+    info["dataset_bytes"] = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
     marker.parent.mkdir(parents=True, exist_ok=True)
     part = marker.with_suffix(".json.part")
     write_json(part, info)
