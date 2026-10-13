@@ -2,7 +2,7 @@
 
 **The original frozen single-hypothesis Sol policy validates on fresh sources:
 225/237 targets (94.94%), FA4, WER192/4904 (3.92%).** It needs raw Whisper and
-strictly prior context, with no Parakeet, beam alternatives or acoustic verifier.
+preceding-caption context, with no Parakeet, beam alternatives or acoustic verifier.
 Every one of 219 hard clips and 20 controls succeeds. Controls retain24/24 targets
 but acquire FA1 and4/437 word errors. Strong target recovery is not insertion-free
 ordinary dictation; keep the product mode explicit and opt-in.
@@ -36,7 +36,7 @@ The FA inventory is fixed and complete for every local/text output, including
 fallbacks. The audit independently reproduces raw/acoustic/Gemini baseline numbers.
 
 Validation uses the exact round-1 `SYSTEM`, `SCHEMA`, weighted top64 context terms,
-summary1500 characters, last4500 characters of strictly prior snippets, temperature0,
+summary1500 characters, last4500 characters of complete preceding snippets, temperature0,
 low reasoning and max_tokens2048. Every fresh input message was compared against
 the immutable round-1 builder before any call. Only the shared accounting cap rose
 to$3.50 and the updated main client was imported. No request includes reference,
