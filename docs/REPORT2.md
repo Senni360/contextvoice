@@ -1,5 +1,5 @@
 # ContextVoice sprint 2
-Updated 2026-10-13 20:35 CEST. Work continues; build stop21:30, final push21:50.
+Updated 2026-10-13 20:50 CEST. Final contextual mic run pending; build stop21:30, final push21:50.
 
 ## What a user can do
 
@@ -43,8 +43,8 @@ Optional cloud: --asr gemini-audio --allow-cloud. Candidate-only cloud resolver:
 --resolver llm --model openai/gpt-6-luna --allow-cloud. These can introduce errors
 and remain opt-in. OpenAI Transcribe is implemented but its absent key prevents
 a measured comparison. ASR hints stay off by default.
-Prepared generative opt-in: --resolver generative --model openai/gpt-6.1-sol
---allow-cloud. It sends transcript/prior context, not audio; integration merges21:15.
+Experimental generative opt-in: --resolver generative --model openai/gpt-6.1-sol
+--allow-cloud. It sends transcript/prior context, not audio; actual rewrites are reviewable.
 Fast text variant: --generative-mode spans --model google/gemini-3.8-flash.
 
 Optional speed tier: --asr gemini-lite --allow-cloud --asr-hints selects
@@ -78,8 +78,8 @@ holdout assigned before ASR. Policies froze on balanced DEV before fresh scoring
 | Heard-first decision | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 | Actual embedding rank16/64 + conservative | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 | Code suggestions + GPT-6 Luna | 19/58 | 1 | 14.90% | 114/237 | 12 observed;2 unknown | 9.05% |
-| Local + acoustic augmentation (opt-in integration pending) | 28/58 | 1 | 14.09% | 141/237 | 13 | 7.79% |
-| Acoustic-only correction (research) | Pending | Pending | Pending | 139/237 | 14 | 7.85% |
+| Local + acoustic augmentation (opt-in) | 28/58 | 1 | 14.09% | 141/237 | 13 | 7.79% |
+| Acoustic-only correction (balanced unmeasured) | — | — | — | 139/237 | 14 | 7.85% |
 | Phone windows + local acoustic augmentation (research) | 29/58 | 1 | 13.92% | 149/237 | 14 | 7.52% |
 | Gemini3.8 audio + context | 40/58 | 3 | 15.52% | 172/237 | 6 observed;1 unknown | 13.42% |
 | Gemini3.1 Lite short ranked16 | 45/58 | 4 | 13.56% | 156/237 | 6 | 14.27% |
@@ -220,9 +220,9 @@ with no correction opportunities: plumbing rather than recovery proof.
 
 ## Validation, spend and research
 
-Full offline suite before hybrid integration:2508 passed,3 Windows privilege skips,54subtests.
-Latest merged hard/ranking/training checks203 pass; cloud/eval/CLI/concurrency
-checks175 pass. The spend guard now reserves atomically, releases its lock during
+Final implementation tree offline:2626 passed,3 Windows privilege skips,54subtests;
+same tree merged to main, then51 main API/CLI checks passed. Fork37 focused tests,
+typecheck/build passed. The spend guard reserves atomically, releases its lock during
 provider inference, and settles under lock; outstanding reservations enforce caps.
 
 Recorded ledger$6.952566 at20:35, $4.696069 above$2.256497 starting balance;
@@ -232,17 +232,17 @@ private generative$0.341024. Final spend/validation will be refreshed; data on D
 Research acoustic controls retain24/24 targets but gain FA1/two word errors.
 Fresh added warm stage mean309ms, p50/p95 289/410ms; it uses teacher-forced text
 compatibility, not calibrated acoustic
-probability. Opt-in integration is pending; the hybrid hook can suppress routing
+probability. --acoustic-verify is opt-in; the hybrid hook can suppress routing
 only for exact spans settled by the frozen policy. Neither policy is automatic-safe.
 Phone windows add one balanced/eight fresh recoveries with one extra fresh FA;
 audio retrieval adds no recovery beyond phones. All acoustic arms retain one
 fresh control FA. Focused-context/spoken-form primary gets20/58 FA1; a frozen
 memory ablation gets23/58 FA1, exploratory rather than a new primary selection.
 See [context union](ideas/context-union.md). Product defaults remain unchanged.
-Research tracks review21:15: context, acoustic and generative/disagreement/local audio-LLM.
+All three research tracks finished early and were reviewed/merged at20:49.
 Generative Sol uses a single raw Whisper/prior context, with ten clean balanced controls.
 Public validity results accompany the225/237 headline above; private correction
-remains less reliable. Opt-in integration is prepared and tested separately.
+remains less reliable. Generative full/spans and acoustic adapters are merged as opt-in.
 The Parakeet/five-best pilot did not improve the objective and was dropped before TEST.
 
 Next three steps: improve local candidate coverage with safe negatives; deploy
