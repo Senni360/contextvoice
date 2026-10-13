@@ -56,7 +56,14 @@ audience speech could remain.
 
 Initial measured artifact checks: **20 clips, DEV10/TEST10, 160.51 seconds,
 23 target entries, 14 covered by context, 4 negative clips**. All WAV headers
-and evaluator manifest/context loading passed. Audio quality, ASR TermAcc/FA,
+and evaluator manifest/context loading passed. The published 100-clip expansion
+at `D:/contextvoice-data/datasets/s2-tech-human-100/manifest.jsonl`, advertised
+by `D:/contextvoice-data/runs/s2-human-data/READY_100.json`, has **DEV50/TEST50,
+847.392 seconds, 108 target entries, 82 covered entries and 20 negatives**.
+The initial 20 clips are a subset of these 100; do not count them as independent
+corpora. Derived directories occupy 5,374,776 and 27,763,748 bytes respectively;
+cached source downloads occupy 222,728,970 bytes. All 120 sidecar rows also
+passed the prior-end <= clip-start timing check. Audio quality, ASR TermAcc/FA,
 WER and latency are **not measured by this data worker**. Publisher captions
 are not independently listened/verified and may contain transcription errors;
 caption-level clip boundaries may be imprecise. Technical lecture speech is
@@ -82,11 +89,53 @@ JSON files. Read `manifest.jsonl` with `contextvoice.eval.manifest.load_manifest
 and filter `split="dev"` or `split="test"`. Python dependencies are already in
 the shared venv; `ffmpeg` must be on PATH. No GPU, paid API or new dependency.
 
-The secondary sprint 2 AMI worker's prior-dialogue subset is documented by
-its separate source section when the lead integrates its final artifact
-details. It shares neither these lecture sources nor their manifest IDs.
+## Sprint 2: secondary AMI prior-dialogue diagnostic
 
-## Sources and licenses
+Manifest: `D:/contextvoice-data/datasets/s2-tech-secondary/manifest.jsonl`;
+marker: `D:/contextvoice-data/runs/s2-tech-data/READY.json`. This is an
+**existing-source diagnostic**, distinct from the new MIT lecture corpus.
+Attribution: AMI project consortium; Jean Carletta et al., The AMI Meeting Corpus.
+The [official corpus](https://groups.inf.ed.ac.uk/ami/corpus/) and
+[download/licensing page](https://groups.inf.ed.ac.uk/ami/download/) license
+signals/transcription under **CC BY 4.0**. The worker retained official
+`LICENCE.txt` with its source note. Audio reuses cached Edinburgh CSTR IHM test
+shards 2/3 at revision `46f28f2503e2ec48f8867a84eef356c70476beab`.
+The only new download is the
+[manual annotations v1.6.2 archive](https://groups.inf.ed.ac.uk/ami/AMICorpusAnnotations/ami_public_manual_1.6.2.zip),
+22,887,865 bytes under `D:/contextvoice-data/datasets/_tech_secondary_sources/`.
+
+Worker-measured: **60 unique human clips, 343.5500625 seconds, eight speakers,
+eight meetings, DEV30/TEST30, 58 target entries and 12 negative controls**.
+DEV uses IS1009a-d; TEST uses TS3003a-d. Source families and speakers are disjoint,
+with no speaker/audio overlap against sprint 1 AMI160. Both groups originate
+in upstream AMI TEST: the derived DEV assignment does not retain official
+benchmark eligibility. TEST must remain excluded from training.
+
+Contexts supply the same fixed 24-term remote-control product-design vocabulary
+for every row, plus only completed prior dialogue from that meeting: end at
+least 50 ms before the current start, within 60 seconds, at most six turns /
+1500 characters. **58/60 rows have nonempty prior dialogue**. No current,
+future or overlapping turn enters context. These are publisher-transcribed
+past turns, not live ASR context. `user interface`/`interface` overlap on five
+rows; 58 target entries are not independent spoken occurrences. Selection
+uses vocabulary presence, 2–12-second duration and meeting/speaker round robin.
+
+References use manual word casing only when their lexical sequence agrees with
+the mirror transcript. Word midpoints select the interval; punctuation is
+omitted, acronym underscores removed (`L_C_D_` → `LCD`), and fixed-vocabulary
+casing normalized. All 60 selected references agree lexically; 4853/4854 source
+turns aligned, and the unmatched turn was ineligible. Original uppercase mirror
+references remain in sidecars. Audio is CPU-converted mono PCM16 16 kHz.
+ASR TermAcc/FA, WER and latency are **unmeasured by the data worker**. This is
+electronics/product-design meeting speech, not coding dictation. No GPU/LLM
+calls or new dependencies; spend $0.
+
+Reproduce after integrating the secondary worker:
+`python scripts/data_tech_secondary.py --output D:/contextvoice-data/datasets/<fresh-name>`
+with shared Python and the integrated `src` on `PYTHONPATH`. Details retained in
+`D:/contextvoice-data/runs/s2-tech-data/DATASET.md`; branch commit `aae32eb`.
+
+## Sprint 1 sources and licenses
 
 | Source | Primary source / license | Why included |
 | --- | --- | --- |
@@ -137,8 +186,8 @@ metadata/archive SHA256 and manifest SHA256. HF release pins used in this run:
 | `MrSupW/ContextASR-Bench` | `7906fd98d1d093bf244df80e726e07fc8afed6a6` |
 | `OPPOer/HearInContext` | `b5a6a56469675bbb8d3aef4160eb0361402cfce6` |
 
-All published rows use `split="test"`, preserving their evaluation role. No
-development split was invented from upstream test data. Do not tune on these
+All sprint 1 public subset rows below use `split="test"`, preserving their
+evaluation role. No development split was invented for those subsets. Do not tune on these
 subsets and describe the resulting numbers as held-out benchmark scores.
 
 ## Context and sampling policies
