@@ -90,6 +90,21 @@ def test_acoustic_opt_in_cannot_override_calibrated_abstention():
         PipelineOptions(acoustic_verify=True, decision="heard-first").validate()
 
 
+def test_fast_audio_cli_factory_uses_dev_frozen_speed_option_without_request():
+    from contextvoice.app import PipelineOptions
+    from contextvoice.app.pipeline import CloudNotAllowed, create_pipeline
+
+    with pytest.raises(CloudNotAllowed):
+        PipelineOptions(asr="gemini-lite").validate()
+    pipeline = create_pipeline(PipelineOptions(asr="gemini-lite", allow_cloud=True))
+    try:
+        assert pipeline.asr.is_cloud and not pipeline.use_gpu_lock
+        assert pipeline.asr._get().model == "google/gemini-3.1-flash-lite-preview"
+        assert pipeline.asr._get().max_context_terms == 16
+    finally:
+        pipeline.close()
+
+
 @pytest.mark.parametrize("hints", [False, True])
 def test_real_collector_and_whisper_contract_without_model_or_network(tmp_path, audio, hints):
     from contextvoice.app import PipelineOptions

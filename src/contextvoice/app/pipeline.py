@@ -101,9 +101,9 @@ class PipelineOptions:
                 raise CloudNotAllowed("LLM decisions require explicit allow_cloud=true.")
             if self.model.startswith("ollama/"):
                 raise ConfigurationError("LLM decisions require an explicit cloud options.model")
-        if self.asr in {"hybrid", "gemini-audio", "openai-transcribe"} and self.allow_cloud is not True:
+        if self.asr in {"hybrid", "gemini-lite", "gemini-audio", "openai-transcribe"} and self.allow_cloud is not True:
             raise CloudNotAllowed("Cloud ASR requires explicit --allow-cloud / allow_cloud=true.")
-        if self.keep_model_loaded and self.asr in {"hybrid", "gemini-audio", "openai-transcribe"}:
+        if self.keep_model_loaded and self.asr in {"hybrid", "gemini-lite", "gemini-audio", "openai-transcribe"}:
             raise PipelineError(
                 "Cloud ASR does not support --warm-model; use a local session-backed engine."
             )
@@ -975,12 +975,13 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         "gemini-audio": ["contextvoice.asr.cloud:GeminiAudioEngine"],
         "openai-transcribe": ["contextvoice.asr.cloud:OpenAITranscribeEngine"],
         "hybrid": ["contextvoice.asr.hybrid:WhisperHybridEngine"],
+        "gemini-lite": ["contextvoice.asr.fast_audio:FastAudioEngine"],
     }
     targets = asr_targets.get(options.asr)
     if targets is None:
         if ":" not in options.asr:
             raise PipelineError(
-                "asr must be whisper, parakeet, hybrid, gemini-audio, openai-transcribe, or module:EngineClass"
+                "asr must be whisper, parakeet, hybrid, gemini-lite, gemini-audio, openai-transcribe, or module:EngineClass"
             )
         targets = [options.asr]
     phonetic = None
@@ -1044,9 +1045,10 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
             targets,
             options.device,
             allow_cloud=options.allow_cloud,
-            cloud=options.asr in {"hybrid", "gemini-audio", "openai-transcribe"},
+            cloud=options.asr in {"hybrid", "gemini-lite", "gemini-audio", "openai-transcribe"},
             model=options.model
-            if options.asr in {"hybrid", "gemini-audio"} and options.model.startswith("google/gemini-")
+            if options.asr in {"hybrid", "gemini-lite", "gemini-audio"} and options.model.startswith("google/gemini-")
+            else "google/gemini-3.1-flash-lite-preview" if options.asr == "gemini-lite"
             else None,
             needs_context_for_routing=options.asr == "hybrid",
             owns_gpu_lock=options.asr == "hybrid",

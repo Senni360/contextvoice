@@ -98,11 +98,17 @@ class _CloudEngine:
         self.timeout = timeout
         self.last_usage: dict = {}
         self.last_cost_usd: float | None = None
+        self.last_request_latency_ms: float | None = None
+        self.last_provider: str | None = None
+        self.last_service_tier: str | None = None
 
     def _audio(self, audio: np.ndarray) -> np.ndarray:
         _require_opt_in(self.allow_cloud)
         self.last_usage = {}
         self.last_cost_usd = None
+        self.last_request_latency_ms = None
+        self.last_provider = None
+        self.last_service_tier = None
         samples = validated_audio(audio)
         if samples.size > self.max_audio_seconds * SAMPLE_RATE:
             raise ValueError(
@@ -316,6 +322,9 @@ class GeminiAudioEngine(_CloudEngine):
             raise CloudASRError("Gemini audio response is incomplete; partial transcript discarded")
         self.last_cost_usd = result.cost_usd
         self.last_usage = result.usage
+        self.last_request_latency_ms = getattr(result, "request_latency_ms", None)
+        self.last_provider = getattr(result, "provider", None)
+        self.last_service_tier = getattr(result, "service_tier", None)
         return Transcript(
             text=result.text.strip(),
             engine=self.name,

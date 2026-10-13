@@ -11,7 +11,7 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--asr",
         default="whisper",
-        help="whisper, parakeet, hybrid (opt-in selective cloud), gemini-audio, openai-transcribe, or module:EngineClass",
+        help="whisper, parakeet, hybrid, gemini-audio, gemini-lite (opt-in speed tradeoff), openai-transcribe, or module:EngineClass",
     )
     parser.add_argument(
         "--asr-hints",
