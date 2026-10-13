@@ -126,8 +126,12 @@ def main():
                 "rows": len(acoustic),
                 "sha256_lf_normalized": digest(acoustic_path),
                 "parakeet_ms": stats([r["parakeet"]["latency_ms"] for r in acoustic]),
-                "beam_ms": stats([r["nbest"]["latency_ms"] for r in acoustic]),
-                "unique_beam_counts": sorted({len(r["nbest"]["nbest"]) for r in acoustic}),
+                "beam_ms": stats(
+                    [r["nbest"]["latency_ms"] for r in acoustic if r["nbest"] is not None]
+                ),
+                "unique_beam_counts": sorted(
+                    {len(r["nbest"]["nbest"]) for r in acoustic if r["nbest"] is not None}
+                ),
             }
     ledger = read(Path("D:/contextvoice-data/runs/spend.jsonl"))
     report["spend_usd_including_reservations"] = sum(

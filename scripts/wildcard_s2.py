@@ -185,10 +185,31 @@ def collect(args):
         batch = selected[first : first + 8]
         partial = {}
         with parakeet.session():
-            for item, _ in batch:
+            for item, raw in batch:
+                if (
+                    hashlib.sha256((DATA / item["audio"]).read_bytes()).hexdigest()
+                    != raw["audio_sha256"]
+                ):
+                    raise ValueError("audio changed")
                 audio, rate = sf.read(DATA / item["audio"], dtype="float32")
                 result = parakeet.transcribe(as_mono16k(audio, rate))
                 partial[item["id"]] = asdict(result)
+        if args.no_beams:
+            for item, raw in batch:
+                row = {
+                    "id": item["id"],
+                    "audio_sha256": raw["audio_sha256"],
+                    "status": "ok",
+                    "parakeet": partial[item["id"]],
+                    "nbest": None,
+                    "device": args.device,
+                }
+                append(output, row)
+                print(
+                    json.dumps({"id": row["id"], "parakeet_ms": row["parakeet"]["latency_ms"]}),
+                    flush=True,
+                )
+            continue
         with gpu_lock(timeout=60) if args.device == "cuda" else nullcontext(), whisper.session():
             adapter = CTranslate2NBestAdapter(
                 model_name="large-v3-turbo",
@@ -240,6 +261,7 @@ def collect(args):
             "parakeet": "nemo-parakeet-tdt-0.6b-v3",
             "manifest_sha256": digest(DATA / "manifest.jsonl"),
             "hints": False,
+            "beams_collected": not args.no_beams,
             "device": args.device,
             "cpu_threads": 2,
             "whisper_compute_type": "int8" if args.device == "cpu" else "float16",
@@ -582,6 +604,9 @@ def main():
     parser.add_argument("--survivors", default="single,multi")
     parser.add_argument("--vote-survived", action="store_true")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
+    parser.add_argument(
+        "--no-beams", action="store_true", help="Skip a killed beam theory's expensive TEST pass"
+    )
     args = parser.parse_args()
     RUN.mkdir(parents=True, exist_ok=True)
     if args.split == "test" and not (RUN / "freeze.json").exists():
@@ -592,6 +617,12 @@ def main():
         and json.loads((RUN / "freeze.json").read_text())["acoustic_device"] != args.device
     ):
         parser.error("TEST acoustic precision/device differs from DEV freeze")
+    if (
+        args.split == "test"
+        and args.no_beams
+        and "multi" in json.loads((RUN / "freeze.json").read_text())["policies"]
+    ):
+        parser.error("multi-hypothesis survivor requires TEST beams")
     globals()[args.action](args)
 
 
