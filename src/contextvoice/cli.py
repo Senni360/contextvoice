@@ -24,7 +24,7 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--fusion", default="auto",
-        help="none, auto, phonetic, suggestions (experimental heard-first review), or module:function",
+        help="none, auto, phonetic, suggestions, code-suggestions (heard-first review), or module:function",
     )
     parser.add_argument(
         "--fusion-mode",

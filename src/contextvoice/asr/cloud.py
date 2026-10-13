@@ -236,7 +236,12 @@ class GeminiAudioEngine(_CloudEngine):
         )
         if not isinstance(model, str) or not model.startswith("google/gemini-"):
             raise ValueError("GeminiAudioEngine requires an explicit google/gemini-* model")
-        caps = {CLOUD_SPEND_TAG: 4.0, HARD_CLOUD_SPEND_TAG: 2.0}
+        caps = {
+            CLOUD_SPEND_TAG: 4.0,
+            HARD_CLOUD_SPEND_TAG: 2.0,
+            "s2-hybrid": 1.5,
+            "s2-fast-audio": 2.0,
+        }
         if spend_tag not in caps:
             raise ValueError("Unsupported cloud ASR spend tag")
         if not math.isfinite(budget_usd) or not 0 < budget_usd <= caps[spend_tag]:

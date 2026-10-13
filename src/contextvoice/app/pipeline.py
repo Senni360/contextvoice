@@ -114,8 +114,13 @@ class PipelineOptions:
             and not self.allow_cloud
         ):
             raise CloudNotAllowed("Cloud model requires explicit --allow-cloud / allow_cloud=true.")
-        if self.fusion not in {"none", "auto", "phonetic", "suggestions"} and ":" not in self.fusion:
-            raise PipelineError("fusion must be none, auto, phonetic, suggestions, or module:attribute")
+        if (
+            self.fusion not in {"none", "auto", "phonetic", "suggestions", "code-suggestions"}
+            and ":" not in self.fusion
+        ):
+            raise PipelineError(
+                "fusion must be none, auto, phonetic, suggestions, code-suggestions, or module:attribute"
+            )
 
 
 @dataclass
@@ -913,10 +918,12 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         fusion = lambda transcript, phones, ctx: _builtin_fusion(
             transcript, phones, ctx, mode=options.fusion_mode
         )
-    elif options.fusion == "suggestions" or ":" in options.fusion:
+    elif options.fusion in {"suggestions", "code-suggestions"} or ":" in options.fusion:
         target = (
             "contextvoice.fusion.suggestions:suggest"
             if options.fusion == "suggestions"
+            else "contextvoice.fusion.code_suggestions:suggest"
+            if options.fusion == "code-suggestions"
             else options.fusion
         )
         lazy_fusion = _lazy_function([target])
