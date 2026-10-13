@@ -112,6 +112,7 @@ $env:CONTEXTVOICE_ENV = 'C:/Users/senni/contextvoice/.env'
   --manifest D:/contextvoice-data/datasets/IMMUTABLE/technical-lexical-manifest.jsonl `
   --source-assignment D:/contextvoice-data/datasets/IMMUTABLE/source-assignment.json `
   --fa-inventory D:/contextvoice-data/datasets/IMMUTABLE/fa-inventory.jsonl `
+  --selection D:/contextvoice-data/runs/s2-eval/CONFIRMED-selection.json `
   --dataset hard-human --split test --limit 250 --allow-cloud `
   --out D:/contextvoice-data/runs/s2-cloud/IMMUTABLE-test-v1
 ```
@@ -119,6 +120,13 @@ $env:CONTEXTVOICE_ENV = 'C:/Users/senni/contextvoice/.env'
 Replace `IMMUTABLE` with the exact balanced publication; do not infer its split
 from previous mutable READY files. Prior ContextVoice-exposed speech reassigned
 to TEST is replay evidence; fresh incoming sources must be reported separately.
+For confirmed subsets, `--selection` freezes `{dataset,manifest_sha256,split,ids}`.
+Dataset must exactly equal the published raw cache key (v003: `hard-human`).
+The runner rejects mismatched hashes/labels, duplicate IDs, IDs outside the split,
+and implicit truncation before any paid request. It emits IDs in the confirmed order.
+Pair saved LOCAL and CLOUD through `eval_sprint2.py --backends
+whisper,google/gemini-3.8-flash --hypotheses LOCAL --hypotheses CLOUD
+--fa-inventory PUBLISHED_JSONL`; this replay makes no fresh ASR calls.
 
 ## Matched real-speech result (2026-10-13)
 
