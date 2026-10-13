@@ -47,6 +47,99 @@ def test_hybrid_requires_cloud_opt_in_and_rejects_retained_cuda_sessions():
         PipelineOptions(asr="hybrid", allow_cloud=True, keep_model_loaded=True).validate()
 
 
+def test_opt_in_acoustic_result_retains_heard_and_exposes_nonprobabilistic_review(audio, monkeypatch):
+    from contextlib import contextmanager
+
+    from fastapi.testclient import TestClient
+
+    from contextvoice.acoustic_verify import stage
+    from contextvoice.acoustic_verify.policy import VerifiedSpan
+    from contextvoice.acoustic_verify.stage import VerificationResult
+    from contextvoice.app import PipelineOptions
+    from contextvoice.app.server import create_app
+    from contextvoice.types import ContextBundle, Term, Transcript
+
+    class Local:
+        def transcribe(self, audio, ctx):
+            return Transcript("night")
+
+        @contextmanager
+        def session(self):
+            yield self
+
+    span = VerifiedSpan(0, 5, "night", "NITE", "candidate", -1)
+    monkeypatch.setattr(stage, "verify_local", lambda *a, **k: VerificationResult(
+        "NITE", "applied", (span,), {"total": 1}
+    ))
+    pipeline = Pipeline(Local(), options=PipelineOptions(acoustic_verify=True, fusion="none"),
+                        use_gpu_lock=False)
+    result = pipeline.transcribe(audio, ctx=ContextBundle(terms=[Term("NITE")]))
+    payload = result.to_dict()
+    assert result.text == "NITE" and payload["plain"] == "night"
+    assert payload["decisions"][0]["heard"] == "night"
+    assert payload["decisions"][0]["choice"] == "NITE"
+    assert payload["decisions"][0]["probability"] is None
+    assert payload["stage_status"]["acoustic_verify"] == "applied"
+    with TestClient(create_app(pipeline)) as client:
+        assert client.get("/health").json()["engines"]["acoustic_verify"] is True
+
+
+def test_acoustic_opt_in_cannot_override_calibrated_abstention():
+    from contextvoice.app import PipelineOptions
+    from contextvoice.app.pipeline import ConfigurationError
+
+    with pytest.raises(ConfigurationError):
+        PipelineOptions(acoustic_verify=True, decision="heard-first").validate()
+
+
+@pytest.mark.parametrize("mode", ["full", "spans"])
+def test_generative_stage_receives_original_asr_and_explicit_cloud_permission(audio, asr, context, monkeypatch, mode):
+    from contextlib import contextmanager
+
+    from contextvoice import util
+    from contextvoice.app import PipelineOptions
+    from contextvoice.app.pipeline import CloudNotAllowed, _GenerativeStage
+    from contextvoice.resolve.generative import GenerativeResolver, GenerativeResult
+
+    with pytest.raises(CloudNotAllowed):
+        PipelineOptions(resolver="generative", model="openai/gpt-6.1-sol").validate()
+    with pytest.raises(ValueError, match="generative span mode"):
+        PipelineOptions(generative_mode="spans").validate()
+    seen = []
+    lease = []
+
+    @contextmanager
+    def gpu_lease():
+        lease.append("held")
+        try:
+            yield
+        finally:
+            lease.clear()
+
+    monkeypatch.setattr(util, "gpu_lock", gpu_lease)
+
+    def resolve(self, transcript, ctx):
+        assert not lease, "cloud text correction must run after the foreground GPU lease"
+        assert self.config.mode == mode
+        seen.append((transcript.text, ctx, self.config.model, self.config.tag))
+        return GenerativeResult("rename useState", transcript.text, "ok")
+
+    monkeypatch.setattr(GenerativeResolver, "resolve", resolve)
+    options = PipelineOptions(resolver="generative", generative_mode=mode, model="openai/gpt-6.1-sol",
+                              allow_cloud=True, fusion="none")
+    pipeline = Pipeline(asr, resolver=_GenerativeStage(options), options=options, use_gpu_lock=True)
+    result = pipeline.transcribe(audio, ctx=context)
+    assert result.text == "rename useState" and result.stage_status["resolver"] == "ok"
+    assert seen == [("rename use state", context, "openai/gpt-6.1-sol", "app-generative")]
+    assert result.decisions == [{
+        "backend": "generative", "experimental": True, "span_index": None,
+        "start_char": 7, "end_char": 16, "output_start_char": 7, "output_end_char": 15,
+        "heard": "use state", "choice": "useState", "selected": "useState",
+        "candidate": "useState", "action": "suggest", "probability": None,
+        "reason": "generative_rewrite",
+    }]
+
+
 def test_fast_audio_cli_factory_uses_dev_frozen_speed_option_without_request():
     from contextvoice.app import PipelineOptions
     from contextvoice.app.pipeline import CloudNotAllowed, create_pipeline

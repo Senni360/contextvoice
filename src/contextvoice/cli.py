@@ -35,12 +35,20 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--decoder", default="none", help="none, rescore, decode, or module:function"
     )
-    parser.add_argument("--resolver", default="none", help="none, llm, or module:function")
+    parser.add_argument("--resolver", default="none", help="none, llm (candidate-only), generative (experimental), or module:function")
+    parser.add_argument(
+        "--generative-mode", choices=["full", "spans"], default="full",
+        help="Opted-in generative correction: whole transcript or frozen uncertain windows",
+    )
     parser.add_argument(
         "--decision",
         choices=["none", "heard-first", "trained", "llm", "jev"],
         default="none",
         help="Optional uncertain-span decision policy (default none)",
+    )
+    parser.add_argument(
+        "--acoustic-verify", action="store_true",
+        help="Experimental frozen Whisper teacher-forced correction; may introduce false terms",
     )
     parser.add_argument(
         "--decision-model", help="Local trained-decision artifact path (store artifacts on D:)"

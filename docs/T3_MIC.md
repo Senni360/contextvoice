@@ -10,7 +10,9 @@ changing threads, disabling the composer, or unmounting releases the microphone.
 - Upstream: <https://github.com/pingdotgg/t3code>, MIT.
 - Pinned base: `98a6246d07624432a6e6d0ab4fb87bede90a49a6` (2026-10-13).
 - Clone: `D:\contextvoice-data\t3code-fork`, branch `contextvoice-sprint2`.
-- Fork commits: `21738963` (original mic), `06c1795a` (selected-conversation sessions).
+- Fork commits: `21738963` (original mic), `06c1795a` (selected-conversation sessions),
+  `5c0f7d40` (local preset, native result review, separately scoped cloud opt-in),
+  `5b2d9894` and `cb2d51e4` (actual resolver status and experimental label).
 - Runtime/home/cache/temp: `D:\contextvoice-data\t3-mic-runtime`.
 - Patch: [patches/t3-mic.patch](patches/t3-mic.patch). No dependencies or build output in the patch.
 - Setup verified against upstream [development runbook](https://github.com/pingdotgg/t3code/blob/98a6246d07624432a6e6d0ab4fb87bede90a49a6/docs/operations/development.md)
@@ -33,22 +35,38 @@ Set-Location C:\Users\senni\contextvoice-wt\s2-t3-mic
 .\scripts\t3_mic.ps1 -Action Check
 ```
 
-In a separate terminal, start the **integrated** local-only ContextVoice server,
-including the context-session route and background-worker session handling. The CLI has
-no `--no-allow-cloud` flag; omitting `--allow-cloud` explicitly selects its false
-default. This command selects no decoder/resolver/cloud engine. If native API
+In a separate terminal, start the fork-specific **local mic preset**. This opts in to
+Whisper context hints, code-shaped suggestions, experimental acoustic verification,
+and a warm CUDA model. The main CLI's global defaults remain unchanged. Omitting
+`--allow-cloud` retains its false default. If native API
 authentication is configured, inherit its token into the launcher process through
 `CONTEXTVOICE_API_TOKEN`; the browser never receives it.
 
 ```powershell
-Set-Location C:\Users\senni\contextvoice
-$env:PYTHONPATH = "$PWD\src"
-& D:\contextvoice-data\venv\Scripts\python.exe -m contextvoice.cli serve --host 127.0.0.1 --port 8765 --asr whisper --device cpu --phonetic none --decoder none --resolver none
+Set-Location C:\Users\senni\contextvoice-wt\s2-t3-mic
+.\scripts\t3_mic.ps1 -Action Server -ContextVoiceRepo 'C:\Users\senni\contextvoice' -ContextVoicePort 8765
 ```
 
-CPU avoids reserving the shared training GPU. For a coordinated GPU window, use
-`--device cuda --warm-model --warmup`; the existing pipeline owns its GPU lock.
-`--warmup` loads/tests ASR before accepting audio. Do not claim the latency target without measurement.
+The equivalent exact server command, once the acoustic integration is on main:
+
+```powershell
+$env:PYTHONPATH = 'C:\Users\senni\contextvoice\src'
+$env:HF_HUB_OFFLINE = '1'
+$env:TRANSFORMERS_OFFLINE = '1'
+& D:\contextvoice-data\venv\Scripts\python.exe -m contextvoice.cli serve --host 127.0.0.1 --port 8765 --asr whisper --device cuda --asr-hints --fusion code-suggestions --acoustic-verify --warm-model --warmup --phonetic none --decoder none --resolver none
+```
+
+Use the shared GPU only in an agreed window and stop the owned server afterward.
+CPU is unsupported by the frozen acoustic verifier, so it is not the best local
+mic preset. `--decision` cannot be combined with `--acoustic-verify`. Hints and
+experimental corrections can introduce unspoken identifiers: review the result.
+Cloud/generative/hybrid engines remain separate explicit options, not this fork's default.
+
+Both Dev and the bridge check real `/health` settings. A listener with different
+settings is rejected without stopping it; select a free port and pass that port
+to both commands. Server reports when it finds an already running matching service
+and leaves ownership with its original launcher. Dev can start before a server is
+present for CPU-only UI preparation, but the mic remains gated by health.
 
 Then start the separate T3 instance:
 
@@ -59,11 +77,41 @@ Set-Location C:\Users\senni\contextvoice-wt\s2-t3-mic
 
 Open its private pairing URL from dev-runner output in Helium. Add a local project,
 open a thread, click the mic, speak, click Stop, review/edit the inserted text, then
-send yourself. Permission denial, server absence, and transcription errors produce
+leave the result unsent for the demonstration. For a physical microphone run, use
+these same two commands, select an existing thread with prior project messages,
+allow Helium microphone permission, speak, and Stop. No generated audio device is
+needed for the physical run. Permission denial, server absence, and transcription errors produce
 actionable toasts. Stop the instance with Ctrl+C. `-Action Setup -SkipInstall` only
 clones/applies the patch; Node 24.13.1 and Corepack/pnpm 11.10.0 are required.
 On a fresh home, finish upstream onboarding and choose **Do not import projects**
 to keep the sandbox independent, then add a local project manually.
+
+## Explicit optional cloud correction
+
+Only after generative integration is on main, and only for the approved public
+fixture project/thread/audio, restart both owned services with an explicit opt-in:
+
+```powershell
+Set-Location C:\Users\senni\contextvoice-wt\s2-t3-mic
+.\scripts\t3_mic.ps1 -Action Server -ContextVoiceRepo 'C:\Users\senni\contextvoice' -AllowCloudCorrection -ContextVoicePort 8765
+```
+
+In the fork terminal (replace the ID if creating a different approved fixture thread):
+
+```powershell
+.\scripts\t3_mic.ps1 -Action Dev -AllowCloudCorrection -ContextVoicePort 8765 -CloudProjectPath 'D:\contextvoice-data\t3-mic-runtime\independent-auth-repo' -CloudThreadId '9b4ff715-8b6a-4710-8db7-9d73b03e8508'
+```
+
+This selects `--resolver generative --model openai/gpt-6.1-sol --allow-cloud` while
+retaining local Whisper/hints/code-suggestions/acoustic verification/warm-model.
+The bridge requires those exact health settings, the explicitly approved project
+and thread, and a fresh registered session before allowing `cloud=true` audio.
+Other project/thread registrations and unregistered uploads are rejected.
+The mic and result visibly say **Cloud correction enabled · approved fixture only**.
+Audio is posted only to the native loopback server. Optional Sol generative
+correction uploads recognized text and project/conversation context, not audio; do not
+use private T3 benchmark history or a private project. The launcher's default is
+still local-only, and a default bridge refuses a cloud-enabled server.
 
 ## Bridge boundary and integration
 
@@ -78,7 +126,7 @@ After **Stop**, the browser posts same-origin `/contextvoice/context/session` JS
 the bounded schema to native `POST /context/session` and returns only
 `{context_session_id}` from its direct 201 metadata response. Registration happens
 immediately before audio upload because native sessions have a fixed 60-second TTL.
-The browser then posts `/contextvoice/transcribe?cloud=false&context_session=ID`.
+The browser then posts `/contextvoice/transcribe?output=json&cloud=false&context_session=ID`.
 Missing/invalid registration fails dictation; it never falls back to repo-only context.
 Cancel, thread/draft changes, and composer target changes discard pending registration
 and transcription responses. An aborted registration may remain in native RAM until expiry.
@@ -92,7 +140,9 @@ and enforces 128 KiB for JSON. It forwards only to the fixed native loopback
 browser-supplied target URL, or browser-supplied bearer token are forwarded.
 
 Before **each** registration and transcription it requires `/health` to report `local_only=true`
-and `engines.allow_cloud=false`. It keeps an optional inherited
+and `engines.allow_cloud=false`, plus the local mic preset (Whisper CUDA, hints,
+code-suggestions, acoustic-verify, warm-model, no decoder/resolver/decision, and
+available context sessions). It keeps an optional inherited
 `CONTEXTVOICE_API_TOKEN` on the server, sends `cloud=false`, and omits Origin on the
 validated native hop. ContextVoice's existing same-origin policy is unchanged.
 Health times out after 5 seconds; transcription after 120 seconds. Cancel aborts
@@ -109,6 +159,15 @@ transcription output. That integration is owned by the app/context-session worke
 the mic fork sends the published session API, not a filesystem `chat` export.
 Native metadata uses `selection=composer_supplied`, `ui_active_verified=false`:
 the UI supplies the selection, without claiming independent OS focus verification.
+
+The composer receives exact native `result.text`, including `resolved` acoustic
+corrections. A dismissible Last dictation region retains that returned text and
+highlights actual ambiguous `rich.spans` and acoustic `decisions`, displaying the
+heard wording, returned alternatives, and output choice. Abstained choices retain
+heard text. Correct recognition without alternatives is not marked uncertain.
+The region shows the acoustic stage status and warnings; it does not claim a
+calibrated confidence or rewrite the transcript. Editing the composer does not
+change the recorded evidence, and changing composer targets hides that result.
 
 ## Earlier contract verification (before the real ASR demo)
 
@@ -220,4 +279,52 @@ optional observer all remain under `D:\contextvoice-data\t3-mic-runtime\real-*` 
 `t3_mic_observe.py`. The observer saved actual outputs without replacing recognition or
 responses; `real-native.ps1` reproduces its observed server launch. Installed T3 data
 was not copied or modified. Physical capture, real-human accuracy, populated-history
-context correction, and latency distributions remain unmeasured.
+context correction, and latency distributions remain unmeasured in this earlier run.
+
+## Corrected-context follow-up preparation
+
+The updated fork has **37 focused tests passing**, including exact `result.text`
+insertion, rich alternatives, acoustic suggestions/abstentions, selected-context
+snapshots, mismatched local preset rejection, and explicit fixture-scoped cloud
+registration/upload checks. Web typecheck passes. New mic/result/bridge files have
+zero targeted lint warnings; the existing composer React warnings remain.
+The updated patch applies against the pinned upstream base with a separate D: Git index.
+
+The D: independent auth fixture is a real local repository with `src/AuthProvider.tsx`
+using `useState`. Its isolated native fork thread has two prior user instructions
+read directly from `tests/context/test_collect.py` and `docs/CONTEXT.md`, plus its
+actual source as prior context. This is seeded repository-sample history, not a
+copied human conversation or an empty draft. Thread ID:
+`9b4ff715-8b6a-4710-8db7-9d73b03e8508`. Preparation started no provider turn and
+loaded no GPU model. Web build passed: **8,493 modules / 1m32s**, with upstream
+chunk warnings. The launcher accepted matching mocked health, rejected a mismatched
+hint setting, and left the existing owner alive; that ownership check loaded no model.
+
+## Populated-context real ASR preflight — 2026-10-13, 20:35–20:41
+
+The prototype run used approved `s2-lead-acoustic` source, an actual selected native
+fork thread with **3 prior messages / 5 terms**, and the same CPU-generated Kokoro
+speech device as the earlier run. Physical human microphone capture remains unverified.
+No recognition or HTTP result was mocked, and no transcript was manually repaired.
+
+- Best local preset returned **`rename you State in AuthProvider.`**: **1/2 exact
+  identifier terms**, acoustic status `unchanged`, no offered alternatives or decisions.
+  Composer insertion was exact. ASR **551.8 ms**, total pipeline **839.5 ms**,
+  browser Stop → editable composer **1008.0 ms**. This is an honest local failure.
+- The separately authorized public-fixture Sol generative run returned
+  **`rename useState in AuthProvider.`**: **2/2 exact identifier terms**. Native
+  `plain` retained the heard text; `resolved`/`text` and composer held the correction.
+  Resolver `ok`, **3377.8 ms**; total **4231.1 ms**; Stop → editable composer
+  **4427.0 ms**. Acoustic `fallback:unsupported_local_edit_or_input` preserved the
+  resolved result and displayed its warning. This process predates the new
+  generative rewrite decisions, so `decisions=[]` and no uncertainty was fabricated.
+  The reviewed [screenshot](results/t3-mic-corrected-context.png) shows the prior
+  instructions/source, actual composer result, and experimental cloud label.
+
+Both native WAV uploads were **43,200 samples / 16 kHz mono / 2.7 seconds**, peak
+**0.5952**. Audio went only to loopback. The explicit Sol run uploaded recognized
+text and this public sample context. Both recording tracks ended, neither run sent
+a provider message, and the page had no horizontal overflow. All owned tabs and
+services stopped at **20:41:50**, releasing the GPU before 20:45.
+Full real JSON/audio/health/browser evidence remains on D: under `corrected-preview-*`
+and `corrected-generative-*`. A fresh final run from merged main remains pending.

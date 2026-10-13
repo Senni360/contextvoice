@@ -1,7 +1,11 @@
 param(
-    [ValidateSet('Setup', 'Check', 'Dev')][string]$Action = 'Dev',
+    [ValidateSet('Setup', 'Check', 'Server', 'Dev')][string]$Action = 'Dev',
     [switch]$SkipInstall,
-    [ValidateRange(1, 65535)][int]$ContextVoicePort = 8765
+    [ValidateRange(1, 65535)][int]$ContextVoicePort = 8765,
+    [string]$ContextVoiceRepo = 'C:\Users\senni\contextvoice',
+    [switch]$AllowCloudCorrection,
+    [string]$CloudProjectPath = 'D:\contextvoice-data\t3-mic-runtime\independent-auth-repo',
+    [string]$CloudThreadId
 )
 $ErrorActionPreference = 'Stop'
 $fork = 'D:\contextvoice-data\t3code-fork'
@@ -25,6 +29,65 @@ $env:TMP = "$runtime\tmp"
 
 function Assert-Exit([string]$Operation) {
     if ($LASTEXITCODE -ne 0) { throw "$Operation failed (exit $LASTEXITCODE)." }
+}
+
+function Assert-MicServer([switch]$AllowAbsent) {
+    if ($AllowAbsent -and !(Get-NetTCPConnection -State Listen -LocalPort $ContextVoicePort -ErrorAction SilentlyContinue)) {
+        Write-Host "No ContextVoice listener on port $ContextVoicePort yet. Start -Action Server before using the mic."
+        return
+    }
+    $headers = @{}
+    if ($env:CONTEXTVOICE_API_TOKEN) { $headers.Authorization = "Bearer $env:CONTEXTVOICE_API_TOKEN" }
+    try {
+        $health = Invoke-RestMethod -Uri "http://127.0.0.1:$ContextVoicePort/health" -Headers $headers -TimeoutSec 5
+    } catch {
+        throw "ContextVoice health unavailable on port $ContextVoicePort. Start -Action Server; do not reuse an unknown listener."
+    }
+    $e = $health.engines
+    $expectedLocal = !$AllowCloudCorrection
+    $expectedResolver = if ($AllowCloudCorrection) { 'generative' } else { 'none' }
+    if ($health.local_only -ne $expectedLocal -or $e.allow_cloud -ne [bool]$AllowCloudCorrection -or
+        $e.asr -ne 'whisper' -or $e.asr_hints -ne $true -or
+        $e.fusion -ne 'code-suggestions' -or $e.acoustic_verify -ne $true -or
+        $e.keep_model_loaded -ne $true -or $e.device -ne 'cuda' -or
+        $e.decoder -ne 'none' -or $e.resolver -ne $expectedResolver -or $e.decision -ne 'none' -or
+        ($AllowCloudCorrection -and $e.model -ne 'openai/gpt-6.1-sol') -or
+        $health.context_sessions_available -ne $true) {
+        throw "Port $ContextVoicePort has a different ContextVoice configuration. Use -Action Server on a free port; no existing process was stopped."
+    }
+    Write-Host "Validated local mic preset on port $ContextVoicePort (Whisper CUDA, hints, code-suggestions, acoustic verification, warm model)."
+    if ($AllowCloudCorrection) { Write-Host 'Explicit cloud generative correction is enabled; use the approved public fixture only.' }
+}
+
+if ($Action -eq 'Server') {
+    # This is a fork-specific opt-in preset. ContextVoice CLI defaults remain unchanged.
+    if (Get-NetTCPConnection -State Listen -LocalPort $ContextVoicePort -ErrorAction SilentlyContinue) {
+        Assert-MicServer
+        Write-Host 'The existing validated server remains owned by its original launcher.'
+        return
+    }
+    $python = 'D:\contextvoice-data\venv\Scripts\python.exe'
+    $source = Join-Path $ContextVoiceRepo 'src'
+    if (!(Test-Path -LiteralPath "$source\contextvoice\cli.py")) { throw 'ContextVoice source is missing.' }
+    $previousPythonPath = $env:PYTHONPATH
+    $env:PYTHONPATH = $source
+    $env:HF_HUB_OFFLINE = '1'
+    $env:TRANSFORMERS_OFFLINE = '1'
+    try {
+        $help = & $python -m contextvoice.cli serve --help
+        Assert-Exit 'Check server CLI'
+        if (($help -join "`n") -notmatch '--acoustic-verify') {
+            throw 'This source has no --acoustic-verify integration yet. Update main before starting the mic server.'
+        }
+        Write-Host "Starting owned local mic server on port $ContextVoicePort. Ctrl+C releases its GPU model."
+        $serverArgs = @('-m', 'contextvoice.cli', 'serve', '--host', '127.0.0.1', '--port', "$ContextVoicePort", '--asr', 'whisper', '--device', 'cuda', '--asr-hints', '--fusion', 'code-suggestions', '--acoustic-verify', '--warm-model', '--warmup', '--phonetic', 'none', '--decoder', 'none')
+        if ($AllowCloudCorrection) {
+            $serverArgs += @('--resolver', 'generative', '--model', 'openai/gpt-6.1-sol', '--allow-cloud')
+        } else { $serverArgs += @('--resolver', 'none') }
+        & $python @serverArgs
+        Assert-Exit 'Local mic server'
+    } finally { $env:PYTHONPATH = $previousPythonPath }
+    return
 }
 
 if ($Action -eq 'Setup' -and !(Test-Path -LiteralPath $fork)) {
@@ -68,9 +131,9 @@ try {
     if (!(Test-Path -LiteralPath $vp)) { throw 'Dependencies are missing. Run -Action Setup.' }
     $env:PATH = "$fork\node_modules\.bin;$env:PATH"
     if ($Action -eq 'Check') {
-        & $vp test run apps/web/src/lib/contextVoiceAudio.test.ts apps/web/src/lib/contextVoiceContext.test.ts apps/web/vite/contextVoice.test.ts
+        & $vp test run apps/web/src/lib/contextVoiceAudio.test.ts apps/web/src/lib/contextVoiceContext.test.ts apps/web/src/lib/contextVoiceResult.test.ts apps/web/vite/contextVoice.test.ts
         Assert-Exit 'Focused tests'
-        & $vp lint apps/web/src/components/ChatView.tsx apps/web/src/components/chat/ChatComposer.tsx apps/web/src/components/chat/ContextVoiceMic.tsx apps/web/src/lib/contextVoiceAudio.ts apps/web/src/lib/contextVoiceAudio.test.ts apps/web/src/lib/contextVoiceContext.ts apps/web/src/lib/contextVoiceContext.test.ts apps/web/vite.config.ts apps/web/vite/contextVoice.ts apps/web/vite/contextVoice.test.ts
+        & $vp lint apps/web/src/components/ChatView.tsx apps/web/src/components/chat/ChatComposer.tsx apps/web/src/components/chat/ContextVoiceMic.tsx apps/web/src/components/chat/ContextVoiceReview.tsx apps/web/src/lib/contextVoiceResult.ts apps/web/src/lib/contextVoiceResult.test.ts apps/web/src/lib/contextVoiceAudio.ts apps/web/src/lib/contextVoiceAudio.test.ts apps/web/src/lib/contextVoiceContext.ts apps/web/src/lib/contextVoiceContext.test.ts apps/web/vite.config.ts apps/web/vite/contextVoice.ts apps/web/vite/contextVoice.test.ts
         Assert-Exit 'Focused lint'
         & $vp run --filter '@t3tools/web' typecheck
         Assert-Exit 'Web typecheck'
@@ -78,8 +141,15 @@ try {
         Assert-Exit 'Web build'
         return
     }
+    Assert-MicServer -AllowAbsent
+    if ($AllowCloudCorrection -and (!$CloudThreadId -or !(Test-Path -LiteralPath $CloudProjectPath))) {
+        throw 'Explicit cloud correction requires -CloudThreadId and an existing approved public -CloudProjectPath.'
+    }
     $env:CONTEXTVOICE_MIC = '1'
     $env:CONTEXTVOICE_PORT = "$ContextVoicePort"
+    $env:CONTEXTVOICE_ALLOW_CLOUD_CORRECTION = if ($AllowCloudCorrection) { '1' } else { '0' }
+    $env:CONTEXTVOICE_CLOUD_PROJECT_PATH = if ($AllowCloudCorrection) { (Resolve-Path -LiteralPath $CloudProjectPath).Path } else { $null }
+    $env:CONTEXTVOICE_CLOUD_THREAD_ID = if ($AllowCloudCorrection) { $CloudThreadId } else { $null }
     $env:T3CODE_HOME = "$runtime\home"
     $env:T3CODE_PORT_OFFSET = '2000'
     # Bundled dev avoids thousands of simultaneous browser import requests on this large app.

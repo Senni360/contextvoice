@@ -1,0 +1,231 @@
+{
+  "leakage": {
+    "hard": {
+      "clips": 219,
+      "strictly_before": 21,
+      "boundary_touch": 198,
+      "temporal_context_overlaps": 0,
+      "neighbor_crop_overlaps": 0,
+      "context_reconstruction_matches": 219,
+      "stored_prior_end_matches": 219,
+      "full_context_ge6": 18,
+      "sent_context_ge6": 10,
+      "maximum_full_ngram": 12,
+      "maximum_sent_ngram": 10,
+      "exclude_ge6_full_context_match": {
+        "clips": 201,
+        "target_hits": 208,
+        "target_count": 219,
+        "term_fa": 4,
+        "word_errors": 178,
+        "reference_words": 4461,
+        "term_acc": 0.9497716894977168,
+        "wer": 0.03990136740641112,
+        "failures": 0,
+        "latency": {
+          "n": 201,
+          "mean_ms": 3015.604495024939,
+          "p50_ms": 2859.1201000017463,
+          "p95_ms": 4592.942299997958
+        }
+      },
+      "exclude_ge6_sent_context_match": {
+        "clips": 209,
+        "target_hits": 216,
+        "target_count": 227,
+        "term_fa": 4,
+        "word_errors": 185,
+        "reference_words": 4643,
+        "term_acc": 0.9515418502202643,
+        "wer": 0.039844927848373894,
+        "failures": 0,
+        "latency": {
+          "n": 209,
+          "mean_ms": 3005.302522488101,
+          "p50_ms": 2860.063899999659,
+          "p95_ms": 4549.559259998204
+        }
+      }
+    },
+    "controls": {
+      "clips": 20,
+      "strictly_before": 3,
+      "boundary_touch": 17,
+      "temporal_context_overlaps": 0,
+      "neighbor_crop_overlaps": 0,
+      "context_reconstruction_matches": 20,
+      "stored_prior_end_matches": 20,
+      "full_context_ge6": 2,
+      "sent_context_ge6": 1,
+      "maximum_full_ngram": 10,
+      "maximum_sent_ngram": 6,
+      "exclude_ge6_full_context_match": {
+        "clips": 18,
+        "target_hits": 22,
+        "target_count": 22,
+        "term_fa": 1,
+        "word_errors": 4,
+        "reference_words": 401,
+        "term_acc": 1.0,
+        "wer": 0.00997506234413965,
+        "failures": 0,
+        "latency": {
+          "n": 18,
+          "mean_ms": 2629.60976111127,
+          "p50_ms": 2558.410149998963,
+          "p95_ms": 3371.02764999654
+        }
+      },
+      "exclude_ge6_sent_context_match": {
+        "clips": 19,
+        "target_hits": 23,
+        "target_count": 23,
+        "term_fa": 1,
+        "word_errors": 4,
+        "reference_words": 420,
+        "term_acc": 1.0,
+        "wer": 0.009523809523809525,
+        "failures": 0,
+        "latency": {
+          "n": 19,
+          "mean_ms": 2622.3593263160806,
+          "p50_ms": 2517.1770000015385,
+          "p95_ms": 3356.1229999962957
+        }
+      }
+    }
+  },
+  "no_context": {
+    "raw": {
+      "all": {
+        "clips": 239,
+        "target_hits": 209,
+        "target_count": 261,
+        "term_fa": 8,
+        "word_errors": 280,
+        "reference_words": 5341,
+        "term_acc": 0.8007662835249042,
+        "wer": 0.05242463958060288,
+        "failures": 0,
+        "latency": {
+          "n": 239,
+          "mean_ms": 0.0,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        }
+      },
+      "lexical": {
+        "clips": 219,
+        "target_hits": 185,
+        "target_count": 237,
+        "term_fa": 7,
+        "word_errors": 276,
+        "reference_words": 4904,
+        "term_acc": 0.7805907172995781,
+        "wer": 0.05628058727569331,
+        "failures": 0,
+        "latency": {
+          "n": 219,
+          "mean_ms": 0.0,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        }
+      },
+      "negative_control": {
+        "clips": 20,
+        "target_hits": 24,
+        "target_count": 24,
+        "term_fa": 1,
+        "word_errors": 4,
+        "reference_words": 437,
+        "term_acc": 1.0,
+        "wer": 0.009153318077803204,
+        "failures": 0,
+        "latency": {
+          "n": 20,
+          "mean_ms": 0.0,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        }
+      }
+    },
+    "ensemble": {
+      "all": {
+        "clips": 239,
+        "target_hits": 207,
+        "target_count": 261,
+        "term_fa": 9,
+        "word_errors": 530,
+        "reference_words": 5341,
+        "term_acc": 0.7931034482758621,
+        "wer": 0.09923235349185545,
+        "failures": 0,
+        "latency": {
+          "n": 239,
+          "mean_ms": 0.0,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        }
+      },
+      "lexical": {
+        "clips": 219,
+        "target_hits": 183,
+        "target_count": 237,
+        "term_fa": 8,
+        "word_errors": 511,
+        "reference_words": 4904,
+        "term_acc": 0.7721518987341772,
+        "wer": 0.10420065252854813,
+        "failures": 0,
+        "latency": {
+          "n": 219,
+          "mean_ms": 0.0,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        }
+      },
+      "negative_control": {
+        "clips": 20,
+        "target_hits": 24,
+        "target_count": 24,
+        "term_fa": 1,
+        "word_errors": 19,
+        "reference_words": 437,
+        "term_acc": 1.0,
+        "wer": 0.043478260869565216,
+        "failures": 0,
+        "latency": {
+          "n": 20,
+          "mean_ms": 0.0,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        }
+      }
+    }
+  },
+  "proof": {
+    "raw": {
+      "rows": 239,
+      "context_empty": true,
+      "metric_mismatches": 0
+    },
+    "ensemble": {
+      "rows": 239,
+      "context_empty": true,
+      "metric_mismatches": 0
+    }
+  },
+  "memorization": {
+    "attempted": 20,
+    "successful": 20,
+    "verbatim": 0,
+    "normalized_word_exact": 0,
+    "tail_ge6": 0,
+    "maximum_tail_ngram": 3
+  },
+  "total_tag_spend_usd": 2.7454592,
+  "unresolved_reservations": 0,
+  "alternative_rows": 239,
+  "unique_audio_hashes": 239,
+  "additional_spend_usd": 0.6306400000000001
+}

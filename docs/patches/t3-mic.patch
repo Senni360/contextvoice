@@ -40,19 +40,21 @@ index 249ce928..af40c47a 100644
                                reportedModelSelection={reportedModelSelection}
                                multipleModelSelections={multipleModelSelections}
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 64514530..1149ce88 100644
+index 64514530..2bf6c13f 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -271,6 +271,8 @@ import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions
+@@ -271,6 +271,10 @@ import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions
  import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
  import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
  import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 +import { ContextVoiceMic } from "./ContextVoiceMic";
++import { ContextVoiceReview } from "./ContextVoiceReview";
++import type { ContextVoiceResult } from "../../lib/contextVoiceResult";
 +import type { ContextVoiceContext } from "../../lib/contextVoiceContext";
  import { ComposerPendingApprovalPanel } from "./ComposerPendingApprovalPanel";
  import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
  import { ComposerPlanFollowUpBanner } from "./ComposerPlanFollowUpBanner";
-@@ -1518,6 +1520,7 @@ export interface ChatComposerHandle {
+@@ -1518,6 +1522,7 @@ export interface ChatComposerHandle {
  // --------------------------------------------------------------------------
  
  export interface ChatComposerProps {
@@ -60,7 +62,33 @@ index 64514530..1149ce88 100644
    composerDraftTarget: ScopedThreadRef | DraftId;
    environmentId: EnvironmentId;
    canOperateThread: boolean;
-@@ -7690,6 +7693,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1713,6 +1718,10 @@ export interface ChatComposerProps {
+ // --------------------------------------------------------------------------
+ 
+ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
++  const [micReview, setMicReview] = useState<{
++    target: string;
++    result: ContextVoiceResult;
++  } | null>(null);
+   const {
+     composerDraftTarget,
+     environmentId,
+@@ -7648,6 +7657,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+               </div>
+             </div>
+ 
++            {micReview &&
++            micReview.target ===
++              `${composerDraftTargetKey}:${props.contextVoiceContext?.thread_id}:${gitCwd}` &&
++            !isComposerApprovalState &&
++            pendingUserInputs.length === 0 ? (
++              <ContextVoiceReview result={micReview.result} onDismiss={() => setMicReview(null)} />
++            ) : null}
++
+             <ComposerPromptLengthValidation
+               message={providerInputSubmissionError ?? composerSubmissionError}
+             />
+@@ -7690,6 +7707,32 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                    }
                    className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
                  >
@@ -79,9 +107,15 @@ index 64514530..1149ce88 100644
 +                        isComposerApprovalState ||
 +                        pendingUserInputs.length > 0
 +                      }
-+                      onTranscript={(text) =>
-+                        insertComposerTextAtEnd(text, { ensureLeadingBoundary: true })
-+                      }
++                      onTranscript={(text, result) => {
++                        if (!insertComposerTextAtEnd(text, { ensureLeadingBoundary: true }))
++                          return false;
++                        setMicReview({
++                          target: `${composerDraftTargetKey}:${props.contextVoiceContext?.thread_id}:${gitCwd}`,
++                          result,
++                        });
++                        return true;
++                      }}
 +                    />
 +                  ) : null}
                    {showComposerAttachAction ? (
@@ -89,14 +123,15 @@ index 64514530..1149ce88 100644
                        <input
 diff --git a/apps/web/src/components/chat/ContextVoiceMic.tsx b/apps/web/src/components/chat/ContextVoiceMic.tsx
 new file mode 100644
-index 00000000..98026fdf
+index 00000000..f7e35c63
 --- /dev/null
 +++ b/apps/web/src/components/chat/ContextVoiceMic.tsx
-@@ -0,0 +1,240 @@
+@@ -0,0 +1,249 @@
 +import { MicIcon, SquareIcon, XIcon } from "lucide-react";
 +import { useCallback, useEffect, useRef, useState } from "react";
 +import { recordingToWav } from "../../lib/contextVoiceAudio";
 +import { isContextVoiceSessionId, type ContextVoiceContext } from "../../lib/contextVoiceContext";
++import { contextVoiceResult, type ContextVoiceResult } from "../../lib/contextVoiceResult";
 +import { Button } from "../ui/button";
 +import { toastManager } from "../ui/toast";
 +import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -104,7 +139,7 @@ index 00000000..98026fdf
 +interface ContextVoiceMicProps {
 +  disabled: boolean;
 +  context: ContextVoiceContext | null;
-+  onTranscript: (text: string) => boolean;
++  onTranscript: (text: string, result: ContextVoiceResult) => boolean;
 +}
 +
 +type Phase = "idle" | "starting" | "recording" | "transcribing";
@@ -166,8 +201,7 @@ index 00000000..98026fdf
 +      const health = await fetch("/contextvoice/health", {
 +        signal: AbortSignal.any([current.controller.signal, AbortSignal.timeout(6000)]),
 +      });
-+      if (!health.ok)
-+        throw new Error("Start the local-only ContextVoice server, then retry the mic.");
++      if (!health.ok) throw new Error(await health.text());
 +      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
 +      // Permission may resolve after Cancel, navigation, or unmount.
 +      if (session.current !== current) {
@@ -222,8 +256,8 @@ index 00000000..98026fdf
 +                "ContextVoice did not return a context session. Update the local server and retry.",
 +              );
 +            const query = new URLSearchParams({
-+              output: "plain",
-+              cloud: "false",
++              output: "json",
++              cloud: import.meta.env.CONTEXTVOICE_ALLOW_CLOUD_CORRECTION ? "true" : "false",
 +              context_session: metadata.context_session_id,
 +            });
 +            const response = await fetch(`/contextvoice/transcribe?${query}`, {
@@ -236,11 +270,12 @@ index 00000000..98026fdf
 +              throw new Error(
 +                `ContextVoice returned ${response.status}. Check the local server and retry.`,
 +              );
-+            const text = (await response.text()).trim();
++            const result = contextVoiceResult(await response.json());
 +            if (session.current !== current) return;
-+            if (!text)
-+              throw new Error("No speech was recognized. Try again closer to the microphone.");
-+            if (callbacks.current.disabled || !callbacks.current.onTranscript(text)) {
++            if (
++              callbacks.current.disabled ||
++              !callbacks.current.onTranscript(result.text, result)
++            ) {
 +              throw new Error(
 +                "The composer changed while transcribing. Retry dictation in the current thread.",
 +              );
@@ -279,7 +314,11 @@ index 00000000..98026fdf
 +  return (
 +    <div className="flex shrink-0 items-center gap-1" data-contextvoice-phase={phase}>
 +      <span
-+        className={phase === "idle" ? "sr-only" : "max-w-28 truncate text-xs text-muted-foreground"}
++        className={
++          phase === "idle" && !import.meta.env.CONTEXTVOICE_ALLOW_CLOUD_CORRECTION
++            ? "sr-only"
++            : "max-w-40 text-xs text-muted-foreground"
++        }
 +        role="status"
 +        aria-live="polite"
 +      >
@@ -289,7 +328,9 @@ index 00000000..98026fdf
 +            ? "Transcribing…"
 +            : phase === "starting"
 +              ? "Starting…"
-+              : "Local dictation; review before sending"}
++              : import.meta.env.CONTEXTVOICE_ALLOW_CLOUD_CORRECTION
++                ? "Cloud correction enabled · approved fixture only"
++                : "Local dictation; review before sending"}
 +      </span>
 +      <Tooltip>
 +        <TooltipTrigger
@@ -313,8 +354,10 @@ index 00000000..98026fdf
 +        </TooltipTrigger>
 +        <TooltipPopup>
 +          {phase === "recording"
-+            ? "Stop and transcribe locally"
-+            : "Local dictation · review before Send"}
++            ? "Stop and transcribe"
++            : import.meta.env.CONTEXTVOICE_ALLOW_CLOUD_CORRECTION
++              ? "Local ASR + cloud correction · approved fixture only"
++              : "Local dictation · review before Send"}
 +        </TooltipPopup>
 +      </Tooltip>
 +      {phase !== "idle" ? (
@@ -331,6 +374,70 @@ index 00000000..98026fdf
 +        </Button>
 +      ) : null}
 +    </div>
++  );
++}
+diff --git a/apps/web/src/components/chat/ContextVoiceReview.tsx b/apps/web/src/components/chat/ContextVoiceReview.tsx
+new file mode 100644
+index 00000000..949aab8a
+--- /dev/null
++++ b/apps/web/src/components/chat/ContextVoiceReview.tsx
+@@ -0,0 +1,58 @@
++import type { ContextVoiceResult } from "../../lib/contextVoiceResult";
++import { Button } from "../ui/button";
++
++export function ContextVoiceReview({
++  result,
++  onDismiss,
++}: {
++  result: ContextVoiceResult;
++  onDismiss: () => void;
++}) {
++  return (
++    <section
++      aria-label="Last dictation review"
++      className="mx-3 mb-3 max-h-52 overflow-y-auto rounded-md border border-border p-3 text-sm sm:mx-4"
++      data-contextvoice-review="true"
++    >
++      <div className="mb-2 flex items-center justify-between gap-3">
++        <p className="font-medium">Last dictation · review before Send</p>
++        <Button size="xs" variant="ghost" onClick={onDismiss} aria-label="Dismiss dictation review">
++          Dismiss
++        </Button>
++      </div>
++      <p className="break-words whitespace-pre-wrap">{result.text}</p>
++      {import.meta.env.CONTEXTVOICE_ALLOW_CLOUD_CORRECTION ? (
++        <p className="mt-2 text-warning-foreground">
++          Cloud correction enabled · experimental · approved fixture only
++          {result.resolverStatus ? ` · ${result.resolverStatus}` : ""}
++        </p>
++      ) : null}
++      {result.review.length ? (
++        <ul className="mt-3 space-y-2" aria-label="Spans to review">
++          {result.review.map((span) => (
++            <li key={span.id} className="break-words">
++              <span className="text-muted-foreground">Heard </span>
++              <mark className="rounded-sm bg-warning-surface px-1 text-warning-foreground underline decoration-dotted underline-offset-2">
++                {span.heard}
++              </mark>
++              <span className="text-muted-foreground"> · Alternatives: </span>
++              {span.alternatives.join(" / ") || "None returned"}
++              {span.choice !== null ? <span> · Output choice: {span.choice}</span> : null}
++              {span.reason ? <span className="text-muted-foreground"> ({span.reason})</span> : null}
++            </li>
++          ))}
++        </ul>
++      ) : null}
++      {result.acousticStatus ? (
++        <p className="mt-2 text-xs text-muted-foreground">
++          Acoustic verification: {result.acousticStatus} · experimental
++        </p>
++      ) : null}
++      {[...new Set(result.warnings)].map((warning) => (
++        <p key={warning} className="mt-2 break-words text-warning-foreground">
++          {warning}
++        </p>
++      ))}
++    </section>
 +  );
 +}
 diff --git a/apps/web/src/lib/contextVoiceAudio.test.ts b/apps/web/src/lib/contextVoiceAudio.test.ts
@@ -420,14 +527,27 @@ index 00000000..26f0a552
 +}
 diff --git a/apps/web/src/lib/contextVoiceContext.test.ts b/apps/web/src/lib/contextVoiceContext.test.ts
 new file mode 100644
-index 00000000..4ba77421
+index 00000000..78413362
 --- /dev/null
 +++ b/apps/web/src/lib/contextVoiceContext.test.ts
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,55 @@
 +import { describe, expect, it } from "vite-plus/test";
 +import { selectedContextVoiceContext } from "./contextVoiceContext";
 +
 +describe("selected conversation snapshot", () => {
++  it("keeps real prior instructions in the exact selected project, without draft text", () => {
++    const prior = [{ role: "user" as const, text: "Focus on AuthProvider.tsx and useState" }];
++    const selected = selectedContextVoiceContext("owned-thread", "D:/independent-repo", prior, [
++      "AuthProvider.tsx",
++    ]);
++    expect(selected).toEqual({
++      thread_id: "owned-thread",
++      project_path: "D:/independent-repo",
++      messages: prior,
++      touched_files: ["AuthProvider.tsx"],
++    });
++    expect(selectedContextVoiceContext("another-thread", "D:/other", []).messages).toEqual([]);
++  });
 +  it("keeps the latest 20 messages in order without attachment or provider metadata", () => {
 +    const messages = Array.from({ length: 30 }, (_, index) => ({
 +      role: "user" as const,
@@ -514,6 +634,222 @@ index 00000000..20ed4ce6
 +export function isContextVoiceSessionId(value: unknown): value is string {
 +  return typeof value === "string" && /^[A-Za-z0-9_-]{1,256}$/.test(value);
 +}
+diff --git a/apps/web/src/lib/contextVoiceResult.test.ts b/apps/web/src/lib/contextVoiceResult.test.ts
+new file mode 100644
+index 00000000..57bf21eb
+--- /dev/null
++++ b/apps/web/src/lib/contextVoiceResult.test.ts
+@@ -0,0 +1,117 @@
++import { describe, expect, it } from "vite-plus/test";
++import { contextVoiceResult } from "./contextVoiceResult";
++
++const rich = {
++  spans: [{ heard: "use state", candidates: [{ text: "use state" }, { text: "useState" }] }],
++};
++describe("native mic result review", () => {
++  it("inserts exact corrected text without rebuilding it from heard spans", () => {
++    const payload = {
++      text: " Rename useState in AuthProvider.\n",
++      plain: "Rename use state in auth provider.",
++      resolved: " Rename useState in AuthProvider.\n",
++      rich,
++      decisions: [
++        {
++          backend: "acoustic",
++          heard: "use state",
++          choice: "useState",
++          span_index: 0,
++          action: "suggest",
++          reason: "acoustic_candidate",
++          probability: null,
++        },
++      ],
++      stage_status: { acoustic_verify: "applied" },
++    };
++    const result = contextVoiceResult(payload);
++    expect(result.text).toBe(payload.text);
++    expect(result.acousticStatus).toBe("applied");
++    expect(result.review).toEqual([
++      {
++        id: "rich:0",
++        heard: "use state",
++        alternatives: ["use state", "useState"],
++        choice: "useState",
++        reason: "acoustic_candidate",
++      },
++    ]);
++    expect(payload.rich.spans[0]?.candidates[0]?.text).toBe("use state");
++  });
++  it("shows actual acoustic evidence absent from the original rich spans", () => {
++    const result = contextVoiceResult({
++      text: "AuthProvider",
++      rich: { spans: [] },
++      decisions: [
++        { heard: "auth provider", choice: "AuthProvider", action: "suggest", span_index: null },
++      ],
++    });
++    expect(result.review).toEqual([
++      {
++        id: "decision:0",
++        heard: "auth provider",
++        alternatives: ["AuthProvider"],
++        choice: "AuthProvider",
++        reason: null,
++      },
++    ]);
++  });
++  it("does not invent uncertainty for correct recognition or duplicate candidates", () => {
++    expect(
++      contextVoiceResult({
++        text: "useState",
++        rich: {
++          spans: [{ heard: "useState", candidates: [{ text: "useState" }, { text: "useState" }] }],
++        },
++      }).review,
++    ).toEqual([]);
++  });
++  it("keeps unsupported/fallback status and returned warning visible", () => {
++    const result = contextVoiceResult({
++      text: "use state",
++      rich,
++      stage_status: { acoustic_verify: "unsupported:requires_cuda_float16" },
++      warnings: ["Previous text kept."],
++    });
++    expect(result.text).toBe("use state");
++    expect(result.warnings).toEqual(["Previous text kept."]);
++    expect(result.acousticStatus).toContain("unsupported");
++  });
++  it("shows an abstained acoustic alternative without calling it the output", () => {
++    const result = contextVoiceResult({
++      text: "auth provider",
++      rich: { spans: [] },
++      decisions: [
++        {
++          heard: "auth provider",
++          choice: "auth provider",
++          candidate: "AuthProvider",
++          selected: null,
++          action: "abstain",
++          reason: "acoustic_unresolved",
++          probability: null,
++        },
++      ],
++    });
++    expect(result.review[0]?.alternatives).toEqual(["AuthProvider"]);
++    expect(result.review[0]?.choice).toBe("auth provider");
++    expect(result.text).toBe("auth provider");
++  });
++  it("keeps the generative stage fallback visible and preserves its actual retained text", () => {
++    const result = contextVoiceResult({
++      text: "heard words",
++      rich: { spans: [] },
++      stage_status: { resolver: "fallback:unavailable" },
++      warnings: ["Previous text kept."],
++    });
++    expect(result.resolverStatus).toBe("fallback:unavailable");
++    expect(result.text).toBe("heard words");
++  });
++  it.each([
++    null,
++    { text: " " },
++    { text: "speech", rich: { spans: [{ heard: "a", candidates: [{ text: {} }] }] } },
++  ])("rejects missing text or malformed alternatives (%j)", (value) => {
++    expect(() => contextVoiceResult(value)).toThrow();
++  });
++});
+diff --git a/apps/web/src/lib/contextVoiceResult.ts b/apps/web/src/lib/contextVoiceResult.ts
+new file mode 100644
+index 00000000..aee57fa1
+--- /dev/null
++++ b/apps/web/src/lib/contextVoiceResult.ts
+@@ -0,0 +1,87 @@
++export interface ContextVoiceReviewSpan {
++  id: string;
++  heard: string;
++  alternatives: string[];
++  choice: string | null;
++  reason: string | null;
++}
++
++export interface ContextVoiceResult {
++  text: string;
++  review: ContextVoiceReviewSpan[];
++  acousticStatus: string | null;
++  resolverStatus: string | null;
++  warnings: string[];
++}
++
++const record = (value: unknown): value is Record<string, unknown> =>
++  value !== null && typeof value === "object" && !Array.isArray(value);
++
++/** Preserve native output exactly; review metadata never rewrites the composer. */
++export function contextVoiceResult(value: unknown): ContextVoiceResult {
++  if (!record(value) || typeof value.text !== "string" || !value.text.trim())
++    throw new Error("ContextVoice returned no speech text. Check the server and retry.");
++  if (!record(value.rich) || !Array.isArray(value.rich.spans))
++    throw new Error("ContextVoice returned no span evidence. Update the local server and retry.");
++  const decisions = Array.isArray(value.decisions) ? value.decisions.filter(record) : [];
++  const review: ContextVoiceReviewSpan[] = [];
++  for (const [index, span] of value.rich.spans.entries()) {
++    if (!record(span) || typeof span.heard !== "string" || !Array.isArray(span.candidates))
++      throw new Error("ContextVoice returned malformed span evidence. Retry dictation.");
++    const alternatives: string[] = [];
++    for (const candidate of span.candidates) {
++      if (!record(candidate) || typeof candidate.text !== "string")
++        throw new Error("ContextVoice returned malformed alternatives. Retry dictation.");
++      if (candidate.text && !alternatives.includes(candidate.text))
++        alternatives.push(candidate.text);
++    }
++    const decision = decisions.find(
++      (item) =>
++        item.heard === span.heard || (typeof item.heard !== "string" && item.span_index === index),
++    );
++    if (typeof decision?.candidate === "string" && !alternatives.includes(decision.candidate)) {
++      alternatives.push(decision.candidate);
++    }
++    if (new Set([span.heard, ...alternatives]).size > 1 || decision?.action === "ask") {
++      review.push({
++        id: `rich:${index}`,
++        heard: span.heard,
++        alternatives,
++        choice: typeof decision?.choice === "string" ? decision.choice : null,
++        reason: typeof decision?.reason === "string" ? decision.reason : null,
++      });
++    }
++  }
++  // Acoustic corrections can be separate from fusion spans. Show their actual evidence too.
++  for (const [index, decision] of decisions.entries()) {
++    if (typeof decision.heard !== "string" || typeof decision.choice !== "string") continue;
++    const candidate = typeof decision.candidate === "string" ? decision.candidate : decision.choice;
++    if (
++      (decision.heard === candidate && decision.action !== "abstain") ||
++      review.some((span) => span.heard === decision.heard)
++    )
++      continue;
++    review.push({
++      id: `decision:${index}`,
++      heard: decision.heard,
++      alternatives: [candidate],
++      choice: decision.choice,
++      reason: typeof decision.reason === "string" ? decision.reason : null,
++    });
++  }
++  return {
++    text: value.text,
++    review,
++    acousticStatus:
++      record(value.stage_status) && typeof value.stage_status.acoustic_verify === "string"
++        ? value.stage_status.acoustic_verify
++        : null,
++    resolverStatus:
++      record(value.stage_status) && typeof value.stage_status.resolver === "string"
++        ? value.stage_status.resolver
++        : null,
++    warnings: Array.isArray(value.warnings)
++      ? value.warnings.filter((item): item is string => typeof item === "string")
++      : [],
++  };
++}
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
 index cf343e26..f4dcea18 100644
 --- a/apps/web/vite.config.ts
@@ -536,10 +872,10 @@ index cf343e26..f4dcea18 100644
          bundleName: "web",
 diff --git a/apps/web/vite/contextVoice.test.ts b/apps/web/vite/contextVoice.test.ts
 new file mode 100644
-index 00000000..e491d12d
+index 00000000..54125fd1
 --- /dev/null
 +++ b/apps/web/vite/contextVoice.test.ts
-@@ -0,0 +1,264 @@
+@@ -0,0 +1,385 @@
 +// @effect-diagnostics nodeBuiltinImport:off - Test literal HTTP headers that fetch normalizes.
 +import * as NodeHttp from "node:http";
 +import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -565,7 +901,12 @@ index 00000000..e491d12d
 +  );
 +});
 +
-+async function setup(localOnly = true, allowCloud = false) {
++async function setup(
++  localOnly = true,
++  allowCloud = false,
++  overrides = {},
++  cloudScope?: { projectPath: string; threadId: string },
++) {
 +  const forwarded: {
 +    url: string;
 +    origin: string | undefined;
@@ -575,7 +916,25 @@ index 00000000..e491d12d
 +  const backend = NodeHttp.createServer(async (req, res) => {
 +    if (req.url === "/health") {
 +      res.setHeader("Content-Type", "application/json");
-+      res.end(JSON.stringify({ local_only: localOnly, engines: { allow_cloud: allowCloud } }));
++      res.end(
++        JSON.stringify({
++          local_only: localOnly,
++          context_sessions_available: true,
++          engines: {
++            allow_cloud: allowCloud,
++            asr: "whisper",
++            asr_hints: true,
++            fusion: "code-suggestions",
++            acoustic_verify: true,
++            keep_model_loaded: true,
++            device: "cuda",
++            decoder: "none",
++            resolver: "none",
++            decision: "none",
++            ...overrides,
++          },
++        }),
++      );
 +      return;
 +    }
 +    const chunks: Buffer[] = [];
@@ -589,10 +948,13 @@ index 00000000..e491d12d
 +    if (req.url === "/context/session") {
 +      res.writeHead(201, { "Content-Type": "application/json" });
 +      res.end(JSON.stringify({ context_session_id: "test-session", thread_id: "selected-thread" }));
-+    } else res.end("Rename useState");
++    } else {
++      res.setHeader("Content-Type", "application/json");
++      res.end(JSON.stringify({ text: "Rename useState", rich: { spans: [] }, decisions: [] }));
++    }
 +  });
 +  const port = await listen(backend);
-+  const bridge = createContextVoiceBridge(port, "test-only-token");
++  const bridge = createContextVoiceBridge(port, "test-only-token", cloudScope);
 +  const webPort = await listen(
 +    NodeHttp.createServer((req, res) => {
 +      void bridge(req, res, () => {
@@ -607,6 +969,67 @@ index 00000000..e491d12d
 +const audioHeaders = (origin: string) => ({ Origin: origin, "Content-Type": "audio/wav" });
 +
 +describe("local-only ContextVoice bridge", () => {
++  it("requires explicit cloud opt-in plus approved project/thread registration before cloud upload", async () => {
++    const scope = { projectPath: "D:/public-fixture", threadId: "selected-thread" };
++    const { origin, forwarded } = await setup(
++      false,
++      true,
++      { resolver: "generative", model: "openai/gpt-6.1-sol" },
++      scope,
++    );
++    const audio = () =>
++      fetch(`${origin}/contextvoice/transcribe?cloud=true&context_session=test-session`, {
++        method: "POST",
++        headers: audioHeaders(origin),
++        body: "audio",
++      });
++    expect((await audio()).status).toBe(403);
++    for (const payload of [
++      { thread_id: "private-thread", project_path: scope.projectPath, messages: [] },
++      { thread_id: scope.threadId, project_path: "D:/private-project", messages: [] },
++    ]) {
++      expect(
++        (
++          await fetch(`${origin}/contextvoice/context/session`, {
++            method: "POST",
++            headers: { Origin: origin, "Content-Type": "application/json" },
++            body: JSON.stringify(payload),
++          })
++        ).status,
++      ).toBe(403);
++    }
++    expect(forwarded).toHaveLength(0);
++    expect(
++      (
++        await fetch(`${origin}/contextvoice/context/session`, {
++          method: "POST",
++          headers: { Origin: origin, "Content-Type": "application/json" },
++          body: JSON.stringify({
++            thread_id: scope.threadId,
++            project_path: scope.projectPath,
++            messages: [{ role: "user", text: "Public repo sample" }],
++          }),
++        })
++      ).status,
++    ).toBe(201);
++    expect((await audio()).status).toBe(200);
++    expect(new URL(forwarded[1]!.url, origin).searchParams.get("cloud")).toBe("true");
++    expect(forwarded[1]?.origin).toBeUndefined();
++    expect((await audio()).status).toBe(403);
++  });
++  it.each([{ resolver: "none" }, { model: "unapproved/model" }, { allow_cloud: false }])(
++    "rejects a mismatched cloud correction server (%j)",
++    async (override) => {
++      const { origin, forwarded } = await setup(
++        false,
++        true,
++        { resolver: "generative", model: "openai/gpt-6.1-sol", ...override },
++        { projectPath: "D:/public-fixture", threadId: "selected-thread" },
++      );
++      expect((await fetch(`${origin}/contextvoice/health`)).status).toBe(503);
++      expect(forwarded).toHaveLength(0);
++    },
++  );
 +  it("registers only selected context with bounded JSON and private credentials", async () => {
 +    const { origin, forwarded } = await setup();
 +    const payload = {
@@ -705,14 +1128,19 @@ index 00000000..e491d12d
 +      },
 +    );
 +    expect(response.status).toBe(200);
-+    expect(await response.text()).toBe("Rename useState");
++    expect(response.headers.get("content-type")).toBe("application/json");
++    expect(await response.json()).toEqual({
++      text: "Rename useState",
++      rich: { spans: [] },
++      decisions: [],
++    });
 +    expect(forwarded).toHaveLength(1);
 +    expect(forwarded[0]?.origin).toBeUndefined();
 +    expect(forwarded[0]?.token).toBe("Bearer test-only-token");
 +    expect(forwarded[0]?.body.toString()).toBe("RIFF-audio");
 +    const query = new URL(forwarded[0]!.url, origin).searchParams;
 +    expect(Object.fromEntries(query)).toEqual({
-+      output: "plain",
++      output: "json",
 +      cloud: "false",
 +      context_session: "test-session",
 +    });
@@ -728,6 +1156,35 @@ index 00000000..e491d12d
 +      },
 +    );
 +    expect(response.status).toBe(403);
++    expect(forwarded).toHaveLength(0);
++  });
++  it.each([
++    { asr_hints: false },
++    { fusion: "none" },
++    { acoustic_verify: false },
++    { keep_model_loaded: false },
++    { asr: "hybrid" },
++    { decision: "heard-first" },
++    { device: "cpu" },
++  ])("refuses a mismatched local preset before recording or upload (%j)", async (overrides) => {
++    const { origin, forwarded } = await setup(true, false, overrides);
++    for (const route of [
++      "/contextvoice/health",
++      "/contextvoice/transcribe?cloud=false&context_session=test-session",
++    ]) {
++      const response = await fetch(
++        `${origin}${route}`,
++        route.includes("transcribe")
++          ? {
++              method: "POST",
++              headers: audioHeaders(origin),
++              body: "audio",
++            }
++          : undefined,
++      );
++      expect(response.status).toBe(503);
++      expect(await response.text()).toContain("-Action Server");
++    }
 +    expect(forwarded).toHaveLength(0);
 +  });
 +  it.each([
@@ -806,10 +1263,10 @@ index 00000000..e491d12d
 +});
 diff --git a/apps/web/vite/contextVoice.ts b/apps/web/vite/contextVoice.ts
 new file mode 100644
-index 00000000..dd64af7f
+index 00000000..af2312af
 --- /dev/null
 +++ b/apps/web/vite/contextVoice.ts
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,294 @@
 +// @effect-diagnostics nodeBuiltinImport:off - Vite's Connect boundary uses native HTTP types.
 +import type * as NodeHttp from "node:http";
 +import type { Plugin } from "vite-plus";
@@ -817,13 +1274,24 @@ index 00000000..dd64af7f
 +
 +const MAX_AUDIO_BYTES = 2 * 1024 * 1024; // 60s of mono 16 kHz PCM16 is <2 MiB.
 +const MAX_CONTEXT_BYTES = 128 * 1024;
++interface CloudCorrectionScope {
++  projectPath: string;
++  threadId: string;
++}
++const comparablePath = (path: string) =>
++  path.replaceAll("\\", "/").replace(/\/$/, "").toLowerCase();
 +
 +/** Only explicit local dev can bridge browser audio to the native loopback API. */
-+export function createContextVoiceBridge(port: number, token?: string) {
++export function createContextVoiceBridge(
++  port: number,
++  token?: string,
++  cloudScope?: CloudCorrectionScope,
++) {
 +  if (!Number.isInteger(port) || port < 1 || port > 65535)
 +    throw new Error("Invalid ContextVoice port");
 +  const target = `http://127.0.0.1:${port}`;
 +  const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
++  const approvedSessions = new Map<string, number>();
 +  return async (req: NodeHttp.IncomingMessage, res: NodeHttp.ServerResponse, next: () => void) => {
 +    if (!req.url?.startsWith("/contextvoice/")) return next();
 +    const reply = (status: number, message: string) => {
@@ -857,13 +1325,19 @@ index 00000000..dd64af7f
 +    if (!healthRoute && !audioRoute && !contextRoute) return reply(404, "Unknown dictation route.");
 +    if (
 +      audioRoute &&
-+      (req.headers["content-type"] !== "audio/wav" || url.searchParams.get("cloud") !== "false")
++      (req.headers["content-type"] !== "audio/wav" ||
++        url.searchParams.get("cloud") !== (cloudScope ? "true" : "false"))
 +    ) {
-+      return reply(400, "Send WAV audio with explicit cloud=false.");
++      return reply(400, "Send WAV audio with the explicit configured cloud policy.");
 +    }
 +    const contextSession = url.searchParams.get("context_session");
 +    if (audioRoute && !isContextVoiceSessionId(contextSession))
 +      return reply(400, "Register the selected conversation before sending audio.");
++    if (audioRoute && cloudScope && (approvedSessions.get(contextSession!) ?? 0) < Date.now())
++      return reply(
++        403,
++        "Cloud correction requires a freshly registered approved fixture conversation.",
++      );
 +    if (contextRoute && req.headers["content-type"] !== "application/json")
 +      return reply(415, "Send conversation context as application/json.");
 +    const controller = new AbortController();
@@ -883,16 +1357,47 @@ index 00000000..dd64af7f
 +        !state ||
 +        typeof state !== "object" ||
 +        !("local_only" in state) ||
-+        state.local_only !== true ||
++        state.local_only !== !cloudScope ||
 +        !("engines" in state) ||
 +        !state.engines ||
 +        typeof state.engines !== "object" ||
 +        !("allow_cloud" in state.engines) ||
-+        state.engines.allow_cloud !== false
++        state.engines.allow_cloud !== Boolean(cloudScope)
 +      ) {
-+        return reply(503, "ContextVoice must report local_only=true and allow_cloud=false.");
++        return reply(
++          503,
++          cloudScope
++            ? "Explicit cloud correction requires local_only=false and allow_cloud=true."
++            : "ContextVoice must report local_only=true and allow_cloud=false.",
++        );
 +      }
-+      if (healthRoute) return reply(200, "Local ContextVoice ready; cloud=false.");
++      const engines = state.engines as Record<string, unknown>;
++      if (
++        engines.asr !== "whisper" ||
++        engines.asr_hints !== true ||
++        engines.fusion !== "code-suggestions" ||
++        engines.acoustic_verify !== true ||
++        engines.keep_model_loaded !== true ||
++        engines.device !== "cuda" ||
++        engines.decoder !== "none" ||
++        engines.resolver !== (cloudScope ? "generative" : "none") ||
++        (cloudScope && engines.model !== "openai/gpt-6.1-sol") ||
++        engines.decision !== "none" ||
++        !("context_sessions_available" in state) ||
++        state.context_sessions_available !== true
++      ) {
++        return reply(
++          503,
++          "Start scripts/t3_mic.ps1 -Action Server for the local mic preset (hints, code-suggestions, acoustic-verify, warm-model).",
++        );
++      }
++      if (healthRoute)
++        return reply(
++          200,
++          cloudScope
++            ? "Local ASR + explicit cloud correction ready (approved fixture only)."
++            : "Local ContextVoice ready; cloud=false.",
++        );
 +      const declaredLength = req.headers["content-length"];
 +      const maxBytes = contextRoute ? MAX_CONTEXT_BYTES : MAX_AUDIO_BYTES;
 +      if (
@@ -953,6 +1458,16 @@ index 00000000..dd64af7f
 +          touchedFiles.some((file) => typeof file !== "string" || file.length > 4096)
 +        )
 +          return reply(422, "Invalid project context.");
++        if (
++          cloudScope &&
++          (payload.thread_id !== cloudScope.threadId ||
++            typeof projectPath !== "string" ||
++            comparablePath(projectPath) !== comparablePath(cloudScope.projectPath))
++        )
++          return reply(
++            403,
++            "Cloud correction is restricted to the explicitly approved fixture project and thread.",
++          );
 +        const response = await fetch(`${target}/context/session`, {
 +          method: "POST",
 +          headers: { ...authHeaders, "Content-Type": "application/json" },
@@ -979,11 +1494,17 @@ index 00000000..dd64af7f
 +          !isContextVoiceSessionId(metadata.context_session_id)
 +        )
 +          return reply(502, "Local context registration returned no session ID.");
++        if (cloudScope) {
++          for (const [id, expires] of approvedSessions)
++            if (expires < Date.now()) approvedSessions.delete(id);
++          if (approvedSessions.size >= 16) approvedSessions.clear();
++          approvedSessions.set(metadata.context_session_id, Date.now() + 60_000);
++        }
 +        res.writeHead(201, { "Content-Type": "application/json", "Cache-Control": "no-store" });
 +        res.end(JSON.stringify({ context_session_id: metadata.context_session_id }));
 +        return;
 +      }
-+      const query = new URLSearchParams({ output: "plain", cloud: "false" });
++      const query = new URLSearchParams({ output: "json", cloud: cloudScope ? "true" : "false" });
 +      query.set("context_session", contextSession!);
 +      // Validate the browser boundary above. Native forwarding intentionally has no Origin.
 +      // Credentials and the fixed loopback target remain server-owned; no redirects are followed.
@@ -994,9 +1515,11 @@ index 00000000..dd64af7f
 +        signal: controller.signal,
 +        redirect: "error",
 +      });
++      approvedSessions.delete(contextSession!);
 +      if (!response.ok)
 +        return reply(response.status, `Local transcription returned ${response.status}.`);
-+      reply(200, await response.text());
++      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
++      res.end(await response.text());
 +    } catch {
 +      if (!res.destroyed)
 +        reply(502, "Local ContextVoice unavailable or timed out. Start it and retry.");
@@ -1009,15 +1532,28 @@ index 00000000..dd64af7f
 +
 +export function contextVoicePlugin(): Plugin {
 +  const enabled = process.env.CONTEXTVOICE_MIC === "1";
++  const cloudCorrection = process.env.CONTEXTVOICE_ALLOW_CLOUD_CORRECTION === "1";
++  const projectPath = process.env.CONTEXTVOICE_CLOUD_PROJECT_PATH;
++  const threadId = process.env.CONTEXTVOICE_CLOUD_THREAD_ID;
++  if (cloudCorrection && (!projectPath || !threadId))
++    throw new Error(
++      "Cloud correction needs an explicitly approved fixture project path and thread ID.",
++    );
 +  return {
 +    name: "contextvoice:local-mic",
 +    apply: "serve",
-+    config: () => ({ define: { "import.meta.env.CONTEXTVOICE_MIC": JSON.stringify(enabled) } }),
++    config: () => ({
++      define: {
++        "import.meta.env.CONTEXTVOICE_MIC": JSON.stringify(enabled),
++        "import.meta.env.CONTEXTVOICE_ALLOW_CLOUD_CORRECTION": JSON.stringify(cloudCorrection),
++      },
++    }),
 +    configureServer(server) {
 +      if (!enabled) return;
 +      const bridge = createContextVoiceBridge(
 +        Number(process.env.CONTEXTVOICE_PORT ?? 8765),
 +        process.env.CONTEXTVOICE_API_TOKEN,
++        cloudCorrection ? { projectPath: projectPath!, threadId: threadId! } : undefined,
 +      );
 +      server.middlewares.use((req, res, next) => {
 +        void bridge(req, res, next);
