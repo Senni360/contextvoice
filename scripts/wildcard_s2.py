@@ -211,6 +211,7 @@ def collect(args):
                         "status": "ok",
                         "parakeet": partial[item["id"]],
                         "nbest": asdict(result),
+                        "device": args.device,
                     }
                     append(output, row)
                     print(
@@ -239,6 +240,9 @@ def collect(args):
             "parakeet": "nemo-parakeet-tdt-0.6b-v3",
             "manifest_sha256": digest(DATA / "manifest.jsonl"),
             "hints": False,
+            "device": args.device,
+            "cpu_threads": 2,
+            "whisper_compute_type": "int8" if args.device == "cpu" else "float16",
         },
     )
 
@@ -272,6 +276,13 @@ def generate(args):
         frozen = json.loads((RUN / "freeze.json").read_text())
         if frozen["policies"].get(args.theory) != policy or args.limit:
             raise ValueError("TEST policy differs from DEV freeze")
+        registry = RUN / f"TEST-{args.theory}-STARTED.json"
+        entry = {"output": str(output), "policy": policy}
+        if registry.exists():
+            if json.loads(registry.read_text()) != entry:
+                raise ValueError("this TEST theory was already started in another run")
+        else:
+            write(registry, entry)
     write(output.with_suffix(".policy.json"), policy)
     for item, raw in selected:
         if item["id"] in done:
@@ -471,6 +482,27 @@ def freeze(args):
         for theory in args.survivors.split(",")
         if theory
     }
+    # Before adopting a final source freeze, validate all saved DEV requests
+    # against this exact request builder. Earlier instrumentation changes cannot
+    # relabel model outputs produced with different evidence or prompt settings.
+    acoustic = {r["id"]: r for r in read(RUN / "dev-acoustic.jsonl")}
+    raw_by_id = {item["id"]: raw for item, raw in items("dev")}
+    producers = {}
+    for theory, policy in policies.items():
+        rows = read(RUN / f"dev-{theory}-{args.run}.jsonl")
+        if {r["id"] for r in rows} != set(raw_by_id) or len(rows) != len(raw_by_id):
+            raise ValueError("survivor lacks full fixed DEV results")
+        for row in rows:
+            current = messages(
+                raw_by_id[row["id"]], acoustic[row["id"]] if theory == "multi" else None
+            )
+            if row["prompt"] != current or row["output_model"] != policy["model"]:
+                raise ValueError("saved DEV request differs from final builder")
+        producers[theory] = {
+            "source_sha256": policy["source_sha256"],
+            "rows_sha256": digest(RUN / f"dev-{theory}-{args.run}.jsonl"),
+        }
+        policy["source_sha256"] = digest(__file__)
     scans = []
     for threshold in (0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50):
         rows = gate_rows("dev", threshold)
@@ -498,9 +530,21 @@ def freeze(args):
         {
             "frozen_at_utc": datetime.now(UTC).isoformat(),
             "policies": policies,
+            "dev_producers": producers,
             "gate_threshold": best["threshold"],
             "gate_dev_scans": scans,
             "vote_survived": args.vote_survived,
+            "acoustic_device": args.device,
+            "dev_acoustic_sha256": digest(RUN / "dev-acoustic.jsonl"),
+            "input_sha256_lf_normalized": {
+                name: digest(DATA / name)
+                for name in (
+                    "manifest.jsonl",
+                    "hypotheses.jsonl",
+                    "fa-inventory.jsonl",
+                    "source-assignment.json",
+                )
+            },
             "source_sha256": digest(__file__),
             "test_evaluated": False,
         },
@@ -542,6 +586,12 @@ def main():
     RUN.mkdir(parents=True, exist_ok=True)
     if args.split == "test" and not (RUN / "freeze.json").exists():
         parser.error("freeze DEV first")
+    if (
+        args.split == "test"
+        and args.action == "collect"
+        and json.loads((RUN / "freeze.json").read_text())["acoustic_device"] != args.device
+    ):
+        parser.error("TEST acoustic precision/device differs from DEV freeze")
     globals()[args.action](args)
 
 
