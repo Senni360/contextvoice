@@ -1,5 +1,6 @@
 import { AudioTools, MicrophoneCapture, resampleWav } from './audio.mjs';
 import { apiPath, requestJSON, healthLimits, verifyHealth, verifyResult, outputText, durationLabel, describeValue } from './protocol.mjs';
+import { KEEP_HEARD, reviewOptions, reviewProgress, chooseWording, reviewShortcut, processingPolicy } from './review.mjs';
 
 const $ = id => document.getElementById(id);
 const audioTools = new AudioTools();
@@ -68,9 +69,10 @@ function resetResult() {
   $('result-meta').hidden = true;
   $('resolved-format').hidden = true;
   document.querySelector('input[name="format"][value="plain"]').checked = true;
-  $('copy').textContent = 'Copy text ↗';
+  $('copy').textContent = 'Copy plain ↗';
   $('result-state').textContent = 'AWAITING AUDIO';
-  $('format-note').textContent = 'Plain text uses the server’s best wording. Nothing is pasted automatically.';
+  $('format-note').textContent = 'Plain text keeps heard wording until you choose a suggestion. Nothing is pasted automatically.';
+  $('review-progress').textContent = '';
 }
 
 function setAudio(audio) {
@@ -88,11 +90,37 @@ function displayOutput() {
   $('transcript').textContent = text || (state.result ? '(The server returned no speech text.)' : '');
   $('transcript').hidden = !state.result;
   $('empty-result').hidden = !!state.result;
-  $('result-state').textContent = state.selections.size ? 'SELECTION EDITED' : 'RESULT RECEIVED';
-  $('format-note').textContent = format() === 'annotated' ? 'Original server annotation. Wording choices below change plain text only.' : format() === 'resolved' ? 'Resolved wording returned by the server. Alternative choices change plain text only.' : state.selections.size ? 'Plain text reflects your selections. No new model call was made.' : 'Plain text uses the server’s best wording. Nothing is pasted automatically.';
-  $('copy').textContent = 'Copy text ↗';
+  const progress = reviewProgress(state.result, state.selections);
+  $('result-state').textContent = progress.pending.length ? `${progress.pending.length} TO REVIEW` : progress.total ? 'REVIEW COMPLETE' : 'RESULT RECEIVED';
+  $('format-note').textContent = format() === 'annotated' ? 'Original server annotation, including unaccepted suggestions. Copy uses this evidence, not your plain-text choices.' : format() === 'resolved' ? 'Resolved wording returned by the server, including unreviewed changes. Copy uses this view, not your plain-text choices.' : progress.pending.length ? `Plain copy keeps heard wording for ${progress.pending.length} unreviewed span${progress.pending.length === 1 ? '' : 's'}. Suggestions change it only when you choose them.` : progress.total ? 'Plain text reflects your review. No new model call was made.' : 'Plain text returned by the server. Nothing is pasted automatically.';
+  $('review-progress').textContent = `${progress.reviewed} of ${progress.total} reviewed`;
+  $('keep-pending').disabled = !progress.pending.length;
+  $('review-next').disabled = !progress.pending.length;
+  for (const row of $('alternatives-list').children) {
+    const index = Number(row.dataset.index);
+    const choice = state.selections.get(index);
+    row.dataset.reviewed = String(choice !== undefined);
+    row.querySelector('.review-status').textContent = choice === undefined ? 'Needs review · heard wording in plain copy' : choice === KEEP_HEARD ? 'Reviewed · kept heard wording' : 'Reviewed · suggestion accepted';
+    row.querySelectorAll('[data-choice]').forEach(button => button.setAttribute('aria-pressed', String(choice === Number(button.dataset.choice))));
+  }
+  $('copy').textContent = ({ plain: 'Copy plain ↗', annotated: 'Copy evidence ↗', resolved: 'Copy resolved ↗' })[format()];
   copyVersion++;
   renderControls();
+}
+
+function focusPending() {
+  const next = reviewProgress(state.result, state.selections).pending[0];
+  const row = [...$('alternatives-list').children].find(row => Number(row.dataset.index) === next);
+  row?.focus();
+}
+
+function applyChoice(index, choice) {
+  if (state.disposed || !chooseWording(state.result, state.selections, index, choice)) return;
+  document.querySelector('input[name="format"][value="plain"]').checked = true;
+  displayOutput();
+  const span = state.result.rich.spans[index];
+  announce(`${choice === KEEP_HEARD ? `Kept “${span.heard}”` : `Accepted “${span.candidates[choice].text}”`}. Plain copy updated. ${reviewProgress(state.result, state.selections).pending.length ? 'Next span ready for review.' : 'Review complete.'}`);
+  focusPending();
 }
 
 function displayResult(data, repo) {
@@ -101,29 +129,46 @@ function displayResult(data, repo) {
   $('resolved-format').hidden = typeof data.resolved !== 'string';
   const rows = [];
   data.rich.spans.forEach((span, index) => {
-    if (span.candidates.length < 2) return;
-    const row = document.createElement('div');
+    const options = reviewOptions(span);
+    if (!options.length) return;
+    const row = document.createElement('fieldset');
     row.className = 'alternative-row';
-    const label = document.createElement('label');
-    const select = document.createElement('select');
-    select.id = `alternative-${index}`;
-    label.htmlFor = select.id;
+    row.dataset.index = String(index);
+    row.tabIndex = -1;
+    const label = document.createElement('legend');
     const time = Number.isFinite(span.start) && Number.isFinite(span.end) ? `${span.start.toFixed(1)}–${span.end.toFixed(1)} s · ` : '';
     label.textContent = `${time}Heard “${span.heard}”`;
-    span.candidates.forEach((candidate, i) => {
-      const option = document.createElement('option');
-      option.value = String(i);
-      const score = Number.isFinite(candidate.score) ? candidate.score.toFixed(2) : 'unscored';
-      option.textContent = `${candidate.text} · ${score} · ${candidate.source ?? 'unspecified'}`;
-      select.append(option);
+    const status = document.createElement('p');
+    status.className = 'caption review-status';
+    status.id = `review-status-${index}`;
+    row.setAttribute('aria-describedby', status.id);
+    const actions = document.createElement('div');
+    actions.className = 'review-choices';
+    const addChoice = (choice, text, evidence) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'review-choice';
+      button.dataset.choice = String(choice);
+      button.setAttribute('aria-pressed', 'false');
+      const wording = document.createElement('strong'); wording.textContent = text;
+      const detail = document.createElement('span'); detail.className = 'caption'; detail.textContent = evidence;
+      button.append(wording, detail);
+      button.addEventListener('click', () => applyChoice(index, choice));
+      actions.append(button);
+    };
+    addChoice(KEEP_HEARD, `Keep “${span.heard}”`, 'K · safe keep');
+    options.forEach((candidate, order) => {
+      const score = Number.isFinite(candidate.score) ? `score ${candidate.score.toFixed(2)}` : 'unscored';
+      const key = order === 0 ? 'A / 1' : order < 9 ? String(order + 1) : 'Click';
+      addChoice(candidate.index, `Use “${candidate.text}”`, `${key} · ${score} · ${candidate.source ?? 'source not reported'}`);
     });
-    select.addEventListener('change', () => {
-      if (select.value === '0') state.selections.delete(index);
-      else state.selections.set(index, Number(select.value));
-      displayOutput();
-      announce('Wording choice applied to plain text.');
+    row.addEventListener('keydown', event => {
+      const choice = reviewShortcut(event, span);
+      if (choice === null) return;
+      event.preventDefault();
+      applyChoice(index, choice);
     });
-    row.append(label, select);
+    row.append(label, status, actions);
     rows.push(row);
   });
   $('alternatives-list').replaceChildren(...rows);
@@ -146,7 +191,8 @@ function displayHealth(data) {
   $('connection-label').textContent = data.busy ? 'Connected · server busy' : 'Connected · API ready';
   $('connection-dot').classList.add('connected');
   $('connection-dot').classList.toggle('busy', data.busy);
-  $('policy').textContent = data.local_only === true ? 'Local-only policy' : data.local_only === false ? 'Cloud permitted by server' : 'Not reported';
+  $('policy').textContent = processingPolicy(data);
+  $('processing-notice').textContent = processingPolicy(data);
   $('server-busy').textContent = data.busy ? 'Busy' : 'Idle';
   const residency = data.asr_residency;
   $('residency').textContent = residency && typeof residency === 'object' ? [residency.state ?? 'Not reported', residency.device, residency.gpu_exclusive === true ? 'GPU reserved' : null].filter(Boolean).join(' · ') : 'Not reported';
@@ -182,6 +228,7 @@ async function checkHealth(explicit = false) {
     $('connection-label').textContent = 'API unavailable';
     $('connection-dot').classList.remove('connected', 'busy');
     $('policy').textContent = 'Unknown · API unavailable';
+    $('processing-notice').textContent = 'Processing policy unknown · API unavailable';
     $('residency').textContent = 'Unknown · API unavailable';
     $('server-busy').textContent = 'Unknown';
     $('health-time').textContent = 'Last check failed';
@@ -353,6 +400,7 @@ async function transcribe() {
     if (controller.signal.aborted || state.operation !== controller) return;
     displayResult(result, repo);
     announce(result.plain.trim() ? 'Transcript received. Review wording, then copy when ready.' : 'The API returned an empty transcript. No speech text to copy.');
+    focusPending();
   } catch (error) { if (!controller.signal.aborted) { state.resultState = 'REQUEST FAILED'; announce(error.message, 'error'); } }
   finally { if (finishOperation(controller)) void checkHealth(); }
 }
@@ -375,12 +423,14 @@ async function copyText() {
   const text = outputText(state.result, format(), state.selections);
   if (!text) return;
   const version = copyVersion;
+  const copiedFormat = format();
+  const pending = reviewProgress(state.result, state.selections).pending.length;
   try {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable. Select the transcript and copy it manually.');
     await navigator.clipboard.writeText(text);
     if (version !== copyVersion || state.disposed) return;
     $('copy').textContent = 'Copied';
-    announce('Text copied to the clipboard.');
+    announce(copiedFormat === 'plain' ? `Plain text copied.${pending ? ` Heard wording kept for ${pending} unreviewed span${pending === 1 ? '' : 's'}.` : ''}` : `${copiedFormat === 'annotated' ? 'Original server evidence' : 'Server-resolved text'} copied. Plain-text review choices were not included.`);
   } catch {
     if (version !== copyVersion || state.disposed) return;
     announce('Clipboard access failed. Focus the transcript, select its text, and copy it manually.', 'error');
@@ -414,6 +464,15 @@ $('refresh-context').addEventListener('click', () => { void refreshContext(); })
 $('repo').addEventListener('input', () => { $('context-status').textContent = 'Path changed · refresh when ready'; });
 $('check-health').addEventListener('click', () => { void checkHealth(true); });
 $('copy').addEventListener('click', () => { void copyText(); });
+$('review-next').addEventListener('click', focusPending);
+$('keep-pending').addEventListener('click', () => {
+  if (state.disposed || !state.result) return;
+  for (const index of reviewProgress(state.result, state.selections).pending) chooseWording(state.result, state.selections, index, KEEP_HEARD);
+  document.querySelector('input[name="format"][value="plain"]').checked = true;
+  displayOutput();
+  announce('Kept heard wording for all remaining spans. Plain copy updated; review complete.');
+  $('transcript').focus();
+});
 document.querySelectorAll('input[name="format"]').forEach(input => input.addEventListener('change', () => { if (state.result) displayOutput(); }));
 window.addEventListener('pagehide', dispose);
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });

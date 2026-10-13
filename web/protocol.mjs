@@ -1,5 +1,6 @@
 /** Exact HTTP/query and rich-output contracts, kept independent of the UI. */
 import { MAX_SECONDS, MAX_FILE_BYTES, SAMPLE_RATE } from './audio.mjs';
+import { reviewPlain } from './review.mjs';
 
 export function apiPath(route, repo = '') {
   const params = new URLSearchParams();
@@ -65,8 +66,7 @@ export function verifyResult(data) {
 }
 
 export function selectedPlain(result, selections) {
-  if (!selections.size) return result.plain;
-  return result.rich.spans.map((span, i) => span.candidates[selections.get(i) ?? 0]?.text ?? span.heard).join(' ').trim();
+  return reviewPlain(result, selections);
 }
 
 export function outputText(result, format, selections = new Map()) {

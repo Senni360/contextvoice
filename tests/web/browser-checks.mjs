@@ -64,14 +64,18 @@ export async function runDOMChecks() {
   $('refresh-context').click();
   await waitFor(() => $('context-status').textContent === 'refreshed · 2 terms', 'context refresh');
   ok(true, 'context refresh shows exact API status and term count');
-  await submitAndWait(() => $('transcript').textContent === 'rename useState in AuthProvider.tsx');
+  await submitAndWait(() => $('transcript').textContent === 'rename use state in AuthProvider.tsx');
   ok(!$('copy').disabled && !$('alternatives-section').hidden, 'successful evidence enables copy and span alternatives');
   const requests = (await (await fetch('/__mock/state')).json()).requests;
   const request = requests.at(-1);
   ok(request.content_type === 'audio/wav' && request.audio.rate === 16000 && request.audio.channels === 1 && request.audio.width === 2 && request.audio.frames === 16000 && request.bytes === 32044, 'mock backend independently parses valid raw mono16k PCM16 bytes');
   ok(request.query.repo[0] === $('repo').value && request.query.output[0] === 'json', 'repository and output use exact backend query contract');
-  const select = $('alternative-1'); select.value = '1'; select.dispatchEvent(new Event('change', { bubbles: true }));
-  ok($('transcript').textContent === 'rename use state in AuthProvider.tsx', 'native alternative selection changes plain wording');
+  const row = $('alternatives-list').firstElementChild;
+  ok($('result-state').textContent === '1 TO REVIEW' && document.activeElement === row, 'heard-first result focuses review without accepting a suggestion');
+  row.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+  ok($('transcript').textContent === 'rename useState in AuthProvider.tsx' && row.querySelector('[data-choice="0"]').getAttribute('aria-pressed') === 'true', 'one-key accept updates plain copy and pressed state');
+  row.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+  ok($('transcript').textContent === 'rename use state in AuthProvider.tsx' && $('result-state').textContent === 'REVIEW COMPLETE', 'one-key safe keep restores heard wording and completes review');
   document.querySelector('input[value="annotated"]').click();
   ok($('transcript').textContent.includes('useState 0.91 | use state 0.40'), 'annotated evidence is preserved after a plain choice');
   document.querySelector('input[value="plain"]').click();
@@ -134,6 +138,70 @@ export async function runDOMChecks() {
   await mode({ health: 'ready', transcribe: 'success', delay: 0 });
   await recheck();
   return { passed: checks.length, checks, measured: { convertedFrames: info.frames, wavBytes: wav.bytes.byteLength, toneHz: Number(frequency.toFixed(2)), viewport: [innerWidth, innerHeight] } };
+}
+
+/** Multiple uncertain spans, revision and explicit copy; mock server only. */
+export async function runReviewDOMChecks() {
+  const checks = [];
+  const ok = (condition, label) => { if (!condition) throw new Error(label); checks.push(label); };
+  await mode({ health: 'cloud', transcribe: 'review', delay: 0 }); await recheck();
+  ok($('policy').textContent === 'Cloud permitted · usage not reported' && $('processing-notice').textContent === $('policy').textContent, 'cloud permission is visible before send without claiming cloud use');
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([await (await fetch('/fixture.wav')).arrayBuffer()], 'review.wav', { type: 'audio/wav' }));
+  $('audio-file').files = transfer.files;
+  $('audio-file').dispatchEvent(new Event('change', { bubbles: true }));
+  await waitFor(() => !$('transcribe').disabled, 'review audio preparation');
+  await submitAndWait(() => $('result-state').textContent === '2 TO REVIEW');
+  const [first, second] = $('alternatives-list').children;
+  ok($('transcript').textContent === 'Ask cloud about use state.' && first.querySelectorAll('button').length === 3, 'pending copy uses heard text and deduplicates alternatives');
+  ok(document.activeElement === first && first.querySelectorAll('[aria-pressed="true"]').length === 0, 'first review has focus with no implied acceptance');
+  $('repo').focus();
+  $('repo').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+  ok($('result-state').textContent === '2 TO REVIEW', 'typing outside review cannot accept wording');
+  first.focus();
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', repeat: true, bubbles: true }));
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+  ok($('result-state').textContent === '2 TO REVIEW', 'repeat and modified keys leave decisions pending');
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+  ok($('transcript').textContent === 'Ask Claud about use state.' && document.activeElement === second, 'number key picks the displayed alternative and advances focus');
+  second.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+  ok($('result-state').textContent === 'REVIEW COMPLETE' && second.querySelector('[data-choice="-1"]').getAttribute('aria-pressed') === 'true', 'safe keep works when heard text is absent from candidates');
+  document.querySelector('input[value="resolved"]').click();
+  first.querySelector('[data-choice="0"]').click();
+  ok(document.querySelector('input[value="plain"]').checked && $('transcript').textContent === 'Ask Claude about use state.' && $('copy').textContent === 'Copy plain ↗', 'revising a choice explicitly returns to updated plain copy');
+  await submitAndWait(() => $('result-state').textContent === '2 TO REVIEW');
+  first.focus(); // Detached rows must not remain the active review after a new result.
+  ok(document.activeElement !== first && $('review-progress').textContent === '0 of 2 reviewed', 'new transcription resets decisions and old row focus');
+  $('alternatives-list').firstElementChild.querySelector('[data-choice="0"]').click();
+  $('keep-pending').click();
+  ok($('transcript').textContent === 'Ask Claude about use state.' && $('review-progress').textContent === '2 of 2 reviewed', 'keep remaining preserves an earlier accepted suggestion');
+  await submitAndWait(() => $('result-state').textContent === '2 TO REVIEW');
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const writes = [];
+  let settle;
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: text => { writes.push(text); return new Promise((resolve, reject) => { settle = { resolve, reject }; }); } } });
+  try {
+    ok(writes.length === 0, 'review never writes the clipboard automatically');
+    $('copy').click(); settle.resolve();
+    await waitFor(() => $('copy').textContent === 'Copied', 'safe draft copy');
+    ok(writes[0] === 'Ask cloud about use state.' && $('notice').textContent.includes('2 unreviewed spans'), 'explicit copy keeps heard text for pending spans and explains it');
+    $('copy').click();
+    const row = $('alternatives-list').firstElementChild;
+    row.querySelector('[data-choice="0"]').click();
+    const notice = $('notice').textContent;
+    const focus = document.activeElement;
+    settle.reject(new Error('Synthetic stale choice failure'));
+    await sleep(30);
+    ok($('notice').textContent === notice && document.activeElement === focus, 'stale copy failure cannot override a newer wording decision or focus');
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
+    else delete navigator.clipboard;
+  }
+  await mode({ health: 'unknown' }); await recheck();
+  ok($('processing-notice').textContent === 'Processing policy not reported', 'missing local/cloud status remains unknown');
+  ok(document.documentElement.scrollWidth <= innerWidth, 'review choices do not overflow the viewport');
+  await mode({ health: 'ready', transcribe: 'success' }); await recheck();
+  return { passed: checks.length, checks };
 }
 
 /** Synthetic MediaStream only. Dispatches pagehide at the end; reload afterwards. */
