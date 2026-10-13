@@ -7,10 +7,10 @@ import importlib
 import json
 import os
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
-from contextvoice.eval.manifest import load_manifest, strict_json
+from contextvoice.eval.manifest import load_context, load_manifest, strict_json
 from contextvoice.eval.sprint2 import (
     context_views,
     evaluate_pair,
@@ -95,6 +95,10 @@ def main(argv=None):
                         help="Name for manifest contexts; use scenario for target-selected synth")
     parser.add_argument("--scope", default="caller-supplied manifest and contexts",
                         help="Short cohort/context interpretation saved in selection/summary")
+    parser.add_argument("--ids", type=Path,
+                        help="Frozen JSON list of eligible IDs (or {selected_ids:[...]})")
+    parser.add_argument("--fa-context", type=Path,
+                        help="Frozen context directory defining identical FA inventory for every view")
     parser.add_argument("--decision-adapter", action="append", default=[],
                         help="Local [NAME=]module:function(rich, ctx), repeatable")
     parser.add_argument("--heard-first", action="store_true", help="Decision package heard_first")
@@ -138,8 +142,20 @@ def main(argv=None):
                      map(named_path, args.ready))
     if len({name for name, _ in manifests}) != len(manifests):
         parser.error("dataset names must be unique")
-    datasets = {name: load_manifest(path, split=args.split, limit=args.limit)
+    datasets = {name: load_manifest(path, split=args.split, limit=None if args.ids else args.limit)
                 for name, path in manifests}
+    if args.ids:
+        selected = strict_json(args.ids.read_text(encoding="utf-8-sig"))
+        selected = selected.get("selected_ids") if isinstance(selected, dict) else selected
+        if (not isinstance(selected, list) or not selected or
+                any(not isinstance(value, str) for value in selected) or
+                len(set(selected)) != len(selected)):
+            parser.error("ids must be a nonempty unique string list")
+        for name, dataset in datasets.items():
+            if set(selected) - {row.id for row in dataset}:
+                parser.error(f"selected IDs missing from {name}")
+            filtered = tuple(row for row in dataset if row.id in set(selected))[:args.limit]
+            datasets[name] = replace(dataset, utterances=filtered)
     backends = args.backends.split(",")
     if not all(backends) or len(set(backends)) != len(backends):
         parser.error("backend names must be unique and nonempty")
@@ -196,6 +212,16 @@ def main(argv=None):
     contexts = {(name, row.id): context_views(
         row, directories, ranker=ranker, query=queries.get((name, row.id)), top_k=args.top_k)
         for name, dataset in datasets.items() for row in dataset}
+    fixed_fa = {}
+    if args.fa_context:
+        for name, dataset in datasets.items():
+            for row in dataset:
+                try:
+                    terms = (load_context(args.fa_context / f"{row.context_id}.json").terms
+                             if row.context_id is not None else [])
+                    fixed_fa[(name, row.id)] = ([term.text for term in terms], None)
+                except Exception as error:  # noqa: BLE001 - unknown FA inventory stays explicit
+                    fixed_fa[(name, row.id)] = ([], failure(error))
     hypotheses = index_hypotheses([row for path in args.hypotheses or args.reuse_hypotheses or []
                                    for row in read_jsonl(path)])
     if args.retry_failures:
@@ -258,11 +284,13 @@ def main(argv=None):
         for name, dataset in datasets.items():
             for utterance in dataset:
                 views, errors = contexts[(name, utterance.id)]
+                fa_inventory, fa_error = fixed_fa.get((name, utterance.id), (None, None))
                 for backend in backends:
                     for row in evaluate_pair(
                         name, utterance, backend,
                         hypotheses.get((name, utterance.id, backend)), views, errors,
-                        decision=decision, replay=(name, utterance.id, backend) in reused_keys):
+                        decision=decision, replay=(name, utterance.id, backend) in reused_keys,
+                        fa_inventory=fa_inventory, fa_inventory_error=fa_error):
                         write_jsonl_row(stream, row)
                         results.append(row)
     summary = summarize(results)
@@ -274,6 +302,7 @@ def main(argv=None):
         "decision_variants": list(decision), "rank_adapter": args.rank_adapter,
         "product_source": str(args.product_source) if args.product_source else None,
         "cpu_threads": args.cpu_threads,
+        "fa_context": str(args.fa_context) if args.fa_context else "union of compared views",
         "decision_model_paths": {name: str(path) for name, path in
                                  map(named_path, args.decision_model)},
     }

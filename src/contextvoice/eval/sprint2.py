@@ -205,7 +205,8 @@ def _output_text(value):
 
 
 def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors=None,
-                  *, decision=None, replay=False, fusion=None):
+                  *, decision=None, replay=False, fusion=None, fa_inventory=None,
+                  fa_inventory_error=None):
     """Every requested cell is emitted, including missing ASR/context/policy failures."""
     if fusion is None:
         from contextvoice.fusion import fuse_no_phones
@@ -214,8 +215,10 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
     decisions = {"on": decision} if callable(decision) else dict(decision or {})
     if any(not name or name == "off" or not callable(fn) for name, fn in decisions.items()):
         raise ValueError("decision variants need non-off names and callable adapters")
-    inventory = sorted({term.text for ctx in views.values() for term in ctx.terms})
-    inventory_complete = not context_errors
+    inventory = (sorted(set(fa_inventory)) if fa_inventory is not None else
+                 sorted({term.text for ctx in views.values() for term in ctx.terms}))
+    inventory_complete = (fa_inventory_error is None if fa_inventory is not None else
+                          not context_errors)
     settings = [("raw", "off")]
     for name in dict.fromkeys([*views, *context_errors]):
         settings.append((name, "off"))
@@ -277,6 +280,8 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
             "context_id": utterance.context_id, "heard_text": heard, "text": text,
             "proposed_spans": proposed_spans,
             "context_terms": inventory, "inventory_complete": inventory_complete,
+            "fa_inventory_scope": "fixed supplied inventory" if fa_inventory is not None else
+                "union of compared context views",
             "active_context_terms": [t.text for t in views[name].terms] if name in views else [],
             "target_coverage": (sum(t in {term.text for term in views[name].terms}
                                     for t in utterance.target_terms) if name in views else None),
