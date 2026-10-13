@@ -33,6 +33,13 @@ Optional cloud: --asr gemini-audio --allow-cloud. Candidate-only cloud resolver:
 and remain opt-in. OpenAI Transcribe is implemented but its absent key prevents
 a measured comparison. ASR hints stay off by default.
 
+Experimental selective cloud routing is available with --asr hybrid --allow-cloud
+--context-ranking lexical --context-top-k64. It keeps local Whisper unhinted,
+sends only routed clips with ranked context, and keeps heard text on cloud failure.
+Use it without --warm-model: local GPU ownership ends before network inference.
+JSON reports routing-only context and actual cloud status. Measured TEST results
+are still pending; this is an opt-in experiment.
+
 ## Hard real technical speech
 
 Unhinted raw Whisper errors select the hard clips; context uses abstracts and
@@ -133,7 +140,7 @@ correction opportunities, useful for plumbing rather than recovery proof.
 
 ## Validation, spend and research
 
-Prior full offline suite:2410 passed,3 Windows privilege skips,54subtests.
+Full offline suite before hybrid integration:2508 passed,3 Windows privilege skips,54subtests.
 Latest merged hard/ranking/training checks203 pass; cloud/eval/CLI/concurrency
 checks175 pass. The spend guard now reserves atomically, releases its lock during
 provider inference, and settles under lock; outstanding reservations enforce caps.
