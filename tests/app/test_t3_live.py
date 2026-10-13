@@ -4,6 +4,7 @@ import json
 import sys
 import threading
 from dataclasses import dataclass, replace
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import httpx
@@ -143,7 +144,11 @@ def test_extra_context_is_additive_and_terms_are_deduplicated(pipeline):
     assert [term.text for term in bundle.terms] == ["AuthProvider", "useEffect"]
     assert bundle.terms[0].weight == 2
     assert metadata["term_count"] == 2
-    assert calls == [{"repo": "explicit-repo", "markdown": ["plan.md"], "chat": None}]
+    assert calls == [{
+        "repo": "explicit-repo", "markdown": ["plan.md"], "chat": None,
+        "context_revision": ("t3-project", "exact", "explicit-repo"),
+        "context_files": [str(Path("explicit-repo") / "src/auth.py")],
+    }]
 
 
 def test_context_refresh_endpoint_and_plain_response_metadata(pipeline, wav_bytes):
