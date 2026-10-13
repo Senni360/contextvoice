@@ -85,7 +85,7 @@ def _t3_context(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--follow-t3",
         action="store_true",
-        help="Refresh read-only T3 context for every clip; automatic selection infers a recent thread, not UI focus",
+        help="Prepare read-only T3 context in the background in serve/desktop; inference selects a recent thread, not UI focus",
     )
     parser.add_argument(
         "--t3-thread", help="Use this exact T3 thread ID as live context (implies --follow-t3)"
@@ -93,6 +93,18 @@ def _t3_context(parser: argparse.ArgumentParser) -> None:
 
 
 def _interactive(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--t3-context-max-age",
+        type=float,
+        default=30,
+        help="Maximum prepared T3 context age in seconds (default 30); stale audio requests fail immediately",
+    )
+    parser.add_argument(
+        "--t3-context-refresh-interval",
+        type=float,
+        default=5,
+        help="Seconds between background T3 preparations (default 5; one job at a time)",
+    )
     parser.add_argument(
         "--warmup",
         action="store_true",
@@ -313,6 +325,8 @@ def app(argv: list[str] | None = None) -> int:
                     warmup=args.warmup,
                     context_ranking=args.context_ranking,
                     context_top_k=args.context_top_k,
+                    t3_context_max_age=args.t3_context_max_age,
+                    t3_context_refresh_interval=args.t3_context_refresh_interval,
                 ),
                 host=args.host,
                 port=args.port,
@@ -339,6 +353,8 @@ def app(argv: list[str] | None = None) -> int:
                 warmup=args.warmup,
                 context_ranking=args.context_ranking,
                 context_top_k=args.context_top_k,
+                t3_context_max_age=args.t3_context_max_age,
+                t3_context_refresh_interval=args.t3_context_refresh_interval,
             )
         return 0
     except KeyboardInterrupt:
