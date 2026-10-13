@@ -1,7 +1,9 @@
 """Offline contracts that protect paired comparisons and downstream heard-text reuse."""
 
+import importlib.util
 import json
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 
@@ -51,6 +53,10 @@ def test_paired_context_and_decision_use_same_heard_text_and_fa_inventory(uttera
     # Claude is absent from live context, but the common FA inventory still counts it.
     assert [r["metrics"]["term_fa"] for r in rows] == [0, 0, 1, 0, 1]
     assert rows[-1]["active_context_terms"] == ["AuthProvider"]
+    group = next(group for group in summarize(rows)["groups"]
+                 if group["context"] == "live" and group["decision"] == "on")
+    assert group["paired_vs_raw"]["target_gains"] == 1
+    assert group["paired_vs_raw"]["new_false_terms"] == 1
 
 
 def test_failures_remain_in_full_micro_denominators(utterance):
@@ -197,5 +203,43 @@ def test_decision_adapter_failure_does_not_mutate_off_row(utterance):
     assert rows[1]["text"] == "rename AuthProvider"
     assert rows[2]["status"] == "error"
     assert rows[2]["metrics"]["target_count"] == 1
+
+
+def test_saved_reference_mismatch_is_not_scored_as_valid_pair(utterance):
+    row = saved(utterance)
+    row["reference"] = "a different clip"
+    result = next(evaluate_pair("fixture", utterance, "whisper", row, {}, replay=True))
+    assert result["status"] == "error"
+    assert result["error"]["type"] == "ReferenceMismatch"
+
+
+def test_cli_saved_cloud_rows_end_to_end_with_missing_clip_denominator(tmp_path):
+    script = Path(__file__).resolve().parents[2] / "scripts" / "eval_sprint2.py"
+    spec = importlib.util.spec_from_file_location("eval_sprint2_script", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    manifest = tmp_path / "manifest.jsonl"
+    manifest.write_text("\n".join(json.dumps({
+        "id": str(i), "audio": "clip.wav", "text": "rename AuthProvider",
+        "target_terms": ["AuthProvider"], "split": "test"}) for i in range(2)) + "\n",
+                        encoding="utf-8")
+    hypotheses = tmp_path / "hypotheses.jsonl"
+    hypotheses.write_text(json.dumps({"dataset": "test", "id": "0", "backend": "cloud",
+                                     "status": "ok", "heard_text": "rename AuthProvider"}),
+                          encoding="utf-8")
+    marker = tmp_path / "READY.json"
+    marker.write_text(json.dumps({"ready": True, "manifest": "manifest.jsonl"}),
+                      encoding="utf-8")
+    assert module.main(["--ready", f"test={marker}", "--output", str(tmp_path / "output"),
+                        "--hypotheses", str(hypotheses), "--backends", "cloud",
+                        "--split", "test"]) == 0
+    result = json.loads((tmp_path / "output" / "summary.json").read_text(encoding="utf-8"))
+    assert len(result["groups"]) == 2
+    assert all(g["attempted"] == 2 and g["failed"] == 1 for g in result["groups"])
+    assert all(g["full_denominator"]["target_count"] == 2 for g in result["groups"])
+    assert all(g["latency_ms"]["fresh_composed"]["count"] == 0 for g in result["groups"])
+    marker.write_text('{"ready":false}', encoding="utf-8")
+    with pytest.raises(ValueError, match="not ready"):
+        module.ready_manifest(marker)
 
 

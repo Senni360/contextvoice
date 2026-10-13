@@ -6,12 +6,15 @@ import argparse
 import importlib
 import json
 import os
+from dataclasses import asdict
 from pathlib import Path
 
 from contextvoice.eval.manifest import load_manifest, strict_json
 from contextvoice.eval.sprint2 import (
     context_views,
     evaluate_pair,
+    failure,
+    hypothesis_row,
     index_hypotheses,
     infer_hypotheses,
     read_jsonl,
@@ -51,6 +54,30 @@ def ready_manifest(marker):
     return path if path.is_absolute() else marker.parent / path
 
 
+def make_engine(backend, device, lock_timeout):
+    """Prepare DLL discovery outside gpu_lock; model allocation stays in session()."""
+    from contextvoice.asr import ParakeetEngine, WhisperEngine
+    if backend == "whisper":
+        return WhisperEngine(device=device, local_files_only=True, lock_timeout=lock_timeout)
+    if device == "cpu":
+        return ParakeetEngine(device=device, cpu_threads=2, lock_timeout=lock_timeout)
+    import onnx_asr
+    import onnxruntime as ort
+    import torch
+    # Default ORT preload scans every Torch wheel file on Windows even when Torch
+    # already loaded compatible CUDA DLLs. An explicit lib directory avoids that
+    # expensive filesystem discovery while holding the shared GPU lock.
+    ort.preload_dlls(directory=str(Path(torch.__file__).resolve().parent / "lib"))
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 2
+    options.inter_op_num_threads = 1
+
+    def factory(model, **kwargs):
+        return onnx_asr.load_model(model, sess_options=options, **kwargs)
+
+    return ParakeetEngine(device=device, lock_timeout=lock_timeout, backend_factory=factory)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", action="append", default=[], metavar="NAME=PATH")
@@ -59,6 +86,8 @@ def main(argv=None):
     parser.add_argument("--backends", default="whisper,parakeet")
     parser.add_argument("--hypotheses", action="append", type=Path,
                         help="Saved rows: disables fresh inference, supports cloud backend names")
+    parser.add_argument("--reuse-hypotheses", action="append", type=Path,
+                        help="Reuse saved rows; infer only missing selected keys")
     parser.add_argument("--context", action="append", default=[], metavar="VIEW=DIRECTORY")
     parser.add_argument("--decision-adapter", help="Local callable module:function(rich, ctx)")
     parser.add_argument("--rank-adapter", help="Local module:rank_context(ctx, query, top_k=64)")
@@ -72,6 +101,8 @@ def main(argv=None):
     parser.add_argument("--lock-timeout", type=float, default=30)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     args = parser.parse_args(argv)
+    if args.hypotheses and args.reuse_hypotheses:
+        parser.error("choose replay --hypotheses or fresh --reuse-hypotheses")
     if not args.manifest and not args.ready:
         parser.error("provide --manifest or --ready")
     if args.top_k < 1 or args.batch_size < 1 or not 0 < args.session_seconds <= 300:
@@ -116,8 +147,9 @@ def main(argv=None):
     contexts = {(name, row.id): context_views(
         row, directories, ranker=ranker, query=queries.get((name, row.id)), top_k=args.top_k)
         for name, dataset in datasets.items() for row in dataset}
-    hypotheses = index_hypotheses([row for path in args.hypotheses or []
+    hypotheses = index_hypotheses([row for path in args.hypotheses or args.reuse_hypotheses or []
                                    for row in read_jsonl(path)])
+    reused_keys = set(hypotheses)
     args.output.mkdir(parents=True)
     selections = {name: {"manifest": str(dataset.manifest_path),
                          "manifest_sha256": dataset.sha256,
@@ -126,18 +158,43 @@ def main(argv=None):
     (args.output / "selection.json").write_text(
         json.dumps(selections, indent=2), encoding="utf-8")
     if not args.hypotheses:
-        from contextvoice.asr import ParakeetEngine, WhisperEngine
         with (args.output / "hypotheses.jsonl").open("x", encoding="utf-8") as stream:
+            def publish_hypothesis(row):
+                views, errors = contexts[(row["dataset"], row["id"])]
+                row["context"] = asdict(views["production"]) if "production" in views else None
+                row["context_error"] = errors.get("production")
+                write_jsonl_row(stream, row)
+
             for backend in backends:
-                engine = (WhisperEngine(device=args.device, local_files_only=True,
-                                        lock_timeout=args.lock_timeout) if backend == "whisper"
-                          else ParakeetEngine(device=args.device, lock_timeout=args.lock_timeout))
+                missing = {name: [row for row in dataset
+                                  if (name, row.id, backend) not in hypotheses]
+                           for name, dataset in datasets.items()}
+                for name, dataset in datasets.items():
+                    for utterance in dataset:
+                        key = (name, utterance.id, backend)
+                        if key in reused_keys:
+                            publish_hypothesis(hypotheses[key])
+                if not any(missing.values()):
+                    continue
+                try:
+                    engine = make_engine(backend, args.device, args.lock_timeout)
+                except Exception as error:  # noqa: BLE001 - keep initialization failures visible
+                    for name, utterances in missing.items():
+                        for utterance in utterances:
+                            row = hypothesis_row(name, utterance, backend)
+                            row["error"] = failure(error)
+                            hypotheses[(name, utterance.id, backend)] = row
+                            publish_hypothesis(row)
+                    continue
                 try:
                     for name, dataset in datasets.items():
+                        print(f"{name}/{backend}: selected {len(dataset)} clips, "
+                              f"{len(missing[name])} new; "
+                              "preparing short locked ASR sessions", flush=True)
                         rows = infer_hypotheses(
-                            name, dataset, backend, engine, batch_size=args.batch_size,
+                            name, missing[name], backend, engine, batch_size=args.batch_size,
                             session_seconds=args.session_seconds,
-                            on_row=lambda row: write_jsonl_row(stream, row))
+                            on_row=publish_hypothesis)
                         for row in rows:
                             hypotheses[(name, row["id"], backend)] = row
                             print(f"{name}/{backend}/{row['id']}: {row['status']}", flush=True)
@@ -152,7 +209,7 @@ def main(argv=None):
                     for row in evaluate_pair(
                         name, utterance, backend,
                         hypotheses.get((name, utterance.id, backend)), views, errors,
-                        decision=decision, replay=bool(args.hypotheses)):
+                        decision=decision, replay=(name, utterance.id, backend) in reused_keys):
                         write_jsonl_row(stream, row)
                         results.append(row)
     summary = summarize(results)

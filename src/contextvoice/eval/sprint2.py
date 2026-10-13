@@ -10,7 +10,7 @@ import hashlib
 import json
 import math
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
@@ -18,7 +18,7 @@ from pathlib import Path
 from contextvoice.types import ContextBundle, RichTranscript, Transcript, WordHyp
 
 from .manifest import load_context, strict_json
-from .metrics import score_text
+from .metrics import contains_term, score_text
 from .runner import _stats, load_audio
 
 HYPOTHESIS_SCHEMA = "contextvoice.sprint2.hypothesis.v1"
@@ -207,6 +207,8 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
                 raise ValueError("saved hypothesis audio changed")
         except Exception as error:  # noqa: BLE001 - preserve every attempted outcome
             replay_error = failure(error)
+    if hypothesis is not None and hypothesis.get("reference", utterance.text) != utterance.text:
+        replay_error = {"type": "ReferenceMismatch"}
     for name, decision_mode in settings:
         start = time.perf_counter()
         status, text, error = "ok", "", None
@@ -279,19 +281,51 @@ def _metric_totals(rows):
 
 def summarize(rows):
     groups = defaultdict(list)
+    identities = set()
+    baseline = {}
     for row in rows:
-        key = tuple(row[k] for k in ("dataset", "backend", "context", "decision"))
+        key = tuple(row[k] for k in ("dataset", "backend", "context", "decision")) + (
+            row["split"] or "unknown",)
+        identity = (*key, row["id"])
+        if identity in identities:
+            raise ValueError(f"duplicate paired result: {identity}")
+        identities.add(identity)
         groups[key].append(row)
+        if key[2:4] == ("raw", "off"):
+            baseline[(row["dataset"], row["backend"], row["id"])] = row
     result = []
     for key, items in sorted(groups.items()):
         successful = [r for r in items if r["status"] == "ok"]
         scopes = sorted({r["latency_scope"] for r in items})
+        paired = [(baseline.get((r["dataset"], r["backend"], r["id"])), r)
+                  for r in successful]
+        paired = [(base, row) for base, row in paired if base and base["status"] == "ok"]
+        gains = losses = added_fa = removed_fa = word_delta = 0
+        fa_pairs = 0
+        for base, row in paired:
+            for term in row["target_terms"]:
+                before, after = contains_term(base["text"], term), contains_term(row["text"], term)
+                gains += int(after and not before)
+                losses += int(before and not after)
+            word_delta += row["metrics"]["word_errors"] - base["metrics"]["word_errors"]
+            if row["metrics"]["false_terms"] is not None and base["metrics"]["false_terms"] is not None:
+                before, after = set(base["metrics"]["false_terms"]), set(row["metrics"]["false_terms"])
+                added_fa += len(after - before)
+                removed_fa += len(before - after)
+                fa_pairs += 1
         result.append({
-            **dict(zip(("dataset", "backend", "context", "decision"), key, strict=True)),
+            **dict(zip(("dataset", "backend", "context", "decision", "split"), key, strict=True)),
             "attempted": len(items), "successful": len(successful),
             "failed": len(items) - len(successful), "full_denominator": _metric_totals(items),
             "successful_only": _metric_totals(successful),
             "failure_policy": "zero target hits; empty-hypothesis deletion WER; FA unknown",
+            "scope": {"split_counts": dict(Counter(r["split"] or "unknown" for r in items)),
+                      "source_counts": dict(Counter(r["source"] or "unknown" for r in items)),
+                      "speakers": sorted({r["speaker"] for r in items if r["speaker"]})},
+            "paired_vs_raw": {"successful_pairs": len(paired), "target_gains": gains,
+                              "target_losses": losses, "word_errors_delta": word_delta,
+                              "fa_scored_pairs": fa_pairs, "new_false_terms": added_fa,
+                              "removed_false_terms": removed_fa},
             "target_coverage": sum(r["target_coverage"] or 0 for r in items)
                 if all(r["target_coverage"] is not None for r in items) else None,
             "latency_scope": scopes,
