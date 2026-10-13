@@ -1,0 +1,34 @@
+"""Prepare frozen pools, mine raw Whisper, publish immutable real hard increments."""
+import argparse
+import json
+from pathlib import Path
+from contextvoice.data.hard_human import build_mit_pool, freeze_pool, mine, publish, write_ready
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("action", choices=["mit-pool", "freeze", "mine", "publish"])
+    p.add_argument("--run", type=Path, default=Path("D:/contextvoice-data/runs/s2-hard-human/mit-v1"))
+    p.add_argument("--sources", type=Path, default=Path("D:/contextvoice-data/datasets/s2-tech-human-sources"))
+    p.add_argument("--output", type=Path)
+    p.add_argument("--manifest", type=Path, action="append", default=[])
+    p.add_argument("--ready", type=Path)
+    p.add_argument("--session-seconds", type=float, default=100)
+    p.add_argument("--batch-size", type=int, default=32)
+    p.add_argument("--max-batches", type=int, default=0)
+    p.add_argument("--hard-limit", type=int, default=150)
+    a = p.parse_args()
+    if a.action == "mit-pool":
+        result = build_mit_pool(a.output, a.sources)
+    elif a.action == "freeze":
+        result = {"clips": len(freeze_pool(a.manifest, a.run))}
+    elif a.action == "mine":
+        result = mine(a.run, session_seconds=a.session_seconds, batch_size=a.batch_size, max_batches=a.max_batches)
+    else:
+        result = publish(a.output, a.run, hard_limit=a.hard_limit)
+        write_ready(a.output, a.ready or Path("D:/contextvoice-data/runs/s2-hard-human/READY.json"), result)
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,85 @@
+from contextlib import contextmanager
+import json
+
+from contextvoice.data.hard_human import difficulty, frozen_context, freeze_pool, mine, publish
+from contextvoice.data.tech_human import Cue
+from contextvoice.types import Transcript, WordHyp
+import pytest
+
+
+def test_lexical_not_formatting():
+    r = difficulty("Use PyTorch and API.", "Use pie torch and a p i.", ["PyTorch", "API"])
+    assert r["lexical_misses"] == ["PyTorch"]
+    assert r["formatting_misses"] == ["API"]
+    assert difficulty("Python", "python", ["Python"])["cohort"] == "formatting"
+    assert difficulty("Use state", "useState", ["Use state"])["cohort"] == "formatting"
+    assert difficulty("MIT", "permit", ["MIT"])["cohort"] == "lexical"
+
+
+def test_all_prior_context_excludes_current_future():
+    cues = [Cue(1, 3, "We use MATLAB."), Cue(500, 503, "Use Python."),
+            Cue(504, 506, "Now Java.")]
+    ctx = frozen_context("Programming", cues, 500, "test")
+    assert [t["text"] for t in ctx["terms"]] == ["MATLAB"]
+    assert "Python" not in str(ctx) and "Java" not in str(ctx)
+
+
+def pool(tmp_path):
+    import soundfile as sf
+    import numpy as np
+    src = tmp_path / "source"
+    src.mkdir()
+    (src / "contexts").mkdir()
+    rows = []
+    for i, reference in enumerate(["We should use MATLAB for this now.", "Python works."]):
+        sf.write(src / f"{i}.wav", np.zeros(16000, dtype="float32"), 16000)
+        (src / "contexts" / f"{i}.json").write_text(json.dumps({"summary": "MATLAB Python",
+            "snippets": [], "terms": [{"text": "MATLAB"}, {"text": "Python"}]}))
+        rows.append({"id": str(i), "audio": f"{i}.wav", "text": reference,
+                     "context_id": str(i), "target_terms": ["MATLAB" if i == 0 else "Python"],
+                     "source": "source", "speaker": "speaker", "split": "dev"})
+    (src / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows)+"\n")
+    return src
+
+
+class FakeEngine:
+    sessions = 0
+    calls = 0
+
+    @contextmanager
+    def session(self):
+        self.sessions += 1
+        yield self
+
+    def transcribe(self, audio, ctx):
+        assert ctx is None
+        self.calls += 1
+        text = "We should use mat lap for this now." if self.calls == 1 else "Python works."
+        return Transcript(text=text, words=[WordHyp(text, 0, 1, .8)], engine="whisper")
+
+
+def test_frozen_resume_and_publish(tmp_path):
+    src = pool(tmp_path)
+    run = tmp_path / "run"
+    frozen = freeze_pool([src / "manifest.jsonl"], run)
+    (src / "contexts" / "0.json").write_text('{}')
+    assert freeze_pool([], run) == frozen
+    engine = FakeEngine()
+    summary = mine(run, batch_size=1, engine=engine)
+    assert engine.sessions == 2 and summary["eligible_lexical"] == 1
+    mine(run, engine=engine)
+    assert engine.calls == 2
+    result = publish(tmp_path / "published", run)
+    assert result["hard_clips"] == 1 and result["negative_controls"] == 1
+    assert result["contextvoice_results"] == "not measured"
+    with pytest.raises(FileExistsError):
+        publish(tmp_path / "published", run)
+
+
+def test_predefined_source_split_rejected(tmp_path):
+    src = pool(tmp_path)
+    rows = [json.loads(r) for r in (src / "manifest.jsonl").read_text().splitlines()]
+    rows[1]["split"] = "test"
+    (src / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    with pytest.raises(ValueError, match="overlaps"):
+        freeze_pool([src / "manifest.jsonl"], tmp_path / "run")
