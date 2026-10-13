@@ -1,4 +1,6 @@
 import base64
+import runpy
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -85,6 +87,43 @@ def test_missing_or_misaligned_times_refused():
     raw.words[3].text = "wrong"
     with pytest.raises(CropAlignmentError):
         timed_crop(raw, 3, 3, 4)
+
+
+def test_failures_keep_accuracy_denominator_and_separate_transport():
+    summarize = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/asr_fast_s2.py"))[
+        "summarize"
+    ]
+    records = [
+        {
+            "status": "ok",
+            "engine_called": True,
+            "timings_ms": {"asr": 1000, "request": 700},
+            "metrics": {
+                "target_hits": 1,
+                "target_count": 1,
+                "word_errors": 0,
+                "reference_words": 5,
+                "term_fa": 0,
+            },
+        },
+        {
+            "status": "error",
+            "engine_called": True,
+            "timings_ms": {"asr": 25000, "request": None},
+            "metrics": {
+                "target_hits": 0,
+                "target_count": 2,
+                "word_errors": 5,
+                "reference_words": 5,
+                "term_fa": None,
+            },
+        },
+    ]
+    result = summarize(records)
+    assert result["target_count"] == 3 and result["term_acc"] == 1 / 3
+    assert result["failures"] == 1 and result["wer"] == 0.5
+    assert result["term_fa"] is None and result["term_fa_unknown_rows"] == 1
+    assert result["request_latency_n"] == 1 and result["request_p50_ms"] == 700
     raw = transcript()
     raw.words[3].start = float("nan")
     with pytest.raises(CropAlignmentError):

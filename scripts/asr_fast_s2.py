@@ -221,7 +221,11 @@ def main(argv=None):
         "selection": selected,
         "manifest": str(manifest),
         "guard_source_sha256": digest(llm.__file__),
-        "guard_version": "atomic-reservation-a23e177",
+        "guard_version": (
+            "atomic-reservation+transport-4f67aee"
+            if "request_latency_ms" in llm.ChatResult.__dataclass_fields__
+            else "atomic-reservation-a23e177"
+        ),
         "contexts": str(args.contexts),
         "fa_inventory": ready["fa_inventory"],
         "source_assignment": ready["source_assignment"],
