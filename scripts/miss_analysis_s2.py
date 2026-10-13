@@ -55,12 +55,13 @@ def transcript_from_saved(saved: dict) -> Transcript:
 
 
 def offered_candidates(rich) -> list[dict]:
-    result, offset = [], 0
+    result, offset, slot = [], 0, 0
     for span in rich.spans:
         for index, candidate in enumerate(span.candidates[1:], 1):
             result.append({"offset": offset, "end": offset + len(span.heard),
                            "heard": span.heard, "candidate": candidate.text,
-                           "choice_index": index, "score": candidate.score})
+                           "slot_index": slot, "choice_index": index, "score": candidate.score})
+        slot += int(span.ambiguous)
         offset += len(span.heard)
     return result
 
@@ -148,10 +149,16 @@ def analyze(args) -> dict:
         cloud_metrics = score_text(item["text"], cloud_text, item["target_terms"], fixed[ident])
         for model, metric in (("local", local_metrics), ("gemini", cloud_metrics)):
             status_row = row if model == "local" else cloud[ident]
+            for field in ("target_hits", "target_count", "word_errors", "reference_words"):
+                if getattr(metric, field) != status_row["metrics"][field]:
+                    raise ValueError(f"rescored {model} {field} differs from saved metrics")
+            if status_row["status"] == "ok" and metric.term_fa != status_row["metrics"]["term_fa"]:
+                raise ValueError(f"rescored {model} ALL FA differs from saved metrics")
             tally.update({f"{model}_fa": metric.term_fa if status_row["status"] == "ok" else 0,
                           f"{model}_word_errors": metric.word_errors})
         tally["reference_words"] = local_metrics.reference_words
         for term in dict.fromkeys(item["target_terms"]):
+            prior_text_present = contains_term(context.summary + "\n" + "\n".join(context.snippets), term)
             left, right = contains_term(row["text"], term), contains_term(cloud_text, term)
             overlap = ("both" if left and right else "local_only" if left else
                        "gemini_only" if right else "neither")
@@ -160,13 +167,21 @@ def analyze(args) -> dict:
             tally[overlap] += 1
             tally["local_hits"] += left
             tally["gemini_hits"] += right
+            tally["original_context_target_coverage"] += term in row["active_context_terms"]
+            tally["actual_ranked64_target_coverage"] += term in semantic_terms
             if cause:
                 tally[cause] += 1
+                if cause == "absent_priorcontext":
+                    tally["absent_term_inventory_but_present_in_prior_text"] += prior_text_present
             records.append({
                 "id": ident, "target": term, "cohort": cohort, "source": item["source"],
                 "overlap": overlap, "gemini_only_cause": cause,
                 "priorcontext_present": term in row["active_context_terms"],
                 "actual_ranked64_present": term in semantic_terms,
+                "prior_text_present": prior_text_present,
+                "context_absence_detail": ("not_collected_from_prior_text" if prior_text_present
+                                           else "no_exact_spelling_in_prior_text_or_terms")
+                                          if cause == "absent_priorcontext" else None,
                 "offered": [c for c in offered if c["candidate"] == term],
                 "spelling_equivalent_local_output": spelling_equivalent(row["text"], term),
                 "resolver_status": status, "choices": choices,
@@ -179,7 +194,8 @@ def analyze(args) -> dict:
     summary = {"scope": args.scope, "groups": {k: dict(v) for k, v in groups.items()},
                "unpaired_local_only_cohorts": dict(unpaired),
                "pair_key": "(clip id, distinct exact target spelling)",
-               "causes": "exclusive: absent priorcontext; spelling/rendering; absent offeredcandidate; offered but kept/rejected; provider failure reported separately",
+               "causes": "exclusive: absent exact prior-context TERM inventory; spelling/rendering; absent offeredcandidate; offered but kept/rejected; provider failure reported separately",
+               "context_note": "prior_text_present distinguishes extraction gaps from missing source-context spellings",
                "failed_output_policy": "failed outputs count as zero target hits and full deletion WER; FA totals cover successful outputs only",
                "baseline_context": "original production context, as actually used by saved Luna run",
                "ranked_context": "actual embedding ranked-64 coverage separately; NOT the saved Luna input",
