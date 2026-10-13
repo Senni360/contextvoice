@@ -11,24 +11,52 @@ from contextvoice.acoustic_verify.stage import VerificationResult
 from contextvoice.context.audio_candidates import (
     AudioProposalConfig,
     AudioTermRetriever,
+    acoustic_proposals,
     gate_proposals,
+    phone_proposals,
+    uncertain_spans,
+    union_proposals,
 )
+
+
+class PhoneWindowProposer:
+    """CPU-only measured ablation, with the same span finder and phone ranking."""
+
+    def __init__(self, config=None):
+        self.config = config or AudioProposalConfig()
+
+    def propose(self, audio, raw, ctx):
+        spans = [
+            s
+            for s in uncertain_spans(raw, ctx, self.config)
+            if len(audio[int(s["audio_start"] * 16000) : int(s["audio_end"] * 16000)]) >= 320
+        ]
+        return union_proposals(
+            acoustic_proposals(raw, ctx), phone_proposals(raw, ctx, spans, self.config)
+        )
+
+    def close(self):
+        pass
 
 
 class AudioUnionVerifier:
     """Warm CPU retriever, exact supplied entities, unchanged acoustic selector.
 
-    The measured primary uses BOTH sources and equal top-k=3; source-only ablations
-    are evaluated by the replay runner before merging source-specific proposals.
+    The measured primary uses BOTH sources and equal top-k=3. The phone-only gate
+    avoids loading EmbeddingGemma entirely; both arms use the unchanged selector.
     """
 
     def __init__(self, *, gate: dict, config: AudioProposalConfig | None = None, retriever=None):
         if set(gate) != {"sources", "max_spans", "top_k", "max_probability", "min_audio_cosine"}:
             raise ValueError("explicit frozen gate required")
-        if gate["sources"] != ["phone", "audio"] or gate["top_k"] != 3:
-            raise ValueError("adapter supports the measured two-source top-3 union")
+        if gate["sources"] not in (["phone", "audio"], ["phone"]) or gate["top_k"] != 3:
+            raise ValueError("adapter supports the measured union or phone-only top-3 arm")
         self.gate = dict(gate)
-        self.retriever = retriever or AudioTermRetriever(config)
+        self.retriever = retriever or (
+            PhoneWindowProposer(config)
+            if gate["sources"] == ["phone"]
+            else AudioTermRetriever(config)
+        )
 
     def verify_local(self, audio, raw, ctx, local_engine, *, local_text=None):
         """Propose, release embedding GPU, then borrow one Whisper scoring session.

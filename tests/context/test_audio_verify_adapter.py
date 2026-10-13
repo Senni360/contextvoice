@@ -8,7 +8,7 @@ import pytest
 
 import contextvoice.context.audio_verify_adapter as adapter
 from contextvoice.acoustic_verify.policy import AcousticResult, VerifiedSpan
-from contextvoice.context.audio_verify_adapter import AudioUnionVerifier
+from contextvoice.context.audio_verify_adapter import AudioUnionVerifier, PhoneWindowProposer
 from contextvoice.types import ContextBundle, Term, Transcript
 
 GATE = {
@@ -119,3 +119,9 @@ def test_requires_explicit_measured_gate():
         AudioUnionVerifier(gate={})
     with pytest.raises(ValueError):
         AudioUnionVerifier(gate={**GATE, "top_k": 1})
+
+
+def test_phone_only_arm_does_not_construct_a_gpu_retriever():
+    verifier = AudioUnionVerifier(gate={**GATE, "sources": ["phone"]})
+    assert isinstance(verifier.retriever, PhoneWindowProposer)
+    verifier.close()

@@ -1,5 +1,10 @@
 # Context-side speech repair research
 
+Round 2 closes the non-oracle audio/phone union with the frozen acoustic selector:
+see [context-union.md](context-union.md) for TEST55 29/58 FA1, fresh raw rescue
+147/237 FA15, latency and the phone-only merge recommendation. The report below
+preserves the separate round-1 results.
+
 Worker: `w/s2-x-context-theory`; tag `s2-x-context`, cap $1.50.
 Development artifacts: `D:/contextvoice-data/runs/s2-x-context`.
 
