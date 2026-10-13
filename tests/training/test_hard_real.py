@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import runpy
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -46,6 +49,22 @@ def test_dev_loader_does_not_access_test_reference_or_context(tmp_path):
     assert report["skipped"] == {"other_split": 1}
 
 
+def test_supplemental_controls_drop_other_cohorts_and_all_test_before_context(tmp_path):
+    control = raw()
+    control.update(heard_text="Use the API", cohort="negative_control", lexical_misses=[],
+                   formatting_misses=[], raw_correct=["API"])
+    path = tmp_path / "controls.jsonl"
+    rows = [{"split": "dev", "cohort": "lexical"}, {"split": "test"}, control]
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    inputs = snapshot_inputs([path], tmp_path / "inputs")
+    inputs[0]["controls_only"] = True
+    loaded, report = load_hard_rows(inputs, split="dev")
+    assert len(loaded) == 1
+    assert report["supplemental_raw_dev_controls"] == 1
+    heldout, _ = load_hard_rows(inputs, split="test")
+    assert heldout == []
+
+
 def test_context_and_snapshot_mutations_rejected(tmp_path):
     r = raw()
     r["context"]["summary"] = "changed"
@@ -62,6 +81,15 @@ def test_duplicate_clip_requires_same_frozen_inputs(tmp_path):
     b["audio_sha256"] = "different"
     with pytest.raises(ValueError, match="different frozen"):
         load(tmp_path, [a, b])
+
+
+def test_published_minor_inflection_is_not_relabelled_as_lexical(tmp_path):
+    r = raw()
+    r.update(heard_text="Use the APIs", cohort="minor_inflection", lexical_misses=[],
+             formatting_misses=[], raw_correct=[])
+    rows, report = load(tmp_path, [r])
+    assert report["cohorts"] == {"minor_inflection": 1}
+    assert rows[0].row["lexical_misses"] == []
 
 
 def utterance(source, speaker, i=0):
@@ -135,3 +163,47 @@ def test_proposal_builder_cannot_change_base_text():
         return RichTranscript([Span("invented", 0, 0)])
     with pytest.raises(ValueError, match="exact heard"):
         make_examples([u], proposal_builder=bad)
+
+
+def test_cli_freezes_disabled_fit_before_separate_test_replay(tmp_path, monkeypatch):
+    script = Path(__file__).resolve().parents[2] / "scripts/training_hard_real.py"
+    entry = runpy.run_path(str(script))["main"]
+    dev, heldout = raw(), raw("test")
+    heldout.update(id="unseen", source="other-lecture", speaker="other-person", audio_sha256="other-audio")
+    cache = tmp_path / "cache.jsonl"
+    cache.write_text("".join(json.dumps(r) + "\n" for r in (dev, heldout)), encoding="utf-8")
+    run = tmp_path / "fit"
+    monkeypatch.setattr(sys, "argv", [str(script), "fit", "--predictions", str(cache), "--output", str(run)])
+    entry()
+    report = json.loads((run / "report.json").read_text())
+    assert report["fit"]["fit_performed"] is False
+    assert (run / "FREEZE.json").exists()
+    assert report["loaded"]["skipped"] == {"other_split": 1}
+    output = tmp_path / "test"
+    monkeypatch.setattr(sys, "argv", [str(script), "score", "--run", str(run), "--output", str(output)])
+    entry()
+    scored = json.loads((output / "report.json").read_text())
+    assert scored["model_sha256"] == report["model_sha256"]
+    assert scored["probabilities"] is None
+    assert scored["text_metrics"]["genuine_lexical_miss_clips"] is None
+    (run / "model.json").write_text("changed")
+    monkeypatch.setattr(sys, "argv", [str(script), "score", "--run", str(run), "--output", str(tmp_path / "bad")])
+    with pytest.raises(ValueError, match="artifact changed"):
+        entry()
+
+
+def test_cli_repair_requires_matching_frozen_generator():
+    import hashlib
+    from dataclasses import asdict
+    import contextvoice.fusion.suggestions as module
+    from contextvoice.fusion.suggestions import SuggestionConfig
+    script = Path(__file__).resolve().parents[2] / "scripts/training_hard_real.py"
+    builder = runpy.run_path(str(script))["proposal_builder"]
+    record = {"frozen_before_test": True, "config": asdict(SuggestionConfig()),
+              "generator_sha256": hashlib.sha256(Path(module.__file__).read_text(encoding="utf-8").encode()).hexdigest()}
+    propose = builder("repair", record)
+    transcript = Transcript("Keep original spaces.")
+    assert propose(transcript, ContextBundle()).plain() == transcript.text
+    record["generator_sha256"] = "wrong"
+    with pytest.raises(ValueError, match="differs from frozen"):
+        builder("repair", record)

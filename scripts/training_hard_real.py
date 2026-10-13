@@ -4,8 +4,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import time
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 
 from contextvoice.training import DecisionModel
@@ -21,11 +23,23 @@ def write(path: Path, value: dict) -> None:
                     encoding="utf-8")
 
 
-def proposal_builder(mode: str):
+def proposal_builder(mode: str, generator_freeze: dict | None = None):
     if mode == "fusion":
         return fuse_no_phones
-    from contextvoice.fusion.suggestions import suggest
-    return suggest
+    import contextvoice.fusion.suggestions as module
+    from contextvoice.fusion.suggestions import SuggestionConfig, suggest
+    if not generator_freeze or not generator_freeze.get("frozen_before_test"):
+        raise ValueError("repair proposals require the worker's frozen generator/defaults")
+    source_hash = hashlib.sha256(Path(module.__file__).read_text(encoding="utf-8").encode()).hexdigest()
+    if source_hash != generator_freeze["generator_sha256"]:
+        raise ValueError("repair generator differs from frozen worker source")
+    if generator_freeze.get("source_commit"):
+        blob_path = generator_freeze["source_git_path"]
+        blob = subprocess.run(["git", "show", f"{generator_freeze['source_commit']}:{blob_path}"],
+            cwd=Path(__file__).resolve().parents[1], check=True, capture_output=True).stdout
+        if hashlib.sha256(blob.replace(b"\r\n", b"\n")).hexdigest() != source_hash:
+            raise ValueError("imported generator differs from frozen committed Git blob")
+    return partial(suggest, config=SuggestionConfig(**generator_freeze["config"]))
 
 
 def publication(marker: Path, output: Path) -> tuple[list[Path], dict]:
@@ -42,6 +56,15 @@ def publication(marker: Path, output: Path) -> tuple[list[Path], dict]:
     (output / "manifest.jsonl").write_bytes(manifest_data)
     fa_data = Path(value["fa_inventory"]).read_bytes()
     (output / "fa-inventory.jsonl").write_bytes(fa_data)
+    domains = {}
+    for domain, field in (("technical", "technical_lexical_manifest"),
+                          ("public_names", "public_names_lexical_manifest")):
+        if value.get(field):
+            domain_data = Path(value[field]).read_bytes()
+            (output / f"{domain}-lexical-manifest.jsonl").write_bytes(domain_data)
+            domains[domain] = {"ids": sorted(json.loads(s)["id"] for s in
+                               domain_data.decode("utf-8-sig").splitlines() if s.strip()),
+                               "sha256": hashlib.sha256(domain_data).hexdigest()}
     return [Path(value["hypotheses"])], {
         "marker_sha256": hashlib.sha256(data).hexdigest(),
         "manifest_sha256": value["manifest_sha256"],
@@ -49,6 +72,7 @@ def publication(marker: Path, output: Path) -> tuple[list[Path], dict]:
         "manifest_snapshot": str(output / "manifest.jsonl"),
         "fa_inventory_snapshot": str(output / "fa-inventory.jsonl"),
         "published": value,
+        "lexical_domains": domains,
     }
 
 
@@ -60,6 +84,8 @@ def check_publication(rows, value):
     inventory = {r["id"]: r["context_terms"] for r in (json.loads(s) for s in
                  Path(value["fa_inventory_snapshot"]).read_text(encoding="utf-8-sig").splitlines())}
     for u in rows:
+        if u.row.get("supplemental_raw_control"):
+            continue  # No publication quota for additional cached DEV controls.
         # Published hypotheses retain full pool rows and the publication ID.
         published_id = u.row.get("publication_id", u.row["id"])
         item = manifest[published_id]
@@ -68,6 +94,9 @@ def check_publication(rows, value):
             raise ValueError("hypothesis metadata differs from published manifest")
         if inventory[published_id] != [t.text for t in u.context.terms]:
             raise ValueError("FA inventory differs from full frozen context")
+        for domain, record in value.get("lexical_domains", {}).items():
+            if published_id in record["ids"]:
+                u.row["evaluation_domain"] = domain
 
 
 def main() -> None:
@@ -76,12 +105,18 @@ def main() -> None:
     parser.add_argument("--predictions", type=Path, nargs="+")
     parser.add_argument("--ready", type=Path, help="Screened immutable publication marker")
     parser.add_argument("--proposals", choices=("fusion", "repair"), default="fusion")
+    parser.add_argument("--generator-freeze", type=Path, help="Repair worker frozen generator/defaults")
+    parser.add_argument("--prior-test-manifest", type=Path,
+                        help="Previously observed TEST controls; IDs only, no fitting/scoring")
+    parser.add_argument("--training-controls", type=Path, nargs="+",
+                        help="Augment screened DEV with frozen raw negative controls only")
     parser.add_argument("--output", type=Path, required=True, help="New immutable output directory")
     parser.add_argument("--run", type=Path, help="Previously frozen hard-real run (score only)")
     args = parser.parse_args()
     start = time.perf_counter()
     if args.action == "score":
-        if not args.run or args.predictions or args.ready:
+        if (not args.run or args.predictions or args.ready or args.generator_freeze
+                or args.prior_test_manifest or args.training_controls):
             parser.error("score requires --run and reuses its frozen inputs")
         freeze_path = args.run / "FREEZE.json"
         freeze = json.loads(freeze_path.read_text(encoding="utf-8"))
@@ -93,7 +128,7 @@ def main() -> None:
         if hashlib.sha256(model_path.read_bytes()).hexdigest() != freeze["model_sha256"]:
             raise ValueError("frozen artifact changed before TEST scoring")
         model = DecisionModel.load(model_path)
-        builder = proposal_builder(freeze["proposals"])
+        builder = proposal_builder(freeze["proposals"], freeze.get("generator_freeze"))
         rows, loaded = load_hard_rows(freeze["inputs"], split="test")
         check_publication(rows, freeze.get("publication"))
         require_heldout(rows, model.metadata["dev_identities"])
@@ -105,25 +140,53 @@ def main() -> None:
                   "model_sha256": freeze["model_sha256"], "loaded": loaded,
                   "publication": freeze.get("publication"), "proposals": freeze["proposals"],
                   **replay(rows, model, proposal_builder=builder)}
+        prior = set(freeze.get("prior_test_ids", []))
+        seen = [u for u in rows if u.row["publication_id"] in prior]
+        later = [u for u in rows if u.row["publication_id"] not in prior]
+        report["prior_safety_regression"] = replay(seen, model, proposal_builder=builder) if seen else None
+        report["later_unseen_rows"] = replay(later, model, proposal_builder=builder) if later else None
+        report["test_scope"] = "prior controls are NONBLIND safety regression; later lexical rows scored separately"
     else:
         if bool(args.predictions) == bool(args.ready) or args.run:
             parser.error("inspect/fit require exactly one of --predictions or --ready, without --run")
         args.output.mkdir(parents=True, exist_ok=False)
+        generator_freeze = None
+        if args.proposals == "repair":
+            if not args.generator_freeze:
+                parser.error("--proposals repair requires --generator-freeze")
+            generator_data = args.generator_freeze.read_bytes()
+            generator_freeze = json.loads(generator_data)
+            (args.output / "repair-generator-freeze.json").write_bytes(generator_data)
+        elif args.generator_freeze:
+            parser.error("--generator-freeze is for repair proposals only")
+        prior_ids = []
+        if args.prior_test_manifest:
+            prior_data = args.prior_test_manifest.read_bytes()
+            (args.output / "prior-test-manifest.jsonl").write_bytes(prior_data)
+            prior_ids = sorted(json.loads(s)["id"] for s in prior_data.decode("utf-8-sig").splitlines()
+                               if s.strip() and json.loads(s).get("split") == "test")
         published = None
         if args.ready:
             args.predictions, published = publication(args.ready, args.output / "publication")
-        builder = proposal_builder(args.proposals)
+        builder = proposal_builder(args.proposals, generator_freeze)
         inputs = snapshot_inputs(args.predictions, args.output / "inputs")
+        if args.training_controls:
+            if not args.ready:
+                parser.error("--training-controls requires a screened --ready publication")
+            controls = snapshot_inputs(args.training_controls, args.output / "control-inputs")
+            inputs.extend({**item, "controls_only": True} for item in controls)
         rows, loaded = load_hard_rows(inputs, split="dev")
         check_publication(rows, published)
         examples = make_examples(rows, proposal_builder=builder)
         report = {"inputs": inputs, "loaded": loaded, "support": support(rows, examples),
-                  "publication": published, "proposals": args.proposals}
+                  "publication": published, "proposals": args.proposals,
+                  "generator_freeze": generator_freeze}
         write(args.output / "OPPORTUNITIES.json", report)  # concrete support before fitting
         if args.action == "fit":
             model, fitted = fit_hard(rows, proposal_builder=builder)
             model.metadata["inputs"] = inputs
             model.metadata["proposals"] = args.proposals
+            model.metadata["generator_freeze"] = generator_freeze
             model.save(args.output / "model.json")
             model_sha = hashlib.sha256((args.output / "model.json").read_bytes()).hexdigest()
             code_root = Path(__file__).resolve().parents[1]
@@ -136,6 +199,8 @@ def main() -> None:
                       "model_sha256": model_sha, "threshold": model.threshold,
                       "fit_performed": fitted["fit_performed"],
                       "publication": published, "proposals": args.proposals,
+                      "generator_freeze": generator_freeze,
+                      "prior_test_ids": prior_ids,
                       "dev_identities": model.metadata["dev_identities"],
                       "code_sha256": {str(p.relative_to(code_root)): hashlib.sha256(p.read_bytes()).hexdigest()
                                       for p in files},
@@ -143,13 +208,15 @@ def main() -> None:
             write(args.output / "FREEZE.json", freeze)
             report.update(fit=fitted, model_sha256=model_sha,
                           dev_replay=replay(rows, model, proposal_builder=builder))
+            screened = [u for u in rows if not u.row.get("supplemental_raw_control")]
+            report["screened_publication_dev"] = replay(screened, model, proposal_builder=builder)
     report.update(wall_seconds=time.perf_counter()-start,
                   resources={"llm_spend_usd": 0, "gpu_used": False, "new_dependencies": []})
     write(args.output / "report.json", report)
     print(json.dumps({"report": str(args.output / "report.json"),
                       "wall_seconds": report["wall_seconds"],
                       "support": {k: v for k, v in report.get("support", {}).items()
-                                  if k not in ("clips", "audio_sha256")},
+                                  if k not in ("clips", "audio_sha256", "sources", "speakers")},
                       "fit_performed": report.get("fit", {}).get("fit_performed")}))
 
 

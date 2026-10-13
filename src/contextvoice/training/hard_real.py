@@ -50,6 +50,9 @@ def load_hard_rows(inputs: list[dict], *, split: str) -> tuple[list[Utterance], 
             if raw.get("split") != split:
                 skipped["other_split"] += 1
                 continue
+            if item.get("controls_only") and (split != "dev" or raw.get("cohort") != "negative_control"):
+                skipped["not_dev_negative_control"] += 1
+                continue
             if raw.get("status") != "ok":
                 skipped["failed_asr"] += 1
                 continue
@@ -82,8 +85,20 @@ def load_hard_rows(inputs: list[dict], *, split: str) -> tuple[list[Utterance], 
             else:
                 raise ValueError("successful raw Whisper row needs transcript")
             reference = raw["reference"]
-            cohort = difficulty(reference, transcript.text, raw["target_terms"])
+            if raw.get("cohort") is not None:
+                # The publisher screens compound formatting and minor inflections.
+                # Preserve that version's admission labels rather than reclassifying
+                # its frozen examples with an older mining implementation.
+                cohort = {name: raw[name] for name in
+                          ("cohort", "lexical_misses", "formatting_misses", "raw_correct")}
+                if raw["cohort"] not in {"lexical", "formatting", "negative_control", "minor_inflection"}:
+                    raise ValueError("unknown published cohort")
+                if any(t not in raw["target_terms"] for t in cohort["lexical_misses"]):
+                    raise ValueError("published lexical misses must be scoring targets")
+            else:
+                cohort = difficulty(reference, transcript.text, raw["target_terms"])
             row = {**raw, "id": uid, "publication_id": raw["id"],
+                   "supplemental_raw_control": bool(item.get("controls_only")),
                    "text": reference, **cohort, "asr_failed": False}
             ctx = ContextBundle(terms=[Term(**t) for t in context["terms"]],
                                 summary=context.get("summary", ""),
@@ -93,6 +108,7 @@ def load_hard_rows(inputs: list[dict], *, split: str) -> tuple[list[Utterance], 
                     "sources": sorted({u.source_group for u in result}),
                     "speakers": sorted({u.speaker for u in result}),
                     "cohorts": dict(Counter(u.row["cohort"] for u in result)),
+                    "supplemental_raw_dev_controls": sum(u.row["supplemental_raw_control"] for u in result),
                     "scope": "eligible successful raw-ASR stress rows; failures/flagged references excluded"}
 
 
@@ -208,9 +224,16 @@ def replay(rows: list[Utterance], model: DecisionModel, *, proposal_builder=fuse
                                 u.transcript, u.context, u.source_group, u.speaker) for u in lexical]
     metrics["originally_lexically_missing_targets"] = (
         evaluate(lexical_targets))
+    domain_metrics = {}
+    for domain in ("technical", "public_names"):
+        group = [u for u in lexical if u.row.get("evaluation_domain") == domain]
+        targets = [u for u in lexical_targets if u.row.get("evaluation_domain") == domain]
+        domain_metrics[domain] = {"clips": len(group), "clip_metrics": evaluate(group),
+                                  "originally_missing_target_metrics": evaluate(targets)}
     fitted = model.metadata.get("training", "").startswith("regularized logistic")
     return {"text_metrics": metrics, "support": support(rows, examples),
             "probabilities": probability_metrics(examples, model) if fitted and examples else None,
             "operating_point": operating_metrics(examples, model) if examples else None,
+            "lexical_domains": domain_metrics,
             "term_fa_inventory": "identical full frozen context terms for every policy",
             "limitations": "ASR-error-conditioned, publisher transcripts; not independently listened gold"}
