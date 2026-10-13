@@ -34,6 +34,18 @@ def test_recent_identifier_beats_large_repo_prior_without_mutation():
     assert ranked.summary == ctx.summary and ranked.snippets == ctx.snippets
 
 
+def test_cached_results_are_isolated_from_caller_mutation():
+    ctx = ContextBundle([Term("AuthProvider", ["auth provider"])], ["prior text"], "summary")
+    ranker = ContextRanker(backend="lexical")
+    first = ranker.rank_context(ctx, "AuthProvider")
+    first.terms[0].spoken_forms.append("mutated")
+    first.snippets.append("mutated")
+    repeated = ranker.rank_context(ctx, "AuthProvider")
+    assert repeated.terms[0].spoken_forms == ["auth provider"]
+    assert repeated.snippets == ["prior text"]
+    assert ranker.last_stats.cached_result
+
+
 def test_files_alias_diff_and_union():
     repo = ContextBundle([Term("noise", weight=100), Term("authCache", source="repo:src/auth.ts")])
     live = ContextBundle([Term("SessionToken", ["session token"], source="chat:4")])
@@ -87,6 +99,32 @@ def test_persistent_cache_survives_restart(tmp_path):
     assert second.last_stats.encoded == 0
     assert len(encoder.calls) == 1
     second.close()
+
+
+def test_partial_encoding_checkpoint_survives_gpu_contention(tmp_path):
+    from filelock import Timeout
+
+    class InterruptedEncoder(Encoder):
+        def encode(self, texts):
+            if len(self.calls) == 1:
+                self.calls.append([])
+                raise Timeout("gpu.lock")
+            return super().encode(texts)
+
+    # 513 unique inputs cross the production checkpoint boundary of 512.
+    encoder = InterruptedEncoder()
+    ctx = ContextBundle([Term(f"candidate{i}") for i in range(512)])
+    path = tmp_path / "checkpoint.sqlite3"
+    first = ContextRanker(encoder=encoder, cache_path=path)
+    first.rank_context(ctx, "query")
+    assert first.last_stats.fallback_reason == "Timeout"
+    first.close()
+    resumed = ContextRanker(encoder=encoder, cache_path=path)
+    resumed.rank_context(ctx, "query")
+    assert resumed.last_stats.backend == "embeddinggemma-2"
+    assert resumed.last_stats.cache_hits == 512
+    assert resumed.last_stats.encoded == 1
+    resumed.close()
 
 
 @pytest.mark.parametrize("mode", ["raise", "nan", "zero", "shape"])

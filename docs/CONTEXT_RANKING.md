@@ -71,12 +71,17 @@ ranking from inside an already-held ASR lock.
 
 The embedding LRU is bounded to 8,192 vectors by default. Optional D: SQLite
 persistence stores hashed document keys and normalized vectors, namespaced by
-verified model revision, local config hash, checkpoint timestamp, device and
-ranking version. It retains at most `cache_size` rows globally. A changed query
+verified model revision, local config hash, checkpoint timestamp, encoder type,
+input length and ranking version. Normalized CPU/float32 and CUDA/bfloat16 vectors
+share an index, allowing a short GPU preparation job to supply a CPU-only live
+service. The two precision paths are compatible but not bit-identical.
+It retains at most `cache_size` rows globally. A changed query
 encodes just the query; changed aliases/sources/related snippets invalidate
 affected documents. Sixteen complete ranking results are cached in memory, so
 unchanged requests avoid rescoring. `last_stats.cached_result` distinguishes this
-path. Use different cache files for independent processes; a single service
+path. Indexing checkpoints every 512 new documents; interruption or GPU contention
+retains completed chunks for a later request. Every CUDA chunk releases the lock
+and frees GPU allocations before the next chunk. Use different cache files for independent processes; a single service
 serializes concurrent calls with an internal lock.
 
 ## Commands and measurement policy
@@ -114,3 +119,43 @@ bounded by the existing maximum files and bytes; widening term count cannot
 recover candidates from files the collector never read. CPU cold indexing and
 model import cost are outside the intended warm per-utterance path: prepare and
 rank incrementally before recording/transcription.
+
+## First measured increment
+
+`D:/contextvoice-data/runs/s2-ranking/lexical-readme-5000/coverage.json` uses the
+unchanged manifest SHA-256
+`20513913139e37001bd2be92efa020168636ba518ca1e3431f187dbca641460d`.
+The fixed README query policy and relevance weights were not tuned on its outcomes.
+
+| Coverage count | Sprint 1 | Widened + lexical README ranking |
+|---|---:|---:|
+| Full inventory, all600/985 | 558 | 863 |
+| Full inventory, eligible171/234 | 140 | 196 |
+| Selected top16, all600/985 | 46 | 28 |
+| Transported top16, all600/985 | 46 | 28 |
+| Selected top64, all600/985 | 184 | 35 |
+| Transported top64, all600/985 | 109 | 31 |
+| Selected top16, eligible171/234 | 6 | 7 |
+| Transported top16, eligible171/234 | 6 | 7 |
+| Selected top64, eligible171/234 | 48 | 7 |
+| Transported top64, eligible171/234 | 30 | 7 |
+
+Widening recovers 56 additional eligible target occurrences without injecting
+targets. Broad README ranking loses most of that inventory benefit at a small
+selection budget. These selected contexts should therefore remain experimental;
+use a real prior-task/live-thread query and measure audio before enabling them
+by default. TermAcc, TermFA and live end-to-end latency are unmeasured here.
+
+The first comparison predates complete-result caching: its repeated lexical
+scoring timings must not be presented as the new warm cached service latency.
+Focused tests: 14 passed; full context tests before the added cache-isolation test:
+70 passed, one skip. Scoped Ruff passed.
+
+After adding complete-result caching, a separate 5,000-term Click CPU lexical
+service check measured first ranking 656 ms, unchanged fifth request 17 ms,
+and changed-query ranking 757 ms (`service-latency.json`). These are individual
+rank-only samples, excluding collection, ASR and HTTP; no percentile or end-to-end
+latency claim follows from them. A real CPU model smoke returned two finite
+768-dimensional unit vectors in 17.8 s including imports/model loading
+(`model-smoke.json`). A CUDA Click indexing pass succeeded before the shared GPU
+became busy; the interrupted multi-repo CUDA run is not a full coverage result.
