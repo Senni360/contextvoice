@@ -49,6 +49,22 @@ def test_dev_loader_does_not_access_test_reference_or_context(tmp_path):
     assert report["skipped"] == {"other_split": 1}
 
 
+def test_supplemental_controls_drop_other_cohorts_and_all_test_before_context(tmp_path):
+    control = raw()
+    control.update(heard_text="Use the API", cohort="negative_control", lexical_misses=[],
+                   formatting_misses=[], raw_correct=["API"])
+    path = tmp_path / "controls.jsonl"
+    rows = [{"split": "dev", "cohort": "lexical"}, {"split": "test"}, control]
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    inputs = snapshot_inputs([path], tmp_path / "inputs")
+    inputs[0]["controls_only"] = True
+    loaded, report = load_hard_rows(inputs, split="dev")
+    assert len(loaded) == 1
+    assert report["supplemental_raw_dev_controls"] == 1
+    heldout, _ = load_hard_rows(inputs, split="test")
+    assert heldout == []
+
+
 def test_context_and_snapshot_mutations_rejected(tmp_path):
     r = raw()
     r["context"]["summary"] = "changed"

@@ -50,6 +50,9 @@ def load_hard_rows(inputs: list[dict], *, split: str) -> tuple[list[Utterance], 
             if raw.get("split") != split:
                 skipped["other_split"] += 1
                 continue
+            if item.get("controls_only") and (split != "dev" or raw.get("cohort") != "negative_control"):
+                skipped["not_dev_negative_control"] += 1
+                continue
             if raw.get("status") != "ok":
                 skipped["failed_asr"] += 1
                 continue
@@ -95,6 +98,7 @@ def load_hard_rows(inputs: list[dict], *, split: str) -> tuple[list[Utterance], 
             else:
                 cohort = difficulty(reference, transcript.text, raw["target_terms"])
             row = {**raw, "id": uid, "publication_id": raw["id"],
+                   "supplemental_raw_control": bool(item.get("controls_only")),
                    "text": reference, **cohort, "asr_failed": False}
             ctx = ContextBundle(terms=[Term(**t) for t in context["terms"]],
                                 summary=context.get("summary", ""),
@@ -104,6 +108,7 @@ def load_hard_rows(inputs: list[dict], *, split: str) -> tuple[list[Utterance], 
                     "sources": sorted({u.source_group for u in result}),
                     "speakers": sorted({u.speaker for u in result}),
                     "cohorts": dict(Counter(u.row["cohort"] for u in result)),
+                    "supplemental_raw_dev_controls": sum(u.row["supplemental_raw_control"] for u in result),
                     "scope": "eligible successful raw-ASR stress rows; failures/flagged references excluded"}
 
 

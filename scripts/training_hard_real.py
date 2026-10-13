@@ -84,6 +84,8 @@ def check_publication(rows, value):
     inventory = {r["id"]: r["context_terms"] for r in (json.loads(s) for s in
                  Path(value["fa_inventory_snapshot"]).read_text(encoding="utf-8-sig").splitlines())}
     for u in rows:
+        if u.row.get("supplemental_raw_control"):
+            continue  # No publication quota for additional cached DEV controls.
         # Published hypotheses retain full pool rows and the publication ID.
         published_id = u.row.get("publication_id", u.row["id"])
         item = manifest[published_id]
@@ -106,12 +108,15 @@ def main() -> None:
     parser.add_argument("--generator-freeze", type=Path, help="Repair worker frozen generator/defaults")
     parser.add_argument("--prior-test-manifest", type=Path,
                         help="Previously observed TEST controls; IDs only, no fitting/scoring")
+    parser.add_argument("--training-controls", type=Path, nargs="+",
+                        help="Augment screened DEV with frozen raw negative controls only")
     parser.add_argument("--output", type=Path, required=True, help="New immutable output directory")
     parser.add_argument("--run", type=Path, help="Previously frozen hard-real run (score only)")
     args = parser.parse_args()
     start = time.perf_counter()
     if args.action == "score":
-        if not args.run or args.predictions or args.ready or args.generator_freeze or args.prior_test_manifest:
+        if (not args.run or args.predictions or args.ready or args.generator_freeze
+                or args.prior_test_manifest or args.training_controls):
             parser.error("score requires --run and reuses its frozen inputs")
         freeze_path = args.run / "FREEZE.json"
         freeze = json.loads(freeze_path.read_text(encoding="utf-8"))
@@ -165,6 +170,11 @@ def main() -> None:
             args.predictions, published = publication(args.ready, args.output / "publication")
         builder = proposal_builder(args.proposals, generator_freeze)
         inputs = snapshot_inputs(args.predictions, args.output / "inputs")
+        if args.training_controls:
+            if not args.ready:
+                parser.error("--training-controls requires a screened --ready publication")
+            controls = snapshot_inputs(args.training_controls, args.output / "control-inputs")
+            inputs.extend({**item, "controls_only": True} for item in controls)
         rows, loaded = load_hard_rows(inputs, split="dev")
         check_publication(rows, published)
         examples = make_examples(rows, proposal_builder=builder)
@@ -198,13 +208,15 @@ def main() -> None:
             write(args.output / "FREEZE.json", freeze)
             report.update(fit=fitted, model_sha256=model_sha,
                           dev_replay=replay(rows, model, proposal_builder=builder))
+            screened = [u for u in rows if not u.row.get("supplemental_raw_control")]
+            report["screened_publication_dev"] = replay(screened, model, proposal_builder=builder)
     report.update(wall_seconds=time.perf_counter()-start,
                   resources={"llm_spend_usd": 0, "gpu_used": False, "new_dependencies": []})
     write(args.output / "report.json", report)
     print(json.dumps({"report": str(args.output / "report.json"),
                       "wall_seconds": report["wall_seconds"],
                       "support": {k: v for k, v in report.get("support", {}).items()
-                                  if k not in ("clips", "audio_sha256")},
+                                  if k not in ("clips", "audio_sha256", "sources", "speakers")},
                       "fit_performed": report.get("fit", {}).get("fit_performed")}))
 
 

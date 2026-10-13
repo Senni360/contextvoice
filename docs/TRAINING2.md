@@ -226,10 +226,12 @@ $env:PYTHONPATH = "$PWD\src"
 $python = 'D:\contextvoice-data\venv\Scripts\python.exe'
 & $python scripts/training_hard_real.py inspect `
   --ready D:/contextvoice-data/runs/s2-hard-human/READY.json `
+  --training-controls D:/contextvoice-data/runs/s2-hard-human/expanded-v2/pool-heard.jsonl `
   --generator-freeze D:/contextvoice-data/runs/s2-repair/frozen-v2.json `
   --proposals repair --output D:/contextvoice-data/runs/s2-training/hard-real-inspect-NEW
 & $python scripts/training_hard_real.py fit `
   --ready D:/contextvoice-data/runs/s2-hard-human/READY.json `
+  --training-controls D:/contextvoice-data/runs/s2-hard-human/expanded-v2/pool-heard.jsonl `
   --generator-freeze D:/contextvoice-data/runs/s2-repair/frozen-v2.json `
   --prior-test-manifest D:/contextvoice-data/datasets/s2-hard-human-v000/manifest.jsonl `
   --proposals repair --output D:/contextvoice-data/runs/s2-training/hard-real-final-NEW
@@ -258,6 +260,17 @@ committed blob and the imported source, and uses the exact saved defaults
 (.35 lexical similarity, .24 proxy distance, .68 candidate score). Earlier
 controls and later unseen lexical rows are reported separately. No classifier
 parameters or acceptance thresholds use either TEST cohort.
+
+`--training-controls` retains additional **DEV negative controls only** from
+the frozen raw cache. Screened published rows load first; duplicate source/clip
+identities retain the publication's annotations. Additional raw positives,
+formatting/inflection cases, flagged references and every supplemental TEST row
+are discarded before context/feature access. This avoids making the publication's
+ten DEV control quota an artificial cap on unsafe training/calibration examples.
+Raw controls still have provisional publisher references and are identified in
+reports; they are not independently listened gold. Both the complete DEV training
+pool and the screened publication DEV subset receive matched metrics. The final
+TEST cohort comes solely from the screened immutable publication.
 
 Both old artifact bytes remain fixed: production SHA256
 `aea4dc750a5068d056d6190befdf3ccf54847614992344ca3426320656207e48`,
