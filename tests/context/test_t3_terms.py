@@ -48,6 +48,22 @@ def test_dynamic_account_and_path_code_removed_basenames_preserved(monkeypatch):
     assert not {"DifferentAccount", "OtherAccount", "Users", "src", "docs", "cache"} & terms.keys()
 
 
+def test_multiple_bare_paths_and_code_paths_with_spaces():
+    terms = inventory(
+        [
+            {
+                "role": "user",
+                "text": r"C:\Users\DifferentAccount\myProject\one.py D:\otherProject\two.py:12:3 `D:\thirdProject\folder with spaces\three.py` docs/four.ts src/five.py",
+            }
+        ]
+    )
+    assert {"one.py", "two.py", "three.py", "four.ts", "five.py"} <= terms.keys()
+    assert (
+        not {"myProject", "otherProject", "thirdProject", "DifferentAccount", "docs", "src"}
+        & terms.keys()
+    )
+
+
 def test_recurrence_counts_distinct_messages_and_prioritizes_user():
     duplicate = {"role": "assistant", "message_id": "a", "text": "HTTPClient " * 100}
     once = inventory([duplicate])["HTTPClient"].weight
