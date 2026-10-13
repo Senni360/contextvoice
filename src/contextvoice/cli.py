@@ -8,7 +8,11 @@ import sys
 
 
 def _engines(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--asr", default="whisper", help="whisper, parakeet, or module:EngineClass")
+    parser.add_argument(
+        "--asr",
+        default="whisper",
+        help="whisper, parakeet, gemini-audio, openai-transcribe, or module:EngineClass",
+    )
     parser.add_argument(
         "--asr-hints",
         action=argparse.BooleanOptionalAction,
@@ -30,12 +34,14 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--resolver", default="none", help="none, llm, or module:function")
     parser.add_argument(
-        "--model", default="ollama/qwen2.5:3b", help="Local Ollama or opt-in OpenRouter model"
+        "--model",
+        default="ollama/qwen2.5:3b",
+        help="Local Ollama or opt-in cloud model; Gemini audio uses its default unless google/gemini-* is selected",
     )
     parser.add_argument(
         "--allow-cloud",
         action="store_true",
-        help="Allow the selected decoder/resolver to send context to a cloud model",
+        help="Allow cloud ASR to send audio and context, and decoder/resolver to send context to cloud models",
     )
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument(
@@ -54,7 +60,23 @@ def _context(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--chat", help="Context chat export path")
 
 
+def _t3_context(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--follow-t3",
+        action="store_true",
+        help="Refresh read-only T3 context for every clip; automatic selection infers a recent thread, not UI focus",
+    )
+    parser.add_argument(
+        "--t3-thread", help="Use this exact T3 thread ID as live context (implies --follow-t3)"
+    )
+
+
 def _interactive(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--warmup",
+        action="store_true",
+        help="Load/test ASR before accepting audio; requires --warm-model and the warmup API",
+    )
     parser.add_argument(
         "--warm-model",
         dest="keep_model_loaded",
@@ -74,6 +96,7 @@ def build_parser() -> argparse.ArgumentParser:
     transcribe = commands.add_parser("transcribe", help="Transcribe an audio file")
     transcribe.add_argument("audio")
     _context(transcribe)
+    _t3_context(transcribe)
     _engines(transcribe)
     transcribe.add_argument(
         "--output", "--format", choices=["plain", "annotated", "json"], default="plain"
@@ -86,6 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve = commands.add_parser("serve", help="Run the local FastAPI server")
     _engines(serve)
     _interactive(serve)
+    _t3_context(serve)
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument(
@@ -104,6 +128,7 @@ def build_parser() -> argparse.ArgumentParser:
     _engines(desktop)
     _interactive(desktop)
     _context(desktop)
+    _t3_context(desktop)
     desktop.add_argument("--hotkey", default="<ctrl>+<alt>+<space>")
     desktop.add_argument("--output", "--format", choices=["plain", "annotated"], default="plain")
     desktop.add_argument(
@@ -175,7 +200,7 @@ def app(argv: list[str] | None = None) -> int:
             )
         if options.keep_model_loaded:
             print(
-                "ContextVoice: warm ASR enabled; first transcription loads the model. "
+                "ContextVoice: warm ASR enabled; startup warmup or first transcription loads the model. "
                 "CUDA holds the shared GPU lock until exit, failure, or request cancellation. "
                 "Quit with Ctrl+C to release it.",
                 file=sys.stderr,
@@ -184,23 +209,56 @@ def app(argv: list[str] | None = None) -> int:
             from pathlib import Path
 
             pipeline = create_pipeline(options)
+            live = None
             try:
+                metadata = None
+                kwargs = {}
+                if args.follow_t3 or args.t3_thread is not None:
+                    from contextvoice.app.server import LiveT3Context
+
+                    live = LiveT3Context(follow_t3=args.follow_t3, thread_id=args.t3_thread)
+                    bundle, metadata = live.prepare(
+                        pipeline,
+                        repo=args.repo,
+                        markdown=args.markdown,
+                        chat=args.chat,
+                        refresh=args.refresh_context,
+                    )
+                    kwargs["ctx"] = bundle
                 result = pipeline.transcribe_file(
                     args.audio,
                     repo=args.repo,
                     markdown=args.markdown,
                     chat=args.chat,
                     refresh_context=args.refresh_context,
+                    **kwargs,
                 )
-                text = result.format(args.output)
+                if metadata and args.output == "json":
+                    import json
+
+                    from contextvoice.app.server import t3_result_payload
+
+                    text = json.dumps(t3_result_payload(result, metadata), ensure_ascii=False)
+                else:
+                    text = result.format(args.output)
                 if args.output_file:
                     Path(args.output_file).write_text(text + "\n", encoding="utf-8")
                 else:
                     print(text)
                 for warning in result.warnings:
                     print(f"warning: {warning}", file=sys.stderr)
+                if metadata:
+                    print(
+                        f"T3 context: {metadata['thread_id']} ({metadata['selection']}); "
+                        "UI-active composer is not verified.",
+                        file=sys.stderr,
+                    )
             finally:
-                pipeline.close()
+                try:
+                    pipeline.close()
+                finally:
+                    if live:
+                        live.close()
         elif args.command == "serve":
             from contextvoice.app.server import create_app
 
@@ -214,7 +272,14 @@ def app(argv: list[str] | None = None) -> int:
             import uvicorn
 
             uvicorn.run(
-                create_app(options=options, token=token, max_duration_seconds=args.max_seconds),
+                create_app(
+                    options=options,
+                    token=token,
+                    max_duration_seconds=args.max_seconds,
+                    follow_t3=args.follow_t3,
+                    t3_thread=args.t3_thread,
+                    warmup=args.warmup,
+                ),
                 host=args.host,
                 port=args.port,
             )
@@ -235,6 +300,9 @@ def app(argv: list[str] | None = None) -> int:
                 allow_remote=args.allow_remote,
                 output=args.output,
                 include_system_note=args.include_system_note,
+                follow_t3=args.follow_t3,
+                t3_thread=args.t3_thread,
+                warmup=args.warmup,
             )
         return 0
     except KeyboardInterrupt:
