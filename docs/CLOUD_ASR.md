@@ -142,6 +142,11 @@ Cost $0.02295525 settled, $0 unresolved reserved on the new cumulative $2 tag.
 Evidence/run inputs: `D:/contextvoice-data/runs/s2-cloud/balanced-technical-v1-test-cloud-v1/READY.json`.
 The run above used that publication's exact technical manifest, source assignment,
 and FA inventory with `--split test --limit 250`; no Whisper rerun or recovery retry.
+Unchanged-policy DEV55: 35/66 targets (53.03%), FA 8, WER 186/987 (18.84%), all
+55 successful, client p50/p95 2.247/5.679 s. Matching local DEV: 0/66, FA 6,
+WER 182/987 (18.44%). Thus cloud worsened DEV WER/FA while recovering targets.
+DEV evidence: `D:/contextvoice-data/runs/s2-cloud/balanced-technical-v1-dev-cloud-v1/READY.json`;
+TEST + DEV cumulative cost $0.0499458 settled, $0 unresolved reserved.
 
 On all 50 MIT algorithms TEST clips, Gemini recovered 46/51 exact target terms
 with WER 134/1028 (13.04%); matching plain Whisper recovered 50/51 with WER

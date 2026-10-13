@@ -210,7 +210,7 @@ class OpenAITranscribeEngine(_CloudEngine):
 
 
 class GeminiAudioEngine(_CloudEngine):
-    """Gemini audio+context via shared llm.chat and its cumulative $4 tag guard."""
+    """Gemini audio via shared llm.chat; fixed cumulative standard/hard tag caps."""
 
     name = "gemini-audio"
 
