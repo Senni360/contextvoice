@@ -33,7 +33,12 @@ class PolicyOutput:
     metadata: dict = field(default_factory=dict)
 
 
-def choice_resolver(model, *, limits, controls, mode="fusion", min_similarity=.60):
+class ResolverDeadline(RuntimeError):
+    """Paid call not admitted before the experiment's soft deadline."""
+
+
+def choice_resolver(model, *, limits, controls, mode="fusion", min_similarity=.60,
+                    deadline=None):
     """Inject the existing candidate-only resolver; no reference or target access.
 
     Fusion mode consumes supplied alternatives (e.g. heard-first repair.suggest).
@@ -62,6 +67,8 @@ def choice_resolver(model, *, limits, controls, mode="fusion", min_similarity=.6
             evidence = controls.LexicalRich(
                 RichTranscript(spans=spans, base=Transcript(base)), ranges, support,
                 controls.LexicalConfig())
+        if evidence.rich.spans and deadline is not None and time.monotonic() >= deadline:
+            raise ResolverDeadline("experiment deadline reached before paid call")
         result = controls.resolve_choices(
             evidence, context, model, limits=limits, structured=True,
             reasoning={"effort": "low", "exclude": True}, temperature=None)

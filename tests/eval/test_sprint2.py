@@ -11,6 +11,7 @@ import pytest
 
 from contextvoice.eval.manifest import Utterance
 from contextvoice.eval.sprint2 import (
+    ResolverDeadline,
     audio_hash,
     choice_resolver,
     context_views,
@@ -341,7 +342,7 @@ def test_frozen_fa_inventory_survives_ranked_vocabulary_changes(utterance):
     assert unknown["metrics"]["term_fa"] is None
 
 
-def test_choice_resolver_uses_frozen_limits_and_only_anchored_spans():
+def test_choice_resolver_uses_frozen_limits_and_only_anchored_spans(monkeypatch):
     calls = []
     limits = SimpleNamespace(tag="s2-hard-eval", budget_usd=2.0)
     base = " Please NXD, now. "
@@ -372,5 +373,10 @@ def test_choice_resolver_uses_frozen_limits_and_only_anchored_spans():
     assert result.text == " Please NXT, now. "
     assert result.metadata["candidate_slots"] == 1
     assert result.metadata["llm_calls"] == 1 and len(calls) == 1
+    monkeypatch.setattr("contextvoice.eval.sprint2.time.monotonic", lambda: 10)
+    expired = choice_resolver("openai/gpt-6-luna", limits=limits, controls=controls, deadline=10)
+    with pytest.raises(ResolverDeadline):
+        expired(rich, ContextBundle([term]))
+    assert len(calls) == 1
 
 
