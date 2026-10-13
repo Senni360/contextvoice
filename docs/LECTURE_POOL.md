@@ -97,3 +97,29 @@ Fifteen combined offline lecture-pool/existing human-data tests pass, including
 full-history/no-current-context, fixed splits, standard evaluator loading, frozen
 version reuse, vocabulary reannotation isolation and shared-announcer exclusion.
 No new dependencies or changes to shared contracts. GPU use and paid spend: zero.
+
+## Supplemental TEST expansion (source inventory frozen before ASR)
+
+Four new MIT 6.172 Fall 2018 sessions form the new **performance-systems** family,
+entirely TEST: lecture 4 (Charles Leiserson), 5 (Tao B. Schardl), 6 (Julian Shun),
+13 (Tao B. Schardl). The publisher pages name these lecturers. All are new to
+the prior lecture pool; no Python/security DEV teacher or family moves to TEST.
+The source definitions and literal assembly/Cilk/API vocabularies are committed
+before ASR. Inventory includes technical phrases, products, names, acronyms and
+code APIs; ordinary English padding is excluded. Caption spelling stays literal.
+Source descriptions are paraphrased from publisher abstracts, without injecting
+current targets. Full strictly prior cue context, grouping and controls follow
+the existing builder. The original v3 directory and READY.json remain unchanged.
+
+```powershell
+$env:PYTHONPATH='C:\Users\senni\contextvoice-wt\s2-lecture-pool\src'
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/data_lecture_pool.py `
+  --test-expansion --download `
+  --output D:/contextvoice-data/datasets/s2-lecture-test-expansion-v1
+```
+
+Separate atomic marker:
+`D:/contextvoice-data/runs/s2-lecture-pool/READY_TEST_EXPANSION.json`.
+Each video is bounded below 250 MiB. Same MIT CC BY-NC-SA 4.0 license and
+noncommercial research attribution apply. ASR hardness remains **not measured**;
+this expansion does not establish 150 lexical errors or correction gains.
