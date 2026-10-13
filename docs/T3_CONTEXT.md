@@ -305,3 +305,48 @@ in the new inventory; synthetic ASR can still hallucinate terms already present
 in the fixed scoring union. No new dependencies, model downloads or paid calls
 were required. The final extraction/provider regression suite passes 66 tests;
 the lead separately reports 58 composer/session/live/latency integration checks.
+
+## Broader native-message follow-up (v7)
+
+Private native T3 user messages are read locally in read-only mode; CPU Kokoro
+provides synthetic voices, and chat/audio/hypotheses remain private on D:.
+
+The all-project frozen cohort has **36 distinct target-bearing messages / 85
+labels plus 25 natural negative controls**, from **18 conversations across four
+projects**. The available eligible native pool does not supply 100 positives;
+the cohort is not padded. This measures native messages with synthetic voices,
+not human speech. Selection excludes automated notifications and agent-authored
+reports from both references and prior context. Each reference preserves an
+unchanged contiguous 8–40-word excerpt and observed case. Independent literal
+code/product/acronym labels remain in the denominator when context lacks them.
+
+Both inventories use only that message's latest 20 complete chronological
+conversation predecessors, sanitized, with no title, files, repository, current
+reference or future messages. A predecessor above 64,000 characters makes the
+target ineligible. Old/new inventories contain 10,870/805 terms, cover **9/85
+versus 7/85** labels, and include 58/0 tracked junk entries. These are inventory
+measurements; they do not establish acoustic improvements. Every acoustic and
+pipeline variant must use the same per-row `fa_inventory` union, and report the
+25 controls separately.
+
+Seed 20261013 fixes selection, test split, contexts and one clip per message
+before ASR. Eight existing CPU voices cover 23 clean, 23 rate (0.85/1.15), and
+15 noise (SNR 15–25 dB) assignments. Audio is mono 16 kHz PCM16 and capped at
+45 seconds. The first immutable 24-message increment was READY at 18:52:
+`D:/contextvoice-data/runs/s2-t3/real-messages-synthetic-voices-v7-first24`.
+The canonical 61-message directory is
+`D:/contextvoice-data/runs/s2-t3/real-messages-synthetic-voices-v7`.
+Full READY was published at **18:57:13 Amsterdam**, before the 19:00 checkpoint.
+All 61 clips and frozen contexts passed integrity checks; audio totals 707.174
+seconds and the longest clip is 36.303 seconds. All audio used CPU execution.
+The acoustic worker owns raw, actual old/new hinted, ranking and decision/full
+pipeline results; no genuine ASR errors are asserted before measurement.
+
+For a new immutable freeze, use `scripts/context_t3_eval_s2.py freeze --metadata
+D:/contextvoice-data/runs/s2-t3/native-metadata-v5.json --count 120 --controls 25
+--root <new-D-directory>`, then `synth --root <same-directory>`. `checkpoint
+--root <same-directory> --limit 24 --checkpoint-root <new-D-directory>` publishes
+a completed increment of those same messages. Use the shared Python with this
+worktree's `src` on `PYTHONPATH`. The provider/extractor/selection checks pass
+69 tests, including reference provenance and strict complete-prior selection.
+No new dependencies, model downloads, paid calls or GPU use were required here.
