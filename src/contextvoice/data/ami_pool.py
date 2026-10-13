@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import bisect
+import hashlib
+import io
 import math
+import os
 import re
+import shutil
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -162,6 +166,54 @@ PRIOR_NAMES = (
 LICENSE_URL = "https://groups.inf.ed.ac.uk/ami/corpus/license.shtml"
 
 
+@atomic_build
+def positive_subset(root: Path, source_pool: Path) -> dict[str, Any]:
+    """Immutable positive-only increment; reuse exact frozen captions/context/audio."""
+    import json
+
+    source_rows = list(read_jsonl(source_pool / "manifest.jsonl"))
+    source_records = {r["id"]: r for r in read_jsonl(source_pool / "records.jsonl")}
+    rows = [r for r in source_rows if r["target_terms"]]
+    rows.sort(key=lambda r: (not bool(source_records[r["id"]]["rare_target_terms"]), r["id"]))
+    records = [source_records[r["id"]] for r in rows]
+    for row in rows:
+        for relative in (row["audio"], f"contexts/{row['context_id']}.json"):
+            destination = root / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.link(source_pool / relative, destination)
+            except OSError:
+                shutil.copy2(source_pool / relative, destination)
+    shutil.copy2(source_pool / "vocabulary.json", root / "vocabulary.json")
+    write_json(
+        root / "mining_order.json",
+        [
+            {
+                "id": r["id"],
+                "split": r["split"],
+                "target_terms": r["target_terms"],
+                "rare_target_terms": source_records[r["id"]]["rare_target_terms"],
+                "priority": 0 if source_records[r["id"]]["rare_target_terms"] else 1,
+            }
+            for r in rows
+        ],
+    )
+    provenance = json.loads((source_pool / "provenance.json").read_text())
+    provenance.update(
+        dataset="AMI positive-only v2 first increment",
+        source_pool=str(source_pool),
+        family_counts=dict(Counter(r["family"] for r in records)),
+        clips_with_targets=len(rows),
+        clips_with_rare_targets=sum(bool(r["rare_target_terms"]) for r in records),
+        rare_target_occurrences=sum(len(r["rare_target_terms"]) for r in records),
+        clips_with_exposed_audio=sum(bool(r.get("prior_exposed_audio_sources")) for r in records),
+        clips_with_previous_context=sum(bool(r["previous_turns"]) for r in records),
+        selection={"policy": "All positive rows only; rare targets first; no controls."},
+        controls_manifest=str(source_pool / "manifest.jsonl"),
+    )
+    return finish(root, rows, records, provenance)
+
+
 def written_reference(text: str) -> str:
     """Canonicalise written acronyms without treating publisher capitals as errors."""
     text = re.sub(r"\b(?:[A-Z]_){2,}", lambda m: m[0].replace("_", ""), text)
@@ -311,6 +363,263 @@ def select_pool(turns, limit: int | None = None):
     return sorted(
         selected, key=lambda r: (r["split"], r["meeting_id"], r["begin_time"], r["audio_id"])
     )
+
+
+def positive_groups(turns, history):
+    """Recover short positive turns and split long ones using literal manual words.
+
+    Groups use consecutive same-speaker clips, gaps <=2s and a source span <=20s.
+    There is one shortest feasible group per short anchor, not sliding duplicates.
+    """
+    buckets = defaultdict(list)
+    for row in turns:
+        buckets[(row["meeting_id"], row["speaker_id"])].append(row)
+    output, seen = [], set()
+
+    def admit(anchor, members, start=None, end=None):
+        start = members[0]["begin_time"] if start is None else start
+        end = members[-1]["end_time"] if end is None else end
+        parts, words = [], []
+        for member in members:
+            left, right = max(start, member["begin_time"]), min(end, member["end_time"])
+            if left >= right:
+                continue
+            parts.append(
+                {
+                    "audio_id": member["audio_id"],
+                    "source_parquet": member["source_parquet"],
+                    "source_begin": member["begin_time"],
+                    "begin_time": left,
+                    "end_time": right,
+                }
+            )
+            words.extend(
+                w
+                for w in member["caption"]["words"]
+                if left - 0.001 <= (w["start"] + w["end"]) / 2 <= right + 0.001
+            )
+        duration = sum(p["end_time"] - p["begin_time"] for p in parts)
+        if not 4 <= duration <= 20 or end - start > 20.001:
+            return
+        identity = tuple((p["audio_id"], p["begin_time"], p["end_time"]) for p in parts)
+        if identity in seen:
+            return
+        raw = " ".join(w["text"] for w in words)
+        key = hashlib.sha256(repr(identity).encode()).hexdigest()[:16]
+        row = {
+            **anchor,
+            "audio_id": "group-" + key,
+            "begin_time": start,
+            "end_time": end,
+            "written_text": written_reference(raw),
+            "text": raw,
+            "caption": {
+                "text": written_reference(raw),
+                "manual_text": raw,
+                "words": words,
+                "xml_member": anchor["caption"]["xml_member"],
+            },
+            "components": parts,
+            "anchor_audio_id": anchor["audio_id"],
+            "group_kind": "short-turn-group" if len(parts) > 1 else "long-turn-segment",
+        }
+        _, targets, _, _ = clip_context(row, [], name_evidence=history.names_before(row))
+        _, anchor_targets, _, _ = clip_context(
+            anchor, [], name_evidence=history.names_before(anchor)
+        )
+        if not set(targets).intersection(anchor_targets):
+            return  # The anchor must still be independently contextualised before group start.
+        seen.add(identity)
+        output.append(row)
+
+    for rows in buckets.values():
+        rows.sort(key=lambda r: (r["begin_time"], r["end_time"], r["audio_id"]))
+        for index, row in enumerate(rows):
+            _, targets, _, _ = clip_context(row, [], name_evidence=history.names_before(row))
+            if not targets:
+                continue
+            duration = row["end_time"] - row["begin_time"]
+            if duration > 20:
+                left = row["begin_time"]
+                while left < row["end_time"]:
+                    right = min(left + 12, row["end_time"])
+                    if row["end_time"] - right < 4:
+                        right = row["end_time"]
+                    admit(row, [row], left, right)
+                    left = right
+            elif duration < 4:
+                # Prefer following turns, so prior name evidence stays outside the group.
+                for direction in (1, -1):
+                    members, position, total = [row], index, duration
+                    while total < 4 and 0 <= position + direction < len(rows):
+                        next_row = rows[position + direction]
+                        previous = members[-1] if direction == 1 else members[0]
+                        gap = (
+                            next_row["begin_time"] - previous["end_time"]
+                            if direction == 1
+                            else previous["begin_time"] - next_row["end_time"]
+                        )
+                        if not -0.001 <= gap <= 2:
+                            break
+                        if direction == 1:
+                            members.append(next_row)
+                        else:
+                            members.insert(0, next_row)
+                        total += next_row["end_time"] - next_row["begin_time"]
+                        position += direction
+                    before = len(output)
+                    admit(row, members)
+                    if len(output) > before:
+                        break
+    return output
+
+
+@atomic_build
+def build_positive_groups(root: Path, source_pool: Path, parquets: list[Path], annotations: Path):
+    """Positive-only v2 with original positives and recovered literal-caption groups."""
+    import json
+
+    import numpy as np
+    import pyarrow.parquet as pq
+    import soundfile as sf
+
+    from contextvoice.data.public import write_jsonl
+
+    turns, alignment = scan_turns(parquets, annotations, FAMILY_SPLITS)
+    history = History(turns)
+    groups = positive_groups(turns, history)
+    # Reuse exact frozen v2-first context and audio; only the supplemental groups are new.
+    rows = list(read_jsonl(source_pool / "manifest.jsonl"))
+    records = list(read_jsonl(source_pool / "records.jsonl"))
+    if any(not row["target_terms"] for row in rows):
+        raise ValueError("Base group pool must be positive-only")
+    root.mkdir(parents=True, exist_ok=True)
+    for row in rows:
+        for relative in (row["audio"], f"contexts/{row['context_id']}.json"):
+            destination = root / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.link(source_pool / relative, destination)
+            except OSError:
+                shutil.copy2(source_pool / relative, destination)
+    needed = {p["audio_id"] for group in groups for p in group["components"]}
+    blobs = {}
+    for path in parquets:
+        for batch in pq.ParquetFile(path).iter_batches(
+            columns=["audio_id", "audio"], batch_size=16
+        ):
+            for row in batch.to_pylist():
+                if row["audio_id"] in needed:
+                    blobs[row["audio_id"]] = row["audio"]["bytes"]
+    if set(blobs) != needed:
+        raise ValueError("Missing cached source for a group")
+    for group in groups:
+        uid = "ami-pool-" + group["audio_id"]
+        previous = history.previous(group)
+        bundle, targets, rare, names = clip_context(
+            group, previous, name_evidence=history.names_before(group)
+        )
+        write_json(root / f"contexts/{uid}.json", bundle)
+        audio, components = [], []
+        for part in group["components"]:
+            blob = blobs[part["audio_id"]]
+            samples, rate = sf.read(io.BytesIO(blob), dtype="float32", always_2d=True)
+            if rate != 16000:
+                raise ValueError("Cached AMI group audio must be 16kHz")
+            left = round((part["begin_time"] - part["source_begin"]) * rate)
+            right = round((part["end_time"] - part["source_begin"]) * rate)
+            audio.append(samples[left:right].mean(axis=1))
+            components.append({**part, "source_audio_sha256": hashlib.sha256(blob).hexdigest()})
+        joined = np.concatenate(audio)
+        wav = io.BytesIO()
+        sf.write(wav, joined, 16000, format="WAV", subtype="PCM_16")
+        conversion = converted_record(wav.getvalue(), root / f"audio/{uid}.wav")
+        if not 3.99 <= conversion["duration_seconds"] <= 20.01:
+            raise ValueError("Group audio outside 4–20s")
+        row = manifest_row(
+            uid,
+            group["written_text"],
+            uid,
+            targets,
+            "ami-ihm-derived-stress-diagnostic-group",
+            group["speaker_id"],
+        )
+        row["split"] = group["split"]
+        rows.append(row)
+        records.append(
+            {
+                "id": uid,
+                "family": group["family"],
+                "split": group["split"],
+                "upstream": {
+                    k: group[k]
+                    for k in (
+                        "audio_id",
+                        "meeting_id",
+                        "speaker_id",
+                        "begin_time",
+                        "end_time",
+                        "text",
+                    )
+                },
+                "source_split": "test",
+                "license": "CC-BY-4.0",
+                "license_url": LICENSE_URL,
+                "caption_reference": group["caption"],
+                "components": components,
+                "anchor_audio_id": group["anchor_audio_id"],
+                "group_kind": group["group_kind"],
+                "previous_turns": [
+                    {k: r[k] for k in ("audio_id", "speaker_id", "begin_time", "end_time")}
+                    for r in previous
+                ],
+                "prior_name_evidence": names,
+                "rare_target_terms": rare,
+                "error_policy": "Lexical errors only; case-only is formatting; deduplicate source word spans.",
+                "audio_policy": "Literal cached same-speaker clips, trimmed at source time and joined; intervening gaps removed; no generated speech.",
+                **conversion,
+            }
+        )
+    pairs = sorted(
+        zip(rows, records), key=lambda pair: (not bool(pair[1]["rare_target_terms"]), pair[0]["id"])
+    )
+    rows, records = map(list, zip(*pairs))
+    write_json(
+        root / "mining_order.json",
+        [
+            {
+                "id": r["id"],
+                "split": r["split"],
+                "target_terms": r["target_terms"],
+                "rare_target_terms": rec["rare_target_terms"],
+                "source_audio_ids": [p["audio_id"] for p in rec.get("components", [])]
+                or [rec["upstream"]["audio_id"]],
+                "priority": 0 if rec["rare_target_terms"] else 1,
+            }
+            for r, rec in zip(rows, records)
+        ],
+    )
+    shutil.copy2(source_pool / "vocabulary.json", root / "vocabulary.json")
+    write_jsonl(root / "new_groups.jsonl", [r for r in records if "components" in r])
+    provenance = json.loads((source_pool / "provenance.json").read_text())
+    provenance.update(
+        dataset="AMI positive-only v2 with short-turn groups and long-turn segments",
+        source_pool=str(source_pool),
+        family_counts=dict(Counter(r["family"] for r in records)),
+        manual_alignment=alignment,
+        clips_with_targets=len(rows),
+        clips_with_rare_targets=sum(bool(r["rare_target_terms"]) for r in records),
+        rare_target_occurrences=sum(len(r["rare_target_terms"]) for r in records),
+        clips_with_previous_context=sum(bool(r["previous_turns"]) for r in records),
+        supplemental_groups=len(groups),
+        group_types=dict(Counter(g["group_kind"] for g in groups)),
+        unique_group_anchors=len({g["anchor_audio_id"] for g in groups}),
+        source_overlap_policy="Groups can overlap originals or each other; count lexical source word spans once, not every group variant.",
+        selection={
+            "policy": "Positive-only; originals plus shortest feasible adjacent same-speaker groups and nonoverlapping <=16s long-turn cuts; no controls."
+        },
+    )
+    return finish(root, rows, records, provenance)
 
 
 @atomic_build
