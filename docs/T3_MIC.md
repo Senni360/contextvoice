@@ -10,7 +10,7 @@ changing threads, disabling the composer, or unmounting releases the microphone.
 - Upstream: <https://github.com/pingdotgg/t3code>, MIT.
 - Pinned base: `98a6246d07624432a6e6d0ab4fb87bede90a49a6` (2026-10-13).
 - Clone: `D:\contextvoice-data\t3code-fork`, branch `contextvoice-sprint2`.
-- Fork commit: `21738963` (`feat(web): add opt-in local ContextVoice composer mic`).
+- Fork commits: `21738963` (original mic), `06c1795a` (selected-conversation sessions).
 - Runtime/home/cache/temp: `D:\contextvoice-data\t3-mic-runtime`.
 - Patch: [patches/t3-mic.patch](patches/t3-mic.patch). No dependencies or build output in the patch.
 - Setup verified against upstream [development runbook](https://github.com/pingdotgg/t3code/blob/98a6246d07624432a6e6d0ab4fb87bede90a49a6/docs/operations/development.md)
@@ -33,12 +33,15 @@ Set-Location C:\Users\senni\contextvoice-wt\s2-t3-mic
 .\scripts\t3_mic.ps1 -Action Check
 ```
 
-In a separate terminal, start the local-only ContextVoice server. The CLI has
+In a separate terminal, start the **integrated** local-only ContextVoice server,
+including the context-session route and background-worker session handling. The CLI has
 no `--no-allow-cloud` flag; omitting `--allow-cloud` explicitly selects its false
-default. This command selects no decoder/resolver/cloud engine. No secrets are needed.
+default. This command selects no decoder/resolver/cloud engine. If native API
+authentication is configured, inherit its token into the launcher process through
+`CONTEXTVOICE_API_TOKEN`; the browser never receives it.
 
 ```powershell
-Set-Location C:\Users\senni\contextvoice-wt\s2-t3-mic
+Set-Location C:\Users\senni\contextvoice
 $env:PYTHONPATH = "$PWD\src"
 & D:\contextvoice-data\venv\Scripts\python.exe -m contextvoice serve --host 127.0.0.1 --port 8765 --asr whisper --device cpu --phonetic none --decoder none --resolver none
 ```
@@ -64,14 +67,31 @@ to keep the sandbox independent, then add a local project manually.
 
 ## Bridge boundary and integration
 
-The browser posts same-origin `/contextvoice/transcribe?cloud=false`. MediaRecorder
+At recording start, ChatView supplies the selected thread/draft's allocated thread ID,
+effective project/worktree path, recent timeline messages, and selected checkpoint files.
+The snapshot keeps the latest 20 messages, at most 4,000 characters each and 24,000
+total, plus 64 distinct safe relative touched paths. It uses neither recent-thread
+inference nor the installed T3 database. Unsent composer text is not conversation history.
+
+After **Stop**, the browser posts same-origin `/contextvoice/context/session` JSON
+`{thread_id, project_path, messages:[{role,text}], touched_files}`. The Vite bridge forwards
+the bounded schema to native `POST /context/session` and returns only
+`{context_session_id}` from its direct 201 metadata response. Registration happens
+immediately before audio upload because native sessions have a fixed 60-second TTL.
+The browser then posts `/contextvoice/transcribe?cloud=false&context_session=ID`.
+Missing/invalid registration fails dictation; it never falls back to repo-only context.
+Cancel, thread/draft changes, and composer target changes discard pending registration
+and transcription responses. An aborted registration may remain in native RAM until expiry.
+
+MediaRecorder
 WebM/Ogg/MP4 is decoded in the browser, downmixed/resampled with OfflineAudioContext,
 and encoded as mono PCM16 16 kHz WAV. The opt-in Vite bridge verifies literal loopback
 Host/client address and matching Origin, rejects cross-site requests, enforces 2 MiB,
-and forwards only to `http://127.0.0.1:<CONTEXTVOICE_PORT>/transcribe`. No redirects,
+and enforces 128 KiB for JSON. It forwards only to the fixed native loopback
+`/context/session` and `/transcribe` routes. No redirects,
 browser-supplied target URL, or browser-supplied bearer token are forwarded.
 
-Before **each** transcription it requires `/health` to report `local_only=true`
+Before **each** registration and transcription it requires `/health` to report `local_only=true`
 and `engines.allow_cloud=false`. It keeps an optional inherited
 `CONTEXTVOICE_API_TOKEN` on the server, sends `cloud=false`, and omits Origin on the
 validated native hop. ContextVoice's existing same-origin policy is unchanged.
@@ -83,10 +103,12 @@ page, and the primary local environment. It is absent from production builds,
 remote/relay pages, native mobile, pending approvals/questions, and disabled composers.
 There is no new keyboard binding, settings surface, MCP method, or provider adapter.
 
-The current fork passes `gitCwd` as repository context. **Active T3 conversation
-collection is the core collector/app worker's integration**, not implemented here.
-The existing API's `chat` parameter is a filesystem export path, not inline thread
-text; this patch deliberately does not pretend that passing a thread ID supplies chat.
+The native app worker resolves the session before ASR, collects repository identifiers
+from its project-path metadata on the serialized model worker, and returns private
+transcription output. That integration is owned by the app/context-session workers;
+the mic fork sends the published session API, not a filesystem `chat` export.
+Native metadata uses `selection=composer_supplied`, `ui_active_verified=false`:
+the UI supplies the selection, without claiming independent OS focus verification.
 
 ## Verification
 
@@ -119,8 +141,28 @@ text; this patch deliberately does not pretend that passing a thread ID supplies
   in the verified bundled instance.
 - Exported patch checked with a separate D: Git index against the pinned upstream base;
   launcher reverse-check also passed. Windows CRLF exports are normalized under D: before apply.
+- Selected-conversation followup (`06c1795a`): **16 focused tests passed**, including
+  message/file bounds, context JSON schema/size limits, server-only credentials,
+  origin/cloud refusal, and mandatory session IDs. Web typecheck passed; new mic,
+  context and bridge files pass targeted lint with no warnings. Existing ChatView/
+  ChatComposer React warnings remain in upstream code. Impeccable detector: no findings.
+- Followup production build passed: **8,491 modules / 2m02s**, upstream chunk warnings.
+- Followup browser check in the isolated D: runtime used **seeded synthetic UI history,
+  a generated 440 Hz stream, and a synthetic session/transcription backend**. The actual
+  selected ID, D: repo and two recent user/assistant messages reached registration;
+  the WAV request carried its returned session ID and `cloud=false`, without native-hop
+  Origin. Composer insertion preserved existing text. First WAV: **351,404 bytes,
+  175,680 samples / 10.98s / mono 16 kHz**.
+- Followup Cancel and switching drafts during recording stopped tracks without a new
+  registration/upload. Switching during an 8-second registration delay prevented its
+  audio upload; switching during an 8-second transcript delay discarded its result.
+  Across five synthetic recording attempts: **3 registrations / 2 audio uploads**,
+  all tracks ended, no Send/provider turn, no post-authentication console errors,
+  and no horizontal overflow. Owned browser and dev/mock services were stopped.
+  This verifies the frontend/session contract, not native ASR.
 - Real microphone hardware, human speech accuracy, model inference latency, and
   end-to-end live-conversation TermAcc/TermFA: **not measured**.
 
-No shared Python dependency or shared-file changes are required. Fork dependencies
+No new dependencies. Native session routing/transcription handling must be integrated
+from the app/context-session workers before using this mic with real ASR. Fork dependencies
 come from the upstream frozen lockfile; web/server plus scripts/lint tooling are installed under D:.
