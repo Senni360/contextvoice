@@ -114,7 +114,16 @@ def summarize(rows):
 def write_json(path, value):
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding="utf-8")
-    temp.replace(path)
+    # Windows readers can briefly deny replacement. Retry only the local write;
+    # never rerun inference. Persisted JSONL rows remain the recovery boundary.
+    for attempt in range(20):
+        try:
+            temp.replace(path)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.05)
 
 
 def main(argv=None):

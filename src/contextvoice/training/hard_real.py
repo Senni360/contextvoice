@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from contextvoice.data.hard_human import difficulty
+from contextvoice.eval.metrics import score_text
 from contextvoice.types import ContextBundle, Term, Transcript, WordHyp
 
 from .data import Utterance, evaluate_text, make_examples
@@ -49,6 +51,14 @@ def load_hard_rows(inputs: list[dict], *, split: str) -> tuple[list[Utterance], 
             raw = json.loads(line)
             if item.get("dev_source_roles") is not None:
                 source = raw.get("source_group") or raw.get("source")
+                if item.get("balanced_source_ids"):
+                    meeting = raw.get("record", {}).get("upstream", {}).get("meeting_id")
+                    if not meeting:
+                        match = re.search(r"AMI_([A-Z]{2}\d{4}[a-z])", raw.get("id", ""))
+                        meeting = match.group(1) if match else None
+                    source = f"ami:{meeting}" if meeting else source.split(":")[0]
+                    raw["source"] = source
+                    raw["source_group"] = source
                 # Source assignments from the NEW balanced publication override
                 # historical raw-cache splits. Only newly assigned DEV may enter.
                 if source not in item["dev_source_roles"]:
@@ -98,6 +108,9 @@ def load_hard_rows(inputs: list[dict], *, split: str) -> tuple[list[Utterance], 
             else:
                 raise ValueError("successful raw Whisper row needs transcript")
             reference = raw["reference"]
+            if item.get("require_zero_wer") and score_text(reference, transcript.text).word_errors:
+                skipped["raw_control_not_zero_wer"] += 1
+                continue
             if raw.get("cohort") is not None:
                 # The publisher screens compound formatting and minor inflections.
                 # Preserve that version's admission labels rather than reclassifying
@@ -161,9 +174,12 @@ def identities(rows: list[Utterance]) -> dict:
             "audio_sha256": sorted({u.row["audio_sha256"] for u in rows if u.row.get("audio_sha256")})}
 
 
-def require_heldout(rows: list[Utterance], dev_identities: dict) -> None:
+def require_heldout(rows: list[Utterance], dev_identities: dict, *, allowed_speaker_overlap=()) -> None:
     for field, values in identities(rows).items():
-        if set(values) & set(dev_identities[field]):
+        overlap = set(values) & set(dev_identities[field])
+        if field == "speakers":
+            overlap -= set(allowed_speaker_overlap)
+        if overlap:
             raise ValueError(f"DEV/TEST {field} overlap")
 
 

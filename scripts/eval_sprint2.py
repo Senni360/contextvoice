@@ -8,6 +8,7 @@ import importlib
 import json
 import os
 import sys
+import time
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -118,6 +119,8 @@ def main(argv=None):
     parser.add_argument("--resolver-mode", choices=["fusion", "lexical"], default="fusion")
     parser.add_argument("--resolver-output-tokens", type=int, default=256,
                         help="Explicit resolver output/reasoning bound, 1–2048; cumulative tag cap unchanged")
+    parser.add_argument("--resolver-seconds", type=float,
+                        help="Soft paid-call admission deadline; one in-flight call may overrun")
     parser.add_argument("--retry-failures", action="store_true",
                         help="With --reuse-hypotheses, rerun error rows; preserve original run")
     parser.add_argument("--rank-adapter", help="Local module:rank_context(ctx, query, top_k=64)")
@@ -148,6 +151,8 @@ def main(argv=None):
         parser.error("paid resolver requires saved hypotheses and merged product-source")
     if not 1 <= args.resolver_output_tokens <= 2048:
         parser.error("resolver-output-tokens must be between 1 and 2048")
+    if args.resolver_seconds is not None and not 0 < args.resolver_seconds <= 1800:
+        parser.error("resolver-seconds must be between 0 and 1800")
     if resolver_models and args.resolver_mode == "fusion" and not args.proposal_adapter:
         parser.error("fusion resolver requires an explicit heard-first proposal adapter")
     if not args.manifest and not args.ready:
@@ -245,11 +250,13 @@ def main(argv=None):
                         output_tokens=args.resolver_output_tokens, timeout=60)
         with llm._LEDGER_LOCK:
             tag_spend_before = llm._spent_unlocked("s2-hard-eval")
+        resolver_deadline = (time.monotonic() + args.resolver_seconds
+                             if args.resolver_seconds is not None else None)
         for name, model in resolver_models.items():
             if name in decision or name == "off":
                 parser.error("resolver variant names must be unique and not off")
             decision[name] = choice_resolver(model, limits=limits, controls=controls,
-                                           mode=args.resolver_mode)
+                                           mode=args.resolver_mode, deadline=resolver_deadline)
     ranker = adapter(args.rank_adapter) if args.rank_adapter else None
     if ranker:
         import torch
@@ -374,6 +381,7 @@ def main(argv=None):
         "proposal_adapter": args.proposal_adapter, "proposal_source": str(args.proposal_source),
         "resolver_models": resolver_models, "resolver_mode": args.resolver_mode,
         "resolver_output_tokens": args.resolver_output_tokens,
+        "resolver_seconds": args.resolver_seconds,
         "proposal_sha256_lf": proposal_digest,
     }
     if resolver_models:

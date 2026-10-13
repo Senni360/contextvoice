@@ -1,7 +1,7 @@
 from contextlib import contextmanager
 import json
 
-from contextvoice.data.hard_human import difficulty, frozen_context, freeze_pool, mine, publish, read_jsonl, seed_cache
+from contextvoice.data.hard_human import difficulty, frozen_context, freeze_pool, mine, publish, read_jsonl, seed_cache, balanced_source_assignment
 from contextvoice.data.tech_human import Cue
 from contextvoice.types import Transcript, WordHyp
 import pytest
@@ -18,6 +18,8 @@ def test_lexical_not_formatting():
     assert difficulty("Ur/Web code", "UrWebCode", ["Ur/Web"])["cohort"] == "formatting"
     assert difficulty("C++", "C plus plus", ["C++"])["cohort"] == "formatting"
     assert difficulty("IDs", "ID", ["IDs"])["cohort"] == "minor_inflection"
+    assert difficulty("XMM0", "X M M zero", ["XMM0"])["cohort"] == "formatting"
+    assert difficulty("spawn_bar", "spawn underscore bar", ["spawn_bar"])["cohort"] == "formatting"
 
 
 def test_all_prior_context_excludes_current_future():
@@ -125,3 +127,11 @@ def test_grouped_ami_same_source_error_span_counted_once(tmp_path):
     result = publish(tmp_path / "published", run)
     assert result["hard_clips"] == 1
     assert result["overlapping_ami_error_rows_excluded"] == 1
+
+
+def test_raw_count_balanced_source_assignment_deterministic():
+    counts = {"lecture-a": 4, "lecture-b": 3, "meeting-a": 2, "meeting-b": 1}
+    one = balanced_source_assignment(counts)
+    assert one == balanced_source_assignment(dict(reversed(list(counts.items()))))
+    assert one["lexical_splits"] == {"dev": 5, "test": 5}
+    assert sum(counts[s] for s, split in one["assignment"].items() if split == "dev") == 5

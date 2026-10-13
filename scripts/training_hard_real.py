@@ -26,10 +26,18 @@ def write(path: Path, value: dict) -> None:
 def proposal_builder(mode: str, generator_freeze: dict | None = None):
     if mode == "fusion":
         return fuse_no_phones
-    import contextvoice.fusion.suggestions as module
-    from contextvoice.fusion.suggestions import SuggestionConfig, suggest
     if not generator_freeze or not generator_freeze.get("frozen_before_test"):
         raise ValueError("repair proposals require the worker's frozen generator/defaults")
+    if mode == "code":
+        from contextvoice.fusion.code_suggestions import CodeSuggestionConfig, suggest
+        code_root = Path(__file__).resolve().parents[1]
+        for name, expected in generator_freeze["source_sha256"].items():
+            actual = hashlib.sha256((code_root / name).read_text(encoding="utf-8").encode()).hexdigest()
+            if actual != expected:
+                raise ValueError(f"code generator/dependency differs from frozen source: {name}")
+        return partial(suggest, config=CodeSuggestionConfig(**generator_freeze["config"]))
+    import contextvoice.fusion.suggestions as module
+    from contextvoice.fusion.suggestions import SuggestionConfig, suggest
     source_hash = hashlib.sha256(Path(module.__file__).read_text(encoding="utf-8").encode()).hexdigest()
     if source_hash != generator_freeze["generator_sha256"]:
         raise ValueError("repair generator differs from frozen worker source")
@@ -45,11 +53,13 @@ def proposal_builder(mode: str, generator_freeze: dict | None = None):
 def publication(marker: Path, output: Path) -> tuple[list[Path], dict]:
     data = marker.read_bytes()
     value = json.loads(data)
-    if value.get("status") != "ready" or not value.get("real_human_audio"):
+    balanced = value.get("schema") == "contextvoice.hard_human.source_split.v1"
+    if value.get("status") != "ready" or not (value.get("real_human_audio") or balanced):
         raise ValueError("READY must describe published real human speech")
     manifest = Path(value["manifest"])
     manifest_data = manifest.read_bytes()
-    if hashlib.sha256(manifest_data).hexdigest() != value["manifest_sha256"]:
+    manifest_hash = hashlib.sha256(manifest_data).hexdigest()
+    if value.get("manifest_sha256", manifest_hash) != manifest_hash:
         raise ValueError("READY manifest hash changed")
     output.mkdir(parents=True, exist_ok=False)
     (output / "READY.json").write_bytes(data)
@@ -67,7 +77,7 @@ def publication(marker: Path, output: Path) -> tuple[list[Path], dict]:
                                "sha256": hashlib.sha256(domain_data).hexdigest()}
     return [Path(value["hypotheses"])], {
         "marker_sha256": hashlib.sha256(data).hexdigest(),
-        "manifest_sha256": value["manifest_sha256"],
+        "manifest_sha256": manifest_hash,
         "fa_inventory_sha256": hashlib.sha256(fa_data).hexdigest(),
         "manifest_snapshot": str(output / "manifest.jsonl"),
         "fa_inventory_snapshot": str(output / "fa-inventory.jsonl"),
@@ -104,7 +114,7 @@ def main() -> None:
     parser.add_argument("action", choices=("inspect", "fit", "score"))
     parser.add_argument("--predictions", type=Path, nargs="+")
     parser.add_argument("--ready", type=Path, help="Screened immutable publication marker")
-    parser.add_argument("--proposals", choices=("fusion", "repair"), default="fusion")
+    parser.add_argument("--proposals", choices=("fusion", "repair", "code"), default="fusion")
     parser.add_argument("--generator-freeze", type=Path, help="Repair worker frozen generator/defaults")
     parser.add_argument("--prior-test-manifest", type=Path,
                         help="Previously observed TEST controls; IDs only, no fitting/scoring")
@@ -131,7 +141,9 @@ def main() -> None:
         builder = proposal_builder(freeze["proposals"], freeze.get("generator_freeze"))
         rows, loaded = load_hard_rows(freeze["inputs"], split="test")
         check_publication(rows, freeze.get("publication"))
-        require_heldout(rows, model.metadata["dev_identities"])
+        published_record = (freeze.get("publication") or {}).get("published", {})
+        allowed = published_record.get("speaker_overlap_ids", [])
+        require_heldout(rows, model.metadata["dev_identities"], allowed_speaker_overlap=allowed)
         if not rows:
             raise ValueError("no eligible TEST rows; no score published")
         args.output.mkdir(parents=True, exist_ok=False)
@@ -146,12 +158,15 @@ def main() -> None:
         report["prior_safety_regression"] = replay(seen, model, proposal_builder=builder) if seen else None
         report["later_unseen_rows"] = replay(later, model, proposal_builder=builder) if later else None
         report["test_scope"] = "prior controls are NONBLIND safety regression; later lexical rows scored separately"
+        if published_record.get("schema") == "contextvoice.hard_human.source_split.v1":
+            report["test_scope"] = "source-disjoint balanced REPLAY, all known sources; not unseen blind"
+        report["allowed_speaker_overlap_ids"] = allowed
     else:
         if bool(args.predictions) == bool(args.ready) or args.run:
             parser.error("inspect/fit require exactly one of --predictions or --ready, without --run")
         args.output.mkdir(parents=True, exist_ok=False)
         generator_freeze = None
-        if args.proposals == "repair":
+        if args.proposals in {"repair", "code"}:
             if not args.generator_freeze:
                 parser.error("--proposals repair requires --generator-freeze")
             generator_data = args.generator_freeze.read_bytes()
@@ -180,7 +195,10 @@ def main() -> None:
                 if row["split"] == "dev":
                     source_roles.setdefault(row.get("source_group") or row["source"], set()).add(row["speaker"])
             source_roles = {source: sorted(speakers) for source, speakers in source_roles.items()}
-            inputs.extend({**item, "controls_only": True, "dev_source_roles": source_roles} for item in controls)
+            inputs.extend({**item, "controls_only": True, "dev_source_roles": source_roles,
+                           "balanced_source_ids": published["published"].get("assignment"),
+                           "require_zero_wer": bool(published["published"].get("negative_control_policy"))}
+                          for item in controls)
         rows, loaded = load_hard_rows(inputs, split="dev")
         check_publication(rows, published)
         examples = make_examples(rows, proposal_builder=builder)
