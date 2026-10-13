@@ -35,7 +35,7 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--decoder", default="none", help="none, rescore, decode, or module:function"
     )
-    parser.add_argument("--resolver", default="none", help="none, llm, or module:function")
+    parser.add_argument("--resolver", default="none", help="none, llm (candidate-only), generative (experimental), or module:function")
     parser.add_argument(
         "--decision",
         choices=["none", "heard-first", "trained", "llm", "jev"],

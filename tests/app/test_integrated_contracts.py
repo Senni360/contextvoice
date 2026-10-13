@@ -90,6 +90,28 @@ def test_acoustic_opt_in_cannot_override_calibrated_abstention():
         PipelineOptions(acoustic_verify=True, decision="heard-first").validate()
 
 
+def test_generative_stage_receives_original_asr_and_explicit_cloud_permission(audio, asr, context, monkeypatch):
+    from contextvoice.app import PipelineOptions
+    from contextvoice.app.pipeline import CloudNotAllowed, _GenerativeStage
+    from contextvoice.resolve.generative import GenerativeResolver, GenerativeResult
+
+    with pytest.raises(CloudNotAllowed):
+        PipelineOptions(resolver="generative", model="openai/gpt-6.1-sol").validate()
+    seen = []
+
+    def resolve(self, transcript, ctx):
+        seen.append((transcript.text, ctx, self.config.model, self.config.tag))
+        return GenerativeResult("rename useState", transcript.text, "ok")
+
+    monkeypatch.setattr(GenerativeResolver, "resolve", resolve)
+    options = PipelineOptions(resolver="generative", model="openai/gpt-6.1-sol",
+                              allow_cloud=True, fusion="none")
+    pipeline = Pipeline(asr, resolver=_GenerativeStage(options), options=options, use_gpu_lock=False)
+    result = pipeline.transcribe(audio, ctx=context)
+    assert result.text == "rename useState" and result.stage_status["resolver"] == "ok"
+    assert seen == [("rename use state", context, "openai/gpt-6.1-sol", "app-generative")]
+
+
 def test_fast_audio_cli_factory_uses_dev_frozen_speed_option_without_request():
     from contextvoice.app import PipelineOptions
     from contextvoice.app.pipeline import CloudNotAllowed, create_pipeline

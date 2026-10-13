@@ -83,6 +83,11 @@ class PipelineOptions:
             raise ConfigurationError("acoustic verification requires Whisper or hybrid ASR")
         if self.acoustic_verify and self.decision != "none":
             raise ConfigurationError("acoustic verification cannot override a decision policy")
+        if self.resolver == "generative":
+            if self.allow_cloud is not True:
+                raise CloudNotAllowed("Generative correction requires explicit allow_cloud=true")
+            if self.model.startswith("ollama/"):
+                raise ConfigurationError("Generative correction requires an explicit cloud model")
         if self.decision not in {"none", "heard-first", "trained", "llm", "jev"}:
             raise ConfigurationError("decision must be none, heard-first, trained, llm, or jev")
         if self.decision != "none" and self.resolver != "none":
@@ -784,6 +789,7 @@ class Pipeline:
                             "rich": rich,
                             "ctx": ctx,
                             "model": self.options.model,
+                            "raw_transcript": raw_transcript,
                         },
                     ),
                 )
@@ -792,6 +798,11 @@ class Pipeline:
             )
             if resolved is not None and not isinstance(resolved, str):
                 raise PipelineError("Resolver must return str")
+            if isinstance(self.resolver, _GenerativeStage):
+                report = self.resolver.last_result
+                stage_status["resolver"] = report.status
+                if report.status.startswith("fallback:"):
+                    warnings.append("Generative correction unavailable; previous text was kept.")
         if self.options.acoustic_verify:
             if getattr(self.asr, "needs_context_for_routing", False):
                 owner = getattr(self.asr, "instance", self.asr)
@@ -874,6 +885,27 @@ class Pipeline:
                         failure = exc
             if failure is not None:
                 raise failure
+
+
+class _GenerativeStage:
+    """Opt-in text correction; retains prior output on provider/schema failure."""
+
+    def __init__(self, options: PipelineOptions):
+        self.options = options
+        self.instance = None
+        self.last_result = None
+
+    def __call__(self, rich, ctx, model, raw_transcript=None):
+        if self.instance is None:
+            from contextvoice.resolve.generative import GenerativeConfig, GenerativeResolver
+
+            self.instance = GenerativeResolver(
+                allow_cloud=self.options.allow_cloud,
+                config=GenerativeConfig(model=model, tag="app-generative", budget_usd=2),
+            )
+        raw = raw_transcript or rich.base or Transcript("".join(s.heard for s in rich.spans))
+        self.last_result = self.instance.resolve(raw, ctx)
+        return rich.plain() if self.last_result.status.startswith("fallback:") else self.last_result.text
 
 
 class _DecisionStage:
@@ -1029,7 +1061,9 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         else:
             raise PipelineError("decoder must be none, rescore, decode, or module:function")
     resolver = None
-    if options.resolver != "none":
+    if options.resolver == "generative":
+        resolver = _GenerativeStage(options)
+    elif options.resolver != "none":
         if options.resolver in {"llm", "resolve"}:
             resolver_targets = [
                 "contextvoice.resolve:resolve",
