@@ -20,16 +20,11 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Literal, Self
 
-from contextvoice.context.collector import (
-    CollectOptions,
-    _clean,
-    _secret_path,
-    collect,
-    spoken_forms,
-)
-from contextvoice.types import ContextBundle, Term
+from contextvoice.context.collector import _clean, _secret_path
+from contextvoice.context.t3_terms import collect_t3_messages
+from contextvoice.types import ContextBundle
 
-__all__ = ["T3ContextProvider", "T3Message", "T3ThreadSnapshot", "collect_t3_context"]
+__all__ = ["T3ContextProvider", "T3Message", "T3ThreadSnapshot", "collect_t3_context", "collect_t3_messages"]
 
 _V2 = "orchestration_v2_projection_"
 _PRIVATE_KEY = re.compile(
@@ -779,29 +774,14 @@ class T3ContextProvider:
         return clean
 
     def _context(self, result: T3ThreadSnapshot) -> ContextBundle:
-        options = CollectOptions(
-            max_terms=self.max_terms,
-            max_chat_messages=self.max_messages + 1,
-            max_snippets=8,
-            snippet_chars=500,
-            max_total_bytes=256000,
+        bundle = collect_t3_messages(
+            result.messages, title=result.title, touched_files=result.touched_files,
+            project_path=result.project_path, max_messages=self.max_messages,
+            max_message_chars=self.max_message_chars,
+            max_total_message_chars=self.max_total_message_chars, max_terms=self.max_terms,
         )
-        chat = [{"role": "user", "text": result.title}] + [
-            {"role": message.role, "text": message.text} for message in result.messages
-        ]
-        bundle = collect(chat=chat, options=options)
         for term in bundle.terms:
             term.source = f"t3:{result.thread_id}:{term.source}"
-        terms = {term.text: term for term in bundle.terms}
-        for path in result.touched_files:
-            name = PurePosixPath(path).name
-            if name not in terms and len(name) <= 100:
-                terms[name] = Term(
-                    name, spoken_forms(name), 1.8, "file", f"t3:{result.thread_id}:file_change"
-                )
-        bundle.terms = sorted(terms.values(), key=lambda term: (-term.weight, term.text))[
-            : self.max_terms
-        ]
         label = (
             "Explicit T3 thread"
             if result.selection == "explicit_thread"
