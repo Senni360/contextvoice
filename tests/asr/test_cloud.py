@@ -176,6 +176,19 @@ def test_partial_gemini_response_discarded(audio):
         adapter.transcribe(audio)
 
 
+def test_timeout_is_safe_and_not_retried(audio):
+    calls = []
+
+    def timeout(*args, **kwargs):
+        calls.append(1)
+        raise httpx.ReadTimeout("private provider request")
+
+    adapter = cloud.GeminiAudioEngine(allow_cloud=True, chat_fn=timeout)
+    with pytest.raises(cloud.CloudASRTimeout, match="may still be billed"):
+        adapter.transcribe(audio)
+    assert calls == [1]
+
+
 def test_context_bounds_keep_complete_terms():
     ctx = ContextBundle(
         summary="x" * 800, terms=[Term("t" * 161), Term("useState"), Term("useState")]
