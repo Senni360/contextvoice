@@ -45,11 +45,24 @@ class FastAudioEngine(_CloudEngine):
 
     name = "fast-audio"
 
-    def __init__(self, model=MODELS[0], *, allow_cloud=False, prompt="short",
-                 max_context_terms=16, max_tokens=512, timeout=25.0, budget_usd=2.0,
-                 chat_fn=None):
-        super().__init__(allow_cloud=allow_cloud, max_context_terms=max_context_terms,
-                         max_audio_seconds=120, timeout=timeout)
+    def __init__(
+        self,
+        model=MODELS[0],
+        *,
+        allow_cloud=False,
+        prompt="short",
+        max_context_terms=16,
+        max_tokens=512,
+        timeout=25.0,
+        budget_usd=2.0,
+        chat_fn=None,
+    ):
+        super().__init__(
+            allow_cloud=allow_cloud,
+            max_context_terms=max_context_terms,
+            max_audio_seconds=120,
+            timeout=timeout,
+        )
         if model not in MODELS or prompt not in {"short", "full"}:
             raise ValueError("unsupported fast audio model or prompt policy")
         if type(max_tokens) is not int or not 1 <= max_tokens <= 4096:
@@ -72,17 +85,35 @@ class FastAudioEngine(_CloudEngine):
             context = {"keywords": context.get("keywords", [])}
         content = [
             {"type": "text", "text": json.dumps(context, ensure_ascii=False)},
-            {"type": "input_audio", "input_audio": {
-                "data": base64.b64encode(_wav(samples)).decode("ascii"), "format": "wav"}},
+            {
+                "type": "input_audio",
+                "input_audio": {
+                    "data": base64.b64encode(_wav(samples)).decode("ascii"),
+                    "format": "wav",
+                },
+            },
         ]
-        reasoning = ({"enabled": False} if self.model.endswith("2.5-flash-lite") else
-                     {"effort": "low" if self.model.endswith("3.8-flash") else "minimal"})
+        reasoning = (
+            {"enabled": False}
+            if self.model.endswith("2.5-flash-lite")
+            else {"effort": "low" if self.model.endswith("3.8-flash") else "minimal"}
+        )
         try:
             result = (self._chat_fn or llm.chat)(
-                [{"role": "system", "content": SHORT_PROMPT if self.prompt == "short" else FULL_PROMPT},
-                 {"role": "user", "content": content}], self.model,
-                tag=SPEND_TAG, budget_usd=self.budget_usd, temperature=0.0,
-                max_tokens=self.max_tokens, timeout=self.timeout, reasoning=reasoning,
+                [
+                    {
+                        "role": "system",
+                        "content": SHORT_PROMPT if self.prompt == "short" else FULL_PROMPT,
+                    },
+                    {"role": "user", "content": content},
+                ],
+                self.model,
+                tag=SPEND_TAG,
+                budget_usd=self.budget_usd,
+                temperature=0.0,
+                max_tokens=self.max_tokens,
+                timeout=self.timeout,
+                reasoning=reasoning,
             )
         except llm.BudgetExceeded:
             raise
@@ -90,15 +121,22 @@ class FastAudioEngine(_CloudEngine):
             raise CloudASRTimeout("Fast audio timed out; request may still be billed") from None
         except httpx.HTTPStatusError as exc:
             raise CloudASRError(f"Fast audio rejected (HTTP {exc.response.status_code})") from None
-        except Exception:
+        except Exception:  # noqa: BLE001 -- redact payloads/provider errors at the cloud boundary.
             raise CloudASRError("Fast audio transport or generation failed") from None
-        if not isinstance(result.text, str) or result.finish_reason in {"length", "error", "content_filter"}:
+        if not isinstance(result.text, str) or result.finish_reason in {
+            "length",
+            "error",
+            "content_filter",
+        }:
             raise CloudASRError("Fast audio returned an incomplete transcript")
         self.last_cost_usd, self.last_usage = result.cost_usd, result.usage
         # ChatResult currently does not expose response provider/service tier.
         self.last_provider = getattr(result, "provider", None)
-        return Transcript(text=result.text.strip(), engine=self.name,
-                          latency_ms=(time.perf_counter() - started) * 1000)
+        return Transcript(
+            text=result.text.strip(),
+            engine=self.name,
+            latency_ms=(time.perf_counter() - started) * 1000,
+        )
 
 
 def _norm(text):
@@ -121,20 +159,32 @@ class CropAlignmentError(ValueError):
     pass
 
 
-def timed_crop(transcript: Transcript, duration: float, first: int, last: int,
-               padding: float = 1.0) -> TimedCrop:
+def timed_crop(
+    transcript: Transcript, duration: float, first: int, last: int, padding: float = 1.0
+) -> TimedCrop:
     """Use real word times; refuse missing, overlapping or text-misaligned words."""
     words = transcript.words
     tokens = list(re.finditer(r"\S+", transcript.text))
-    if (not words or len(tokens) != len(words) or not math.isfinite(duration) or duration <= 0
-            or not 0 <= first < last <= len(words) or not math.isfinite(padding) or padding < 0):
+    if (
+        not words
+        or len(tokens) != len(words)
+        or not math.isfinite(duration)
+        or duration <= 0
+        or not 0 <= first < last <= len(words)
+        or not math.isfinite(padding)
+        or padding < 0
+    ):
         raise CropAlignmentError("crop needs aligned real word timings and a valid focus")
     prev = 0.0
     for word, token in zip(words, tokens):
-        if (not all(math.isfinite(v) for v in (word.start, word.end))
-                or not 0 <= word.start <= word.end <= duration + 0.05
-                or word.start + 0.02 < prev or word.end <= word.start
-                or not _norm(word.text) or _norm(word.text) != _norm(token.group())):
+        if (
+            not all(math.isfinite(v) for v in (word.start, word.end))
+            or not 0 <= word.start <= word.end <= duration + 0.05
+            or word.start + 0.02 < prev
+            or word.end <= word.start
+            or not _norm(word.text)
+            or _norm(word.text) != _norm(token.group())
+        ):
             raise CropAlignmentError("word timing/text alignment is unsafe")
         prev = word.end
     # Include two complete anchor words as well as the requested +/- one second.
@@ -149,10 +199,16 @@ def timed_crop(transcript: Transcript, duration: float, first: int, last: int,
             start = word.start
         if word.start < end < word.end:
             end = word.end
-    return TimedCrop(start, end, first, last,
-                     tuple(_norm(w.text) for w in words[left_index:first]),
-                     tuple(_norm(w.text) for w in words[last:right_index]),
-                     tokens[first].start(), tokens[last - 1].end())
+    return TimedCrop(
+        start,
+        end,
+        first,
+        last,
+        tuple(_norm(w.text) for w in words[left_index:first]),
+        tuple(_norm(w.text) for w in words[last:right_index]),
+        tokens[first].start(),
+        tokens[last - 1].end(),
+    )
 
 
 def aligned_merge(transcript: Transcript, crop: TimedCrop, cloud_text: str) -> str | None:
@@ -163,27 +219,33 @@ def aligned_merge(transcript: Transcript, crop: TimedCrop, cloud_text: str) -> s
     """
     tokens = list(re.finditer(r"\S+", cloud_text))
     norms = [_norm(t.group()) for t in tokens]
+
     def occurrences(anchor):
-        return [i for i in range(len(norms) - len(anchor) + 1)
-                if tuple(norms[i:i + len(anchor)]) == anchor]
+        return [
+            i
+            for i in range(len(norms) - len(anchor) + 1)
+            if tuple(norms[i : i + len(anchor)]) == anchor
+        ]
+
     left, right = occurrences(crop.left), occurrences(crop.right)
     if len(left) != 1 or len(right) != 1:
         return None
     start, end = left[0] + len(crop.left), right[0]
     if not 0 < end - start <= crop.last - crop.first + 3:
         return None
-    replacement = cloud_text[tokens[start].start():tokens[end - 1].end()].strip()
+    replacement = cloud_text[tokens[start].start() : tokens[end - 1].end()].strip()
     # The cloud's internal punctuation may differ; retain focus terminal punctuation.
-    old = transcript.text[crop.char_start:crop.char_end]
+    old = transcript.text[crop.char_start : crop.char_end]
     suffix = re.search(r"[.,!?;:]+$", old)
     if suffix:
         replacement = replacement.rstrip(".,!?;:") + suffix.group()
-    return transcript.text[:crop.char_start] + replacement + transcript.text[crop.char_end:]
+    return transcript.text[: crop.char_start] + replacement + transcript.text[crop.char_end :]
 
 
 def uncertain_focus(transcript: Transcript, ctx: ContextBundle | None) -> tuple[int, int] | None:
     """Frozen candidate generator supplies uncertainty; references never enter this API."""
     from contextvoice.fusion.code_suggestions import suggest
+
     tokens = list(re.finditer(r"\S+", transcript.text))
     if len(tokens) != len(transcript.words):
         return None
@@ -191,24 +253,36 @@ def uncertain_focus(transcript: Transcript, ctx: ContextBundle | None) -> tuple[
     proposals, offset = [], 0
     for span in rich.spans:
         if span.ambiguous:
-            overlap = [i for i, t in enumerate(tokens)
-                       if t.end() > offset and t.start() < offset + len(span.heard)]
+            overlap = [
+                i
+                for i, t in enumerate(tokens)
+                if t.end() > offset and t.start() < offset + len(span.heard)
+            ]
             if overlap and overlap[0] >= 2 and overlap[-1] + 3 <= len(tokens):
-                proposals.append((max(c.score for c in span.candidates[1:]), overlap[0], overlap[-1]+1))
+                proposals.append(
+                    (max(c.score for c in span.candidates[1:]), overlap[0], overlap[-1] + 1)
+                )
         offset += len(span.heard)
     if proposals:
         _, first, last = max(proposals)
         return first, last
-    eligible = [(w.prob, i) for i, w in enumerate(transcript.words)
-                if 2 <= i < len(tokens)-2 and w.prob < 0.85 and _norm(w.text).isalpha()]
+    eligible = [
+        (w.prob, i)
+        for i, w in enumerate(transcript.words)
+        if 2 <= i < len(tokens) - 2 and w.prob < 0.85 and _norm(w.text).isalpha()
+    ]
     if eligible:
         _, i = min(eligible)
-        return i, i+1
+        return i, i + 1
     return None
 
 
-def repair_crop(engine: FastAudioEngine, audio: np.ndarray, transcript: Transcript,
-                ctx: ContextBundle | None = None) -> tuple[Transcript, dict]:
+def repair_crop(
+    engine: FastAudioEngine,
+    audio: np.ndarray,
+    transcript: Transcript,
+    ctx: ContextBundle | None = None,
+) -> tuple[Transcript, dict]:
     """One crop call at most; failures propagate and unsafe merges retain raw text."""
     started = time.perf_counter()
     samples = engine._audio(audio)
@@ -216,15 +290,26 @@ def repair_crop(engine: FastAudioEngine, audio: np.ndarray, transcript: Transcri
     if focus is None:
         return transcript, {"crop_status": "no_focus", "called": False}
     try:
-        crop = timed_crop(transcript, len(samples)/SAMPLE_RATE, *focus)
+        crop = timed_crop(transcript, len(samples) / SAMPLE_RATE, *focus)
     except CropAlignmentError:
         return transcript, {"crop_status": "unsafe_timing", "called": False}
-    cloud = engine.transcribe(samples[int(crop.start*SAMPLE_RATE):math.ceil(crop.end*SAMPLE_RATE)], ctx)
+    cloud = engine.transcribe(
+        samples[int(crop.start * SAMPLE_RATE) : math.ceil(crop.end * SAMPLE_RATE)], ctx
+    )
     merged = aligned_merge(transcript, crop, cloud.text)
-    details = {"crop_status": "merged" if merged is not None else "abstained",
-               "called": True, "start": crop.start, "end": crop.end,
-               "crop_text": cloud.text, "focus": list(focus)}
+    details = {
+        "crop_status": "merged" if merged is not None else "abstained",
+        "called": True,
+        "start": crop.start,
+        "end": crop.end,
+        "crop_text": cloud.text,
+        "focus": list(focus),
+    }
     if merged is None:
         return transcript, details
-    return Transcript(text=merged, engine="fast-audio-crop", words=[],
-                      latency_ms=(time.perf_counter()-started)*1000), details
+    return Transcript(
+        text=merged,
+        engine="fast-audio-crop",
+        words=[],
+        latency_ms=(time.perf_counter() - started) * 1000,
+    ), details
