@@ -11,7 +11,9 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import re
+import shutil
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -605,3 +607,79 @@ def write_ready(root: Path, marker: Path, result: dict) -> None:
         },
     )
     temp.replace(marker)
+
+
+@atomic_build
+def consolidate_pools(root: Path, manifests: list[Path], *, limit: int = 2000) -> dict:
+    """One bounded miner input, all covered targets first; contexts stay frozen."""
+    require_d(root)
+    if limit < 2 or limit % 2:
+        raise ValueError("Consolidated limit must be positive and even")
+    candidates, records, parent_info = [], {}, []
+    for manifest in manifests:
+        require_d(manifest)
+        candidates.extend(load_manifest(manifest))
+        parent_info.append(
+            json.loads((manifest.parent / "provenance.json").read_text(encoding="utf-8"))
+        )
+        for line in (manifest.parent / "records.jsonl").read_text(encoding="utf-8").splitlines():
+            record = json.loads(line)
+            if record["id"] in records:
+                raise ValueError("Duplicate source clip across input pools")
+            records[record["id"]] = record
+    ordered = sorted(
+        candidates,
+        key=lambda r: (not bool(r.target_terms), hashlib.sha256(r.id.encode()).hexdigest()),
+    )
+    quotas = {"dev": limit // 2, "test": limit // 2}
+    chosen = []
+    for row in ordered:
+        if quotas[row.split]:
+            chosen.append(row)
+            quotas[row.split] -= 1
+    root.mkdir(parents=True)
+    (root / "audio").mkdir()
+    (root / "contexts").mkdir()
+    rows, kept = [], []
+    for row in chosen:
+        # Same D: volume: hard links avoid another audio copy, while every asset
+        # is an ordinary contained dataset file. Published parents are immutable.
+        os.link(row.audio_path, root / row.audio)
+        shutil.copyfile(row.context_path, root / "contexts" / f"{row.context_id}.json")
+        rows.append(
+            {
+                "id": row.id,
+                "audio": row.audio,
+                "text": row.text,
+                "spoken": row.spoken or "",
+                "context_id": row.context_id,
+                "target_terms": list(row.target_terms),
+                "source": row.source,
+                "speaker": row.speaker,
+                "split": row.split,
+                "duration_s": row.duration_s,
+            }
+        )
+        kept.append({**records[row.id], "parent_dataset": str(row.root)})
+    write_jsonl(root / "manifest.jsonl", rows)
+    write_jsonl(root / "records.jsonl", kept)
+    result = {
+        "dataset": "VoxPopuli bounded combined real-talk miner pool",
+        "primary_url": PRIMARY,
+        "license_url": LICENSE_URL,
+        "license": "CC0-1.0",
+        "real_human_audio": True,
+        "synthetic_audio": False,
+        "selection": "Balanced split quotas, covered-target clips first, SHA256 order; no ASR/error selection",
+        "context_policy": "Byte-identical frozen contexts copied from immutable parent pools",
+        "split_policy": parent_info[0]["split_policy"],
+        "reference_status": parent_info[0]["reference_status"],
+        "evidence_role": "candidate pool, not confirmed hard clips",
+        "asr_quality": "unmeasured",
+        "parents": parent_info,
+        "manifest_sha256": file_hash(root / "manifest.jsonl"),
+        "context_freeze_sha256": digest({r["id"]: r["context_sha256"] for r in kept}),
+        **validate_pool(root),
+    }
+    write_json(root / "provenance.json", result)
+    return result

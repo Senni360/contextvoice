@@ -3,7 +3,12 @@
 import argparse
 from pathlib import Path
 
-from contextvoice.data.talk_pool import build_talk_pool, fetch_sources, write_ready
+from contextvoice.data.talk_pool import (
+    build_talk_pool,
+    consolidate_pools,
+    fetch_sources,
+    write_ready,
+)
 
 
 def main():
@@ -18,6 +23,12 @@ def main():
         "--ready", type=Path, default=Path("D:/contextvoice-data/runs/s2-talk-pool/READY.json")
     )
     parser.add_argument("--parquet", action="append", type=Path)
+    parser.add_argument(
+        "--manifest",
+        action="append",
+        type=Path,
+        help="Consolidate existing immutable pools without changing contexts",
+    )
     parser.add_argument("--annotations", type=Path)
     parser.add_argument("--exclude-manifest", type=Path, help="Exclude already-published audio IDs")
     parser.add_argument("--limit", type=int, default=2000)
@@ -27,6 +38,11 @@ def main():
         help="Use first accented English shard and its manual gold annotations",
     )
     args = parser.parse_args()
+    if args.manifest:
+        result = consolidate_pools(args.output, args.manifest, limit=args.limit)
+        write_ready(args.output, args.ready, result)
+        print(f"READY: {args.ready} ({result['clips']} frozen real human candidates)")
+        return
     if args.parquet:
         if args.annotations is None:
             parser.error("--annotations is required with --parquet")

@@ -85,7 +85,7 @@ Cached-source invocation avoids network:
 ```
 
 Fresh outputs only; completed datasets are immutable and atomically published.
-Default dataset: `D:/contextvoice-data/datasets/s2-talk-pool-v1`.
+Source-builder default dataset: `D:/contextvoice-data/datasets/s2-talk-pool-v1`.
 Default marker: `D:/contextvoice-data/runs/s2-talk-pool/READY.json`.
 The marker contains `manifest`, `dataset_root`, source licenses, actual counts,
 manifest/context hashes and `asr_quality=unmeasured`. Standard manifest/contexts
@@ -107,7 +107,7 @@ artificial and never included in the delivered real-talk dataset.
 
 ## Delivered measurement
 
-First READY published **2026-10-13 17:28 Amsterdam**, about 16 minutes after the
+First READY published **by 2026-10-13 17:28 Amsterdam**, about 16 minutes after the
 brief. `s2-talk-pool-v1`: **2,411** real clips, **1,178 dev / 1,233 test**,
 **323 speakers**, **854 whole-speech sources**, **852 term-bearing clips**,
 **1,418 target occurrences**, **23,669.38 seconds** of audio.
@@ -132,7 +132,33 @@ An independent accented expansion uses the first `en_accented` shard with
   --limit 2000
 ```
 
-Use both standard manifests for mining. The same global speaker assignment is used
+The same global speaker assignment is used
 for both, so combining them preserves whole-speech/source and speaker disjointness.
 Reference alignment and genuine raw Whisper entity misses still need the miner's
 inspection. **No ASR, model quality or 150-hard-clip result has been measured here.**
+
+**Final miner handoff (17:36):** `READY.json` now points to
+`D:/contextvoice-data/datasets/s2-talk-pool-v2/manifest.jsonl`: **2,000 clips**,
+**1,000 dev / 1,000 test**, **392 speakers**, **1,176 speech sources**,
+**1,032 term-bearing clips**, **1,625 target occurrences**, **20,629.60 seconds**
+of audio. Retains every term-bearing clip from both parents plus 968 controls.
+No duplicate clip IDs; source/speaker families disjoint across the combined pool.
+Contexts are byte-identical copies from their frozen parents. Audio uses ordinary
+hard-linked files on D: to avoid duplicating immutable parent audio. Logical final
+dataset size **670,877,619 bytes**; actual combined parent datasets **1,296,382,007
+bytes** and source cache **4,400,837,836 bytes** (about **5.7 GB** newly stored,
+plus small final metadata/context copies). Original pools remain available.
+
+Recreate the final view into a fresh destination:
+
+```powershell
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/data_talk_pool.py `
+  --manifest D:\contextvoice-data\datasets\s2-talk-pool-v1\manifest.jsonl `
+  --manifest D:\contextvoice-data\datasets\s2-talk-pool-accented-v1\manifest.jsonl `
+  --output D:\contextvoice-data\datasets\s2-talk-pool-v3 --limit 2000
+```
+
+Final verification: **6 offline tests passed**, Ruff passed; consolidation checks
+duplicates and preserves frozen contexts, and full dataset validation checks audio
+headers, manifest/record alignment, context hashes, temporal boundaries, vocabulary
+membership and split isolation. No new dependencies or shared-file changes.

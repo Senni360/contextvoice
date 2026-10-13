@@ -139,6 +139,13 @@ def test_build_publish_and_refuse_overwrite(tmp_path, monkeypatch):
     pool.write_ready(root, marker, result)
     assert json.loads(marker.read_text())["ready"] is True
     assert json.loads(marker.read_text())["manifest"] == str(root / "manifest.jsonl")
+    combined = tmp_path / "combined"
+    merged = pool.consolidate_pools(combined, [root / "manifest.jsonl"], limit=2)
+    assert merged["clips"] == 2
+    for context in (root / "contexts").glob("*.json"):
+        assert context.read_bytes() == (combined / "contexts" / context.name).read_bytes()
+    with pytest.raises(ValueError, match="Duplicate source clip"):
+        pool.consolidate_pools(tmp_path / "duplicate", [root / "manifest.jsonl"] * 2, limit=2)
     with pytest.raises(FileExistsError):
         pool.build_talk_pool(root, [path], annotations_path, limit=2)
 
