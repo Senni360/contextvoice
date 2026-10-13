@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import random
 import shutil
 import time
 import uuid
@@ -120,14 +121,20 @@ def build_mit_pool(root: Path, sources_dir: Path) -> dict:
 
 
 def compact(text: str) -> str:
-    return "".join(c for c in text.casefold() if c.isalnum())
+    numeric = {"zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
+               "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10"}
+    text = re.sub(r"\b(?:" + "|".join(numeric) + r")\b",
+                  lambda m: numeric[m.group()], text.casefold())
+    text = re.sub(r"\b(?:underscore|hyphen|slash|backslash|colon)\b", "", text)
+    return "".join(c for c in text if c.isalnum())
 
 
 def selected_targets(targets: list[str], ctx: dict, dataset: str) -> list[str]:
     selected = [t for t in targets if t.upper() not in NON_TERMS]
     if "talk-pool" in dataset:
         named = {t["text"] for t in ctx["terms"] if t.get("kind") == "proper_noun"
-                 and t["text"].casefold().strip(".,:;!?") not in NAME_STOP}
+                 and t["text"].casefold().strip(".,:;!?") not in NAME_STOP
+                 and not re.fullmatch(r"(?:i|we|you|he|she|it|they)['’](?:m|re|s|ve|d|ll)", t["text"], re.I)}
         selected = [t for t in selected if t in named]
     # Do not count Camp, Ashraf and Camp Ashraf as three independent targets.
     return [t for t in selected if not any(len(other) > len(t) and contains_term(other, t)
@@ -437,7 +444,8 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
             row = {**row, "lexical_misses": kept, "source_error_spans": spans,
                    "record": brief_record(record)}
         hard.append(row)
-    negatives = {s: [r for r in good if r["cohort"] == "negative_control" and r["split"] == s]
+    negatives = {s: [r for r in good if r["cohort"] == "negative_control" and r["split"] == s
+                    and score_text(r["reference"], r["heard_text"]).word_errors == 0]
                  for s in ("dev", "test")}
     negative = [negatives[s][i] for i in range(max(map(len, negatives.values()), default=0))
                 for s in ("dev", "test") if i < len(negatives[s])][:controls]
@@ -483,6 +491,7 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
     write_jsonl(root / "public-names-lexical-manifest.jsonl", public_names)
     summary = {**summarize(all_rows, len(read_jsonl(run / "pool.jsonl"))),
                "hard_clips": len(hard), "negative_controls": len(negative),
+               "negative_control_policy": "no target mismatch and zero normalized raw word errors",
                "hard_technical_clips": len(technical), "hard_public_name_clips": len(public_names),
                "technical_lexical_splits": dict(Counter(r["split"] for r in technical)),
                "public_names_lexical_splits": dict(Counter(r["split"] for r in public_names)),
@@ -516,3 +525,123 @@ def write_ready(root: Path, marker: Path, summary: dict) -> None:
                          "hypotheses": str(root / "hypotheses.jsonl"), "dataset": "hard-human",
                          "fa_inventory": str(root / "fa-inventory.jsonl"),
                          "manifest_sha256": file_hash(root / "manifest.jsonl"), **summary})
+
+
+def balanced_source_assignment(counts: dict[str, int], seed: int = 20261013) -> dict:
+    """Whole-source half split using raw-qualified counts, never CV outcomes."""
+    order = sorted(counts)
+    random.Random(seed).shuffle(order)
+    possible = {0: ()}
+    for source in order:
+        for count, chosen in list(possible.items()):
+            possible.setdefault(count + counts[source], (*chosen, source))
+    total = sum(counts.values())
+    best = min(possible, key=lambda n: (abs(total - 2*n), n))
+    dev = set(possible[best])
+    # Zero-count control sources get deterministic assignment without changing
+    # the lexical balance. They remain whole-source too.
+    rng = random.Random(seed)
+    assignment = {s: ("dev" if s in dev else "test") if counts[s] else
+                  ("dev" if rng.randrange(2) == 0 else "test") for s in order}
+    return {"seed": seed, "source_order": order, "source_counts": counts,
+            "assignment": assignment, "lexical_splits": {"dev": best, "test": total-best}}
+
+
+def technical_source(row: dict, record: dict) -> str:
+    original = record.get("record", {})
+    meeting = original.get("upstream", {}).get("meeting_id")
+    return "ami:" + meeting if meeting else original.get("source_id", row["source"].split(":")[0])
+
+
+@atomic_build
+def publish_balanced_technical(root: Path, qualified: Path, *, seed: int = 20261013,
+                               previously_scored: Path | None = None) -> dict:
+    """Source-disjoint replay view; original speaker/family labels stay immutable.
+
+    Fresh supplemental lectures remain a separate original-TEST holdout rather
+    than silently becoming seen replay. This view is frozen before the next CV
+    comparison; it can contain speakers in both splits and reports that overlap.
+    """
+    rows = read_jsonl(qualified / "manifest.jsonl")
+    records = {r["id"]: r for r in read_jsonl(qualified / "records.jsonl")}
+    raw = {r["id"]: r for r in read_jsonl(qualified / "hypotheses.jsonl")}
+    fa = {r["id"]: r for r in read_jsonl(qualified / "fa-inventory.jsonl")}
+    rows = [r for r in rows if records[r["id"]]["stratum"] == "technical"
+            and records[r["id"]]["cohort"] in {"lexical", "negative_control"}]
+    counts = Counter()
+    for row in rows:
+        source = technical_source(row, records[row["id"]])
+        counts.setdefault(source, 0)
+        counts[source] += records[row["id"]]["cohort"] == "lexical"
+    split = balanced_source_assignment(dict(counts), seed)
+    previous = {r["id"] for r in read_jsonl(previously_scored)} if previously_scored else set()
+    root.mkdir(parents=True)
+    manifests, hypotheses, output_records, inventories, overrides = [], [], [], [], []
+    speakers = {"dev": set(), "test": set()}
+    for original in rows:
+        row = dict(original)
+        rec = records[row["id"]]
+        source = technical_source(row, rec)
+        row.update(source=source, split=split["assignment"][source])
+        speakers[row["split"]].add(row["speaker"])
+        (root / "audio").mkdir(exist_ok=True)
+        shutil.copyfile(qualified / row["audio"], root / row["audio"])
+        write_json(root / "contexts" / (row["context_id"] + ".json"),
+                   json.loads((qualified / "contexts" / (row["context_id"] + ".json")).read_text()))
+        manifests.append(row)
+        hypotheses.append({**raw[row["id"]], "source": source, "split": row["split"],
+                           "original_split": original["split"]})
+        output_records.append({**rec, "source": source, "split": row["split"],
+                               "original_split": original["split"], "original_source": original["source"],
+                               "evidence_role": "source-disjoint REPLAY; not unseen blind",
+                               "previously_cv_scored": row["id"] in previous})
+        inventories.append({**fa[row["id"]], "split": row["split"]})
+        overrides.append({"dataset": "hard-human", "id": row["id"], "split": row["split"],
+                          "source_id": source, "original_split": original["split"]})
+    hard = [r for r in manifests if records[r["id"]]["cohort"] == "lexical"]
+    write_jsonl(root / "manifest.jsonl", manifests)
+    write_jsonl(root / "technical-lexical-manifest.jsonl", hard)
+    write_jsonl(root / "lexical-manifest.jsonl", hard)
+    write_jsonl(root / "seen-replay-manifest.jsonl", hard)
+    write_jsonl(root / "previously-cv-scored-manifest.jsonl", [r for r in hard if r["id"] in previous])
+    write_jsonl(root / "unscored-seen-sources-manifest.jsonl", [r for r in hard if r["id"] not in previous])
+    write_jsonl(root / "controls-manifest.jsonl", [r for r in manifests if r not in hard])
+    write_jsonl(root / "hypotheses.jsonl", hypotheses)
+    write_jsonl(root / "records.jsonl", output_records)
+    write_jsonl(root / "fa-inventory.jsonl", inventories)
+    write_jsonl(root / "split-overrides.jsonl", overrides)
+    for name in ("dev", "test"):
+        write_json(root / (name + "-ids.json"), {"dataset": "hard-human",
+                   "ids": [r["id"] for r in manifests if r["split"] == name]})
+        write_json(root / ("technical-" + name + "-ids.json"), {"dataset": "hard-human",
+                   "ids": [r["id"] for r in hard if r["split"] == name]})
+    summary = {**split, "schema": "contextvoice.hard_human.source_split.v1",
+               "hard_clips": len(hard), "technical_clips": len(hard), "public_name_clips": 0,
+               "clips": len(manifests), "controls": len(manifests)-len(hard),
+               "previously_cv_scored_clips": sum(r["id"] in previous for r in hard),
+               "unscored_seen_source_clips": sum(r["id"] not in previous for r in hard),
+               "speaker_overlap_count": len(speakers["dev"] & speakers["test"]),
+               "speaker_overlap_ids": sorted(speakers["dev"] & speakers["test"]),
+               "evidence_role": "source-disjoint REPLAY; prior CV results seen, not unseen blind",
+               "assignment_inputs": "seed and qualified raw ASR error counts per whole lecture/meeting; no CV outcomes",
+               "assignment_frozen_before_next_cv_round": True,
+               "source_manifest": str(qualified / "manifest.jsonl"), "fresh_holdout": "separate supplemental original TEST"}
+    write_json(root / "source-assignment.json", summary)
+    write_json(root / "provenance.json", summary)
+    load_manifest(root / "manifest.jsonl")
+    return summary
+
+
+def write_balanced_ready(root: Path, marker: Path, summary: dict) -> None:
+    atomic_json(marker, {"status": "ready", "dataset": "hard-human",
+            "manifest": str(root / "manifest.jsonl"), "manifest_path": str(root / "manifest.jsonl"),
+            "technical_lexical_manifest": str(root / "technical-lexical-manifest.jsonl"),
+            "replay_manifest": str(root / "seen-replay-manifest.jsonl"),
+            "previously_cv_scored_manifest": str(root / "previously-cv-scored-manifest.jsonl"),
+            "unscored_seen_sources_manifest": str(root / "unscored-seen-sources-manifest.jsonl"),
+            "hypotheses": str(root / "hypotheses.jsonl"), "fa_inventory": str(root / "fa-inventory.jsonl"),
+            "source_assignment": str(root / "source-assignment.json"),
+            "split_overrides": str(root / "split-overrides.jsonl"),
+            "dev_ids": str(root / "dev-ids.json"), "test_ids": str(root / "test-ids.json"),
+            "technical_dev_ids": str(root / "technical-dev-ids.json"),
+            "technical_test_ids": str(root / "technical-test-ids.json"), **summary})
