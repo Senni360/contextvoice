@@ -72,7 +72,7 @@ class GenerativeResult:
     status: str
     llm_calls: int = 0
     cost_usd: float = 0
-    latency_ms: float = 0
+    latency_ms: float | None = None
     request_latency_ms: float | None = None
     provider: str | None = None
     service_tier: str | None = None
@@ -265,6 +265,7 @@ class GenerativeResolver:
         result = GenerativeResult(transcript.text, transcript.text, "skipped:empty")
         self.last_result = result
         if not transcript.text.strip():
+            result.latency_ms = (perf_counter() - started) * 1000
             return result
         other = genuine_alternatives(transcript, alternatives)
         typed = tuple(ASRAlternative(r["text"], r["engine"], r.get("score")) for r in other)
@@ -370,6 +371,7 @@ def resolve_generative(
     must be computed from this audio/raw and are only supporting prompt evidence.
     The lead may instead apply its frozen acoustic stage AFTER generation.
     """
+    started = perf_counter()
     if allow_cloud is not True:
         raise ValueError("generative resolver requires allow_cloud=True")
     if not isinstance(raw, Transcript):
@@ -381,6 +383,12 @@ def resolve_generative(
         audio_supplied=audio is not None,
         asr_engine=raw.engine,
     )
+
+    def retain(status):
+        retained.status = status
+        retained.latency_ms = (perf_counter() - started) * 1000
+        return retained
+
     if audio is not None:
         import numpy as np
 
@@ -391,21 +399,20 @@ def resolve_generative(
             or not samples.size
             or not np.isfinite(samples).all()
         ):
-            return retained
+            return retain("fallback:invalid_audio")
     device = getattr(asr_owner, "_effective_device", None) or getattr(asr_owner, "device", None)
     if device == "cuda" and getattr(asr_owner, "_session_depth", 0):
-        retained.status = "fallback:gpu_session_active"
-        return retained
+        return retain("fallback:gpu_session_active")
     try:
         supplied = genuine_alternatives(raw, alternatives)
         typed = tuple(ASRAlternative(r["text"], r["engine"], r.get("score")) for r in supplied)
     except (ValueError, TypeError):
-        retained.status = "fallback:invalid_alternatives"
-        return retained
+        return retain("fallback:invalid_alternatives")
     resolver = GenerativeResolver(
         allow_cloud=True,
         config=GenerativeConfig(model=model, mode=mode, tag=tag, budget_usd=budget_usd),
     )
     result = resolver.resolve(raw, ctx, proposals=acoustic_proposals, alternatives=typed)
     result.audio_supplied, result.asr_engine = audio is not None, raw.engine
+    result.latency_ms = (perf_counter() - started) * 1000
     return result

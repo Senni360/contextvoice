@@ -1,4 +1,12 @@
-# Sprint 2 wildcard: generative correction wins
+# Sprint 2 wildcard: fresh validation complete
+
+**Round 2 fresh holdout:225/237, FA4, WER3.92%; controls FA1/WER4/437.**
+The winning policy still uses only raw Whisper plus strictly prior context.
+Full Sol client mean3.03 s; fast Flash spans161/237 at2.16 s. Neither acoustic
+stack improves Sol. Cumulative spend$2.1148/$3.50. See the complete
+[round-two report](wildcard-round2.md) and [committed lazy API](wildcard-api.md).
+
+## Round 1 preserved evidence
 
 **Frozen TEST: GPT-6.1 Sol corrects 46/58 targets (79.31%), FA0, WER136/1121
 (12.13%).** Candidate-only Luna gets 19/58, FA1, WER14.90%; audio Gemini gets
