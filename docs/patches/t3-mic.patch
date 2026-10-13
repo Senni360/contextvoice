@@ -378,10 +378,10 @@ index 00000000..f7e35c63
 +}
 diff --git a/apps/web/src/components/chat/ContextVoiceReview.tsx b/apps/web/src/components/chat/ContextVoiceReview.tsx
 new file mode 100644
-index 00000000..4ff5f93e
+index 00000000..949aab8a
 --- /dev/null
 +++ b/apps/web/src/components/chat/ContextVoiceReview.tsx
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,58 @@
 +import type { ContextVoiceResult } from "../../lib/contextVoiceResult";
 +import { Button } from "../ui/button";
 +
@@ -407,7 +407,8 @@ index 00000000..4ff5f93e
 +      <p className="break-words whitespace-pre-wrap">{result.text}</p>
 +      {import.meta.env.CONTEXTVOICE_ALLOW_CLOUD_CORRECTION ? (
 +        <p className="mt-2 text-warning-foreground">
-+          Cloud correction enabled · approved fixture only
++          Cloud correction enabled · experimental · approved fixture only
++          {result.resolverStatus ? ` · ${result.resolverStatus}` : ""}
 +        </p>
 +      ) : null}
 +      {result.review.length ? (
@@ -635,10 +636,10 @@ index 00000000..20ed4ce6
 +}
 diff --git a/apps/web/src/lib/contextVoiceResult.test.ts b/apps/web/src/lib/contextVoiceResult.test.ts
 new file mode 100644
-index 00000000..258b21e3
+index 00000000..57bf21eb
 --- /dev/null
 +++ b/apps/web/src/lib/contextVoiceResult.test.ts
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,117 @@
 +import { describe, expect, it } from "vite-plus/test";
 +import { contextVoiceResult } from "./contextVoiceResult";
 +
@@ -738,6 +739,16 @@ index 00000000..258b21e3
 +    expect(result.review[0]?.choice).toBe("auth provider");
 +    expect(result.text).toBe("auth provider");
 +  });
++  it("keeps the generative stage fallback visible and preserves its actual retained text", () => {
++    const result = contextVoiceResult({
++      text: "heard words",
++      rich: { spans: [] },
++      stage_status: { resolver: "fallback:unavailable" },
++      warnings: ["Previous text kept."],
++    });
++    expect(result.resolverStatus).toBe("fallback:unavailable");
++    expect(result.text).toBe("heard words");
++  });
 +  it.each([
 +    null,
 +    { text: " " },
@@ -748,10 +759,10 @@ index 00000000..258b21e3
 +});
 diff --git a/apps/web/src/lib/contextVoiceResult.ts b/apps/web/src/lib/contextVoiceResult.ts
 new file mode 100644
-index 00000000..a942a5a3
+index 00000000..aee57fa1
 --- /dev/null
 +++ b/apps/web/src/lib/contextVoiceResult.ts
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,87 @@
 +export interface ContextVoiceReviewSpan {
 +  id: string;
 +  heard: string;
@@ -764,6 +775,7 @@ index 00000000..a942a5a3
 +  text: string;
 +  review: ContextVoiceReviewSpan[];
 +  acousticStatus: string | null;
++  resolverStatus: string | null;
 +  warnings: string[];
 +}
 +
@@ -828,6 +840,10 @@ index 00000000..a942a5a3
 +    acousticStatus:
 +      record(value.stage_status) && typeof value.stage_status.acoustic_verify === "string"
 +        ? value.stage_status.acoustic_verify
++        : null,
++    resolverStatus:
++      record(value.stage_status) && typeof value.stage_status.resolver === "string"
++        ? value.stage_status.resolver
 +        : null,
 +    warnings: Array.isArray(value.warnings)
 +      ? value.warnings.filter((item): item is string => typeof item === "string")
