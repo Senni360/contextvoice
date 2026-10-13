@@ -63,7 +63,7 @@ def test_failures_remain_in_full_micro_denominators(utterance):
     ok = next(evaluate_pair("fixture", utterance, "whisper", saved(utterance, "rename AuthProvider"),
                             {}))
     other = Utterance("other", "clip.wav", "AuthProvider now one two three", None,
-                      ("AuthProvider",), utterance.root)
+                      ("AuthProvider",), utterance.root, split="dev")
     failed = next(evaluate_pair("fixture", other, "whisper", None, {}))
     group = summarize([ok, failed])["groups"][0]
     assert (group["attempted"], group["successful"], group["failed"]) == (2, 1, 1)
