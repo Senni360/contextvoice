@@ -92,6 +92,8 @@ class PipelineWorker:
         self._model_thread = threading.current_thread()
         self._invoke_depth += 1
         try:
+            if method == "_release_worker_model":
+                return self._release_session()
             if self._warm:
                 with self.pipeline._interactive_asr(self._ensure_session):
                     return getattr(self.pipeline, method)(*args, **kwargs)
@@ -121,6 +123,18 @@ class PipelineWorker:
 
     def call(self, method: str, *args: Any, **kwargs: Any) -> Any:
         return self.submit(method, *args, **kwargs).result()
+
+    def warmup(self, **kwargs: Any) -> dict[str, Any]:
+        """Eager service startup on the model-owning thread, with normal cleanup."""
+        return self.call("warmup", **kwargs)
+
+    async def awarmup(self, **kwargs: Any) -> dict[str, Any]:
+        """Await eager startup while preserving cancellation/drain guarantees."""
+        return await self.acall("warmup", **kwargs)
+
+    def release_model(self) -> None:
+        """Yield the shared GPU on its owner thread; the next request reloads it."""
+        self.call("_release_worker_model")
 
     async def acall(self, method: str, *args: Any, **kwargs: Any) -> Any:
         # Shield running native inference from request cancellation: the caller's
