@@ -106,7 +106,11 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
                              "audio_sha256": hashlib.sha256(u.audio_path.read_bytes()).hexdigest(),
                              "latency_ms": cloud_ms, "input_context": context_mode,
                              "guard_source_sha256": GUARD_SHA256,
-                             "cost_usd": cloud.last_cost_usd}
+                             "cost_usd": cloud.last_cost_usd,
+                             "requested_model": getattr(cloud, "model", None),
+                             "request_latency_ms": getattr(cloud, "last_request_latency_ms", None) if status == "ok" else None,
+                             "provider": getattr(cloud, "last_provider", None) if status == "ok" else None,
+                             "service_tier": getattr(cloud, "last_service_tier", None) if status == "ok" else None}
             if e2e and decision.escalate:
                 cloud_row = {"id": u.id, "status": status,
                              "transcript": asdict(cloud_transcript) if cloud_transcript else None,
@@ -114,7 +118,11 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
                              "audio_sha256": hashlib.sha256(u.audio_path.read_bytes()).hexdigest(),
                              "latency_ms": cloud_ms, "input_context": context_mode,
                              "guard_source_sha256": GUARD_SHA256,
-                             "cost_usd": cloud.last_cost_usd}
+                             "cost_usd": cloud.last_cost_usd,
+                             "requested_model": getattr(cloud, "model", None),
+                             "request_latency_ms": getattr(cloud, "last_request_latency_ms", None) if status == "ok" else None,
+                             "provider": getattr(cloud, "last_provider", None) if status == "ok" else None,
+                             "service_tier": getattr(cloud, "last_service_tier", None) if status == "ok" else None}
         elif decision.escalate:
             status = "missing" if cloud_row is None else "failed"
             if cloud_row:

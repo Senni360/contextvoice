@@ -94,3 +94,17 @@ Hard-clip serial replay estimate p50/p95/p99: 12.32/62.45/72.39 s, including rea
 cloud client contention/provider tails; CPU route p50/p95: 9.31/27.37 ms.
 Results: `D:/contextvoice-data/runs/s2-hybrid/balanced-ranked-test-guard2-v1`.
 Old-unranked cached TEST is diagnostic: 26/58 targets, FA 2; it is not this run.
+
+Actual cold E2E: six public clips outside the published cohorts, selected from
+saved routing decisions (three routed, three local only), with lexical pre-clip
+ranking prepared. Completed-call wall p50/p95/p99: **12.05/32.64/32.70 s**.
+Local-only cold p50/p95: 4.89/5.27 s; routed p50/p95: 32.43/32.68 s.
+One cloud call succeeded, two failed and kept heard. One additional GPU admission
+failed before ASR/cloud; the remaining three IDs completed in a separate batch,
+without recalling completed cloud keys. That failed admission is reported
+separately and excluded from the six completed-call latency percentiles.
+Neither warm latency nor the 1.5 s goal was established.
+Results: `D:/contextvoice-data/runs/s2-hybrid/public-e2e-cold-combined-v1`.
+Provider/tier metadata was not exposed by these loaded engine versions. Future
+runs capture optional request latency/provider/tier fields when exposed; no
+completed public requests are repeated to backfill them.
