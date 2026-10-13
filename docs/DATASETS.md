@@ -384,3 +384,25 @@ read-only; their xfail markers are for the lead to remove after merging fixes.
 WER, model TermAcc and latency have **not been measured** by this worker. No
 model calls, OpenRouter spending or GPU work occurred. No manual full-corpus
 audio/transcript audit was performed; ground truth is exactly the publisher's.
+# Sprint 2 technical stress cohorts
+
+The latest primary sets are balanced technical110 (DEV55/TEST55,124 targets)
+and fresh technical219 (all original TEST,237 targets), plus20 controls and30
+formatting clips separately. Markers under D:/contextvoice-data/runs/s2-hard-human:
+READY_BALANCED_TECHNICAL.json and READY_FRESH_TECHNICAL.json. Raw Whisper lexical
+errors select these sets; they measure conditional recovery, not population ASR.
+Balanced is source-disjoint replay with94 previously scored audio clips and four
+speaker overlaps. Fresh holds out four new lectures and three lecturers.
+
+MIT OCW uses CC BY-NC-SA4.0 publisher captions; AMI uses CC BY4.0 manual XML;
+the31 parliamentary-name cases use CC0 VoxPopuli and stay secondary. Source URLs,
+attribution and transformations remain in dataset source records on D:. Screened
+captions are not independent listening gold. The withdrawn v004 public-name set
+has reference corruption and must not be used.
+
+Native T3 evaluation v7 contains61 distinct authored-user messages (36 target-bearing,
+85 labels,25 controls) from18 threads/four projects, rendered with eight synthetic
+voices and preassigned clean/rate/noise conditions. It is private synthetic audio,
+not a real-human-speech corpus; no cloud upload. Dataset lives under
+D:/contextvoice-data/runs/s2-t3/real-messages-synthetic-voices-v7.
+

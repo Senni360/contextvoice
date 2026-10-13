@@ -4,6 +4,8 @@ import base64
 import io
 import json
 import wave
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import httpx
 import pytest
@@ -53,6 +55,35 @@ def paid(monkeypatch, tmp_path):
 def invoke(messages=None, **kwargs):
     return llm.chat(messages or [{"role": "user", "content": "Return JSON"}],
                     "google/gemini-test", tag="s2-models", max_tokens=256, **kwargs)
+
+
+def test_pending_provider_releases_ledger_but_reservation_enforces_cap(paid, monkeypatch):
+    entered, release = Event(), Event()
+    original_post = llm.httpx.post
+
+    def pending(*args, **kwargs):
+        entered.set()
+        assert release.wait(5)
+        return original_post(*args, **kwargs)
+
+    monkeypatch.setattr(llm.httpx, "post", pending)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(invoke, budget_usd=0.001)
+        try:
+            assert entered.wait(2)
+            # This read must finish while inference is still pending.
+            reserved = pool.submit(llm.spent_usd).result(timeout=2)
+            assert 0 < reserved < 0.001
+            # Atomic admission includes the first outstanding reservation.
+            with pytest.raises(llm.BudgetExceeded):
+                pool.submit(invoke, budget_usd=reserved * 1.5).result(timeout=2)
+        finally:
+            release.set()
+        first.result(timeout=2)
+    rows = [json.loads(line) for line in llm.LEDGER.read_text().splitlines()]
+    assert [r["status"] for r in rows] == ["reserved", "settled"]
+    assert rows[0]["request_id"] == rows[1]["request_id"]
+    assert llm.spent_usd() == pytest.approx(0.0001)
 
 
 def test_schema_is_strict_and_provider_must_support_it(paid):
