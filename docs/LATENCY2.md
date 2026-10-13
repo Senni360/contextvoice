@@ -69,6 +69,24 @@ default `gpt-transcribe`. Cloud-only ASR bypasses the GPU lock; local phonetic/L
 stages retain it. Cloud warm mode and cloud warmup are rejected before an audio call.
 The cloud module must be integrated separately. No cloud calls were made here.
 
+## Opt-in decision stage
+
+`PipelineOptions(decision="none", decision_model=None)` preserves the default path.
+Available explicit modes are `heard-first`, `trained`, `llm` and `jev`. The decider
+is constructed once on first use and applied after fusion/decoder. A resolver is
+rejected with any decision mode, including an injected resolver, so it cannot
+override abstention. Request JSON adds `decisions`, a per-span list serialized
+from the decision dataclasses (action, choice, suggested, p, calibration_id,
+backend, reason and candidate/raw-score metadata). Timings include `decision`.
+
+`trained` requires an explicit `decision_model` path under the data root and loads
+it once. The app explicitly retains the factory's **0.98 substitution threshold**;
+this is stricter than a training artifact's 0.82 threshold and must be reported as
+a separate policy when evaluating. `llm` requires `allow_cloud=True` and an explicit
+cloud `options.model`; the current decision package does not support Ollama.
+`jev` uses its existing stub through `Decider`. Neither mode is enabled by default.
+Warmup does not construct or execute a decider.
+
 ## Measurement and checks
 
 From this worktree in PowerShell:
@@ -91,6 +109,9 @@ It requires already-downloaded models and disables Hugging Face network access.
 At 16:25 CEST, both GPU modes returned `gpu_busy`, zero requests and `closed=true`.
 **Fresh cold/warm acoustic end-to-end latency is not yet measured.** Evidence is
 `D:\contextvoice-data\runs\s2-latency\whisper-dev8.json`.
+A subsequent native probe produced no completed request and was stopped after
+five minutes. Its stall is not a latency sample. The lead reserved 16:50–17:00 for
+a bounded retry after the human-speech batch releases the GPU.
 
 An independent real builtin collection of this worktree's 500-term repo context
 measured full refresh p50 **1098.73 ms**, p95 **2773.90 ms**, n=3 (including the
@@ -98,9 +119,11 @@ first collector import), versus cache-hit p50 **6.20 ms**, p95 **8.11 ms**, n=12
 This is context-only timing, not request latency or a before/after comparison.
 Source: `D:\contextvoice-data\runs\s2-latency\context-only.json`.
 
-Focused app and app-review checks: **277 passed** with a unique D: basetemp;
+Focused app and app-review checks: **283 passed** with a unique D: basetemp;
 scoped Ruff passed. New tests cover eager residency, owner-thread GPU release,
 failed startup/retry, parsed-chat changes, dependency/revision delta hooks, ranking
 reuse/isolation and offline delayed cloud construction. New dependencies: none.
+The real merged heard-first package also produced `ask` for `cloud → Claude`,
+preserved output `cloud`, and emitted `p=null` using injected ASR, without network.
 LLM/cloud spend: **$0**. Human speech, HTTP startup integration, real ranking/T3
 end-to-end wiring and cloud requests remain unmeasured here.

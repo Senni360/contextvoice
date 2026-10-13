@@ -72,8 +72,28 @@ class PipelineOptions:
     asr_hints: bool = False
     fusion_mode: str = "conservative"
     keep_model_loaded: bool = False
+    decision: str = "none"
+    decision_model: str | None = None
 
     def validate(self) -> None:
+        if self.decision not in {"none", "heard-first", "trained", "llm", "jev"}:
+            raise ConfigurationError("decision must be none, heard-first, trained, llm, or jev")
+        if self.decision != "none" and self.resolver != "none":
+            raise ConfigurationError("A resolver cannot override the decision stage; choose one.")
+        if self.decision == "trained" and not self.decision_model:
+            raise ConfigurationError("trained decision requires an explicit decision_model path")
+        if self.decision == "trained":
+            from contextvoice.config import DATA_ROOT
+
+            if not Path(self.decision_model).resolve().is_relative_to(DATA_ROOT.resolve()):
+                raise ConfigurationError(
+                    "trained decision model must be under the configured data root"
+                )
+        if self.decision == "llm":
+            if self.allow_cloud is not True:
+                raise CloudNotAllowed("LLM decisions require explicit allow_cloud=true.")
+            if self.model.startswith("ollama/"):
+                raise ConfigurationError("LLM decisions require an explicit cloud options.model")
         if self.asr in {"gemini-audio", "openai-transcribe"} and self.allow_cloud is not True:
             raise CloudNotAllowed("Cloud ASR requires explicit --allow-cloud / allow_cloud=true.")
         if self.keep_model_loaded and self.asr in {"gemini-audio", "openai-transcribe"}:
@@ -106,6 +126,7 @@ class PipelineResult:
     warnings: list[str] = field(default_factory=list)
     resolved: str | None = None
     stage_status: dict[str, str] = field(default_factory=dict)
+    decisions: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def text(self) -> str:
@@ -123,6 +144,7 @@ class PipelineResult:
             "timings_ms": self.timings_ms,
             "warnings": self.warnings,
             "stage_status": self.stage_status,
+            "decisions": self.decisions,
         }
 
     def format(self, output: str = "plain") -> str:
@@ -387,6 +409,9 @@ class Pipeline:
         self.context_ranker = context_ranker
         self._rank_cache = ContextCache(self.options.context_max_age)
         self._before_asr: Callable | None = None
+        self._decision = _DecisionStage(self.options) if self.options.decision != "none" else None
+        if self._decision is not None and resolver is not None:
+            raise ConfigurationError("An injected resolver cannot override the decision stage.")
 
     @contextlib.contextmanager
     def _interactive_asr(self, before_asr: Callable):
@@ -573,6 +598,7 @@ class Pipeline:
         timings: dict[str, float] = {}
         warnings: list[str] = []
         stage_status: dict[str, str] = {}
+        decisions: list[dict[str, Any]] = []
 
         def stage(name: str, call: Callable) -> Any:
             t0 = time.perf_counter()
@@ -709,6 +735,11 @@ class Pipeline:
                 raise PipelineError("Fusion stage must return RichTranscript")
             if self.decoder and not before_fusion:
                 rich = decode(rich, phones)
+            if self._decision is not None:
+                rich = stage("decision", lambda: self._decision(rich, ctx, decisions))
+                if not isinstance(rich, RichTranscript):
+                    raise PipelineError("Decision stage must return RichTranscript")
+                stage_status["decision"] = self.options.decision
             resolved = (
                 stage(
                     "resolver",
@@ -727,10 +758,12 @@ class Pipeline:
             if resolved is not None and not isinstance(resolved, str):
                 raise PipelineError("Resolver must return str")
         timings["total"] = (time.perf_counter() - started) * 1000
-        return PipelineResult(rich, ctx, timings, warnings, resolved, stage_status)
+        return PipelineResult(rich, ctx, timings, warnings, resolved, stage_status, decisions)
 
     def close(self) -> None:
         self.clear_context()
+        if self._decision is not None:
+            self._decision.close()
         # Only release engines assembled here; injected engines stay caller-owned.
         engines = [
             engine
@@ -755,6 +788,41 @@ class Pipeline:
                         failure = exc
             if failure is not None:
                 raise failure
+
+
+class _DecisionStage:
+    """Load an explicitly selected decider once; leave the default path untouched."""
+
+    def __init__(self, options: PipelineOptions):
+        self.options = options
+        self.decider = None
+
+    def _get(self):
+        if self.decider is None:
+            mode = self.options.decision
+            if mode == "heard-first":
+                self.decider = _symbol(["contextvoice.decision:heard_first"])()
+            elif mode == "trained":
+                thresholds = _symbol(["contextvoice.decision:Thresholds"])(substitute_p=0.98)
+                self.decider = _symbol(["contextvoice.decision:trained"])(
+                    self.options.decision_model, thresholds=thresholds
+                )
+            elif mode == "llm":
+                self.decider = _symbol(["contextvoice.decision:llm"])(self.options.model)
+            else:
+                backend = _symbol(["contextvoice.decision:JevBackend"])()
+                self.decider = _symbol(["contextvoice.decision:Decider"])(backend)
+        return self.decider
+
+    def __call__(self, rich, ctx, metadata):
+        decisions = []
+        function = _symbol(["contextvoice.decision:apply_decisions"])
+        updated = function(rich, ctx, decider=self._get(), decisions=decisions)
+        metadata.extend(asdict(decision) for decision in decisions)
+        return updated
+
+    def close(self):
+        self.decider = None
 
 
 def _lazy_function(targets: list[str], *, llm: bool = False) -> Callable:
