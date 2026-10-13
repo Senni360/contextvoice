@@ -68,7 +68,7 @@ holdout assigned before ASR. Policies froze on balanced DEV before fresh scoring
 | Acoustic-only correction (research) | Pending | Pending | Pending | 139/237 | 14 | 7.85% |
 | Gemini3.8 audio + context | 40/58 | 3 | 15.52% | 172/237 | 6 observed;1 unknown | 13.42% |
 | Gemini3.1 Lite short ranked16 | 45/58 | 4 | 13.56% | 156/237 | 6 | 14.27% |
-| Generative n-best/disagreement correction (research) | 46/58 | 0 | 12.13% | Pending | Pending | Pending |
+| Generative Sol, raw Whisper + prior context | 46/58 | 0 | 12.13% | 225/237* | 4 | 3.92% |
 | Gemini + conservative | 40/58 | 3 | 15.52% | 173/237 | 6 observed;1 unknown | 13.38% |
 | Fitted decision diagnostic, disabled | 0/58 | 0 | 16.86% | 0/237 | 3 | 11.28% |
 
@@ -77,6 +77,11 @@ failure. Failures retain target/word denominators; overall FA is unknown.
 Balanced cloud and resolver had no failures. On20 fresh raw-correct controls,
 Luna retains24/24 targets but adds FA1 and two word errors; cloud controls are
 unmeasured. No unconditional automatic-safe claim is supported.
+
+*Generative225/237 is **pending leakage/memorization check**. It must be read
+with that check's result when available, not as an independently established
+headline yet. Fresh mean text-client latency is about3.0s; flash-span correction
+reaches161/237 at about2.2s. Adding acoustic evidence did not help.
 
 Cloud recovers more exact terms; Luna has better fresh WER. Balanced warm local
 ASR p50/p95:0.427/0.589s. Gemini client p50/p95:2.143/10.434s balanced,
@@ -153,6 +158,11 @@ New semantic-hinted warm ASR p50/p95 0.518/2.603s; clips span up to36.3s.
 Full fusion/decision timing is CPU replay with saved ASR, not measured E2E.
 Private text/audio stays on D: and no cloud calls were made.
 
+Under the user's new20:00 authorization, frozen Sol/flash text correction is now
+running on this same61 cohort with saved ASR and prior context. No private audio
+upload or new ASR. Results and strict-FA versus surface-format/spoken-reference
+diagnosis are pending; earlier local-only conditions remain unchanged.
+
 The isolated fork was actually launched and used: generated speech→MediaRecorder
 →WAV→localhost→real CUDA Whisper→editable composer. Heard “Rename you state an
 auth provider.” from “Rename use state in Auth Provider.” ASR565ms, pipeline615ms,
@@ -193,9 +203,10 @@ probability. Opt-in integration is pending; the hybrid hook can suppress routing
 only for exact spans settled by the frozen policy. Neither policy is automatic-safe.
 Other research tracks review21:15: contextual spoken forms/confusion memory and
 generative/disagreement/local audio-LLM. Generative GPT-6.1 Sol correction using
-Whisper n-best, Parakeet and context measured46/58 FA0 WER12.13% on balanced replay,
+a single raw Whisper hypothesis and prior context measured46/58 FA0 WER12.13% on balanced replay,
 with ten clean controls and roughly5s latency. Fresh validation, faster-model
 stacking and opt-in integration remain pending; it is a candidate headline pipeline.
+The Parakeet/five-best pilot did not improve the objective and was dropped before TEST.
 
 Next three steps: improve local candidate coverage with safe negatives; deploy
 selective cloud only after latency/FA checks; validate real coding dictation with
