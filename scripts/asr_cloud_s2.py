@@ -12,7 +12,9 @@ import numpy as np
 import soundfile as sf
 
 from contextvoice import llm
-from contextvoice.asr.cloud import DEFAULT_GEMINI_MODEL, HARD_CLOUD_SPEND_TAG, GeminiAudioEngine
+from contextvoice.asr.cloud import (
+    DEFAULT_GEMINI_MODEL, HARD_CLOUD_SPEND_TAG, CloudASRTimeout, GeminiAudioEngine,
+)
 from contextvoice.config import DATA_ROOT
 from contextvoice.eval.manifest import load_context, load_manifest
 from contextvoice.eval.metrics import score_text
@@ -66,13 +68,14 @@ def spend_snapshot(tag=HARD_CLOUD_SPEND_TAG):
 def summarize(rows):
     ok = [r for r in rows if r["status"] == "ok"]
     times = [r["timings_ms"]["asr"] for r in ok]
+    attempted_times = [r["timings_ms"]["asr"] for r in rows if r["engine_called"]]
     targets = sum(r["metrics"]["target_count"] for r in rows)
     hits = sum(r["metrics"]["target_hits"] for r in rows)
     errors = sum(r["metrics"]["word_errors"] for r in rows)
     words = sum(r["metrics"]["reference_words"] for r in rows)
     fa = sum(r["metrics"]["term_fa"] for r in ok)
     return {"rows": len(rows), "ok": len(ok), "failures": len(rows) - len(ok),
-            "attempted": sum(r["dispatched"] for r in rows),
+            "attempted": sum(r["engine_called"] for r in rows),
             "target_hits": hits, "target_count": targets,
             "term_acc": hits / targets if targets else None,
             "word_errors": errors, "reference_words": words, "wer": errors / max(1, words),
@@ -80,7 +83,10 @@ def summarize(rows):
             "term_fa_successful": fa, "term_fa_unknown_rows": len(rows) - len(ok),
             "latency_n": len(times),
             "p50_ms": float(np.percentile(times, 50)) if times else None,
-            "p95_ms": float(np.percentile(times, 95)) if times else None}
+            "p95_ms": float(np.percentile(times, 95)) if times else None,
+            "attempted_latency_n": len(attempted_times),
+            "attempted_p50_ms": float(np.percentile(attempted_times, 50)) if attempted_times else None,
+            "attempted_p95_ms": float(np.percentile(attempted_times, 95)) if attempted_times else None}
 
 
 def write_json(path, value):
@@ -93,6 +99,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--dataset", required=True, help="Exact paired evaluator dataset label")
+    parser.add_argument("--selection", type=Path,
+                        help="Frozen JSON {dataset,manifest_sha256,split,ids}; exact ID order")
     parser.add_argument("--source-assignment", type=Path, required=True)
     parser.add_argument("--fa-inventory", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -113,7 +121,25 @@ def main(argv=None):
     if not out.is_relative_to(DATA_ROOT.resolve()) or out.exists():
         parser.error("output must be a new directory under the data root")
     dataset = load_manifest(args.manifest, split=args.split)
-    selected = dataset.utterances[args.offset:args.offset + args.limit]
+    selection_bytes = None
+    if args.selection:
+        selection_bytes = args.selection.read_bytes()
+        selection = json.loads(selection_bytes)
+        if (not isinstance(selection, dict) or selection.get("dataset") != args.dataset
+                or selection.get("manifest_sha256") != dataset.sha256
+                or selection.get("split") != args.split):
+            parser.error("selection dataset, manifest hash and split must exactly match")
+        ids = selection.get("ids")
+        if (not isinstance(ids, list) or not ids or len(ids) > args.limit
+                or any(not isinstance(uid, str) or not uid for uid in ids)
+                or len(set(ids)) != len(ids) or args.offset != 0):
+            parser.error("selection needs unique IDs within limit and offset=0; never silently truncate")
+        indexed = {u.id: u for u in dataset}
+        if any(uid not in indexed for uid in ids):
+            parser.error("selection contains IDs absent from the requested manifest split")
+        selected = [indexed[uid] for uid in ids]
+    else:
+        selected = dataset.utterances[args.offset:args.offset + args.limit]
     if not selected:
         parser.error("selection is empty")
     inventory = inventory_index(args.fa_inventory)
@@ -140,6 +166,9 @@ def main(argv=None):
     metadata = {"manifest": str(dataset.manifest_path), "manifest_sha256": dataset.sha256,
                 "dataset": args.dataset, "split": args.split, "selected": len(selected),
                 "ids": [u.id for u in selected], "offset": args.offset,
+                "selection": str(args.selection) if args.selection else None,
+                "selection_sha256": hashlib.sha256(selection_bytes).hexdigest()
+                if selection_bytes is not None else None,
                 "model": args.model, "backend": args.model, "tag": HARD_CLOUD_SPEND_TAG,
                 "budget_usd": args.budget_usd, "reasoning": "low", "timeout_s": args.timeout,
                 "source_assignment": str(args.source_assignment),
@@ -156,15 +185,17 @@ def main(argv=None):
         if stop_error is None and time.perf_counter() - run_start >= args.max_runtime_seconds:
             stop_error = {"type": "CloudDeadlineStopped"}
         result, error, elapsed = None, stop_error, None
-        dispatched = stop_error is None
-        if dispatched:
+        engine_called, dispatched = stop_error is None, False
+        if engine_called:
             start = time.perf_counter()
             try:
                 result = cloud.transcribe(audio, ctx)
+                dispatched = True
                 consecutive = 0
             except llm.BudgetExceeded:
                 error = stop_error = {"type": "BudgetExceeded"}
             except Exception as exc:
+                dispatched = True if isinstance(exc, CloudASRTimeout) else None
                 error = {"type": type(exc).__name__}
                 consecutive += 1
                 if consecutive >= 3:
@@ -180,7 +211,7 @@ def main(argv=None):
                       "audio_duration_s": len(audio) / 16000,
                       "timings_ms": {"audio_load": load_ms, "asr": elapsed},
                       "latency_scope": metadata["latency_scope"], "error": error,
-                      "dispatched": dispatched}
+                      "engine_called": engine_called, "dispatched": dispatched}
         metrics = score_text(u.text, result.text if result else "", u.target_terms,
                              inventory[u.id]).to_dict()
         if not result:
