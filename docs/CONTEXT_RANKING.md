@@ -210,3 +210,52 @@ V003 is already-scored replay: repair-v2 offered18/98 technical DEV targets with
 full context or rank64, versus11/98 with rank16. On its9 TEST targets, offerings
 fell2→1 under either budget. Raw/off/heard-first all remain0/N; offering a
 candidate is not a correction gain. No ranking feature or weight was retuned.
+
+## Actual GPU run, 18:26–18:32
+
+Same frozen summary/last8 inputs, model revision and weights; balanced is seen
+source-disjoint replay, fresh is original TEST source/speaker/family holdout with
+provisional captions and ASR-error conditioning; no outcome tuning.
+
+Actual EmbeddingGemma backends: **130/130 balanced and 269/269 fresh**, zero
+fallbacks or timeouts. Balanced's6,076 vector requests required607 distinct new
+vectors plus5,469 cache hits; fresh encoded424 distinct vectors. Both private
+indexes retain768-dimensional vectors below the8,192 cap. Encoder chunks remain
+bounded at512 and checkpointed. Both processes exited and released the GPU at
+18:32, before the18:40 deadline. Fresh includes219 technical clips,20 controls
+and30 formatting clips; technical/control results below exclude formatting.
+
+| Technical set | Full coverage | Actual hints16 /64 | Frozen v3 offers full /16 /64 |
+|---|---:|---:|---:|
+| Balanced DEV55,66 targets |47|33 /46|13 /6 /13|
+| Balanced TEST55,58 targets |55|49 /54|26 /22 /25|
+| Fresh TEST219,237 targets |216|211 /215|117 /115 /117|
+
+Balanced lexical hints16/64 were30/42 DEV and43/51 TEST. Actual semantic
+ranking improves selection, but cached unprompted ASR + conservative fusion or
+frozen v3 heard-first **does not improve accepted recovery**: every full/rank16/
+rank64 output retains DEV0/66, FA6, WER182/987; balanced TEST0/58, FA0,
+WER189/1121; fresh TEST0/237, FA3, WER553/4904. All use the original fixed
+FA inventory. Balanced20 controls remain20/20 FA0 WER0; fresh20 controls
+remain24/24 FA0 WER0/437. Fresh reference-absent v3 technical offers are38/36/38
+for full/16/64, plus one control offer; these are unaccepted candidates.
+ASR hint effects and LLM gains are unmeasured by this run. No ASR, paid calls,
+downloads or new dependencies were used.
+
+Results are under `D:/contextvoice-data/runs/s2-ranking/` in
+`balanced-technical-v1-actual-embedding-r3` and
+`fresh-performance-v1-actual-embedding-r3`: `frozen-selection.json`,
+`coverage.json`, `paired-summary.json`, `paired-metrics.jsonl`, and ranked
+context directories. `actual-r3-replay.py` freezes generated outputs before
+reading scoring labels. Balanced cache-only CPU preparation reproduced both maps
+exactly, all130 semantic with0 encoded: first-rank p50 16.2 ms and repeated
+p50 0.35 ms, excluding collection/model load/ASR/HTTP.
+
+`prepare` stays lexical/cache-only by default. Actual inference requires
+**all three** `--backend embedding --device cuda --no-cache-only` flags:
+
+```powershell
+# Only run new GPU encoding during an authorized GPU window; choose fresh outputs.
+& $python scripts/context_rank.py prepare --contexts D:/contextvoice-data/datasets/s2-hard-human-balanced-technical-v1/contexts --output D:/contextvoice-data/runs/s2-ranking/new-actual-run --backend embedding --device cuda --no-cache-only --gpu-timeout 1 --cpu-threads 2 --cache D:/contextvoice-data/runs/s2-ranking/new-private-index.sqlite3
+& $python D:/contextvoice-data/runs/s2-ranking/actual-r3-replay.py D:/contextvoice-data/datasets/s2-hard-human-balanced-technical-v1 D:/contextvoice-data/runs/s2-ranking/new-actual-run
+```

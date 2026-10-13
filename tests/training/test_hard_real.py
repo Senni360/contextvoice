@@ -7,11 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from contextvoice.training.hard_real import (
-    digest, fit_hard, identities, load_hard_rows, partition_connected, replay,
-    require_heldout, snapshot_inputs,
-)
 from contextvoice.training.data import Utterance, evaluate_text, make_examples
+from contextvoice.training.hard_real import (
+    digest,
+    fit_hard,
+    identities,
+    load_hard_rows,
+    partition_connected,
+    replay,
+    require_heldout,
+    snapshot_inputs,
+)
 from contextvoice.types import Candidate, ContextBundle, RichTranscript, Span, Term, Transcript
 
 
@@ -210,6 +216,7 @@ def test_cli_freezes_disabled_fit_before_separate_test_replay(tmp_path, monkeypa
 def test_cli_repair_requires_matching_frozen_generator():
     import hashlib
     from dataclasses import asdict
+
     import contextvoice.fusion.suggestions as module
     from contextvoice.fusion.suggestions import SuggestionConfig
     script = Path(__file__).resolve().parents[2] / "scripts/training_hard_real.py"
@@ -222,3 +229,48 @@ def test_cli_repair_requires_matching_frozen_generator():
     record["generator_sha256"] = "wrong"
     with pytest.raises(ValueError, match="differs from frozen"):
         builder("repair", record)
+
+
+def test_fresh_replay_never_fits_and_rejects_seen_speakers(tmp_path, monkeypatch):
+    import hashlib
+    root = Path(__file__).resolve().parents[2]
+    primary = runpy.run_path(str(root / "scripts/training_hard_real.py"))["main"]
+    cache = tmp_path / "dev.jsonl"
+    cache.write_text(json.dumps(raw()) + "\n", encoding="utf-8")
+    run = tmp_path / "primary"
+    monkeypatch.setattr(sys, "argv", ["fit", "fit", "--predictions", str(cache), "--output", str(run)])
+    primary()
+    dataset = tmp_path / "fresh"
+    dataset.mkdir()
+    r = raw("test")
+    r.update(source="fresh-lecture", speaker="fresh-person", audio_sha256="fresh-audio")
+    manifest = [{"id": r["id"], "text": r["reference"], "target_terms": r["target_terms"],
+                 "source": r["source"], "speaker": r["speaker"], "split": "test"}]
+    manifest_path = dataset / "manifest.jsonl"
+    manifest_path.write_text(json.dumps(manifest[0]) + "\n", encoding="utf-8")
+    hypotheses = dataset / "hypotheses.jsonl"
+    hypotheses.write_text(json.dumps(r) + "\n", encoding="utf-8")
+    inventory = dataset / "fa.jsonl"
+    inventory.write_text(json.dumps({"id": r["id"], "context_terms": ["API"]}) + "\n", encoding="utf-8")
+    ready = dataset / "READY.json"
+    ready.write_text(json.dumps({"status": "ready", "real_human_audio": True,
+        "manifest": str(manifest_path), "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        "hypotheses": str(hypotheses), "fa_inventory": str(inventory)}), encoding="utf-8")
+    entry = runpy.run_path(str(root / "scripts/training_frozen_replay.py"))["main"]
+    output = tmp_path / "score"
+    monkeypatch.setattr(sys, "argv", ["replay", "--run", str(run), "--ready", str(ready), "--output", str(output)])
+    before = (run / "model.json").read_bytes()
+    entry()
+    report = json.loads((output / "report.json").read_text())
+    assert report["fit_performed"] is False
+    assert (run / "model.json").read_bytes() == before
+    r["speaker"] = manifest[0]["speaker"] = "person"
+    hypotheses.write_text(json.dumps(r) + "\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest[0]) + "\n", encoding="utf-8")
+    marker = json.loads(ready.read_text())
+    marker["manifest_sha256"] = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    ready.write_text(json.dumps(marker), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["replay", "--run", str(run), "--ready", str(ready),
+                                     "--output", str(tmp_path / "bad-fresh")])
+    with pytest.raises(ValueError, match="speakers overlap"):
+        entry()

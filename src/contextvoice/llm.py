@@ -44,6 +44,9 @@ class ChatResult:
     latency_ms: float
     usage: dict
     finish_reason: str | None = None
+    request_latency_ms: float | None = None
+    provider: str | None = None
+    service_tier: str | None = None
 
 
 def spent_usd() -> float:
@@ -302,8 +305,8 @@ def chat(
         body["reasoning"] = reasoning
     if temperature is None:
         body.pop("temperature")
-    # Serialize paid calls across processes. Reserve before dispatch so a timeout or
-    # process crash cannot turn possibly billed work into zero recorded spend.
+    # Reserve atomically before dispatch. Outstanding reservations count against
+    # both caps; provider inference does not need to hold the ledger lock.
     t0 = time.perf_counter()
     with _LEDGER_LOCK:
         prices = _pricing(model)
@@ -349,26 +352,29 @@ def chat(
         request_id = uuid.uuid4().hex
         common = {"tag": tag, "model": model, "request_id": request_id}
         _append({**common, "status": "reserved", "cost_usd": reserve})
-        try:
-            r = httpx.post(
-                OPENROUTER_URL,
-                headers={"Authorization": f"Bearer {key}", "X-Title": "ContextVoice"},
-                json=body,
-                timeout=timeout,
-            )
-            r.raise_for_status()
-            data = r.json()
-        except httpx.HTTPStatusError as exc:
-            # Explicit rejected requests have no generated output. Transport errors
-            # remain reserved because the server may already have completed work.
-            if 400 <= exc.response.status_code < 500:
+    request_started = time.perf_counter()
+    try:
+        r = httpx.post(
+            OPENROUTER_URL,
+            headers={"Authorization": f"Bearer {key}", "X-Title": "ContextVoice"},
+            json=body,
+            timeout=timeout,
+        )
+        request_ms = (time.perf_counter() - request_started) * 1000
+        r.raise_for_status()
+        data = r.json()
+    except httpx.HTTPStatusError as exc:
+        # Transport failures remain reserved because the server may have billed.
+        if 400 <= exc.response.status_code < 500:
+            with _LEDGER_LOCK:
                 _append({**common, "status": "rejected", "cost_usd": -reserve})
-            raise
-        usage = data.get("usage") or {}
-        reported = usage.get("cost")
-        cost = reserve if reported is None else float(reported)
-        if not math.isfinite(cost) or cost < 0:
-            raise BudgetExceeded("Invalid provider cost; reservation retained")
+        raise
+    usage = data.get("usage") or {}
+    reported = usage.get("cost")
+    cost = reserve if reported is None else float(reported)
+    if not math.isfinite(cost) or cost < 0:
+        raise BudgetExceeded("Invalid provider cost; reservation retained")
+    with _LEDGER_LOCK:
         _append({**common, "status": "settled", "cost_usd": cost - reserve,
                  "actual_cost_usd": cost, "estimated": reported is None,
                  "usage": {k: usage[k] for k in ("prompt_tokens", "completion_tokens", "total_tokens", "cost")
@@ -383,8 +389,13 @@ def chat(
     text = choices[0].get("message", {}).get("content") or ""
     if not isinstance(text, str):
         raise RuntimeError("LLM provider returned unsupported non-text content")  # noqa: TRY004 - legacy contract
+    def safe_label(value):
+        return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9 ./_-]{1,128}", value) else None
+
     return ChatResult(text=text, model=data.get("model", model), cost_usd=cost, latency_ms=ms,
-                      usage=usage, finish_reason=finish_reason)
+                      usage=usage, finish_reason=finish_reason, request_latency_ms=request_ms,
+                      provider=safe_label(data.get("provider")),
+                      service_tier=safe_label(data.get("service_tier")))
 
 
 def _ollama(messages, model, temperature, max_tokens, json_mode, timeout, response_schema=None) -> ChatResult:
