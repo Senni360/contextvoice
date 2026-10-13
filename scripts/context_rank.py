@@ -43,6 +43,7 @@ def readme_query(repo: Path) -> str:
 def prepare(args, ranker):
     """Freeze selections from context files alone, without opening a manifest."""
     from contextvoice.context import load_context, save_context
+    from contextvoice.context.ranking import MODEL_ID, MODEL_REVISION
     from contextvoice.types import ContextBundle
 
     source = Path(args.contexts).resolve()
@@ -79,8 +80,16 @@ def prepare(args, ranker):
         "query_policy": "frozen summary as query; last8 complete prior snippets as recent_messages",
         "ranking_weights": "unchanged ranking-v1; no DEV/TEST tuning",
         "requested_backend": args.backend,
+        "model": MODEL_ID,
+        "model_revision": MODEL_REVISION,
+        "device": args.device,
         "cache_only": args.cache_only,
         "actual_backend_counts": dict(Counter(r["first_rank"]["backend"] for r in details.values())),
+        "fallback_counts": dict(Counter(
+            r["first_rank"]["fallback_reason"] for r in details.values()
+            if r["first_rank"]["fallback_reason"]
+        )),
+        "encoded_vectors": sum(r["first_rank"]["encoded"] for r in details.values()),
         "contexts": details,
     }
     (output / "frozen-selection.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
