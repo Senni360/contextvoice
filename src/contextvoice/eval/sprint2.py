@@ -11,9 +11,11 @@ import json
 import math
 import time
 from collections import Counter, defaultdict
+from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
+from uuid import uuid4
 
 from contextvoice.types import ContextBundle, RichTranscript, Transcript, WordHyp
 
@@ -86,29 +88,44 @@ def infer_hypotheses(dataset, utterances, backend, engine, *, batch_size=8,
                 prepared.append((row, None))
         completed = []
         consumed = 0
+        cuda = getattr(engine, "effective_device", None) == "cuda"
+        if cuda:
+            from contextvoice.util import gpu_lock
+            guard = gpu_lock(timeout=engine.lock_timeout)
+        else:
+            guard = nullcontext()
+        wait_start = time.perf_counter()
+        session_info = {"id": f"{dataset}/{backend}/{uuid4().hex[:12]}", "gpu_wait_ms": None,
+                        "model_load_ms": None, "scope": "shared session, repeated on each row"}
         if any(audio is not None for _, audio in prepared):
             try:
-                with engine.session():
-                    session_start = time.perf_counter()
-                    for row, audio in prepared:
-                        if consumed and time.perf_counter() - session_start >= session_seconds:
-                            break
-                        if audio is not None:
-                            start = time.perf_counter()
-                            try:
-                                transcript = engine.transcribe(audio, None)
-                                if not isinstance(transcript, Transcript):
-                                    raise TypeError("ASR must return Transcript")
-                                if not isinstance(transcript.text, str):
-                                    raise TypeError("ASR text must be str")
-                                row.update(status="ok", heard_text=transcript.text,
-                                           transcript=asdict(transcript))
-                            except Exception as error:  # noqa: BLE001 - preserve every attempted outcome
-                                row["error"] = failure(error)
-                            row["timings_ms"]["asr"] = (time.perf_counter() - start) * 1000
-                        completed.append(row)
-                        consumed += 1
+                with guard:
+                    admitted = time.perf_counter()
+                    session_info["gpu_wait_ms"] = (admitted - wait_start) * 1000 if cuda else None
+                    with engine.session():
+                        session_start = time.perf_counter()
+                        session_info["model_load_ms"] = (session_start - admitted) * 1000
+                        for row, audio in prepared:
+                            if consumed and time.perf_counter() - session_start >= session_seconds:
+                                break
+                            if audio is not None:
+                                start = time.perf_counter()
+                                try:
+                                    transcript = engine.transcribe(audio, None)
+                                    if not isinstance(transcript, Transcript):
+                                        raise TypeError("ASR must return Transcript")
+                                    if not isinstance(transcript.text, str):
+                                        raise TypeError("ASR text must be str")
+                                    row.update(status="ok", heard_text=transcript.text,
+                                               transcript=asdict(transcript))
+                                except Exception as error:  # noqa: BLE001 - keep ASR failures
+                                    row["error"] = failure(error)
+                                row["timings_ms"]["asr"] = (time.perf_counter() - start) * 1000
+                            completed.append(row)
+                            consumed += 1
             except Exception as error:  # noqa: BLE001 - preserve every attempted outcome
+                if cuda and session_info["gpu_wait_ms"] is None:
+                    session_info["gpu_wait_ms"] = (time.perf_counter() - wait_start) * 1000
                 for row, _ in prepared[consumed:]:
                     row["error"] = failure(error)
                     completed.append(row)
@@ -118,6 +135,7 @@ def infer_hypotheses(dataset, utterances, backend, engine, *, batch_size=8,
             consumed = len(prepared)
         position += consumed
         for row in completed:
+            row["session"] = dict(session_info)
             if on_row is not None:
                 on_row(row)
             yield row
@@ -161,7 +179,9 @@ def context_views(utterance, directories, *, ranker=None, query=None, top_k=64):
             errors[name] = failure(error)
     if ranker is not None:
         try:
-            context = views["live"] if "live" in views else views["production"]
+            context = views.get("live", views.get("production"))
+            if context is None:
+                context = next(iter(views.values()))
             # Summary/snippets are independent context, never the scored reference.
             independent_query = query if query is not None else "\n".join(
                 [context.summary, *context.snippets]).strip()
@@ -191,13 +211,15 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
         from contextvoice.fusion import fuse_no_phones
         fusion = fuse_no_phones
     context_errors = context_errors or {}
+    decisions = {"on": decision} if callable(decision) else dict(decision or {})
+    if any(not name or name == "off" or not callable(fn) for name, fn in decisions.items()):
+        raise ValueError("decision variants need non-off names and callable adapters")
     inventory = sorted({term.text for ctx in views.values() for term in ctx.terms})
     inventory_complete = not context_errors
     settings = [("raw", "off")]
     for name in dict.fromkeys([*views, *context_errors]):
         settings.append((name, "off"))
-        if decision is not None:
-            settings.append((name, "on"))
+        settings.extend((name, variant) for variant in decisions)
     actual_hash = None
     replay_error = None
     if replay and hypothesis is not None and hypothesis.get("audio_sha256"):
@@ -212,6 +234,7 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
     for name, decision_mode in settings:
         start = time.perf_counter()
         status, text, error = "ok", "", None
+        proposed_spans = 0
         heard = None if hypothesis is None else hypothesis.get("heard_text")
         if hypothesis is None:
             status, error = "error", {"type": "MissingHypothesis"}
@@ -229,7 +252,10 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
                     # Independent object per policy: decision cannot mutate off results.
                     context = deepcopy(views[name])
                     rich = fusion(restored_transcript(hypothesis), context)
-                    text = _output_text(decision(rich, context) if decision_mode == "on"
+                    proposed_spans = sum(any(candidate.text != span.heard
+                                             for candidate in span.candidates)
+                                         for span in rich.spans)
+                    text = _output_text(decisions[decision_mode](rich, context) if decision_mode != "off"
                                         else rich)
             except Exception as exc:  # noqa: BLE001 - policy failures stay in denominators
                 status, text, error = "error", "", failure(exc)
@@ -249,6 +275,7 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
             "target_terms": list(utterance.target_terms), "speaker": utterance.speaker,
             "source": utterance.source, "split": utterance.split,
             "context_id": utterance.context_id, "heard_text": heard, "text": text,
+            "proposed_spans": proposed_spans,
             "context_terms": inventory, "inventory_complete": inventory_complete,
             "active_context_terms": [t.text for t in views[name].terms] if name in views else [],
             "target_coverage": (sum(t in {term.text for term in views[name].terms}
@@ -258,6 +285,7 @@ def evaluate_pair(dataset, utterance, backend, hypothesis, views, context_errors
             "audio_duration_s": (hypothesis or {}).get("audio_duration_s", utterance.duration_s),
             "timings_ms": {"processing": processing_ms, "fresh_composed": fresh_ms},
             "saved_asr_timings_ms": source_ms,
+            "session": (hypothesis or {}).get("session"),
             "latency_scope": ("CPU policy replay only; saved ASR excluded" if replay else
                               "warm ASR + audio load + policy; excludes model load/GPU wait/context preparation"),
         }
@@ -297,6 +325,7 @@ def summarize(rows):
     for key, items in sorted(groups.items()):
         successful = [r for r in items if r["status"] == "ok"]
         scopes = sorted({r["latency_scope"] for r in items})
+        sessions = {r["session"]["id"]: r["session"] for r in items if r.get("session")}
         paired = [(baseline.get((r["dataset"], r["backend"], r["id"])), r)
                   for r in successful]
         paired = [(base, row) for base, row in paired if base and base["status"] == "ok"]
@@ -317,7 +346,12 @@ def summarize(rows):
             **dict(zip(("dataset", "backend", "context", "decision", "split"), key, strict=True)),
             "attempted": len(items), "successful": len(successful),
             "failed": len(items) - len(successful), "full_denominator": _metric_totals(items),
+            "proposed_spans": sum(r.get("proposed_spans", 0) for r in successful),
             "successful_only": _metric_totals(successful),
+            "acoustic_wer_micro_successful": _metric_totals(successful)["wer_micro"],
+            "gpu_session_ms": {stage: _stats([s[stage] for s in sessions.values()
+                                              if s.get(stage) is not None])
+                               for stage in ("gpu_wait_ms", "model_load_ms")},
             "failure_policy": "zero target hits; empty-hypothesis deletion WER; FA unknown",
             "scope": {"split_counts": dict(Counter(r["split"] or "unknown" for r in items)),
                       "source_counts": dict(Counter(r["source"] or "unknown" for r in items)),

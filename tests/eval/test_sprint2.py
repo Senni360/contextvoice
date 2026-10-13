@@ -3,6 +3,7 @@
 import importlib.util
 import json
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -159,13 +160,14 @@ def test_inference_loads_audio_outside_session_and_publishes_after_release(utter
     def publish(row):
         assert not engine.active
 
-    rows = list(infer_hypotheses("fixture", [utterance], "whisper", engine,
-                                audio_loader=loader, on_row=publish))
+    utterances = [replace(utterance, id=f"clip-{i}") for i in range(3)]
+    rows = list(infer_hypotheses("fixture", utterances, "whisper", engine,
+                                audio_loader=loader, on_row=publish, session_seconds=1e-12))
     assert rows[0]["status"] == "ok"
     assert rows[0]["reference"] == utterance.text
     assert rows[0]["speaker"] == "speaker"
     assert restored_transcript(rows[0]).words[0].prob == .9
-    assert engine.sessions == 1
+    assert len(rows) == 3 and engine.sessions == 3
 
 
 def test_model_load_failure_is_saved_for_each_selected_utterance(utterance):
@@ -238,8 +240,73 @@ def test_cli_saved_cloud_rows_end_to_end_with_missing_clip_denominator(tmp_path)
     assert all(g["attempted"] == 2 and g["failed"] == 1 for g in result["groups"])
     assert all(g["full_denominator"]["target_count"] == 2 for g in result["groups"])
     assert all(g["latency_ms"]["fresh_composed"]["count"] == 0 for g in result["groups"])
+    hypotheses.write_text("\n".join(json.dumps({
+        "dataset": "test", "id": str(i), "backend": "whisper", "status": "ok",
+        "heard_text": "rename AuthProvider"}) for i in range(2)), encoding="utf-8")
+
+    def forbidden_inference(*args):
+        raise AssertionError("reused selected rows must not initialize ASR")
+
+    module.make_engine = forbidden_inference
+    assert module.main(["--ready", f"test={marker}", "--output", str(tmp_path / "reused"),
+                        "--reuse-hypotheses", str(hypotheses), "--backends", "whisper",
+                        "--default-context-label", "scenario", "--scope", "target-selected",
+                        "--split", "test"]) == 0
+    reused = json.loads((tmp_path / "reused" / "summary.json").read_text(encoding="utf-8"))
+    assert all(g["successful"] == 2 for g in reused["groups"])
+    assert {g["context"] for g in reused["groups"]} == {"raw", "scenario"}
+    assert reused["selection"]["test"]["scope"] == "target-selected"
     marker.write_text('{"ready":false}', encoding="utf-8")
     with pytest.raises(ValueError, match="not ready"):
         module.ready_manifest(marker)
+
+
+def test_summary_keeps_dev_and_holdout_separate(utterance):
+    dev = next(evaluate_pair("fixture", utterance, "whisper", saved(utterance), {}))
+    test = {**dev, "id": "test-clip", "split": "test"}
+    groups = summarize([dev, test])["groups"]
+    assert {group["split"] for group in groups} == {"dev", "test"}
+    assert all(group["attempted"] == 1 for group in groups)
+
+
+def test_named_decisions_have_independent_groups(utterance):
+    rows = list(evaluate_pair(
+        "fixture", utterance, "whisper", saved(utterance),
+        {"production": ContextBundle([Term("AuthProvider", ["auth provider"])])},
+        decision={"heard-first": lambda rich, ctx: rich.base.text,
+                  "trained-prototype": lambda rich, ctx: rich.plain()}))
+    groups = {group["decision"]: group for group in summarize(rows)["groups"]
+              if group["context"] == "production"}
+    assert groups["heard-first"]["full_denominator"]["target_hits"] == 0
+    assert groups["trained-prototype"]["full_denominator"]["target_hits"] == 1
+    assert groups["off"]["proposed_spans"] == 1
+
+
+def test_gpu_admission_failure_has_wait_timing_not_acoustic_timing(utterance, monkeypatch):
+    import contextvoice.util
+
+    @contextmanager
+    def busy_gpu(timeout):
+        raise TimeoutError("busy")
+        yield
+
+    class Engine:
+        effective_device = "cuda"
+        lock_timeout = 0
+
+        def session(self):
+            raise AssertionError("busy lock must prevent model allocation")
+
+    monkeypatch.setattr(contextvoice.util, "gpu_lock", busy_gpu)
+    rows = list(infer_hypotheses("fixture", [utterance], "whisper", Engine(),
+                                audio_loader=lambda path: ("audio", 2)))
+    assert rows[0]["status"] == "error"
+    assert rows[0]["session"]["gpu_wait_ms"] >= 0
+    assert rows[0]["session"]["model_load_ms"] is None
+    assert "asr" not in rows[0]["timings_ms"]
+    scored = list(evaluate_pair("fixture", utterance, "whisper", rows[0], {}))
+    group = summarize(scored)["groups"][0]
+    assert group["acoustic_wer_micro_successful"] is None
+    assert group["gpu_session_ms"]["gpu_wait_ms"]["count"] == 1
 
 
