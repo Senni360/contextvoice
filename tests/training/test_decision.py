@@ -6,7 +6,7 @@ from copy import deepcopy
 import pytest
 
 from contextvoice.training import FEATURE_NAMES, DecisionModel, extract_features
-from contextvoice.training.data import Utterance, load_utterances, partition_dev
+from contextvoice.training.data import Utterance, evaluate_text, load_utterances, partition_dev
 from contextvoice.training.fit import fit_model, require_disjoint
 from contextvoice.types import Candidate, ContextBundle, Span, Term, Transcript
 
@@ -164,3 +164,38 @@ def test_loader_drops_heldout_before_looking_up_context_or_text(tmp_path):
     utterances, report = load_utterances(predictions, dataset)
     assert utterances == []
     assert report["skipped"] == {"heldout_split": 1}
+
+
+def test_evaluation_retains_asr_failures_and_reports_missing_rows(tmp_path):
+    dataset = tmp_path / "dataset"
+    (dataset / "contexts").mkdir(parents=True)
+    (dataset / "contexts" / "ctx.json").write_text(json.dumps({"terms": [{"text": "API"}]}))
+    manifest = [
+        {
+            "id": name,
+            "context_id": "ctx",
+            "split": "test",
+            "source": "talk",
+            "speaker": "speaker",
+            "text": "Use the API",
+            "target_terms": ["API"],
+        }
+        for name in ("failed", "missing")
+    ]
+    (dataset / "manifest.jsonl").write_text("\n".join(map(json.dumps, manifest)))
+    predictions = tmp_path / "hypotheses.jsonl"
+    predictions.write_text(json.dumps({"id": "failed", "status": "error", "heard_text": None}))
+    utterances, report = load_utterances(predictions, dataset, dev_only=False, split="test")
+    assert report["missing_hypothesis_ids"] == ["missing"]
+    assert report["failed_asr_rows_retained"] == 1
+    metrics = evaluate_text(utterances, model())
+    for row in metrics.values():
+        assert row["target_count"] == 1
+        assert row["target_hits"] == 0
+        assert row["word_errors"] == row["reference_words"] == 3
+        assert row["term_fa_unknown_rows"] == 1
+
+
+def test_empty_evaluation_is_not_a_perfect_score():
+    with pytest.raises(ValueError, match="no saved ASR"):
+        evaluate_text([], model())

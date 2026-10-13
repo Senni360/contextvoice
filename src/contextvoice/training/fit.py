@@ -67,7 +67,7 @@ def probability_metrics(rows: list[dict], model: DecisionModel) -> dict:
     probabilities = [model.predict(r["features"]) for r in rows]
     bins = []
     for lo in (0.0, 0.2, 0.4, 0.6, 0.8):
-        indices = [i for i, p in enumerate(probabilities) if lo <= p < lo + 0.2 + 1e-12]
+        indices = [i for i, p in enumerate(probabilities) if lo <= p < round(lo + 0.2, 10)]
         if indices:
             bins.append(
                 {

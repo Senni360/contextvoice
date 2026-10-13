@@ -53,9 +53,14 @@ $python = 'D:\contextvoice-data\venv\Scripts\python.exe'
 The loader accepts baseline JSONL (`base_transcript`/`hypothesis`) or Sprint 2
 `hypotheses.jsonl` (`transcript`/`heard_text`), plus a manifest directory/path.
 Select a backend with `--backend` when the file contains multiple ASR engines.
-Training ignores all heldout/test rows before reading their contexts or references.
+Training ignores all heldout/test rows before loading their contexts or generating
+features and labels.
 `--evaluate-model PATH` is an evaluation-only mode that may score heldout rows;
 it never refits weights, calibration or thresholds.
+Use `--split dev` and `--split test` for separate human comparisons. Failed ASR
+rows remain in evaluation denominators with zero hits and deletion WER; their FA
+is explicitly unknown. Missing ASR IDs are listed, not silently scored as a full
+dataset. An empty input cannot produce a successful evaluation report.
 
 ## Independence and decision policy
 
@@ -105,5 +110,66 @@ their target/formatting gains. It cannot fix missing candidate coverage and shou
 not be enabled as a default on this evidence. Model and compact measured report:
 `D:/contextvoice-data/runs/s2-training/prototype/{model,report}.json`.
 
-New-human matched evaluation is pending saved ASR hypotheses. No human test audio,
-references or targets have been used to train or select this artifact.
+## Separate standin-context diagnostic
+
+Using the same prescribed source/speaker partitions and fit settings, a model
+trained on standin context completed in **2.39 s**. Artifact:
+`D:/contextvoice-data/runs/s2-training/standin-prototype/{model,report}.json`.
+This context is target-selected historical diagnostic context, not production.
+Its threshold is 0.8203464: calibration accepted 22/22 safe spans, validation 20/20
+with eight abstentions. On validation, raw/eager/conservative/trained target hits
+are 14/40/36/34 out of 51; FA is 0/2/0/0 and word errors are 124/86/87/90 out of
+313. The model reduces eager FA at a recall cost and **does not beat conservative
+fusion**. Calibration worsens validation Brier 0.08705 to 0.10012. Even 0/20 unsafe
+validation accepts has a Wilson 95% upper bound of 16.1%, not proven zero risk.
+
+## New human TEST20 matched replay
+
+Both models were fixed before evaluation on saved fresh Whisper hypotheses from
+`D:/contextvoice-data/runs/s2-eval/mit-test20-v1/hypotheses.jsonl`, using canonical
+`D:/contextvoice-data/datasets/s2-tech-human-100/manifest.jsonl`, `--split test`.
+No human test audio, reference or target was used in fitting, calibration or
+threshold selection. This is the first 20 clips of the 50-clip human TEST split;
+the other 30 remain explicitly missing in the reports. All four policies are
+identical with both artifacts: **20/20 targets, FA0, WER11/426 (2.582%)**. There is
+no measured training gain. Current CPU replay is 77 ms (standin-trained) and 65 ms
+(production-trained) for the 20 clips; this excludes ASR/audio load and model
+training, and is not fresh end-to-end latency.
+There are **zero proposed replacement spans** in this subset: identical output
+does not validate the classifier's handling of real human mishearings. Reports
+include opportunity/substitution/abstention counts and the immutable model SHA256.
+
+Reports are under `runs/s2-training/human-test20-{production,standin}/report.json`.
+The probability estimates remain synthetic-derived; human calibration is not
+established by identical outputs on this easy subset.
+
+## Full human100 immutable-model comparison
+
+Completed saved Whisper output `runs/s2-eval/mit100-v1/hypotheses.jsonl` contains
+all 50 DEV and 50 TEST rows from the canonical manifest. Both immutable models
+were replayed separately on each split; no fitting/calibration/threshold changed.
+
+**TEST50:** raw, conservative, eager and both trained models all give **50/51
+target hits (98.04%), FA0, WER25/1028 (2.432%)**. All 50 ASR rows succeed. There
+are zero replacement opportunities and zero substitutions; no training benefit
+or human correction capability is established.
+
+**DEV50:** both trained models and raw/conservative give **47/57 target hits,
+observed FA0, WER390/1046 (37.285%)**. Sixteen failed ASR rows remain in these
+denominators; their FA is unknown, not measured zero. There is one replacement
+opportunity, which both models abstain on. Eager replacement gives 48/57 hits
+with the same observed FA/WER. Human DEV was not used for fitting either model.
+
+Reports: `D:/contextvoice-data/runs/s2-training/human100-{dev,test}-{production,standin}/report.json`.
+They list complete manifest coverage, known ASR failures, counts of opportunities,
+substitutions and abstentions, and exact evaluated model hashes. CPU replay wall
+times were 0.11–1.16 seconds per 50-clip/single-model comparison; this is cached
+postprocessing only, not fresh end-to-end latency. Existing artifacts remain:
+production SHA256 `aea4dc750a5068d056d6190befdf3ccf54847614992344ca3426320656207e48`,
+standin SHA256 `d0e202b29f760ffb4025de1ca6c591872d2d8dcee690818bb28216b88c4b9284`.
+
+Optional hard-synthetic fitting is not required for this result. Its 48 DEV clips
+provide three fictional families and eight voices, but all eight voices overlap
+the declared TEST split. An independent speaker test would require reserving
+voices before fitting and reporting the reduced cohort; do not call a full96
+same-voice replay a source-and-speaker-disjoint result.
