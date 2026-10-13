@@ -37,6 +37,10 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--resolver", default="none", help="none, llm (candidate-only), generative (experimental), or module:function")
     parser.add_argument(
+        "--generative-mode", choices=["full", "spans"], default="full",
+        help="Opted-in generative correction: whole transcript or frozen uncertain windows",
+    )
+    parser.add_argument(
         "--decision",
         choices=["none", "heard-first", "trained", "llm", "jev"],
         default="none",

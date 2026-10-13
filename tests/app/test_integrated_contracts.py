@@ -92,7 +92,8 @@ def test_acoustic_opt_in_cannot_override_calibrated_abstention():
         PipelineOptions(acoustic_verify=True, decision="heard-first").validate()
 
 
-def test_generative_stage_receives_original_asr_and_explicit_cloud_permission(audio, asr, context, monkeypatch):
+@pytest.mark.parametrize("mode", ["full", "spans"])
+def test_generative_stage_receives_original_asr_and_explicit_cloud_permission(audio, asr, context, monkeypatch, mode):
     from contextlib import contextmanager
 
     from contextvoice import util
@@ -102,6 +103,8 @@ def test_generative_stage_receives_original_asr_and_explicit_cloud_permission(au
 
     with pytest.raises(CloudNotAllowed):
         PipelineOptions(resolver="generative", model="openai/gpt-6.1-sol").validate()
+    with pytest.raises(ValueError, match="generative span mode"):
+        PipelineOptions(generative_mode="spans").validate()
     seen = []
     lease = []
 
@@ -117,11 +120,12 @@ def test_generative_stage_receives_original_asr_and_explicit_cloud_permission(au
 
     def resolve(self, transcript, ctx):
         assert not lease, "cloud text correction must run after the foreground GPU lease"
+        assert self.config.mode == mode
         seen.append((transcript.text, ctx, self.config.model, self.config.tag))
         return GenerativeResult("rename useState", transcript.text, "ok")
 
     monkeypatch.setattr(GenerativeResolver, "resolve", resolve)
-    options = PipelineOptions(resolver="generative", model="openai/gpt-6.1-sol",
+    options = PipelineOptions(resolver="generative", generative_mode=mode, model="openai/gpt-6.1-sol",
                               allow_cloud=True, fusion="none")
     pipeline = Pipeline(asr, resolver=_GenerativeStage(options), options=options, use_gpu_lock=True)
     result = pipeline.transcribe(audio, ctx=context)

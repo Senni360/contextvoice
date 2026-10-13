@@ -66,6 +66,7 @@ class PipelineOptions:
     fusion: str = "auto"
     decoder: str = "none"
     resolver: str = "none"
+    generative_mode: str = "full"
     model: str = "ollama/qwen2.5:3b"
     allow_cloud: bool = False
     device: str = "auto"
@@ -78,6 +79,10 @@ class PipelineOptions:
     decision_model: str | None = None
 
     def validate(self) -> None:
+        if self.generative_mode not in {"full", "spans"}:
+            raise ConfigurationError("generative_mode must be full or spans")
+        if self.generative_mode != "full" and self.resolver != "generative":
+            raise ConfigurationError("generative span mode requires the generative resolver")
         if not isinstance(self.acoustic_verify, bool):
             raise ConfigurationError("acoustic_verify must be a boolean")
         if self.acoustic_verify and self.asr not in {"whisper", "hybrid"}:
@@ -931,7 +936,8 @@ class _GenerativeStage:
 
             self.instance = GenerativeResolver(
                 allow_cloud=self.options.allow_cloud,
-                config=GenerativeConfig(model=model, tag="app-generative", budget_usd=2),
+                config=GenerativeConfig(model=model, mode=self.options.generative_mode,
+                                        tag="app-generative", budget_usd=2),
             )
         raw = raw_transcript or rich.base or Transcript("".join(s.heard for s in rich.spans))
         self.last_result = self.instance.resolve(raw, ctx)
