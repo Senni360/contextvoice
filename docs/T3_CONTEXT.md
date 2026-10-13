@@ -8,7 +8,7 @@ It runs locally without LLM calls, GPU work, network requests or repository scan
 from contextvoice.context.t3 import T3ContextProvider, collect_t3_context
 
 # Retain this instance in a background context-preparation service.
-with T3ContextProvider(thread_id=None) as provider:
+with T3ContextProvider(thread_id=None, snapshot_timeout=25.0) as provider:
     snapshot = provider.snapshot()
     bundle = snapshot.context
     # Safe status output: counts/selection/revision/timings, not message bodies.
@@ -58,6 +58,42 @@ measured `copy_ms`, `read_ms`, `total_ms`. Retain the provider across requests a
 prepare snapshots before recording/release; one-shot collection repeats cold
 copying. Call `close()` on shutdown to remove private copies.
 
+## Bounded background preparation and shutdown
+
+`T3ContextProvider(..., snapshot_timeout=25.0)` applies one global time budget
+in seconds to each `snapshot()` call, including lock wait, copying, every retry,
+queries, extraction and revision generation. The value must be finite and
+positive; booleans are rejected. `None` explicitly allows unlimited preparation.
+The 25-second default accommodates the observed roughly 12-second SSD copy of a
+2 GB store while limiting repeated checkpoint churn. It is a preparation budget,
+not the dictation latency target.
+
+`snapshot(*, cancel_event: threading.Event | None = None)` accepts a caller-owned
+event. Setting it cancels queued or running preparation; a pre-set event stops
+before source work. Use a fresh event (or clear it after the old call has drained)
+for a later preparation on the same open provider.
+
+`close()` signals permanent provider cancellation **before acquiring its lock**,
+drains active preparation and deletes private copies. It is idempotent. Calls
+after close return `snapshot_cancelled`; construct a new provider to restart.
+Context-manager exit calls `close()`.
+
+Timeout and cancellation return empty, `unavailable` snapshots with exactly
+`warnings=['snapshot_timeout']` or `warnings=['snapshot_cancelled']`, empty
+revision, `cache_hit=False`, and `cache_status='unavailable'`. No error text,
+message payload or previously collected context is returned. Existing measured
+copy/read/total timings remain available. The application owns any stale-context
+age policy and should keep one background refresher rather than prepare snapshots
+on recording/release.
+
+Cancellation/deadline checks run before and after every at-most-1 MiB copy chunk,
+between stages/retries, during bounded extraction, and through a SQLite progress
+handler every 1,000 virtual-machine instructions. Lock waits check at most every
+50 ms. These checks are cooperative: one blocking OS filesystem call or native
+SQLite JSON operation cannot be forcibly interrupted and drains at the next
+check. No source OS locks are introduced. A stopped recopy invalidates base-copy
+reuse so a partial copy cannot be treated as a validated snapshot.
+
 ## Read-only capture and limits
 
 SQLite connects **only to a private copy** under
@@ -65,8 +101,9 @@ SQLite connects **only to a private copy** under
 ordinary binary file reads; no SQLite backup connection, original DB connection,
 source `-shm` copy, auth-table query, migration or write occurs. Writes inside T3
 state are rejected. Base-file metadata and WAL headers/salts are checked around
-copying; safe WAL appends are accepted, while checkpoint/reset races retry three
-times before returning `snapshot_busy`. A changed base DB requires a full recopy.
+copying; safe WAL appends are accepted, while checkpoint/reset races allow up to
+three attempts within the global budget before returning `snapshot_busy` (or
+`snapshot_timeout` when the budget expires). A changed base DB requires a full recopy.
 Copies contain sensitive local state: keep them private and close the provider.
 
 Defaults: 20 messages, 4,000 characters per message, 24,000 total message
@@ -81,7 +118,9 @@ bodies are excluded from default dataclass representations.
 
 Only file-change/checkpoint metadata counts as `touched_files`; mention alone is
 not a write. Files are not opened. Very long messages are clipped, candidate thread
-metadata is bounded to 256 eligible recent rows, and schema changes may make state
+metadata is bounded to 256 eligible recent rows. Thread queries select bounded
+JSON metadata fields rather than fetching and decoding entire payloads in Python;
+message text extraction remains bounded to 64K before sanitization. Schema changes may make state
 unavailable. This provider alone does not establish dictation accuracy or latency
 for the complete product.
 
