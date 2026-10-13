@@ -127,10 +127,17 @@ def sentence_groups(cues: list[Cue]) -> list[Cue]:
         pending.append(cue)
         blocked |= bool(re.search(r"\[[^]]*\]|\b[A-Z][A-Z .-]{2,}:", cue.text))
         if re.search(r"[.!?][\"']?$", cue.text) and cue.end - pending[0].start >= 4:
-            if cue.end - pending[0].start <= 20 and not blocked:
-                result.append(Cue(pending[0].start, cue.end, " ".join(c.text for c in pending)))
+            text = " ".join(c.text for c in pending)
+            if cue.end - pending[0].start <= 20 and not blocked and not shared_intro(text, pending[0].start):
+                result.append(Cue(pending[0].start, cue.end, text))
             pending = []
     return result
+
+
+def shared_intro(text: str, start: float) -> bool:
+    """Exclude MIT's common license/donation announcer across lecturer splits."""
+    return start < 20 and bool(re.search(
+        r"Creative Commons|Your support|make a donation|ocw\.mit\.edu|fsae@mit\.edu", text, re.I))
 
 
 def frozen_context(source: PoolSource, cues: list[Cue], start: float) -> tuple[dict, list[Cue]]:
@@ -200,6 +207,9 @@ def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURC
             selected_rows = [r for r in prior_rows if r["source"] == source.id]
             selected_records = [r for r in prior_records if r["source_id"] == source.id]
             record_by_id = {r["id"]: r for r in selected_records}
+            selected_rows = [r for r in selected_rows if not shared_intro(r["text"], record_by_id[r["id"]]["start_s"])]
+            retained_ids = {r["id"] for r in selected_rows}
+            selected_records = [r for r in selected_records if r["id"] in retained_ids]
             changed_vocab = prior_source["vocabulary"] != expected["vocabulary"]
             for row in selected_rows:
                 for relative in (row["audio"], "contexts/" + row["context_id"] + ".json"):
@@ -227,7 +237,7 @@ def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURC
                                                 for t in targets}})
             rows.extend(selected_rows)
             records.extend(selected_records)
-            source_records.append({**prior_source, **expected})
+            source_records.append({**prior_source, **expected, "clips": len(selected_rows)})
             (root / "sources").mkdir(exist_ok=True)
             shutil.copyfile(reuse_pool / "sources" / (source.id + ".vtt"), root / "sources" / (source.id + ".vtt"))
             print(f"Reused {source.id}: {len(selected_rows)} frozen clips", flush=True)
@@ -285,7 +295,7 @@ def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURC
     summary = {"dataset": "MIT OCW lecture candidate pool", "license": "CC-BY-NC-SA-4.0",
                "license_url": LICENSE_URL, "terms_url": TERMS_URL, "sources": source_records,
                "context_policy": "Frozen abstract plus ALL strictly preceding complete captions; no current/future text or target injection.",
-               "selection": "All eligible non-overlapping 4-20s complete sentence groups; no ASR selection.",
+               "selection": "All eligible non-overlapping 4-20s complete sentence groups; shared license/donation announcer excluded; no ASR selection.",
                "split_policy": "Fixed before extraction: Python/security DEV, algorithms/AI TEST; source, speaker and family disjoint.",
                "reference_limitations": "Publisher captions, manual creation unverified, spelling errors possible; no independent listening. Speaker labels/stage directions excluded from clips.",
                "changes": "Grouping/excerpting; markup/whitespace normalization; mono PCM16 16kHz; no spelling changes.",
