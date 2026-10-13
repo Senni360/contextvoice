@@ -98,18 +98,22 @@ full-history/no-current-context, fixed splits, standard evaluator loading, froze
 version reuse, vocabulary reannotation isolation and shared-announcer exclusion.
 No new dependencies or changes to shared contracts. GPU use and paid spend: zero.
 
-## Supplemental TEST expansion (source inventory frozen before ASR)
+## Supplemental TEST expansion
 
-Four new MIT 6.172 Fall 2018 sessions form the new **performance-systems** family,
-entirely TEST: lecture 4 (Charles Leiserson), 5 (Tao B. Schardl), 6 (Julian Shun),
-13 (Tao B. Schardl). The publisher pages name these lecturers. All are new to
-the prior lecture pool; no Python/security DEV teacher or family moves to TEST.
-The source definitions and literal assembly/Cilk/API vocabularies are committed
-before ASR. Inventory includes technical phrases, products, names, acronyms and
-code APIs; ordinary English padding is excluded. Caption spelling stays literal.
-Source descriptions are paraphrased from publisher abstracts, without injecting
-current targets. Full strictly prior cue context, grouping and controls follow
-the existing builder. The original v3 directory and READY.json remain unchanged.
+MIT 6.172 Fall 2018, new **performance-systems** family, all original labels TEST:
+[4, assembly (Charles Leiserson)](https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/resources/lecture-4-assembly-language-computer-architecture/),
+[5, C/LLVM (Tao B. Schardl)](https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/resources/lecture-5-c-to-assembly/),
+[6, multicore (Julian Shun)](https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/resources/lecture-6-multicore-programming/),
+[13, Cilk runtime (Tao B. Schardl)](https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/resources/lecture-13-the-cilk-runtime-system/).
+
+Provenance: publisher captions, literal spelling, abstract plus ALL strictly prior cues; source/split/vocabulary frozen in commit 556e7a5 before ASR; [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+**2,050 clips, 695 positive groups (33.9%), 1,355 controls; 952 targets,
+811 context-covered, 619 groups with a covered target.** All three lecturers and
+all source sessions are new to v3. Original v3 and READY.json remain unchanged.
+ASR hardness/correction gains are unmeasured. The miner owns the separate,
+user-authorized whole-lecture 50/50 experiment with seed **20261013**; this
+supplemental pool's TEST labels remain immutable.
 
 ```powershell
 $env:PYTHONPATH='C:\Users\senni\contextvoice-wt\s2-lecture-pool\src'
@@ -120,6 +124,6 @@ $env:PYTHONPATH='C:\Users\senni\contextvoice-wt\s2-lecture-pool\src'
 
 Separate atomic marker:
 `D:/contextvoice-data/runs/s2-lecture-pool/READY_TEST_EXPANSION.json`.
-Each video is bounded below 250 MiB. Same MIT CC BY-NC-SA 4.0 license and
-noncommercial research attribution apply. ASR hardness remains **not measured**;
-this expansion does not establish 150 lexical errors or correction gains.
+Published **18:06 CEST**, 4.604 hours, 609,955,956 dataset bytes; total new D:
+footprint **1,677,771,804 bytes** including source media and retained interrupted
+staging. Sixteen offline tests pass; no new dependencies, GPU/ASR use or paid calls.
