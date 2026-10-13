@@ -16,5 +16,69 @@ alternatives, or current-reference context injection. Frozen 61 messages,
 85 labels and 25 controls remain in denominators. Failures retain heard exactly.
 
 Private inputs, requests, outputs, FA alignments and review stay on D:.
-Results pending. Public 225/237 Sol result is a separate public evaluation;
-it is not evidence for private-message generalization.
+Private v7 primary run complete: 36 positive messages/85 labels, 25 controls,
+18 threads, four projects, eight synthetic voices. These are actual written user
+messages rendered with TTS, not real human recordings. No current reference,
+target labels or message identity enters the requests.
+
+| Frozen method | Hits/85 | Strict FA | Written WER errors/1971 | Control FA; errors/690 |
+|---|---:|---:|---:|---:|
+| Saved raw ASR |30|20|223|8; baseline saved|
+| Cleaned prior hints |34|21|220|6; baseline saved|
+| Semantic64 prior hints |36|21|212|6; baseline saved|
+| Existing production pipeline |37|21|210|6; baseline saved|
+| Full Sol, raw input + semantic64 prior |55|33|151|13;38|
+| Flash spans, raw input + semantic64 prior |43|29|170|11;38|
+
+All 61 Sol outputs succeed. Flash has 45 successful paid requests and 16
+no-uncertainty skips; one identical no-call request is reused and separately
+scored. Both retain all 61 messages/85 targets/25 controls. No failures, retries,
+unknown kept outputs or unresolved provider reservations. Primary spend $0.1958345.
+
+| FA diagnostic (strict headline unchanged) | Raw20 | Production21 | Sol33 | Flash29 |
+|---|---:|---:|---:|---:|
+| Case-only written/spoken variants |15|14|17|18|
+| Complete written/spoken-form normalization |1|4|3|2|
+| Embedded word-boundary formatting |1|1|1|1|
+| Genuine wrong term under alternative normalization |3|2|12|8|
+
+Reviewed all 21 production FA events with written and frozen TTS references and
+word alignments; private event details stay on D. The 19 formatting/case events
+are legitimate reference content, not new words. The remaining two are genuine
+ASR substitutions already present in raw; production adds no new genuine wrong
+term and removes one raw wrong substitution. Its four strict FA additions are
+spelling/form variants. Public examples include Gemini/LLM/GPU casing and
+EmbeddingGemma spoken-form joining. Private identifiers remain private. The
+explicit users/docs/models common-word probe found no case-only events for those
+words; do not describe all case artifacts as common English.
+
+Sol has eight genuine substitutions/four insertions: two inherited raw errors,
+ten newly generated wrong terms. Flash has seven substitutions/one insertion:
+three inherited, five newly generated. Public wrong-term examples include
+Sol/Claude/Gemma; complete snippets/identifiers stay on D. Controls acquire five
+genuine wrong events with Sol and two with Flash versus zero in production.
+This increase is not a metric artifact. Strict additions/removals versus raw:
+Sol16/3, Flash10/1; target gains/losses: Sol29/4, Flash14/1.
+
+Measured HTTP mean/p50/p95 seconds: Sol4.932/4.654/9.542 (61); Flash2.721/1.893/8.878
+(45). Resolver client: Sol5.284/4.968/9.816 (61), Flash2.267/1.898/7.580 (60 timed
+rows; reused no-call row excluded). Transport/provider/model/tier fields are
+retained when supplied. This excludes saved ASR/context and product delivery;
+no E2E or intrinsic provider compute latency is claimed. Neither meets 1.5s.
+
+Alternative frozen-spoken WER diagnostic: raw285/2062, production296/2062,
+Sol265/2062, Flash261/2062. Written WER above remains the headline.
+
+Run `scripts/t3_generative_s2.py freeze`, then `run`, `analyze`, `accounting` with
+the shared Python, own-src PYTHONPATH and main CONTEXTVOICE_ENV. Defaults point to
+the private D artifacts: frozen requests/inventory, append-only calls/rows,
+summary, accounting, private FA alignments/manual review, and safe cause counts.
+`run` resumes without repeating claimed requests. Secondary input uses
+`--input-view new-embedding64`, a separate `--output`, and `run --reuse` pointing
+at the primary output; identical paid call keys are reused, never repeated.
+
+Public 225/237 Sol remains a separate public evaluation with its memorization
+check pending. It does not transfer unchanged to this private message set.
+Optional hinted-input secondary is pending and has distinct policy labels.
+Offline verification: 24 tests pass; scoped Ruff passes. No new dependencies or
+shared-file change requests. Root owns CLI/pipeline integration and merging.

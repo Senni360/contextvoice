@@ -133,3 +133,71 @@ def test_normalization_is_separate_from_strict_fa(worker, reference, spoken, ter
 def test_private_storage_refuses_workspace(worker, tmp_path):
     with pytest.raises(ValueError):
         worker.private_directory(Path("C:/private-results"))
+
+
+def test_full_filename_required_for_diagnostic(worker):
+    assert not worker.term_form_present("change module", "module.py")
+
+
+def test_boundary_format_is_not_new_spoken_word(worker):
+    event = worker.diagnose_event(
+        {"text": "pre_models", "spoken": "pre_models"}, "pre-models", "pre-models", "models"
+    )
+    assert event["category"] == "embedded_word_boundary_format"
+    assert worker.false_context_terms("pre_models", "pre-models", ["models"]) == ["models"]
+
+
+def test_identical_skipped_request_keeps_both_native_messages(worker, tmp_path, monkeypatch):
+    from dataclasses import asdict
+
+    monkeypatch.setattr(worker, "private_directory", lambda p: p)
+    first, second = job(worker, "a"), job(worker, "b")
+    cfg = GenerativeConfig(mode="spans", tag="s2-live-gen", budget_usd=1)
+    for source in (first, second):
+        source["raw"] = {"text": "hello ordinary world", "words": []}
+        source["context"] = {"terms": [], "summary": "", "snippets": []}
+        source["config"] = asdict(cfg)
+        source["prompt"], source["windows"] = build_messages(
+            worker.transcript(source["raw"]), worker.bundle(source["context"]), cfg
+        )
+        source["call_key"] = worker.digest(source["prompt"])
+        source["item"].update(
+            text="hello ordinary world",
+            spoken="hello ordinary world",
+            target_terms=[],
+            negative_control=True,
+        )
+    worker.write(tmp_path / "freeze.json", {"jobs": [first, second]})
+    worker.run(tmp_path, workers=2)
+    summary = worker.read(tmp_path / "summary.json")["sol-full"]
+    assert summary["selected"] == 2 and summary["controls"] == 2
+    assert summary["calls"] == 0
+    assert len(worker.rows(tmp_path / "calls.jsonl")) == 1
+    worker.run(tmp_path, workers=2)
+    assert len(worker.rows(tmp_path / "rows.jsonl")) == 2
+
+
+def test_secondary_reuses_exact_paid_receipt_without_dispatch(worker, tmp_path, monkeypatch):
+    from dataclasses import asdict
+
+    monkeypatch.setattr(worker, "private_directory", lambda p: p)
+    primary, secondary = tmp_path / "primary", tmp_path / "secondary"
+    primary.mkdir()
+    secondary.mkdir()
+    source = job(worker)
+    reply = ChatResult('{"transcript":"Use OpenAI"}', "test", 0.01, 10, {}, request_latency_ms=8)
+
+    def factory(capture):
+        capture["reply"] = asdict(reply)
+        return lambda *a, **kw: reply
+
+    saved = worker.infer(source, factory)
+    worker.append(primary / "rows.jsonl", saved)
+    source["arm"] = "sol-full-hinted"
+    worker.write(secondary / "freeze.json", {"jobs": [source]})
+    worker.run(secondary, workers=2, reuse=primary)
+    row = worker.rows(secondary / "rows.jsonl")[0]
+    assert row["result"]["text"] == "Use OpenAI"
+    assert row["result"]["llm_calls"] == 0 and row["result"]["request_latency_ms"] is None
+    assert row["result"]["cost_usd"] == 0 and row["metrics"]["target_hits"] == 1
+    assert not (secondary / "calls.jsonl").exists()

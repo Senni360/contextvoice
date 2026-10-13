@@ -17,7 +17,12 @@ from time import perf_counter
 from filelock import FileLock
 
 from contextvoice import llm
-from contextvoice.eval.metrics import contains_term, false_context_terms, score_text
+from contextvoice.eval.metrics import (
+    contains_term,
+    false_context_terms,
+    normalize_words,
+    score_text,
+)
 from contextvoice.resolve.generative import (
     SCHEMA,
     SYSTEM,
@@ -70,6 +75,98 @@ PUBLIC_TERMS = {
     "Lite",
     "lite",
     "Python",
+}
+COMMON_ENGLISH = {
+    "users",
+    "user",
+    "docs",
+    "doc",
+    "models",
+    "model",
+    "background",
+    "system",
+    "agent",
+    "agents",
+    "file",
+    "files",
+    "path",
+    "paths",
+    "code",
+    "context",
+    "text",
+    "input",
+    "output",
+    "run",
+    "test",
+    "tests",
+    "script",
+    "scripts",
+    "read",
+    "write",
+    "memory",
+    "training",
+    "research",
+    "results",
+    "python",
+    "windows",
+    "time",
+    "source",
+    "current",
+    "thread",
+    "threads",
+    "main",
+    "branch",
+    "branches",
+    "public",
+    "private",
+    "network",
+    "tool",
+    "tools",
+    "command",
+    "commands",
+    "requirements",
+    "architecture",
+    "implementation",
+    "embeddings",
+    "embedding",
+    "tokens",
+    "token",
+    "plan",
+    "planning",
+    "budget",
+    "total",
+    "target",
+    "targets",
+    "fast",
+    "full",
+    "live",
+    "production",
+    "reference",
+    "audio",
+    "speech",
+    "data",
+    "dataset",
+    "datasets",
+    "prompt",
+    "prompts",
+    "settings",
+    "provider",
+    "providers",
+    "cloud",
+    "local",
+    "desktop",
+    "message",
+    "messages",
+    "voice",
+    "voices",
+    "status",
+    "report",
+    "reports",
+    "latency",
+    "transport",
+    "controls",
+    "project",
+    "projects",
 }
 
 
@@ -221,6 +318,8 @@ def freeze(output, input_view="raw"):
     output = private_directory(output)
     output.mkdir(parents=True, exist_ok=True)
     configs = policies()
+    if input_view != "raw":
+        configs = {arm + "-hinted": cfg for arm, cfg in configs.items()}
     inputs, pipeline = load_inputs(input_view)
     jobs = []
     for arm, cfg in configs.items():
@@ -245,7 +344,11 @@ def freeze(output, input_view="raw"):
         "pipeline": pipeline,
         "manifest_sha256": hashlib.sha256((DATA / "manifest.jsonl").read_bytes()).hexdigest(),
         "fa_inventory_sha256": digest([s["item"]["fa_inventory"] for s in inputs]),
-        "rule": "saved raw + saved NEW semantic64, own-thread prior20; frozen public policies",
+        "rule": (
+            "saved raw + saved NEW semantic64, own-thread prior20; frozen public policies"
+            if input_view == "raw"
+            else "saved hinted ASR + saved NEW semantic64, own-thread prior20; frozen public policies"
+        ),
     }
     path = output / "freeze.json"
     if path.exists() and read(path) != snapshot:
@@ -371,12 +474,18 @@ def summarize(values):
     return total
 
 
-def run(output, workers=2):
+def run(output, workers=2, reuse=None):
     output = private_directory(output)
     with FileLock(str(output / "runner.lock"), timeout=0):
         frozen = read(output / "freeze.json")
         journal, dest = output / "calls.jsonl", output / "rows.jsonl"
         done = {r["call_key"]: r for r in rows(dest)} if dest.exists() else {}
+        shared_receipts = (
+            {r["call_key"]: r for r in rows(private_directory(reuse) / "rows.jsonl")}
+            if reuse
+            else {}
+        )
+        done = {**shared_receipts, **done}
         claimed = {r["call_key"] for r in rows(journal)} if journal.exists() else set()
         jobs = frozen["jobs"]
         # A dispatch lost to interruption is never retried: retained raw is known,
@@ -408,7 +517,8 @@ def run(output, workers=2):
                 done[job["call_key"]] = row
         with ThreadPoolExecutor(max_workers=workers) as pool:
             active = {}
-            pending = iter(j for j in jobs if j["call_key"] not in done)
+            unique_jobs = {j["call_key"]: j for j in reversed(jobs)}
+            pending = iter(j for j in unique_jobs.values() if j["call_key"] not in done)
 
             def dispatch():
                 try:
@@ -439,9 +549,45 @@ def run(output, workers=2):
                     for arm in {j["arm"] for j in jobs}
                 }
                 write(output / "summary.json", summary)
-                if len(done) % 10 == 0 or len(done) == len(jobs):
+                if len(done) % 10 == 0:
                     print(json.dumps(summary), flush=True)
                 dispatch()
+        # Different native messages can have identical span requests (including
+        # no uncertainty). Reuse the receipt, but score each full kept transcript:
+        # never collapse distinct messages or their targets/controls from N.
+        from contextvoice.llm import ChatResult
+
+        saved = rows(dest) if dest.exists() else []
+        identities = {(r["arm"], r["id"]) for r in saved}
+        receipts = {**shared_receipts, **{r["call_key"]: r for r in saved}}
+        for job in jobs:
+            if (job["arm"], job["item"]["id"]) in identities:
+                continue
+            receipt = receipts[job["call_key"]]
+            reply = receipt["capture"].get("reply")
+
+            def replay_factory(capture, reply=reply):
+                def replay(*args, **kwargs):
+                    if reply is None:
+                        raise RuntimeError("identical unknown call retained; no retry")
+                    capture["reply"] = reply
+                    return ChatResult(**reply)
+
+                return replay
+
+            row = infer(job, replay_factory)
+            row["result"].update(llm_calls=0, cost_usd=0, latency_ms=None, request_latency_ms=None)
+            if reply is None and receipt["result"]["status"].startswith("fallback:"):
+                row["result"]["status"] = receipt["result"]["status"]
+            row["imported_identical_call_key"] = True
+            append(dest, row)
+            saved.append(row)
+        summary = {
+            arm: summarize([r for r in saved if r["arm"] == arm])
+            for arm in {j["arm"] for j in jobs}
+        }
+        write(output / "summary.json", summary)
+        print(json.dumps(summary), flush=True)
 
 
 def compact(text):
@@ -452,7 +598,10 @@ def term_form_present(text, term):
     # Diagnostic only: no headline matching or inference uses this normalization.
     from contextvoice.context.collector import spoken_forms
 
-    candidates = [term, *spoken_forms(term)]
+    # Only the full spoken form: collector's filename-stem hint is not equivalent
+    # to speaking a complete filename and must not erase a real wrong extension.
+    forms = spoken_forms(term)
+    candidates = [term, *forms[:1]]
     if any(
         re.search(r"(?<!\w)" + re.escape(c) + r"(?!\w)", text, re.IGNORECASE)
         for c in candidates
@@ -468,19 +617,92 @@ def term_form_present(text, term):
     )
 
 
+def alignment(reference, hypothesis):
+    """Deterministic word alignment, retaining original offsets for private review."""
+
+    def tokens(text):
+        return [
+            (word, match.start(), match.end())
+            for match in re.finditer(r"\S+", text)
+            for word in normalize_words(match.group())
+        ]
+
+    ref, hyp = tokens(reference), tokens(hypothesis)
+    table = [[0] * (len(hyp) + 1) for _ in range(len(ref) + 1)]
+    for i in range(len(ref) + 1):
+        table[i][0] = i
+    for j in range(len(hyp) + 1):
+        table[0][j] = j
+    for i in range(1, len(ref) + 1):
+        for j in range(1, len(hyp) + 1):
+            table[i][j] = min(
+                table[i - 1][j] + 1,
+                table[i][j - 1] + 1,
+                table[i - 1][j - 1] + (ref[i - 1][0] != hyp[j - 1][0]),
+            )
+    result, i, j = [], len(ref), len(hyp)
+    while i or j:
+        if i and j and table[i][j] == table[i - 1][j - 1] + (ref[i - 1][0] != hyp[j - 1][0]):
+            result.append(
+                {
+                    "op": "equal" if ref[i - 1][0] == hyp[j - 1][0] else "substitution",
+                    "reference_token": ref[i - 1],
+                    "output_token": hyp[j - 1],
+                }
+            )
+            i, j = i - 1, j - 1
+        elif j and table[i][j] == table[i][j - 1] + 1:
+            result.append({"op": "insertion", "reference_token": None, "output_token": hyp[j - 1]})
+            j -= 1
+        else:
+            result.append({"op": "deletion", "reference_token": ref[i - 1], "output_token": None})
+            i -= 1
+    return list(reversed(result))
+
+
+def event_alignment(reference, output, term):
+    matches = list(re.finditer(r"(?<!\w)" + re.escape(term) + r"(?!\w)", output))
+    return [
+        step
+        for step in alignment(reference, output)
+        if step["output_token"] is not None
+        and any(
+            step["output_token"][1] < match.end() and step["output_token"][2] > match.start()
+            for match in matches
+        )
+    ]
+
+
 def diagnose_event(item, heard, output, term):
     reference, spoken = item["text"], item["spoken"]
     case = bool(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", reference, re.IGNORECASE))
     form = term_form_present(reference, term)
     spoken_present = term_form_present(spoken, term)
+    written_alignment = event_alignment(reference, output, term)
+    spoken_alignment = event_alignment(spoken, output, term)
+    # E.g. a punctuation boundary in the hypothesis exposes a context subterm
+    # while the equivalent reference token has an underscore/camel boundary.
+    boundary_artifact = bool(written_alignment) and all(
+        s["op"] == "equal" for s in written_alignment
+    )
     category = (
         "case_only"
         if case
         else "written_format_or_spoken_form"
         if form
+        else "embedded_word_boundary_format"
+        if boundary_artifact
         else "already_in_frozen_spoken_input"
         if spoken_present
         else "real_wrong_term"
+    )
+    ops = {step["op"] for step in spoken_alignment}
+    wrong_edit = (
+        "substitution"
+        if "substitution" in ops
+        else "insertion"
+        if "insertion" in ops
+        else "alignment_equal_or_format"
     )
     return {
         "term": term,
@@ -492,6 +714,11 @@ def diagnose_event(item, heard, output, term):
         "already_in_heard_strict": contains_term(heard, term),
         "already_in_heard_normalized": term_form_present(heard, term),
         "generator_added_strict": not contains_term(heard, term),
+        "common_english_case": case and term.casefold() in COMMON_ENGLISH,
+        "code_separator_term": any(c in term for c in "/_\\."),
+        "wrong_edit_type": wrong_edit,
+        "written_alignment": written_alignment,
+        "spoken_alignment": spoken_alignment,
         "reference": reference,
         "spoken": spoken,
         "heard": heard,
@@ -507,6 +734,10 @@ def analyze(output):
         "raw": {i: s["raw"]["text"] for i, s in sources.items()},
         "production": {i: r["output"] for i, r in frozen["pipeline"].items()},
     }
+    for path in CACHE.glob("*.jsonl"):
+        cached = rows(path)
+        if cached and cached[0].get("asr_view") in {"new", "new-embedding64"}:
+            variants["hint-" + cached[0]["asr_view"]] = {r["id"]: r["heard_text"] for r in cached}
     for arm in {r["arm"] for r in generated}:
         variants[arm] = {r["id"]: r["result"]["text"] for r in generated if r["arm"] == arm}
     private_events, summary = [], {}
@@ -537,7 +768,56 @@ def analyze(output):
             ),
             "diagnostic_normalized_fa": sum(e["category"] == "real_wrong_term" for e in events),
             "control_strict_fa": sum(e["negative_control"] for e in events),
+            "common_english_case_events": sum(e["common_english_case"] for e in events),
+            "real_wrong_edit_types": dict(
+                Counter(e["wrong_edit_type"] for e in events if e["category"] == "real_wrong_term")
+            ),
         }
+        metrics = [
+            score_text(
+                sources[i]["item"]["text"],
+                text,
+                sources[i]["item"]["target_terms"],
+                sources[i]["item"]["fa_inventory"],
+            )
+            for i, text in texts.items()
+        ]
+        spoken_metrics = [
+            score_text(sources[i]["item"]["spoken"], text) for i, text in texts.items()
+        ]
+        summary[variant]["strict_metrics"] = {
+            k: sum(getattr(m, k) for m in metrics)
+            for k in ("target_hits", "target_count", "term_fa", "word_errors", "reference_words")
+        }
+        summary[variant]["spoken_wer_diagnostic"] = {
+            "word_errors": sum(m.word_errors for m in spoken_metrics),
+            "reference_words": sum(m.reference_words for m in spoken_metrics),
+        }
+        if variant != "raw":
+            added, removed, gained, lost = 0, 0, 0, 0
+            for i, text in texts.items():
+                item = sources[i]["item"]
+                before = set(
+                    false_context_terms(
+                        item["text"], sources[i]["raw"]["text"], item["fa_inventory"]
+                    )
+                )
+                after = set(false_context_terms(item["text"], text, item["fa_inventory"]))
+                added += len(after - before)
+                removed += len(before - after)
+                for term in item["target_terms"]:
+                    raw_hit, new_hit = (
+                        contains_term(sources[i]["raw"]["text"], term),
+                        contains_term(text, term),
+                    )
+                    gained += new_hit and not raw_hit
+                    lost += raw_hit and not new_hit
+            summary[variant]["paired_vs_raw"] = {
+                "fa_added": added,
+                "fa_removed": removed,
+                "target_gained": gained,
+                "target_lost": lost,
+            }
     # All full private material stays on D; the public review exposes category evidence only.
     write(output / "fa-events-private.json", private_events)
     write(output / "fa-causes.json", summary)
@@ -559,6 +839,9 @@ def analyze(output):
                         "already_in_heard_normalized",
                         "generator_added_strict",
                         "negative_control",
+                        "common_english_case",
+                        "code_separator_term",
+                        "wrong_edit_type",
                     )
                 },
             }
@@ -568,19 +851,54 @@ def analyze(output):
     print(json.dumps(summary), flush=True)
 
 
+def accounting(output):
+    output = private_directory(output)
+    with llm._LEDGER_LOCK:
+        ledger = rows(llm.LEDGER)
+        global_spend = llm._spent_unlocked()
+        tag_spend = llm._spent_unlocked(TAG)
+    tag_rows = [r for r in ledger if r.get("tag") == TAG]
+    requests = {}
+    for row in tag_rows:
+        requests.setdefault(row.get("request_id"), []).append(row)
+    result = {
+        "tag": TAG,
+        "cumulative_tag_spend_including_reservations": tag_spend,
+        "tag_cap": 1,
+        "global_spend_including_reservations": global_spend,
+        "global_cap": llm.OPENROUTER_BUDGET_USD,
+        "sprint_target": 15,
+        "ledger_requests": len(requests),
+        "ledger_status_counts": dict(Counter(r.get("status") for r in tag_rows)),
+        "unresolved_reservations": sum(
+            not any(r.get("status") in {"settled", "rejected"} for r in values)
+            for values in requests.values()
+        ),
+        "reservation_release_policy": "no worker releases; shared client records explicit 4xx rejection",
+        "latency_scope": "text resolver/client and HTTP including network; saved ASR/context and E2E excluded",
+    }
+    write(output / "accounting.json", result)
+    print(json.dumps(result), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["freeze", "run", "analyze"])
+    parser.add_argument("action", choices=["freeze", "run", "analyze", "accounting"])
     parser.add_argument("--output", type=Path, default=OUT)
     parser.add_argument("--input-view", choices=["raw", "new-embedding64"], default="raw")
     parser.add_argument("--workers", type=int, choices=[1, 2], default=2)
+    parser.add_argument(
+        "--reuse", type=Path, help="Reuse identical existing call keys; never retry them"
+    )
     args = parser.parse_args()
     if args.action == "freeze":
         freeze(args.output, args.input_view)
     elif args.action == "run":
-        run(args.output, args.workers)
-    else:
+        run(args.output, args.workers, args.reuse)
+    elif args.action == "analyze":
         analyze(args.output)
+    else:
+        accounting(args.output)
 
 
 if __name__ == "__main__":
