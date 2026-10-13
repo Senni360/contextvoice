@@ -86,3 +86,46 @@ def test_real_frozen_candidate_routes_without_word_probabilities():
 def test_invalid_config():
     with pytest.raises(ValueError):
         HybridConfig(low_word_prob=float("nan"))
+
+
+def test_optional_verified_span_only_vetoes_matching_uncertainty():
+    from contextvoice.asr.hybrid import VerifiedSpan, Verification
+    ctx = ContextBundle(terms=[Term("Clang")])
+    local = uncertain()
+    span = VerifiedSpan(4, 9, "clank", "Clang")
+    assert not route(local, ctx, verified_spans=(span,)).escalate
+    assert route(local, ctx, verified_spans=(VerifiedSpan(0, 5, "wrong"),)).escalate
+    more = Transcript("use clank oddity", [WordHyp("clank", 0, 1, .1), WordHyp("oddity", 1, 2, .1)])
+    assert route(more, ctx, verified_spans=(span,)).escalate
+    cloud = Stub(Transcript("unused"))
+    engine = HybridEngine(Stub(local), cloud, allow_cloud=True)
+    assert engine.transcribe(np.zeros(160), ctx, verification=Verification((span,), "frozen-research-opt-in")).text == "use Clang here"
+    assert engine.last_result.heard is local and cloud.calls == []
+    assert engine.last_result.verification_policy == "frozen-research-opt-in"
+
+
+def test_factory_verifier_releases_session_before_cloud(monkeypatch):
+    from contextlib import contextmanager
+    from contextvoice.asr.hybrid import WhisperHybridEngine, Verification
+    active = []
+    class Local(Stub):
+        @contextmanager
+        def session(self):
+            active.append(True)
+            try:
+                yield self
+            finally:
+                active.clear()
+    class Cloud(Stub):
+        def transcribe(self, audio, ctx=None):
+            assert not active
+            return super().transcribe(audio, ctx)
+    def verify(audio, heard, ctx, local):
+        assert active
+        return Verification((), "frozen")
+    engine = WhisperHybridEngine(device="cpu", verifier=verify, acoustic_policy="frozen")
+    engine.local_engine = Local(uncertain())
+    engine.cloud_engine = Cloud(Transcript("use Clang here"))
+    engine.allow_cloud = True
+    assert engine.transcribe(np.zeros(160), ContextBundle(terms=[Term("Clang")])).text == "use Clang here"
+    assert not active

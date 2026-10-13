@@ -54,23 +54,75 @@ class RouteDecision:
     low_words: int = 0
     confidence_words: int = 0
     max_candidate_score: float | None = None
+    verified_spans: int = 0
 
 
-def route(local: Transcript, ctx: ContextBundle | None, config: HybridConfig | None = None):
+@dataclass(frozen=True)
+class VerifiedSpan:
+    """Optional frozen-policy heuristic decision, never calibrated certainty.
+
+    Character offsets and heard must match the original local transcript.
+    ``selected`` is None for a policy's keep-heard decision, or an exact context
+    spelling. Only ``resolved=True`` vetoes routing inside the matched span.
+    A caller must use the research policy as frozen, not invent new thresholds.
+    """
+    start: int
+    end: int
+    heard: str
+    selected: str | None = None
+    resolved: bool = True
+
+
+@dataclass(frozen=True)
+class Verification:
+    spans: tuple[VerifiedSpan, ...]
+    policy: str
+
+
+def _verified(local, ctx, spans):
+    terms = {t.text for t in ctx.terms} if ctx else set()
+    result = []
+    for span in spans:
+        if (isinstance(span, VerifiedSpan) and span.resolved is True
+                and type(span.start) is int and type(span.end) is int
+                and 0 <= span.start < span.end <= len(local.text)
+                and local.text[span.start:span.end] == span.heard
+                and (span.selected is None or span.selected in terms)
+                and (span.selected is None or _NEGATION.findall(span.heard.casefold()) ==
+                     _NEGATION.findall(span.selected.casefold()))
+                and not any(s.start < span.end and span.start < s.end for s in result)):
+            result.append(span)
+    return tuple(result)
+
+
+def route(local: Transcript, ctx: ContextBundle | None, config: HybridConfig | None = None,
+          *, verified_spans: tuple[VerifiedSpan, ...] = ()):
     """Inputs intentionally contain no reference, target, source or cohort labels."""
     cfg = config or HybridConfig()
     if not local.text.strip():
         return RouteDecision(False, ("empty_local",))
+    verified = _verified(local, ctx, verified_spans)
+    covered = lambda start, end: any(s.start <= start and end <= s.end for s in verified)
     scores = {}
     if cfg.route_candidates and ctx and ctx.terms:
+        offset = 0
         for span in suggest(local, ctx).spans:
-            for candidate in span.candidates[1:]:
-                scores[candidate.text] = max(scores.get(candidate.text, 0), candidate.score)
+            if not covered(offset, offset + len(span.heard)):
+                for candidate in span.candidates[1:]:
+                    scores[candidate.text] = max(scores.get(candidate.text, 0), candidate.score)
+            offset += len(span.heard)
     candidates = tuple(sorted(t for t, score in scores.items() if score >= cfg.candidate_score))
-    probabilities = [w.prob for w in local.words if math.isfinite(w.prob) and 0 <= w.prob <= 1
-                     and (not cfg.confidence_content_only or
-                          (len(w.text.strip(".,!?;:\"'()[]{}")) >= 3 and
-                           w.text.strip(".,!?;:\"'()[]{}").casefold() not in _SYNTAX))]
+    probabilities, cursor = [], 0
+    for word in local.words:
+        text = word.text.strip()
+        start = local.text.find(text, cursor) if text else -1
+        if start >= 0:
+            cursor = start + len(text)
+        clean = text.strip(".,!?;:\"'()[]{}")
+        if (math.isfinite(word.prob) and 0 <= word.prob <= 1
+                and not (start >= 0 and covered(start, cursor))
+                and (not cfg.confidence_content_only or (len(clean) >= 3 and clean.casefold() not in _SYNTAX))):
+            probabilities.append(word.prob)
     low = sum(p < cfg.low_word_prob for p in probabilities)
     reasons = []
     if candidates:
@@ -78,7 +130,18 @@ def route(local: Transcript, ctx: ContextBundle | None, config: HybridConfig | N
     if cfg.route_uncertain and low >= cfg.min_low_words:
         reasons.append("low_word_confidence")
     return RouteDecision(bool(reasons), tuple(reasons), candidates, low, len(probabilities),
-                         max(scores.values()) if scores else None)
+                         max(scores.values()) if scores else None, len(verified))
+
+
+def apply_verified(local, ctx, verification):
+    """Render accepted local spellings; preserve raw evidence in HybridResult."""
+    if verification is None:
+        return local
+    text = local.text
+    for span in sorted(_verified(local, ctx, verification.spans), key=lambda s: s.start, reverse=True):
+        if span.selected is not None:
+            text = text[:span.start] + span.selected + text[span.end:]
+    return local if text == local.text else Transcript(text=text, engine="hybrid-acoustic-experimental")
 
 
 def _contains(text: str, term: str):
@@ -142,6 +205,8 @@ class HybridResult:
     cloud: Transcript | None = None
     cloud_status: str = "not_routed"
     timings_ms: dict[str, float] = field(default_factory=dict)
+    verified_local: Transcript | None = None
+    verification_policy: str | None = None
 
 
 class HybridEngine:
@@ -165,14 +230,22 @@ class HybridEngine:
         self.allow_cloud, self.config = allow_cloud is True, config or HybridConfig()
         self.last_result: HybridResult | None = None
 
-    def transcribe(self, audio, ctx=None):
+    def _local_stage(self, audio, ctx):
+        return self.local_engine.transcribe(audio, None), None
+
+    def transcribe(self, audio, ctx=None, *, verification: Verification | None = None):
         started = time.perf_counter()
         self.last_result = None
         stage = time.perf_counter()
-        local = self.local_engine.transcribe(audio, None)
+        local, generated = self._local_stage(audio, ctx)
+        verification = generated or verification
+        if not isinstance(verification, Verification) or not verification.policy:
+            verification = None
         times = {"local": (time.perf_counter() - stage) * 1000}
         stage = time.perf_counter()
-        decision = route(local, ctx, self.config)
+        decision = route(local, ctx, self.config,
+                         verified_spans=verification.spans if verification else ())
+        verified_local = apply_verified(local, ctx, verification)
         times["route"] = (time.perf_counter() - stage) * 1000
         cloud, status = None, "not_routed"
         if decision.escalate:
@@ -186,11 +259,13 @@ class HybridEngine:
                     status = "failed"
                 times["cloud"] = (time.perf_counter() - stage) * 1000
         stage = time.perf_counter()
-        output = merge(local, cloud, ctx, self.config)
+        output = merge(verified_local, cloud, ctx, self.config)
         times["merge"] = (time.perf_counter() - stage) * 1000
         times["total"] = (time.perf_counter() - started) * 1000
         output = replace(output, latency_ms=times["total"])
-        self.last_result = HybridResult(local, output, decision, cloud, status, times)
+        self.last_result = HybridResult(local, output, decision, cloud, status, times,
+                                       verified_local if verification else None,
+                                       verification.policy if verification else None)
         return output
 
 
@@ -205,7 +280,7 @@ class WhisperHybridEngine(HybridEngine):
 
     def __init__(self, *, device="auto", allow_cloud=False, model=None,
                  config: HybridConfig | None = None, lock_timeout=5,
-                 timeout=30, cpu_threads=2):
+                 timeout=30, cpu_threads=2, verifier=None, acoustic_policy=None):
         from .whisper import WhisperEngine
         from .cloud import DEFAULT_GEMINI_MODEL, GeminiAudioEngine
 
@@ -217,6 +292,23 @@ class WhisperHybridEngine(HybridEngine):
         super().__init__(local, cloud, allow_cloud=allow_cloud, config=config)
         self.is_cloud = allow_cloud is True
         self.model = model or DEFAULT_GEMINI_MODEL
+        if verifier is not None and (not callable(verifier) or not acoustic_policy):
+            raise ValueError("optional acoustic verifier requires callable and explicit frozen policy label")
+        self.verifier, self.acoustic_policy = verifier, acoustic_policy
+
+    def _local_stage(self, audio, ctx):
+        if self.verifier is None:
+            return super()._local_stage(audio, ctx)
+        # The verifier borrows this loaded engine only inside the short lease.
+        with self.local_engine.session():
+            local = self.local_engine.transcribe(audio, None)
+            try:
+                verified = self.verifier(audio, local, ctx, self.local_engine)
+            except Exception:
+                verified = None
+            if not isinstance(verified, Verification) or verified.policy != self.acoustic_policy:
+                verified = None
+        return local, verified
 
     def warmup(self, audio):
         """Local probe only, releasing model on return; no residency claim."""

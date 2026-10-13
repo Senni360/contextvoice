@@ -1,5 +1,11 @@
 # Sprint 2 hybrid audio
 
+`contextvoice.asr.hybrid.WhisperHybridEngine` is the lazy CLI factory. Its default
+gate is content-word probability <0.35 or frozen candidate score >=0.75, with
+successful cloud text selected after routing. It exposes
+`needs_context_for_routing=True`, accepts `device`, `allow_cloud`, `model`, and
+releases local GPU admission before cloud. It exposes no retained CUDA session.
+
 `contextvoice.asr.hybrid.HybridEngine` implements opt-in local Whisper first,
 reference-free escalation, then Gemini audio with caller-supplied ranked context.
 `route(Transcript, ContextBundle, HybridConfig)` uses real saved word confidence
@@ -52,9 +58,31 @@ Per-clip model release makes that measurement cold, not warm. Guard source
 hashes identify new-run concurrency behavior; old lock-contention tails remain
 in their original run.
 
+Optional acoustic integration is a **separate experimental policy**, off by
+default. `route(..., verified_spans=...)` accepts `VerifiedSpan(start,end,heard,
+selected=None,resolved=True)` records only when offsets and heard exactly match
+the raw transcript. Selected spellings must be context terms. Only matched
+spans veto their candidates/confidence; unrelated uncertainty still routes.
+`Verification(spans, policy)` renders accepted spellings while retaining raw
+heard in `last_result`. These are frozen-policy heuristic decisions, not
+calibrated acoustic confidence. Teacher forcing measures P(text|audio), including
+Whisper's language prior. The research hard-veto policy regressed balanced TEST;
+no zero-FA or guaranteed-correctness claim is made.
+
+The factory's optional `verifier(audio, heard, ranked_ctx, local_engine)` borrows
+the loaded local engine inside a short session and must return `Verification`
+with the explicitly supplied `acoustic_policy` label. A verifier failure falls
+back to ordinary routing. The session exits before network. Researchers own
+thresholds/adaptation to their exact frozen policy; this module invents none.
+
 ## Measured checkpoint
 
 Initial DEV old-unranked-cloud diagnostic: 19/66 lexical targets, FA 7 versus
 raw FA 6; 25/55 hard clips routed. One of ten zero-WER controls would route but
 had no old cloud cache, so unchanged control output is not a cloud-safety result.
-Ranked DEV and frozen TEST results will replace this checkpoint below.
+Final ranked DEV compared 22 gate/merge variants with routing <=60% and zero new
+word errors on zero-WER controls. Frozen before TEST: lexical 15/66 (raw 0/66),
+FA 5 (raw 6), WER 17.02% (raw 18.44%), routing 20/55. Ten controls: zero routed,
+zero changes, WER 0, FA 0. Policy:
+`D:/contextvoice-data/runs/s2-hybrid/dev-final-ranked-gates-v1/policy.json`.
+Acoustic hooks do not change this original frozen baseline.
