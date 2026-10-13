@@ -86,3 +86,11 @@ FA 5 (raw 6), WER 17.02% (raw 18.44%), routing 20/55. Ten controls: zero routed,
 zero changes, WER 0, FA 0. Policy:
 `D:/contextvoice-data/runs/s2-hybrid/dev-final-ranked-gates-v1/policy.json`.
 Acoustic hooks do not change this original frozen baseline.
+
+Actual ranked balanced TEST55: 24/58 targets (raw 0/58), FA 1 (raw 0), WER
+15.52% (raw 16.86%), 30/55 routed, 25 successful cloud calls and five failures
+with heard kept. TEST ten controls: one routed, normalized WER 0 and FA 0.
+Hard-clip serial replay estimate p50/p95/p99: 12.32/62.45/72.39 s, including real
+cloud client contention/provider tails; CPU route p50/p95: 9.31/27.37 ms.
+Results: `D:/contextvoice-data/runs/s2-hybrid/balanced-ranked-test-guard2-v1`.
+Old-unranked cached TEST is diagnostic: 26/58 targets, FA 2; it is not this run.
