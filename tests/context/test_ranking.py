@@ -34,6 +34,18 @@ def test_recent_identifier_beats_large_repo_prior_without_mutation():
     assert ranked.summary == ctx.summary and ranked.snippets == ctx.snippets
 
 
+def test_cached_results_are_isolated_from_caller_mutation():
+    ctx = ContextBundle([Term("AuthProvider", ["auth provider"])], ["prior text"], "summary")
+    ranker = ContextRanker(backend="lexical")
+    first = ranker.rank_context(ctx, "AuthProvider")
+    first.terms[0].spoken_forms.append("mutated")
+    first.snippets.append("mutated")
+    repeated = ranker.rank_context(ctx, "AuthProvider")
+    assert repeated.terms[0].spoken_forms == ["auth provider"]
+    assert repeated.snippets == ["prior text"]
+    assert ranker.last_stats.cached_result
+
+
 def test_files_alias_diff_and_union():
     repo = ContextBundle([Term("noise", weight=100), Term("authCache", source="repo:src/auth.ts")])
     live = ContextBundle([Term("SessionToken", ["session token"], source="chat:4")])

@@ -175,6 +175,7 @@ class EmbeddingGemmaEncoder:
                         mask = inputs.attention_mask.unsqueeze(-1).float()
                         pooled = (hidden * mask).sum(1) / mask.sum(1).clamp(min=1)
                         vectors.append(torch.nn.functional.normalize(pooled, dim=-1).cpu().numpy())
+                        del inputs, hidden, mask, pooled
             finally:
                 if self.device == "cuda":
                     self._model.to("cpu")

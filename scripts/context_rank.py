@@ -77,8 +77,18 @@ def compare(args, ranker):
         if not isinstance(query, str):
             raise TypeError("query mapping values must be strings")
         started = time.perf_counter()
-        widened = collect(repo=repo, options=CollectOptions(max_terms=args.max_candidates))
+        pool = (
+            Path(args.candidate_pool) / "contexts" / f"{context_id}.json"
+            if args.candidate_pool
+            else None
+        )
+        widened = (
+            load_context(pool)
+            if pool and pool.is_file()
+            else collect(repo=repo, options=CollectOptions(max_terms=args.max_candidates))
+        )
         collect_ms = (time.perf_counter() - started) * 1000
+        save_context(widened, output / "candidate-pool" / "contexts" / f"{context_id}.json")
         ranked = ranker.rank_context(widened, query, top_k=64)
         first_stats = asdict(ranker.last_stats)
         ranker.rank_context(widened, query, top_k=64)
@@ -114,6 +124,7 @@ def compare(args, ranker):
                     label: len(terms) for label, terms in selections[context_id].items()
                 },
                 "collect_ms": collect_ms,
+                "reused_candidate_pool": bool(pool and pool.is_file()),
                 "first_rank": first_stats,
                 "repeat_rank": repeat_stats,
             }
@@ -223,16 +234,24 @@ def main():
     )
     comparison.add_argument("--queries", help="independent context_id -> prior-task query JSON")
     comparison.add_argument("--max-candidates", type=int, default=5000)
+    comparison.add_argument(
+        "--candidate-pool", help="reuse independently collected contexts; missing repos recollected"
+    )
     comparison.add_argument("--output", required=True)
     for command in (rank, comparison):
         command.add_argument("--backend", choices=["auto", "embedding", "lexical"], default="auto")
         command.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
         command.add_argument("--gpu-timeout", type=float, default=0)
+        command.add_argument("--cpu-threads", type=int, default=4)
         command.add_argument("--model-path", default="D:/contextvoice-data/models/embeddinggemma-2")
         command.add_argument(
             "--cache", default="D:/contextvoice-data/runs/s2-ranking/embeddings.sqlite3"
         )
     args = parser.parse_args()
+    if args.device == "cpu" and args.backend != "lexical":
+        import torch
+
+        torch.set_num_threads(args.cpu_threads)
     ranker = ContextRanker(
         backend=args.backend,
         model_path=args.model_path,

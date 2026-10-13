@@ -114,3 +114,42 @@ bounded by the existing maximum files and bytes; widening term count cannot
 recover candidates from files the collector never read. CPU cold indexing and
 model import cost are outside the intended warm per-utterance path: prepare and
 rank incrementally before recording/transcription.
+
+## First measured increment
+
+`D:/contextvoice-data/runs/s2-ranking/lexical-readme-5000/coverage.json` uses the
+unchanged manifest SHA-256
+`20513913139e37001bd2be92efa020168636ba518ca1e3431f187dbca641460d`.
+The fixed README query policy and relevance weights were not tuned on its outcomes.
+
+| Coverage count | Sprint 1 | Widened + lexical README ranking |
+|---|---:|---:|
+| Full inventory, all600/985 | 558 | 863 |
+| Full inventory, eligible171/234 | 140 | 196 |
+| Selected top16, all600/985 | 46 | 28 |
+| Transported top16, all600/985 | 46 | 28 |
+| Selected top64, all600/985 | 184 | 35 |
+| Transported top64, all600/985 | 109 | 31 |
+| Selected top16, eligible171/234 | 6 | 7 |
+| Transported top16, eligible171/234 | 6 | 7 |
+| Selected top64, eligible171/234 | 48 | 7 |
+| Transported top64, eligible171/234 | 30 | 7 |
+
+Widening recovers 56 additional eligible target occurrences without injecting
+targets. Broad README ranking loses most of that inventory benefit at a small
+selection budget. These selected contexts should therefore remain experimental;
+use a real prior-task/live-thread query and measure audio before enabling them
+by default. TermAcc, TermFA and live end-to-end latency are unmeasured here.
+
+The first comparison predates complete-result caching: its repeated lexical
+scoring timings must not be presented as the new warm cached service latency.
+Focused tests: 12 passed; full context tests: 70 passed, one skip. Scoped Ruff passed.
+
+After adding complete-result caching, a separate 5,000-term Click CPU lexical
+service check measured first ranking 656 ms, unchanged fifth request 17 ms,
+and changed-query ranking 757 ms (`service-latency.json`). These are individual
+rank-only samples, excluding collection, ASR and HTTP; no percentile or end-to-end
+latency claim follows from them. A real CPU model smoke returned two finite
+768-dimensional unit vectors in 17.8 s including imports/model loading
+(`model-smoke.json`). A CUDA Click indexing pass succeeded before the shared GPU
+became busy; the interrupted multi-repo CUDA run is not a full coverage result.
