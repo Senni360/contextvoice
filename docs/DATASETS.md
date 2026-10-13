@@ -4,6 +4,88 @@ Owner: `data-public`. All downloaded audio, archives, metadata and caches live
 under `D:/contextvoice-data/datasets/`; none are committed. Synthetic coding
 prompts are documented separately by `data-synth` in `docs/SYNTHETIC.md`.
 
+## Sprint 2: real computing lecture speech (2026-10-13)
+
+The new `s2-tech-human` corpus contains **real human recordings**, independent
+of sprint 1 synthetic coding data and AMI. Its initial immutable 20-clip
+manifest is `D:/contextvoice-data/datasets/s2-tech-human/manifest.jsonl`;
+`D:/contextvoice-data/runs/s2-human-data/READY.json` advertises its path/hash.
+The 100-clip expansion uses a separate directory and marker (below), so an
+evaluation already using the initial manifest cannot change underneath it.
+
+| Source / split | Primary media and transcript source | License / source download size |
+| --- | --- | --- |
+| DEV: Ana Bell, MIT 6.0001 Fall 2016, lecture 1 | [What is Computation?](https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-1-what-is-computation/); publisher WebVTT captions and its linked Internet Archive MP4 | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); 101,137,401-byte MP4, 62,402-byte VTT |
+| TEST: Srini Devadas, MIT 6.006 Fall 2011, lecture 1 | [Algorithmic Thinking, Peak Finding](https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/resources/lecture-1-algorithmic-thinking-peak-finding/); publisher WebVTT captions and its linked Internet Archive MP4 | CC BY-NC-SA 4.0; 121,291,539-byte MP4, 67,273-byte VTT |
+
+Attribution: MIT OpenCourseWare, Ana Bell and Srini Devadas. No endorsement
+implied. Changes: caption whitespace/markup normalization, sentence grouping,
+audio excerpting and conversion to mono PCM16 WAV at 16 kHz. Original captions,
+source hashes, URLs and `ATTRIBUTION.md` accompany the derived dataset. Source
+downloads are under `D:/contextvoice-data/datasets/s2-tech-human-sources/`.
+
+The [MIT terms](https://ocw.mit.edu/pages/privacy-and-terms-of-use/), checked
+2026-10-13, explicitly permit AI training subject to attribution,
+**noncommercial use and ShareAlike requirements for derivative models**.
+Use this corpus for noncommercial research/evaluation. Training workers must
+retain attribution and the applicable license; it is not an unrestricted
+commercial-training source. TEST is reserved for evaluation, never training.
+
+### Context, targets and independence
+
+Each context uses a paraphrase of the publisher's lecture description plus
+complete caption cues from the preceding 180 seconds, ending at or before the
+clip start. Current, overlapping and future cues never enter context. The
+fixed `TECH_TERMS` vocabulary annotates technical terms; context terms must
+already occur literally in the abstract/history. No target list is inserted
+into context. References preserve publisher spelling and case. Targets preserve
+the exact reference case and use longest non-overlapping phrase matches.
+**Targets missing from context remain in the scoring denominator**; the
+sidecar labels covered/missing entries. A target entry counts a distinct term
+per clip, not every repeated spoken mention.
+
+Splits are assigned by course/lecture and named lecturer before sampling:
+Python/Ana Bell is DEV; algorithms/Srini Devadas is TEST. These lectures have
+no upstream official train/test labels; this is a derived research split.
+Sample selection is deterministic SHA256(source ID, start time) order within
+positive/negative pools: 80% technical positives, 20% negative controls per
+source. Clips are non-overlapping 4–20-second sentence groups after the first
+two minutes. Explicit speaker labels/stage directions are excluded. Named
+speaker attribution is session-level, **not guaranteed diarization**: unlabelled
+audience speech could remain.
+
+Initial measured artifact checks: **20 clips, DEV10/TEST10, 160.51 seconds,
+23 target entries, 14 covered by context, 4 negative clips**. All WAV headers
+and evaluator manifest/context loading passed. Audio quality, ASR TermAcc/FA,
+WER and latency are **not measured by this data worker**. Publisher captions
+are not independently listened/verified and may contain transcription errors;
+caption-level clip boundaries may be imprecise. Technical lecture speech is
+not a validation of microphone dictation or repository identifier spelling.
+
+### Build and consume
+
+```powershell
+Set-Location C:\Users\senni\contextvoice-wt\s2-human-data
+$env:PYTHONPATH = "$PWD\src"
+$env:CONTEXTVOICE_ENV = 'C:\Users\senni\contextvoice\.env'
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/data_tech_human.py --download
+# Expansion: publish separately; never overwrite the ready 20-clip corpus.
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/data_tech_human.py `
+  --clips-per-source 50 --output D:\contextvoice-data\datasets\s2-tech-human-100 `
+  --ready D:\contextvoice-data\runs\s2-human-data\READY_100.json
+& D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/data/test_tech_human.py `
+  --basetemp D:\contextvoice-data\tmp\s2-human-data-repro -q
+```
+
+Outputs are ordinary evaluator-compatible JSONL manifests and ContextBundle
+JSON files. Read `manifest.jsonl` with `contextvoice.eval.manifest.load_manifest`
+and filter `split="dev"` or `split="test"`. Python dependencies are already in
+the shared venv; `ffmpeg` must be on PATH. No GPU, paid API or new dependency.
+
+The secondary sprint 2 AMI worker's prior-dialogue subset is documented by
+its separate source section when the lead integrates its final artifact
+details. It shares neither these lecture sources nor their manifest IDs.
+
 ## Sources and licenses
 
 | Source | Primary source / license | Why included |
