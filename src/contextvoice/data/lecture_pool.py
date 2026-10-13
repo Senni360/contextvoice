@@ -173,12 +173,38 @@ def download_sources(directory: Path, sources=ADVANCED_SOURCES, workers: int = 3
 
 @atomic_build
 def build_pool(root: Path, source_directories: list[Path], *, sources=BASE_SOURCES,
-               ffmpeg: str = "ffmpeg") -> dict:
+               ffmpeg: str = "ffmpeg", reuse_pool: Path | None = None) -> dict:
     import soundfile as sf
     _check_splits(sources)
     root.mkdir(parents=True, exist_ok=True)
     rows, records, source_records = [], [], []
+    reusable = {}
+    if reuse_pool is not None:
+        prior = json.loads((reuse_pool / "provenance.json").read_text(encoding="utf-8"))
+        if prior.get("context_policy") != "Frozen abstract plus ALL strictly preceding complete captions; no current/future text or target injection.":
+            raise ValueError("Reuse pool must have full frozen preceding contexts")
+        reusable = {s["id"]: s for s in prior["sources"]}
+        prior_rows = [json.loads(line) for line in (reuse_pool / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
+        prior_records = [json.loads(line) for line in (reuse_pool / "records.jsonl").read_text(encoding="utf-8").splitlines()]
     for source in sources:
+        if source.id in reusable:
+            prior_source = reusable[source.id]
+            expected = json.loads(json.dumps(asdict(source)))
+            if any(prior_source.get(k) != v for k, v in expected.items()):
+                raise ValueError("Reuse source definition differs from current frozen source")
+            selected_rows = [r for r in prior_rows if r["source"] == source.id]
+            for row in selected_rows:
+                for relative in (row["audio"], "contexts/" + row["context_id"] + ".json"):
+                    output = root / relative
+                    output.parent.mkdir(exist_ok=True)
+                    shutil.copyfile(reuse_pool / relative, output)
+            rows.extend(selected_rows)
+            records.extend(r for r in prior_records if r["source_id"] == source.id)
+            source_records.append(prior_source)
+            (root / "sources").mkdir(exist_ok=True)
+            shutil.copyfile(reuse_pool / "sources" / (source.id + ".vtt"), root / "sources" / (source.id + ".vtt"))
+            print(f"Reused {source.id}: {len(selected_rows)} frozen clips", flush=True)
+            continue
         directory = next((p for p in source_directories if (p / (source.id + ".mp4")).exists()
                           and (p / (source.id + ".vtt")).exists()), None)
         if directory is None:

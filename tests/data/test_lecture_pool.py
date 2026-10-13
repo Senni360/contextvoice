@@ -64,5 +64,11 @@ def test_standalone_manifest_audio_and_atomic_ready(tmp_path, monkeypatch):
     assert json.loads(marker.read_text()) == info
     assert info["context_frozen_before_mining"]
     assert pool.validate_pool(root)["clips"] == 2
+    reused = tmp_path / "reused"
+    reuse_summary = pool.build_pool(reused, [], sources=(source,), reuse_pool=root)
+    assert reuse_summary["manifest_sha256"] == summary["manifest_sha256"]
+    assert (reused / "contexts" / (rows.utterances[1].context_id + ".json")).read_bytes() == rows.utterances[1].context_path.read_bytes()
+    with pytest.raises(ValueError, match="definition differs"):
+        pool.build_pool(tmp_path / "changed", [], sources=(replace(source, abstract="Changed."),), reuse_pool=root)
     with pytest.raises(FileExistsError):
         pool.build_pool(root, [inputs], sources=(source,))
