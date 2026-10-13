@@ -52,6 +52,7 @@ def main():
             "asr_quality",
             "error_policy",
             "spend_usd",
+            "clips_with_exposed_audio",
         )
     }
     result.update(

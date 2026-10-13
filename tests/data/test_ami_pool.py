@@ -110,15 +110,19 @@ def fixture_sources(tmp_path, *, shared_speaker=False):
 def test_builder_publishes_real_wavs_and_caption_refs_with_disjoint_speakers(tmp_path):
     parquet, archive = fixture_sources(tmp_path)
     root = tmp_path / "pool"
-    stats = build_ami_pool(root, [parquet], archive)
+    exposed = tmp_path / "earlier.jsonl"
+    exposed.write_text(json.dumps({"id": "ami-EN2002a-0", "speaker": "EN2002speaker"}) + "\n")
+    stats = build_ami_pool(root, [parquet], archive, exposed_manifests=[exposed])
     assert stats["clips"] == 6 and stats["splits"] == {"dev": 3, "test": 3}
     assert stats["clips_with_rare_targets"] == 4
+    assert stats["clips_with_exposed_audio"] == 1
     assert validate(root)["clips"] == 6
     rows = list(read_jsonl(root / "manifest.jsonl"))
     assert {r["speaker"] for r in rows if r["split"] == "dev"}.isdisjoint(
         {r["speaker"] for r in rows if r["split"] == "test"}
     )
     records = list(read_jsonl(root / "records.jsonl"))
+    assert records[0]["prior_exposed_audio_sources"] == [str(exposed)]
     for row, record in zip(rows, records):
         assert row["id"] == record["id"]
         assert record["license"] == "CC-BY-4.0"

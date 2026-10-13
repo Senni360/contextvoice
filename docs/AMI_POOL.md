@@ -37,7 +37,8 @@ round robin, not target transcript filtering. Existing output cannot be replaced
 - `records.jsonl`: aligned row IDs, upstream caption/audio ID, timing and speaker,
   source parquet, exact XML member and word indices/text/timings, conversion,
   previous-turn IDs/times, first prior name evidence, per-row license and prior
-  exposed speaker sources.
+  exposed speaker sources. The full expansion also identifies exact prior audio
+  overlap with each earlier manifest.
 - `vocabulary.json`: exact fixed task vocabulary, technical/acronym candidates,
   and prior-name candidate spellings. Name candidates enter a clip context only
   after their spelling appeared in completed verified prior dialogue.
@@ -76,3 +77,13 @@ outcomes or number of genuine errors are measured by this worker.
 
 Initial cache inventory: 12,643 upstream rows; 2,715 duration-eligible rows before
 manual lexical matching. Final delivered counts are recorded below after build.
+
+First batch delivered at approximately 17:14 CEST: **1,000 clips**, DEV504/TEST496,
+16 speakers, 6,650.480125 seconds (110.84 minutes); 208 target-bearing clips,
+262 target entries, 81 technical/acronym/name candidate clips (86 entries).
+Family counts: EN2002 252, IS1009 252, ES2004 252, TS3003 244. These candidate
+counts are not ASR error counts. Manifest SHA256:
+`6f957bdbd86cf54e3951d949593547c243e8c6fcadc98a8c590e5e6abf946992`.
+
+Validation: the builder's complete manifest/context/WAV validation succeeded;
+11 offline tests across this builder and the reused secondary builder passed.

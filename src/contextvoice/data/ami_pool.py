@@ -294,7 +294,7 @@ def clip_context(row, previous, *, name_evidence=None):
 
 
 def select_pool(turns, limit: int | None = None):
-    """All 4–20s rows, or an even deterministic family/speaker-spread subset."""
+    """All 4–20s rows, or a deterministic family/speaker-spread subset."""
     if limit is not None and (isinstance(limit, bool) or limit < 1):
         raise ValueError("limit must be positive or None")
     buckets = defaultdict(list)
@@ -331,9 +331,14 @@ def build_ami_pool(
     selected = select_pool(turns, limit)
     history = History(turns)
     exposed = defaultdict(set)
+    exposed_audio = defaultdict(set)
     for manifest in exposed_manifests:
         for row in read_jsonl(manifest):
             exposed[row["speaker"]].add(str(manifest))
+            for prefix in ("ami-secondary-", "ami-pool-", "ami-"):
+                if row["id"].startswith(prefix):
+                    exposed_audio[row["id"][len(prefix) :]].add(str(manifest))
+                    break
     hashes = {str(p): file_hash(p) for p in parquets}
     metadata = {r["audio_id"]: r for r in selected}
     outputs, records, priority = {}, {}, []
@@ -396,6 +401,7 @@ def build_ami_pool(
                     "prior_name_evidence": names,
                     "rare_target_terms": rare,
                     "prior_exposed_speaker_sources": sorted(exposed[row["speaker_id"]]),
+                    "prior_exposed_audio_sources": sorted(exposed_audio[slug(row["audio_id"])]),
                     "error_policy": "Lexical errors headline; case-only differences formatting.",
                     **conversion,
                 }
@@ -461,6 +467,9 @@ def build_ami_pool(
             "rare_target_occurrences": sum(len(r["rare_target_terms"]) for r in details),
             "clips_with_previous_context": sum(bool(r["previous_turns"]) for r in details),
             "exposed_manifests": [str(p) for p in exposed_manifests],
+            "clips_with_exposed_audio": sum(
+                bool(r["prior_exposed_audio_sources"]) for r in details
+            ),
             "asr_quality": "unmeasured; term-bearing clips are candidates, not confirmed hard errors",
             "error_policy": "Case-only differences are formatting; only lexical errors are headline.",
             "spend_usd": 0,
