@@ -148,8 +148,7 @@ def test_bounds_keep_newest_messages_and_detach_get_results():
 
 def test_http_route_preserves_existing_origin_and_token_middleware(pipeline):
     store = ContextSessionStore()
-    app = create_app(pipeline, token="offline-token")
-    install_context_session_routes(app, store)
+    app = create_app(pipeline, token="offline-token", context_session_store=store)
     with TestClient(app, base_url="http://127.0.0.1:8765") as client:
         assert client.post("/context/session", json=payload()).status_code == 401
         headers = {"Authorization": "Bearer offline-token", "Origin": "https://untrusted.example"}

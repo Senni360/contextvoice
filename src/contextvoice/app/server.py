@@ -643,7 +643,7 @@ def create_app(
         pipeline.options if pipeline is not None else (options or PipelineOptions())
     )
     pipeline = pipeline or create_pipeline(options)
-    _check_server_cloud(pipeline.options, pipeline.asr)
+    _check_server_cloud(pipeline.options, getattr(pipeline, "asr", None))
     if warmup and not pipeline.options.keep_model_loaded:
         raise ConfigurationError("--warmup requires --warm-model / keep_model_loaded=true")
     gate = asyncio.Lock()
@@ -752,7 +752,7 @@ def create_app(
         return {
             "status": "ok",
             "local_only": not pipeline.options.allow_cloud
-            and not _cloud_asr(pipeline.options, pipeline.asr),
+            and not _cloud_asr(pipeline.options, getattr(pipeline, "asr", None)),
             "engines": asdict(pipeline.options),
             "busy": gate.locked(),
             "asr_residency": worker.residency,
