@@ -4,6 +4,9 @@ import asyncio
 import io
 import re
 import secrets
+import threading
+import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -22,6 +25,145 @@ from .pipeline import (
     validate_duration_limit,
 )
 from .worker import PipelineWorker
+
+
+class LiveT3Context:
+    """Refresh the read-only collector on demand; never equate recency with UI focus.
+
+    Kept at the app boundary so the pipeline/context-cache contracts stay unchanged.
+    """
+
+    def __init__(self, *, follow_t3=False, thread_id=None, provider_factory=None):
+        if not isinstance(follow_t3, bool):
+            raise ConfigurationError("follow_t3 must be a boolean")
+        if thread_id is not None and (not isinstance(thread_id, str) or not thread_id.strip()):
+            raise ConfigurationError("t3_thread must be a nonempty thread ID")
+        self.enabled = follow_t3 or thread_id is not None
+        self.thread_id = thread_id
+        self.provider_factory = provider_factory
+        self._provider = None
+        self._closed = False
+        self._lock = threading.Lock()
+        self._metadata = self._initial_metadata()
+
+    def _initial_metadata(self):
+        return {
+            "source": "t3" if self.enabled else "manual",
+            "status": "pending" if self.enabled else "disabled",
+            "selection": ("explicit_thread" if self.thread_id else "inferred_recent_thread")
+            if self.enabled
+            else None,
+            "thread_id": self.thread_id,
+            "ui_active_verified": False,
+        }
+
+    @property
+    def metadata(self):
+        with self._lock:
+            return dict(self._metadata)
+
+    def close(self):
+        with self._lock:
+            self._closed = True
+            provider, self._provider = self._provider, None
+        close = getattr(provider, "close", None)
+        if callable(close):
+            close()
+
+    def prepare(self, pipeline, *, repo=None, markdown=None, chat=None, refresh=False):
+        from contextvoice.types import ContextBundle
+
+        started = time.perf_counter()
+        try:
+            with self._lock:
+                if self._closed:
+                    raise ValueError("T3 context is closed")
+                if self._provider is None:
+                    factory = self.provider_factory
+                    if factory is None:
+                        from contextvoice.context.t3 import T3ContextProvider
+
+                        factory = T3ContextProvider
+                    self._provider = factory(thread_id=self.thread_id)
+                provider = self._provider
+            snapshot = provider.snapshot()
+
+            def field(name, default=None):
+                return (
+                    snapshot.get(name, default)
+                    if isinstance(snapshot, dict)
+                    else getattr(snapshot, name, default)
+                )
+
+            bundle = field("context")
+            selected = field("thread_id")
+            if (
+                not isinstance(bundle, ContextBundle)
+                or not isinstance(selected, str)
+                or not selected
+            ):
+                raise ValueError("Missing T3 context")
+            if self.thread_id is not None and selected != self.thread_id:
+                raise ValueError("Collector selected a different thread")
+            # The provider owns repo/worktree collection. Explicit extra sources are additive.
+            if repo or markdown or chat:
+                extra, _ = pipeline.prepare_context(
+                    repo=repo, markdown=markdown, chat=chat, refresh=refresh
+                )
+                terms = {term.text: term for term in bundle.terms}
+                for term in extra.terms:
+                    if term.text not in terms or term.weight > terms[term.text].weight:
+                        terms[term.text] = term
+                bundle = ContextBundle(
+                    terms=list(terms.values()),
+                    snippets=[*bundle.snippets, *extra.snippets],
+                    summary="\n".join(filter(None, [bundle.summary, extra.summary])),
+                )
+            metadata = {
+                **self._initial_metadata(),
+                "status": "ready",
+                "thread_id": selected,
+                "project_path": str(field("project_path")) if field("project_path") else None,
+                "message_count": len(field("messages", []) or []),
+                "touched_file_count": len(field("touched_files", []) or []),
+                "term_count": len(bundle.terms),
+                "refresh_ms": round((time.perf_counter() - started) * 1000, 3),
+            }
+        except Exception:  # noqa: BLE001 - collector errors may contain private conversation data
+            with self._lock:
+                self._metadata = {**self._initial_metadata(), "status": "unavailable"}
+            raise ComponentUnavailable(
+                "T3 context unavailable; check the collector and thread ID. Nothing transcribed."
+            ) from None
+        with self._lock:
+            self._metadata = metadata
+        return bundle, metadata
+
+
+def t3_result_payload(result, metadata):
+    """Expose selection/counts, never echo live chat snippets or summary in JSON."""
+    payload = result.to_dict()
+    payload["context"] = {"terms": [], "snippets": [], "summary": ""}
+    payload["context_metadata"] = dict(metadata)
+    payload["timings_ms"] = {
+        **payload["timings_ms"],
+        "t3_context": metadata["refresh_ms"],
+        "total": payload["timings_ms"].get("total", 0) + metadata["refresh_ms"],
+    }
+    return payload
+
+
+def _cloud_asr(options, engine=None):
+    """Cloud adapters advertise requires_cloud; also recognize built-in CLI choices."""
+    name = options.asr.lower()
+    return bool(
+        getattr(engine, "requires_cloud", False) or getattr(engine, "is_cloud", False)
+    ) or name.startswith(("cloud", "gemini", "openai", "contextvoice.asr.cloud:"))
+
+
+def _check_server_cloud(options, engine=None):
+    if _cloud_asr(options, engine) and not options.allow_cloud:
+        raise CloudNotAllowed("Cloud ASR requires explicit --allow-cloud / allow_cloud=true.")
 
 
 def _loopback_authority(url: str, *, origin: bool = False) -> tuple[str, str, int] | None:
@@ -67,6 +209,10 @@ def create_app(
     token: str | None = None,
     max_audio_bytes: int = 32 * 1024 * 1024,
     max_duration_seconds: float = 60.0,
+    follow_t3: bool = False,
+    t3_thread: str | None = None,
+    t3_provider_factory: Any = None,
+    warmup: bool = False,
 ) -> Any:
     """Build a testable FastAPI app. Engine selection is server-owned, never request-owned."""
     try:
@@ -89,17 +235,35 @@ def create_app(
         raise ConfigurationError("Bearer token must contain only visible ASCII characters")
     if pipeline is not None and options is not None:
         raise ValueError("Pass pipeline or options, not both")
+    live_context = LiveT3Context(
+        follow_t3=follow_t3, thread_id=t3_thread, provider_factory=t3_provider_factory
+    )
     owned = pipeline is None
+    _check_server_cloud(
+        pipeline.options if pipeline is not None else (options or PipelineOptions())
+    )
     pipeline = pipeline or create_pipeline(options)
+    _check_server_cloud(pipeline.options, pipeline.asr)
+    if warmup and not pipeline.options.keep_model_loaded:
+        raise ConfigurationError("--warmup requires --warm-model / keep_model_loaded=true")
     gate = asyncio.Lock()
     worker = PipelineWorker(pipeline, close_pipeline=owned)
+    context_overrides = OrderedDict()
 
     @asynccontextmanager
     async def lifespan(app: Any):
         try:
+            if warmup:
+                if not callable(getattr(pipeline, "warmup", None)):
+                    raise ComponentUnavailable("Startup warmup requires Pipeline.warmup().")
+                await worker.acall("warmup")
             yield
         finally:
-            await run_in_threadpool(worker.close)
+            try:
+                await run_in_threadpool(worker.close)
+            finally:
+                for context in [live_context, *context_overrides.values()]:
+                    await run_in_threadpool(context.close)
 
     app = FastAPI(
         title="ContextVoice local API",
@@ -110,6 +274,30 @@ def create_app(
     )
     app.state.pipeline = pipeline
     app.state.worker = worker
+    app.state.t3_context = live_context
+
+    async def request_context(follow, thread):
+        if follow is None and thread is None:
+            return live_context
+        context = LiveT3Context(
+            follow_t3=live_context.enabled if follow is None else follow,
+            thread_id=thread
+            if thread is not None
+            else (live_context.thread_id if follow is not False else None),
+            provider_factory=t3_provider_factory,
+        )
+        if context.enabled == live_context.enabled and context.thread_id == live_context.thread_id:
+            return live_context
+        if not context.enabled:
+            return context
+        if context.thread_id in context_overrides:
+            context_overrides.move_to_end(context.thread_id)
+            return context_overrides[context.thread_id]
+        context_overrides[context.thread_id] = context
+        if len(context_overrides) > 8:
+            _, expired = context_overrides.popitem(last=False)
+            await run_in_threadpool(expired.close)
+        return context
 
     @app.middleware("http")
     async def local_access(request: Request, call_next):
@@ -158,10 +346,12 @@ def create_app(
     def health():
         return {
             "status": "ok",
-            "local_only": not pipeline.options.allow_cloud,
+            "local_only": not pipeline.options.allow_cloud
+            and not _cloud_asr(pipeline.options, pipeline.asr),
             "engines": asdict(pipeline.options),
             "busy": gate.locked(),
             "asr_residency": worker.residency,
+            "context_metadata": live_context.metadata,
         }
 
     async def transcribe(
@@ -171,6 +361,8 @@ def create_app(
         chat: str | None = None,
         output: str = "json",
         refresh_context: bool = False,
+        follow_t3: bool | None = None,
+        t3_thread: str | None = None,
     ):
         if output not in {"plain", "annotated", "json"}:
             raise HTTPException(422, "output must be plain, annotated, or json")
@@ -215,6 +407,19 @@ def create_app(
 
             try:
                 audio, sample_rate = await run_in_threadpool(run)
+                context = await request_context(follow_t3, t3_thread)
+                kwargs = {}
+                metadata = None
+                if context.enabled:
+                    bundle, metadata = await run_in_threadpool(
+                        context.prepare,
+                        pipeline,
+                        repo=repo,
+                        markdown=markdown,
+                        chat=chat,
+                        refresh=refresh_context,
+                    )
+                    kwargs["ctx"] = bundle
                 result = await worker.acall(
                     "transcribe",
                     audio,
@@ -223,6 +428,7 @@ def create_app(
                     markdown=markdown,
                     chat=chat,
                     refresh_context=refresh_context,
+                    **kwargs,
                 )
             except CloudNotAllowed as exc:
                 raise HTTPException(403, str(exc)) from exc
@@ -238,8 +444,14 @@ def create_app(
                     500, "Transcription failed; inspect the selected component locally"
                 ) from None
             if output == "json":
-                return JSONResponse(result.to_dict())
-            return PlainTextResponse(result.format(output))
+                return JSONResponse(
+                    t3_result_payload(result, metadata) if metadata else result.to_dict()
+                )
+            headers = {}
+            if metadata:
+                # No raw IDs in headers: collectors may use arbitrary Unicode thread IDs.
+                headers["X-ContextVoice-T3-Selection"] = metadata["selection"]
+            return PlainTextResponse(result.format(output), headers=headers)
 
     app.post("/transcribe")(transcribe)
 
@@ -247,11 +459,28 @@ def create_app(
         repo: str | None = None,
         markdown: Annotated[list[str] | None, Query()] = None,
         chat: str | None = None,
+        follow_t3: bool | None = None,
+        t3_thread: str | None = None,
     ):
         if gate.locked():
             raise HTTPException(409, "Transcription busy; retry after the current recording")
         async with gate:
             try:
+                context = await request_context(follow_t3, t3_thread)
+                if context.enabled:
+                    bundle, metadata = await run_in_threadpool(
+                        context.prepare,
+                        pipeline,
+                        repo=repo,
+                        markdown=markdown,
+                        chat=chat,
+                        refresh=True,
+                    )
+                    return {
+                        "status": "refresh",
+                        "terms": len(bundle.terms),
+                        "context_metadata": metadata,
+                    }
                 bundle, status = await worker.acall(
                     "prepare_context",
                     repo=repo,
@@ -259,6 +488,10 @@ def create_app(
                     chat=chat,
                     refresh=True,
                 )
+            except ComponentUnavailable as exc:
+                raise HTTPException(503, str(exc)) from exc
+            except ConfigurationError as exc:
+                raise HTTPException(422, str(exc)) from exc
             except Exception:  # noqa: BLE001 - do not expose collector context or payloads
                 raise HTTPException(500, "Context refresh failed") from None
         return {"status": status, "terms": len(bundle.terms)}

@@ -365,8 +365,13 @@ class RemoteTranscriber:
         token: str | None = None,
         allow_remote: bool = False,
         output: str = "plain",
+        follow_t3: bool = False,
+        t3_thread: str | None = None,
     ) -> None:
         _validate_output(output)
+        from .server import LiveT3Context
+
+        live = LiveT3Context(follow_t3=follow_t3, thread_id=t3_thread)
         parsed = urlparse(base_url)
         if (
             parsed.scheme not in {"http", "https"}
@@ -387,6 +392,10 @@ class RemoteTranscriber:
         self.params.extend(("markdown", path) for path in markdown or [])
         if chat:
             self.params.append(("chat", chat))
+        if live.enabled:
+            self.params.append(("follow_t3", "true"))
+        if t3_thread is not None:
+            self.params.append(("t3_thread", t3_thread))
         self.token = token
 
     def __call__(self, audio: np.ndarray, sample_rate: int) -> str:
@@ -440,11 +449,21 @@ def run_desktop(
     allow_remote: bool = False,
     output: str = "plain",
     include_system_note: bool = False,
+    follow_t3: bool = False,
+    t3_thread: str | None = None,
+    warmup: bool = False,
 ) -> None:
     _validate_output(output, include_system_note)
     validate_duration_limit(max_seconds, name="max-seconds")
+    from .server import LiveT3Context
+
+    live = LiveT3Context(follow_t3=follow_t3, thread_id=t3_thread)
     if server_url and options and options.keep_model_loaded:
         raise PipelineError("With --server-url, enable --warm-model on contextvoice serve instead.")
+    if server_url and warmup:
+        raise PipelineError("With --server-url, enable --warmup on contextvoice serve instead.")
+    if warmup and not (options and options.keep_model_loaded):
+        raise PipelineError("--warmup requires --warm-model / keep_model_loaded=true")
     if sys.platform != "win32":
         raise PipelineError("The desktop hotkey/paste client currently supports Windows only")
     try:
@@ -473,17 +492,39 @@ def run_desktop(
             token=token,
             allow_remote=allow_remote,
             output=output,
+            follow_t3=follow_t3,
+            t3_thread=t3_thread,
         )
     else:
         # Prepare before listening; repeated clips reuse context up to its age bound.
         try:
-            worker.call("prepare_context", repo=repo, markdown=markdown, chat=chat)
+            if warmup:
+                if not callable(getattr(pipeline, "warmup", None)):
+                    raise ComponentUnavailable("Startup warmup requires Pipeline.warmup().")
+                worker.call("warmup", repo=repo, markdown=markdown, chat=chat)
+            if not live.enabled:
+                worker.call("prepare_context", repo=repo, markdown=markdown, chat=chat)
         except BaseException:
-            worker.close()
+            try:
+                worker.close()
+            finally:
+                live.close()
             raise
-        transcribe = lambda audio, sr: worker.call(
-            "transcribe", audio, sr, repo=repo, markdown=markdown, chat=chat
-        )
+
+        def transcribe(audio, sr):
+            kwargs = {}
+            if live.enabled:
+                bundle, metadata = live.prepare(pipeline, repo=repo, markdown=markdown, chat=chat)
+                kwargs["ctx"] = bundle
+                print(
+                    f"T3 context: {metadata['thread_id']} ({metadata['selection']}); "
+                    "UI-active composer is not verified.",
+                    file=sys.stderr,
+                )
+            return worker.call(
+                "transcribe", audio, sr, repo=repo, markdown=markdown, chat=chat, **kwargs
+            )
+
     pressed: set[Any] = set()
     pressed_lock = threading.Lock()
     chord_active = False
@@ -526,6 +567,13 @@ def run_desktop(
         f"{'Paste enabled for the original focus.' if paste else 'Results print here; use --paste to enable delivery.'}",
         file=sys.stderr,
     )
+    if live.enabled:
+        print(
+            "T3 context refresh enabled. Focus the intended T3 composer before recording; "
+            "use --t3-thread to bind context to its thread. Delivery uses the original focus "
+            "and never sends Enter.",
+            file=sys.stderr,
+        )
     listener = None
     try:
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
@@ -540,4 +588,7 @@ def run_desktop(
                 controller.close()
             finally:
                 if worker:
-                    worker.close()
+                    try:
+                        worker.close()
+                    finally:
+                        live.close()
