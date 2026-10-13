@@ -112,6 +112,48 @@ def compact(text: str) -> str:
     return "".join(c for c in text.casefold() if c.isalnum())
 
 
+def seed_cache(run: Path, caches: list[Path]) -> int:
+    """Carry identical audio hypotheses into an expanded frozen pool, no re-ASR.
+
+    Context/targets always come from the new pre-ASR freeze. Raw predictions
+    may be reused across reference annotation variants, never corrected text.
+    """
+    pool = read_jsonl(run / "pool.jsonl")
+    path = run / "pool-heard.jsonl"
+    done_rows = read_jsonl(path) if path.exists() else []
+    done = {(r["dataset"], r["id"]) for r in done_rows}
+    saved = {}
+    for cache in caches:
+        for row in read_jsonl(cache):
+            if row.get("status") == "ok" and row.get("backend") == "whisper" and row.get("audio_sha256"):
+                saved.setdefault(row["audio_sha256"], row)
+    additions = []
+    for base in pool:
+        if (base["dataset"], base["id"]) in done or base["audio_sha256"] not in saved:
+            continue
+        raw = saved[base["audio_sha256"]]
+        row = {**base, "schema": SCHEMA, "backend": "whisper", "status": "ok",
+               "heard_text": raw["heard_text"], "transcript": raw.get("transcript"),
+               "error": None, "timings_ms": raw.get("timings_ms", {}),
+               "session": raw.get("session"), "reused_raw_audio_sha256": base["audio_sha256"]}
+        row.update(difficulty(base["reference"], row["heard_text"], base["target_terms"]))
+        if score_text(base["reference"], row["heard_text"], base["target_terms"]).wer > .55:
+            row["reference_flag"] = row["reference_flag"] or "high-wer-needs-caption-timing-review"
+        additions.append(row)
+    with path.open("a", encoding="utf-8") as out:
+        for row in additions:
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return len(additions)
+
+
+def brief_record(record: dict) -> dict:
+    """Keep publication and timing evidence, not every preceding turn object."""
+    keys = ("id", "family", "source_id", "start_s", "end_s", "context_prior_end_s",
+            "license", "license_url", "page", "reference_status", "rare_target_terms",
+            "prior_name_evidence", "source_split", "xml_member", "upstream")
+    return {k: record[k] for k in keys if k in record}
+
+
 def difficulty(reference: str, heard: str, targets: list[str]) -> dict:
     """Ignore case/spacing/punctuation-only matches for lexical headline."""
     lexical, formatting, correct = [], [], []
@@ -145,23 +187,27 @@ def freeze_pool(manifests: list[Path], run: Path) -> list[dict]:
             if key in seen:
                 continue
             seen.add(key)
+            record = records.get(row.id, {})
+            # AMI's manifest source is a corpus label; meeting family is the
+            # predefined independent source (from the data worker's records).
+            source = row.source + ":" + record["family"] if record.get("family") else row.source
             if row.split not in {"dev", "test"} or not row.source or not row.speaker:
                 raise ValueError("Pool requires predefined dev/test/source/speaker")
-            for kind, group in (("source", row.source), ("speaker", row.speaker)):
+            for kind, group in (("source", source), ("speaker", row.speaker)):
                 k = (kind, group)
                 if k in split_groups and split_groups[k] != row.split:
                     raise ValueError("Source/speaker overlaps DEV and TEST")
                 split_groups[k] = row.split
             ctx = json.loads(row.context_path.read_text(encoding="utf-8"))
             targets = list(row.target_terms)
-            record = records.get(row.id, {})
             # Labelled captions and stage/slide directives are never admitted as hard wins.
             bad_ref = bool(re.search(r"\[[^]]*\]|\b[A-Z][A-Z .-]{2,}:|<[^>]+>", row.text))
             rows.append({"dataset": label, "id": row.id, "audio": str(row.audio_path),
                          "audio_sha256": file_hash(row.audio_path), "reference": row.text,
                          "context_id": row.context_id, "target_terms": targets, "context": ctx,
-                         "context_sha256": digest(ctx), "source": row.source, "speaker": row.speaker,
-                         "split": row.split, "record": record, "provenance": provenance,
+                         "context_sha256": digest(ctx), "source": source, "speaker": row.speaker,
+                         "split": row.split, "record": brief_record(record),
+                         "pool_records_path": str(manifest.parent / "records.jsonl"), "provenance": provenance,
                          "reference_flag": "speaker-label-or-stage-direction" if bad_ref else None})
     write_jsonl(frozen, rows)
     atomic_json(run / "POOL_FROZEN.json", {"pool_sha256": file_hash(frozen), "clips": len(rows),
@@ -185,8 +231,9 @@ def summarize(rows: list[dict], pool_n: int) -> dict:
             "scope": "ASR-error-conditioned stress set; not population-representative accuracy"}
 
 
-def mine(run: Path, *, session_seconds: float = 100, batch_size: int = 32,
-         max_batches: int = 0, device: str = "cuda", engine=None) -> dict:
+def mine(run: Path, *, session_seconds: float = 100, batch_size: int = 128,
+         max_batches: int = 0, device: str = "cuda", engine=None,
+         all_clips: bool = False) -> dict:
     """Resume only the frozen pool; flush each row and release GPU every batch."""
     import soundfile as sf
     from contextvoice.asr.whisper import WhisperEngine
@@ -196,7 +243,8 @@ def mine(run: Path, *, session_seconds: float = 100, batch_size: int = 32,
     cache = run / "pool-heard.jsonl"
     completed = read_jsonl(cache) if cache.exists() else []
     done = {(r["dataset"], r["id"]) for r in completed}
-    pending = [r for r in pool if (r["dataset"], r["id"]) not in done]
+    pending = [r for r in pool if (r["dataset"], r["id"]) not in done
+               and (all_clips or r["target_terms"])]
     # Pre-ASR target-bearing rows first; round-robin splits feeds DEV immediately.
     pending.sort(key=lambda r: (not bool(r["target_terms"]), r["id"]))
     groups = {s: [r for r in pending if r["split"] == s] for s in ("dev", "test")}
@@ -211,8 +259,9 @@ def mine(run: Path, *, session_seconds: float = 100, batch_size: int = 32,
         try:
             with engine.session():
                 session["admission_and_model_load_ms"] = (time.perf_counter()-start)*1000
+                inference_start = time.perf_counter()
                 with cache.open("a", encoding="utf-8") as out:
-                    while pending and count < batch_size and (count == 0 or time.perf_counter()-start < session_seconds):
+                    while pending and count < batch_size and (count == 0 or time.perf_counter()-inference_start < session_seconds):
                         row = dict(pending.pop(0))
                         row.update(schema=SCHEMA, backend="whisper", status="error", heard_text=None,
                                    transcript=None, error=None, session=session, timings_ms={})
@@ -221,7 +270,8 @@ def mine(run: Path, *, session_seconds: float = 100, batch_size: int = 32,
                             audio, rate = sf.read(row["audio"], dtype="float32")
                             if rate != 16000 or audio.ndim != 1:
                                 raise ValueError("Expected mono 16k real audio")
-                            row["duration_s"] = len(audio)/rate
+                            row["duration_s"] = row["audio_duration_s"] = len(audio)/rate
+                            row["latency_scope"] = "fresh retained-session raw ASR; excludes GPU admission/model initialization"
                             row["timings_ms"]["audio_load"] = (time.perf_counter()-t)*1000
                             result = engine.transcribe(audio, ctx=None)
                             row.update(status="ok", heard_text=result.text, transcript=asdict(result))
@@ -242,6 +292,8 @@ def mine(run: Path, *, session_seconds: float = 100, batch_size: int = 32,
             raise
         batches += 1
         progress = summarize(completed, len(pool))
+        progress["target_bearing_pool"] = sum(bool(r["target_terms"]) for r in pool)
+        progress["remaining_candidates"] = len(pending)
         atomic_json(run / "PROGRESS.json", progress)
         atomic_json(run / "RAW_READY.json", {"status": "partial" if pending else "complete",
                     "hypotheses": str(cache), "schema": SCHEMA,
@@ -273,16 +325,18 @@ def publish(root: Path, run: Path, *, hard_limit: int = 150, controls: int = 20,
         (root / "audio").mkdir(exist_ok=True)
         shutil.copyfile(row["audio"], root / audio_rel)
         write_json(root / "contexts" / (uid + ".json"), row["context"])
+        scored_targets = row["lexical_misses"] if row["cohort"] == "lexical" else row["target_terms"]
         manifests.append({"id": uid, "audio": audio_rel, "text": row["reference"], "spoken": "",
-                          "context_id": uid, "target_terms": row["target_terms"],
+                          "context_id": uid, "target_terms": scored_targets,
                           "source": row["source"], "speaker": row["speaker"], "split": row["split"]})
         records.append({"id": uid, "pool_id": row["id"], "pool_dataset": row["dataset"],
                         "cohort": row["cohort"], "lexical_misses": row["lexical_misses"],
-                        "formatting_misses": row["formatting_misses"], "context_sha256": row["context_sha256"],
+                        "formatting_misses": row["formatting_misses"], "pool_target_terms": row["target_terms"],
+                        "context_sha256": row["context_sha256"],
                         "reference_status": "publisher-transcript-not-independently-listened",
                         "record": row["record"], "provenance": row["provenance"]})
         hypotheses.append({**row, "dataset": "hard-human", "id": uid, "context_id": uid,
-                           "audio": audio_rel})
+                           "audio": audio_rel, "target_terms": scored_targets})
         fa.append({"id": uid, "cohort": row["cohort"], "split": row["split"],
                    "context_terms": [t["text"] for t in row["context"]["terms"]]})
     write_jsonl(root / "manifest.jsonl", manifests)

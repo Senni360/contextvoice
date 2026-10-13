@@ -6,8 +6,9 @@ This is an **ASR-error-conditioned stress set**, not representative accuracy.
 `scripts/data_hard_human.py` prepares an all-sentence MIT pool, freezes supplied
 manifests/context/splits, mines raw large-v3-turbo with `ctx=None`, and publishes
 immutable increments. GPU model residency uses the existing guarded `session()`;
-default windows 100 seconds / 32 clips, releasing model/lock between batches.
+default windows 100 seconds active inference / 128 clips, releasing model/lock between batches.
 Initialization and a single call can exceed the window; checked between calls.
+The Python process remains alive, so CUDA DLL imports are reused between batches.
 
 Set `PYTHONPATH=C:/Users/senni/contextvoice-wt/s2-hard-human/src` and use
 `D:/contextvoice-data/venv/Scripts/python.exe` for these commands:
