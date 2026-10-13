@@ -62,7 +62,7 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
         from contextvoice.asr.whisper import WhisperEngine
         local = WhisperEngine(device="cuda", local_files_only=True, lock_timeout=5, cpu_threads=2)
         engine = HybridEngine(local, cloud, allow_cloud=True, config=cfg)
-    for u, saved, ctx, inventory, cohort in prepared:
+    for u, saved, ctx, inventory, cohort, context_mode in prepared:
         heard = transcript(saved)
         started = time.perf_counter()
         decision = route(heard, ctx, cfg)
@@ -104,13 +104,17 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
                              "transcript": asdict(cloud_transcript) if cloud_transcript else None,
                              "context_sha256": hashlib.sha256(json.dumps(asdict(ctx), sort_keys=True).encode()).hexdigest(),
                              "audio_sha256": hashlib.sha256(u.audio_path.read_bytes()).hexdigest(),
-                             "latency_ms": cloud_ms, "input_context": "actual_ranked"}
+                             "latency_ms": cloud_ms, "input_context": context_mode,
+                             "guard_source_sha256": GUARD_SHA256,
+                             "cost_usd": cloud.last_cost_usd}
             if e2e and decision.escalate:
                 cloud_row = {"id": u.id, "status": status,
                              "transcript": asdict(cloud_transcript) if cloud_transcript else None,
                              "context_sha256": hashlib.sha256(json.dumps(asdict(ctx), sort_keys=True).encode()).hexdigest(),
                              "audio_sha256": hashlib.sha256(u.audio_path.read_bytes()).hexdigest(),
-                             "latency_ms": cloud_ms, "input_context": "actual_ranked"}
+                             "latency_ms": cloud_ms, "input_context": context_mode,
+                             "guard_source_sha256": GUARD_SHA256,
+                             "cost_usd": cloud.last_cost_usd}
         elif decision.escalate:
             status = "missing" if cloud_row is None else "failed"
             if cloud_row:
@@ -123,6 +127,7 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
         estimated = heard.latency_ms + route_ms + cloud_ms + merge_ms
         row = dict(id=u.id, cohort=cohort, split=u.split, heard_text=heard.text, text=output.text,
                    guard_source_sha256=GUARD_SHA256,
+                   context_mode=context_mode,
                    route=asdict(decision), cloud_status=status,
                    metrics=score_text(u.text, output.text, u.target_terms, inventory).to_dict(),
                    raw_metrics=score_text(u.text, heard.text, u.target_terms, inventory).to_dict(),
@@ -178,7 +183,10 @@ def main(argv=None):
             p.error("selected local hypothesis failed; preserve denominator explicitly")
         context_path = args.contexts / (u.context_id + ".json")
         ctx = load_context(context_path) if context_path.exists() else load_context(u.context_path)
-        prepared.append((u, raw[u.id], ctx, inventory[u.id]["context_terms"], cohort))
+        if cohort == "lexical" and not context_path.exists():
+            p.error("lexical cohort requires actual ranked context for every ID")
+        prepared.append((u, raw[u.id], ctx, inventory[u.id]["context_terms"], cohort,
+                         "actual_ranked" if context_path.exists() else "original_preclip_control_or_formatting"))
     if args.limit:
         prepared = prepared[:args.limit]
     if args.ids:
@@ -215,15 +223,22 @@ def main(argv=None):
                                   max_context_terms=64, timeout=30, max_tokens=512)
     if args.mode == "tune":
         variants = []
-        for merge_mode in ("context", "cloud"):
-            for threshold in (0.35, 0.50, 0.65):
-                for score in (0.75, 0.85):
-                    cfg = HybridConfig(low_word_prob=threshold, candidate_score=score, merge_mode=merge_mode)
-                    rows = evaluate(prepared, cfg, cached)
-                    s = summary(rows)
-                    s.update(config=asdict(cfg))
-                    variants.append(s)
-                    print(json.dumps(s), flush=True)
+        configs = [HybridConfig(low_word_prob=threshold, candidate_score=score, merge_mode=mode)
+                   for mode in ("context", "cloud") for threshold in (0.35, 0.50, 0.65)
+                   for score in (0.75, 0.85)]
+        configs += [HybridConfig(candidate_score=score, route_uncertain=False, merge_mode=mode)
+                    for mode in ("context", "cloud") for score in (0.75, 0.85)]
+        configs += [HybridConfig(low_word_prob=threshold, route_candidates=False, merge_mode=mode)
+                    for mode in ("context", "cloud") for threshold in (0.35, 0.50, 0.65)]
+        for cfg in configs:
+            rows = evaluate(prepared, cfg, cached)
+            s = summary(rows)
+            s.update(config=asdict(cfg),
+                     zero_wer_control_changes=sum(r["cohort"] == "negative_control" and
+                                                  r["raw_metrics"]["word_errors"] == 0 and
+                                                  r["metrics"]["word_errors"] > 0 for r in rows))
+            variants.append(s)
+            print(json.dumps(s), flush=True)
         # Penalize each false term heavily, prefer fewer cloud requests on ties.
         eligible = [s for s in variants if s["routing_rate"] <= 0.60]
         best = max(eligible, key=lambda s: (s["target_hits"] - 6*s["term_fa"],
@@ -249,6 +264,11 @@ def main(argv=None):
     results["guard_source_sha256"] = GUARD_SHA256
     results["cloud_inputs"] = "actual ranked" if cloud else args.cloud_source
     results["policy"] = asdict(cfg)
+    results["context_modes"] = {mode: sum(r["context_mode"] == mode for r in rows)
+                                for mode in sorted({r["context_mode"] for r in rows})}
+    if cloud:
+        with llm._LEDGER_LOCK:
+            results["cumulative_tag_spend_usd"] = llm._spent_unlocked("s2-hybrid")
     results["raw"] = {cohort: summary([{**r, "metrics": r["raw_metrics"], "text": r["heard_text"],
                                         "route": {"escalate": False}, "cloud_status": "not_routed",
                                         "latency_ms": None} for r in rows if r["cohort"] == cohort])
