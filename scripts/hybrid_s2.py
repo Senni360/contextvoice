@@ -118,6 +118,8 @@ def evaluate(prepared, cfg, cached, *, cloud=None, e2e=False, out=None):
         elif decision.escalate:
             status = "missing" if cloud_row is None else "failed"
             if cloud_row:
+                if cloud_row.get("status") == "empty":
+                    status = "empty"
                 cloud_ms = cloud_row.get("timings_ms", {}).get("asr", cloud_row.get("latency_ms", 0))
                 if cloud_row.get("status") == "ok" and cloud_row.get("transcript"):
                     cloud_transcript, status = transcript(cloud_row), "ok"
@@ -247,6 +249,7 @@ def main(argv=None):
         policy = dict(config=best["config"], frozen_on_split="dev", frozen_at=time.time(),
                       selection="DEV routing <=60%; maximize target_hits - 6*FA, then minimize word_errors and routed clips",
                       dev_result=best, cloud_inputs=args.cloud_source,
+                      candidate_module_sha256=hashlib.sha256(Path(__import__("contextvoice.fusion.code_suggestions", fromlist=["suggest"]).__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
                       manifest=ready["manifest"], ids=[u.id for u, *_ in prepared])
         write_json(args.out / "policy.json", policy)
         cfg = HybridConfig(**best["config"])
