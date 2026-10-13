@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from contextvoice.data.ami_pool import build_ami_pool
+from contextvoice.data.ami_pool import build_ami_pool, build_positive_groups, positive_subset
 from contextvoice.data.public import write_json
 
 
@@ -12,6 +12,12 @@ def main():
     base = Path("D:/contextvoice-data")
     parser.add_argument("--output", type=Path, default=base / "datasets/s2-ami-pool")
     parser.add_argument("--parquet", type=Path, action="append")
+    parser.add_argument(
+        "--positive-from", type=Path, help="Publish only positives from an existing pool"
+    )
+    parser.add_argument(
+        "--group-from", type=Path, help="Expand a positive-only pool with short-turn groups"
+    )
     parser.add_argument(
         "--annotations",
         type=Path,
@@ -30,9 +36,14 @@ def main():
         base / f"datasets/{name}/manifest.jsonl"
         for name in ("ami-technical-test", "s2-tech-secondary")
     ]
-    provenance = build_ami_pool(
-        args.output, parquets, args.annotations, limit=args.limit, exposed_manifests=exposed
-    )
+    if args.group_from:
+        provenance = build_positive_groups(args.output, args.group_from, parquets, args.annotations)
+    elif args.positive_from:
+        provenance = positive_subset(args.output, args.positive_from)
+    else:
+        provenance = build_ami_pool(
+            args.output, parquets, args.annotations, limit=args.limit, exposed_manifests=exposed
+        )
     result = {
         key: provenance[key]
         for key in (
@@ -63,6 +74,15 @@ def main():
         vocabulary=str(args.output.resolve() / "vocabulary.json"),
         mining_order=str(args.output.resolve() / "mining_order.json"),
     )
+    for key in (
+        "supplemental_groups",
+        "group_types",
+        "unique_group_anchors",
+        "source_overlap_policy",
+    ):
+        if key in provenance:
+            result[key] = provenance[key]
+    result["positive_clips"] = provenance["clips_with_targets"]
     write_json(args.ready, result)
     print(
         f"READY: {args.ready} ({provenance['clips']} real-human clips, "

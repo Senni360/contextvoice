@@ -22,7 +22,10 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--phonetic", "--phonetics", default="none", help="none, wav2vec2, or module:EngineClass"
     )
-    parser.add_argument("--fusion", default="auto", help="none, auto, phonetic, or module:function")
+    parser.add_argument(
+        "--fusion", default="auto",
+        help="none, auto, phonetic, suggestions (experimental heard-first review), or module:function",
+    )
     parser.add_argument(
         "--fusion-mode",
         choices=["conservative", "identifier_dictation"],

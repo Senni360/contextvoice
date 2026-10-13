@@ -17,13 +17,10 @@ from typing import Any
 
 from contextvoice.context.collector import (
     _IGNORE_DIRS,
-    CollectOptions,
     _secret_path,
-    collect,
-    spoken_forms,
 )
-from contextvoice.context.t3 import _sanitize
-from contextvoice.types import ContextBundle, Term
+from contextvoice.context.t3 import _sanitize, collect_t3_messages
+from contextvoice.types import ContextBundle
 
 from .pipeline import ComponentUnavailable
 
@@ -170,25 +167,17 @@ class ContextSessionStore:
             project_path = _label(project_path, "project_path", 2048)
         messages = _messages(payload.get("messages"))
         files = _files(payload.get("touched_files", []))
-        bundle = collect(
-            chat=messages,
-            options=CollectOptions(
-                max_terms=_MAX_TERMS,
-                max_chat_messages=_MAX_MESSAGES,
-                max_snippets=8,
-                snippet_chars=500,
-                max_total_bytes=262144,
-            ),
+        bundle = collect_t3_messages(
+            messages,
+            touched_files=files,
+            project_path=project_path,
+            max_messages=_MAX_MESSAGES,
+            max_message_chars=_MAX_MESSAGE_CHARS,
+            max_total_message_chars=_MAX_CHAT_CHARS,
+            max_terms=_MAX_TERMS,
         )
-        terms = {term.text: term for term in bundle.terms}
-        for path in files:
-            name = PurePosixPath(path).name
-            terms.setdefault(
-                name, Term(name, spoken_forms(name), 1.8, "file", "composer:file_change")
-            )
-        bundle.terms = sorted(terms.values(), key=lambda term: (-term.weight, term.text))[
-            :_MAX_TERMS
-        ]
+        for term in bundle.terms:
+            term.source = "composer:messages"
         metadata = {
             "status": "ready",
             "thread_id": thread_id,
