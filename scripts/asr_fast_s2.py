@@ -61,7 +61,7 @@ def spend():
 
 def summarize(records):
     ok = [r for r in records if r["status"] == "ok"]
-    times = [r["timings_ms"]["asr"] for r in ok]
+    times = [r["timings_ms"]["asr"] for r in ok if r["timings_ms"].get("asr") is not None]
     calls = [r["timings_ms"]["asr"] for r in records if r.get("engine_called")]
     targets = sum(r["metrics"]["target_count"] for r in records)
     hits = sum(r["metrics"]["target_hits"] for r in records)
@@ -319,12 +319,14 @@ def main(argv=None):
             if not ok:
                 m["term_fa"] = None
             latency = (r.get("timings_ms") or {}).get("asr") if r else None
+            if latency is None and r and isinstance(r.get("transcript"), dict):
+                latency = r["transcript"].get("latency_ms")
             matched.append(
                 {
                     "status": "ok" if ok else "error",
                     "metrics": m,
                     "engine_called": False,
-                    "timings_ms": {"asr": latency if latency is not None else 0},
+                    "timings_ms": {"asr": latency},
                     "cohort": inventory[u.id]["cohort"],
                 }
             )
