@@ -18,7 +18,7 @@ import struct
 import time
 import uuid
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 from filelock import FileLock
@@ -48,6 +48,7 @@ class ChatResult:
     request_latency_ms: float | None = None
     provider: str | None = None
     service_tier: str | None = None
+    audio_metadata: dict = field(default_factory=dict, repr=False)
 
 
 def spent_usd() -> float:
@@ -231,7 +232,9 @@ def _audio_endpoint_prices(model: str, structured: bool) -> tuple[dict, list[str
         cache.write_text(json.dumps(data), encoding="utf-8")
     accepted = []
     for endpoint in data.get("endpoints", []):
-        if endpoint.get("provider_name") not in {"Google", "Google AI Studio"}:
+        providers = ({"OpenAI"} if model in {"openai/gpt-audio", "openai/gpt-audio-mini"}
+                     else {"Google", "Google AI Studio"})
+        if endpoint.get("provider_name") not in providers:
             continue
         if structured and "response_format" not in endpoint.get("supported_parameters", []):
             continue
@@ -250,6 +253,46 @@ def _audio_endpoint_prices(model: str, structured: bool) -> tuple[dict, list[str
         raise BudgetExceeded("No known audio endpoint pricing")
     return ({k: max(p[k] for _, p in accepted) for k in accepted[0][1]},
             sorted({tag for tag, _ in accepted}))
+
+
+def _selected_provider_prices(model: str, requested: list[str]) -> dict[str, float]:
+    """Bound explicit fast-provider routing using its own tariff, not catalog minimum."""
+    cache = RUNS_DIR / ("openrouter-provider-" + hashlib.sha256(model.encode()).hexdigest()[:16] + ".json")
+    data = None
+    if cache.exists() and time.time() - cache.stat().st_mtime < 3600:
+        try:
+            data = json.loads(cache.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            pass
+    if not isinstance(data, dict):
+        response = httpx.get(f"https://openrouter.ai/api/v1/models/{model}/endpoints", timeout=30)
+        response.raise_for_status()
+        data = response.json()["data"]
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        temporary = cache.with_suffix(f".{uuid.uuid4().hex}.tmp")
+        temporary.write_text(json.dumps(data), encoding="utf-8")
+        temporary.replace(cache)
+    chosen = {value.casefold() for value in requested}
+    accepted = []
+    for endpoint in data.get("endpoints", []):
+        tag = str(endpoint.get("tag", "")).casefold()
+        name = str(endpoint.get("provider_name", "")).casefold()
+        if not (tag in chosen or name in chosen or tag.split("/")[0] in chosen):
+            continue
+        pricing = endpoint.get("pricing")
+        if not isinstance(pricing, dict) or not {"prompt", "completion"} <= pricing.keys():
+            raise BudgetExceeded("Requested provider has missing pricing")
+        try:
+            values = _tier_prices([pricing, *pricing.get("overrides", [])], pricing,
+                                  ["prompt", "completion", "request"])
+        except (TypeError, ValueError, AttributeError):
+            raise BudgetExceeded("Requested provider has invalid pricing") from None
+        if any(not math.isfinite(value) or value < 0 for value in values.values()):
+            raise BudgetExceeded("Requested provider has invalid pricing")
+        accepted.append(values)
+    if not accepted:
+        raise BudgetExceeded("Requested provider pricing is unavailable")
+    return {key: max(prices[key] for prices in accepted) for key in accepted[0]}
 
 
 def chat(
@@ -353,8 +396,11 @@ def chat(
     # Reserve atomically before dispatch. Outstanding reservations count against
     # both caps; provider inference does not need to hold the ledger lock.
     t0 = time.perf_counter()
+    selected_prices = (_selected_provider_prices(model, provider_preferences["only"])
+                       if provider_preferences and provider_preferences.get("only") else {})
     with _LEDGER_LOCK:
         prices = _pricing(model)
+        prices = {key: max(value, selected_prices.get(key, 0)) for key, value in prices.items()}
         if response_schema is not None:
             parameters = _model_metadata(model).get("supported_parameters")
             if isinstance(parameters, list) and "temperature" not in parameters:
@@ -365,17 +411,21 @@ def chat(
         audio_providers = []
         if audio_seconds:
             metadata = _model_metadata(model)
-            if (not model.startswith("google/gemini-") or "audio" not in prices
+            google_audio = model.startswith("google/gemini-")
+            openai_audio = model in {"openai/gpt-audio", "openai/gpt-audio-mini"}
+            if (not (google_audio or openai_audio) or "audio" not in prices
                     or "audio" not in metadata.get("architecture", {}).get("input_modalities", [])):
                 raise BudgetExceeded("No supported, known audio pricing/token bound for model")
             endpoint_prices, audio_providers = _audio_endpoint_prices(model, "response_format" in body)
             prices = {k: max(v, endpoint_prices.get(k, 0)) for k, v in prices.items()}
-            # Google documents 32 audio tokens/sec. Double this plus per-part
-            # framing; the outer reservation multiplier adds another 2x margin.
+            # Google documents 32 audio tokens/sec. OpenAI audio uses a larger
+            # conservative bound. Per-part framing and outer multiplier add margin.
             audio_parts = sum(isinstance(m["content"], list) and
                               sum(p["type"] == "input_audio" for p in m["content"])
                               for m in accounting)
-            audio_bound = math.ceil(audio_seconds * 64) + 1024 * audio_parts
+            audio_bound = math.ceil(audio_seconds * (128 if openai_audio else 64)) + 1024 * audio_parts
+            if openai_audio:
+                body["modalities"] = ["text"]  # No unbounded audio-output billing.
         # UTF-8 bytes give a conservative text-token bound, plus framing overhead.
         framing = {k: v for k, v in body.items() if k != "messages"}
         input_bound = len(json.dumps([accounting, framing, provider_preferences], ensure_ascii=False).encode("utf-8")) + 1024
@@ -612,9 +662,38 @@ def _transcription(messages, accounting, seconds, model, *, tag, temperature, op
     text = data.get("text")
     if not isinstance(text, str) or not text.strip() or data.get("error"):
         raise RuntimeError("OpenRouter transcription returned no complete text")
+    metadata = {}
+    language = data.get("language")
+    if isinstance(language, str) and re.fullmatch(r"[a-z]{2,3}(?:-[A-Za-z]{2})?", language):
+        metadata["language"] = language
+    duration = data.get("duration")
+    if type(duration) in (int, float) and math.isfinite(duration) and 0 <= duration <= 3600:
+        metadata["duration"] = duration
+    words = data.get("words")
+    if isinstance(words, list) and len(words) <= 8192:
+        cleaned = []
+        for word in words:
+            if not isinstance(word, dict):
+                cleaned = []
+                break
+            token, start, end = word.get("word", word.get("text")), word.get("start"), word.get("end")
+            if (not isinstance(token, str) or len(token) > 1024
+                    or type(start) not in (int, float) or type(end) not in (int, float)
+                    or not math.isfinite(start) or not math.isfinite(end)
+                    or not 0 <= start <= end <= seconds + 1):
+                cleaned = []
+                break
+            item = {"word": token, "start": start, "end": end}
+            confidence = word.get("confidence")
+            if type(confidence) in (int, float) and math.isfinite(confidence) and 0 <= confidence <= 1:
+                item["confidence"] = confidence
+            cleaned.append(item)
+        if cleaned:
+            metadata["words"] = cleaned
     return ChatResult(text=text, model=model, cost_usd=cost,
                       latency_ms=(time.perf_counter() - t0) * 1000,
-                      request_latency_ms=request_ms, usage=usage, finish_reason="stop")
+                      request_latency_ms=request_ms, usage=usage, finish_reason="stop",
+                      audio_metadata=metadata)
 
 
 def _ollama(messages, model, temperature, max_tokens, json_mode, timeout, response_schema=None) -> ChatResult:

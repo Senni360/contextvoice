@@ -1,0 +1,97 @@
+# Sprint 3 incremental local transcription
+
+`contextvoice.app.streaming.StreamingSession` is a real background transcription
+primitive. Audio arriving while ASR/correction runs is coalesced into the next
+latest window. It never queues an unbounded list of obsolete inference jobs.
+Two consecutive timestamped hypotheses must agree before words become immutable;
+the newest second of speech remains provisional. Later ASR windows contain only
+uncommitted audio plus 600 ms of acoustic boundary overlap. Stop runs final ASR
+and correction on that remaining window, rather than the full recording.
+
+This is chunked local Whisper, **not provider realtime ASR**. No OpenRouter audio
+stream transport is implemented or claimed. This worker has a zero cloud budget.
+No labels, current T3 sent messages or future messages are used by the primitive.
+Stable prefixes are an ASR heuristic, not a gold accuracy or safety guarantee.
+
+Explicitly construct Whisper with `language=None` for personal English/Dutch/mixed
+dictation: its existing default is English. Auto-detection does not establish
+dialect accuracy or reliable code-switching. Replay reports baseline-heuristic
+language strata separately and records Whisper's detected window language codes.
+
+## Product API
+
+```python
+from contextvoice.app.streaming import StreamingSession, StreamingConfig
+from contextvoice.asr.whisper import WhisperEngine
+
+# Freeze strictly preceding context before recording. Each session owns its engine.
+engine = WhisperEngine(device="cuda", language=None, local_files_only=True, lock_timeout=10)
+stream = StreamingSession(engine, ctx=prior_context, config=StreamingConfig())
+stream.push(mono_float32_16k_chunk)  # safe from capture thread; copies samples
+view = stream.snapshot()           # stable_text, provisional_text, committed_s
+result = stream.stop(timeout_s=15) # text, raw_text, status, stop_latency_ms, metrics
+stream.wait_closed(timeout_s=15)   # required before engine reuse / GPU cleanup claim
+```
+
+Default chunk/hop is 3 seconds, holdback 1 second, overlap 0.6 seconds, audio limit
+120 seconds, idle timeout 15 seconds. Rejecting an oversized push changes no state;
+call Stop on accepted audio, or cancel. `cancel()` and Stop timeout invalidate late
+results immediately. Native inference is not forcibly killed; `wait_closed()` may
+return false while it drains. UI code must check `result.status == "complete"`.
+Other statuses are `timed_out`, `cancelled`, `idle_timeout`, `failed`.
+
+Whisper's retained `engine.session()` is entered on the owner thread and uses
+`gpu_lock()` internally, including loading, inference and cleanup. Never hold a
+caller-thread GPU lock around this API. The recording retains the GPU lease until
+Stop/cancel/idle timeout; sprint measurements must use short cohorts so other
+workers can acquire it. Set `retain_model=False` to release between ASR calls;
+the corresponding cold reload latency is a different configuration.
+
+The session copies context at construction and performs no persistence or logging.
+Text fields are omitted from dataclass repr. Errors expose fixed stage/type codes
+only; raw exception messages, tracebacks and provider input are not returned.
+Engines without word timestamps stay entirely provisional until Stop. An engine
+losing timestamps after committing a prefix fails visibly rather than duplicating
+an overlapped full transcript. Empty audio never loads the model.
+
+## Incremental correction hook
+
+An optional `correct(transcript, ctx, stable_prefix, final) -> str` callback returns
+**only** the corrected new chunk. Word timestamps passed to it are absolute within
+the recording. It runs on the same background thread as ASR. Correction errors
+retain heard text and return a sanitized issue code. Already committed text is
+not rewritten. Cloud opt-in, provider guard and proposal gating belong to the
+callback, rather than being implied by creating a streaming session.
+
+V-fast uses cumulative raw text. Once that worker's module is integrated:
+
+```python
+from contextvoice.app.streaming import IncrementalCorrectionAdapter
+from contextvoice.resolve.incremental import IncrementalResolver
+
+resolver = IncrementalResolver(prior_context, allow_cloud=True, gate_fn=proposal_gate)
+stream = StreamingSession(engine, prior_context,
+                          correct=IncrementalCorrectionAdapter(resolver))
+```
+
+Use one resolver and adapter per recording. `adapter.last_result` exposes the
+resolver's proposal/status to product review. The streaming worker has made no
+paid correction calls; this snippet is an integration contract.
+
+## Verification and measurement status
+
+Offline synthetic timestamp fixtures: 24 tests passed. They exercise real owner
+thread inference, stable agreement, tail-window truncation, timestamp drift,
+correction seams, coalescing, audio/context validation, timeout/cancel stale-result
+suppression, GPU-session thread ownership, idle release and privacy-safe errors.
+
+```powershell
+$env:PYTHONPATH="$PWD\src"
+$env:CONTEXTVOICE_ENV='C:\Users\senni\contextvoice\.env'
+& D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/streaming -q --basetemp D:\contextvoice-data\tmp\s3-v-stream-tests
+```
+
+Real corpus paced replay, physical microphone latency, full Stop-to-editable UI
+latency and transcript accuracy: not measured at this initial API commit. Replay
+results will be recorded explicitly as component measurements. User-gold genuine
+wrong counts are unavailable until the review pack is completed.
