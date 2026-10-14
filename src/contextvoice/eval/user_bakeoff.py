@@ -999,11 +999,11 @@ def _run_arms(
                     elif consecutive_failures >= failure_limit:
                         row.update(status="skipped", error_kind="ConsecutiveFailureCircuit")
                     else:
+                        started = time.perf_counter()
                         audio_path = private_path(corpus_root / item["audio"])
                         audio, rate = sf.read(audio_path, dtype="float32", always_2d=False)
                         audio = as_mono16k(audio, rate)
                         context = load_item_context(item, corpus_root) if arm.get("hints") else None
-                        started = time.perf_counter()
                         transcript = engine.transcribe(audio, context)
                         row["client_latency_ms"] = (time.perf_counter() - started) * 1000
                         if not isinstance(transcript.text, str) or not transcript.text.strip():
