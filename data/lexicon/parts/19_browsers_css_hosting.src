@@ -1,0 +1,157 @@
+# Browsers, rendering, CSS, accessibility, hosting and general dev vocabulary.
+Chrome	browser	chrome	chrom
+Chromium	browser	chromium	chrome ee um
+Firefox	browser	fire fox	fire fox|fire fucks
+Safari	browser	safari	sa far ee
+Edge	browser	edge	edged
+Brave	browser	brave	brave
+Arc browser	browser	arc	ark
+Opera	browser	opera	opp er a
+Vivaldi	browser	vivaldi	vi val dee
+DuckDuckGo	browser	duck duck go	duck duck go
+Chrome DevTools	browser	chrome dev tools	chrome dev tules
+DevTools	browser	dev tools	death tules
+Lighthouse	browser	lighthouse	light house
+gpu rendering	browser	g p u rendering	gee pee you rend ering
+layout engine	browser	layout engine	lay out engine
+Blink	browser	blink	blink
+WebKit	browser	webkit	web kit
+Gecko	browser	gecko	gecko
+V8 engine	browser	v eight engine	vee eight engine
+SpiderMonkey	browser	spider monkey	spider monkey
+JavaScript engine	browser	java script engine	java skript engine
+paint	browser	paint	paint
+reflow	browser	reflow	re flow
+repaint	browser	repaint	re paint
+compositing	browser	compositing	com positing
+GPU acceleration	browser	g p u acceleration	gee pee you acceleration
+request waterfall	browser	request waterfall	re quest waterfall
+preload	browser	preload	pre load
+prefetch	browser	prefetch	pre fitch
+lazy loading	browser	lazy loading	lazy low ding
+code splitting	browser	code splitting	code spliting
+tree shaking	browser	tree shaking	tree shay king
+bundle	browser	bundle	bundle
+chunk	browser	chunk	chonk
+Service Worker	browser	service worker	servus work er
+PWA	browser	p w a	pee double u ay
+offline first	browser	offline first	off line first
+manifest	browser	manifest	man i fest
+SEO	browser	s e o	ess ee oh
+meta tags	browser	meta tags	meta tags
+Open Graph	browser	open graph	open graph
+sitemap	browser	sitemap	site map
+robots.txt	browser	robots text	row bots text
+canonical url	browser	canonical u r l	ca nonical you are el
+Core Web Vitals	browser	core web vitals	core web vy tels
+LCP	browser	l c p	el see pee
+CLS	browser	c l s	see el ess
+INP	browser	i n p	eye en pee
+TTFB	browser	t t f b	tee tee eff bee
+FID	browser	f i d	eff eye dee
+accessibility	a11y	accessibility	ax sess ability
+a11y	a11y	a eleven y	a eleven why
+WCAG	a11y	w c a g	double u see ay gee
+ARIA	a11y	aria	area
+aria-label	a11y	aria label	area label
+screen reader	a11y	screen reader	scream reader
+keyboard navigation	a11y	keyboard navigation	key board navigation
+focus trap	a11y	focus trap	focuss trap
+color contrast	a11y	color contrast	colour contrast
+alt text	a11y	alt text	alt tex
+semantic html	a11y	semantic h t m l	se mantic aitch tee em el
+skip link	a11y	skip link	skip lynx
+reduced motion	a11y	reduced motion	re doosed motion
+high contrast	a11y	high contrast	high contrast
+CSS	css	c s s	see ess ess
+flexbox	css	flex box	flex box
+CSS Grid	css	c s s grid	see ess ess grid
+media query	css	media query	media quarry
+container query	css	container query	con tainer quarry
+specificity	css	specificity	speci ficity
+cascade	css	cascade	cas cade
+box model	css	box model	box modal
+margin collapse	css	margin collapse	margin coll apse
+pseudo class	css	pseudo class	pseudo clash
+pseudo element	css	pseudo element	pseudo elements
+selector	css	selector	select er
+custom property	css	custom property	custom prop erty
+css variable	css	c s s variable	see ess ess variable
+rem unit	css	rem unit	rem you nit
+em unit	css	em unit	em you nit
+viewport	css	viewport	view port
+responsive design	css	responsive design	re sponsive design
+mobile first	css	mobile first	mobile firs
+breakpoint	css	breakpoint	brake point
+z-index	css	z index	zed in dex
+opacity	css	opacity	oh pass ity
+transform	css	transform	trans form
+transition	css	transition	tran sition
+animation keyframes	css	animation keyframes	animation key frames
+tailwind class	css	tailwind class	tail wind clash
+utility class	css	utility class	you tillity clash
+BEM naming	css	b e m naming	be em naming
+scss mixin	css	s c s s mixin	ess see ess ess mix in
+postcss	css	post css	post see ess ess
+autoprefixer	css	autoprefixer	auto prefix er
+CSS Modules	css	c s s modules	see ess ess mod jewels
+styled components	css	styled components	styled complements
+CSS-in-JS	css	c s s in j s	see ess ess in j s
+hosting	hosting	hosting	hoasting
+static hosting	hosting	static hosting	static hoasting
+object storage	hosting	object storage	object storridge
+edge network	hosting	edge network	edge net work
+origin server	hosting	origin server	or again saver
+domain registrar	hosting	domain registrar	the main registrar
+name server	hosting	name server	name saver
+A record	hosting	a record	ay record
+wildcard certificate	hosting	wildcard certificate	wild card sir tificate
+reverse DNS	hosting	reverse d n s	re verse see en ess
+GitHub Pages	hosting	git hub pages	git hub padges
+Vercel deployment	hosting	vercel deployment	versel de ploy mint
+Netlify deploy	hosting	netlify deploy	net li fy de ploy
+Cloudflare Pages	hosting	cloud flare pages	cloud flare padges
+Fly.io	hosting	fly io	fly io
+Render hosting	hosting	render	renter
+Railway hosting	hosting	railway	rail way
+Deno Deploy	hosting	deno deploy	dee no de ploy
+Deno	language	deno	dee no
+Bun runtime	language	bun	bun
+Node runtime	language	node runtime	node run time
+Bun test	language	bun test	bun text
+TanStack	js-package	tan stack	tan stack
+TanStack Router	js-package	tan stack router	tan stack rooter
+TanStack Table	js-package	tan stack table	tan stack table
+TanStack Form	js-package	tan stack form	tan stack form
+SolidStart	js-package	solid start	solid stat
+Qwik City	js-package	qwik city	quick city
+Astro islands	js-package	astro islands	ass tro ilands
+Island architecture	js-package	island architecture	iland architecture
+server islands	js-package	server islands	saver ilands
+partial hydration	js-package	partial hydration	par shal hydration
+progressive enhancement	js-package	progressive enhancement	pro gressive enhancement
+islands architecture	js-package	islands architecture	ilands architecture
+Vite plugin	build	vite plugin	veet plug in
+PostCSS plugin	build	post css plugin	post see ess ess plug in
+Babel plugin	build	babel plugin	babble plug in
+Webpack loader	build	webpack loader	web pack load er
+esbuild plugin	build	e s build plugin	ees billed plug in
+Rollup plugin	build	rollup plugin	roll up plug in
+monorepo tooling	build	monorepo tooling	mono reppo tooling
+Turborepo	build	turborepo	turbo reppo
+pnpm workspace	build	p n p m workspace	p n p m work space
+npm workspace	build	n p m workspace	n p m work space
+changeset	build	changeset	change set
+semantic versioning	build	semantic versioning	se mantic ver sioning
+major version	build	major version	may jor version
+minor version	build	minor version	miner version
+patch version	build	patch version	patch version
+pre-release	build	pre release	pre re lease
+version tag	build	version tag	version tag
+release candidate	build	release candidate	re lease candidate
+canary release	build	canary release	kanary re lease
+nightly build	build	nightly build	nightly billed
+semver range	build	semver range	sem ver rain j
+caret range	build	caret range	carrot range
+tilde range	build	tilde range	till duh range
+lockfile update	build	lockfile update	lock file up date

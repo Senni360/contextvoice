@@ -1,0 +1,280 @@
+# Build tooling, operating systems, networking, security, mobile, embedded, project management.
+Webpack	build	webpack	web pack
+Rollup	build	rollup	roll up
+Parcel	build	parcel	par sell
+esbuild	build	e s build	ees billed
+SWC	build	s w c	ess double u see
+Babel	build	babel	babble
+Turbopack	build	turbopack	turbo pack
+Rspack	build	rspack	are ess pack
+Vite	build	vite	veet
+Gradle build	build	gradle	gradel
+Maven build	build	maven	may ven
+Ant	build	ant	aunt
+MSBuild	build	m s build	em ess billed
+CMake	build	c make	see make
+Make	build	make	make
+Ninja	build	ninja	ninja
+Bazel	build	bazel	basil
+Meson	build	meson	meh son
+Autotools	build	auto tools	auto tules
+configure script	build	configure script	con figure script
+pkg-config	build	package config	pack age con fig
+clang	build	clang	klang
+gcc	build	g c c	gee see see
+g++	build	g plus plus	gee plus plus
+lldb	build	l l d b	el el dee bee
+gdb	build	g d b	gee dee bee
+objdump	build	obj dump	obj dump
+nm	build	n m	en em
+ld	build	l d	el dee
+linker	build	linker	link er
+assembler	build	assembler	a sembler
+Cross compile	build	cross compile	cross com pile
+Toolchain	build	toolchain	tool chain
+Target triple	build	target triple	target tripple
+Linux	os	linux	lie nux|linnix
+Ubuntu	os	ubuntu	oo boon too
+Debian	os	debian	debbie an
+Fedora	os	fedora	feh dora
+Arch Linux	os	arch linux	ark linux
+Alpine	os	alpine	al pine
+CentOS	os	cent o s	cent oh ess
+Rocky Linux	os	rocky linux	rocky lie nux
+RHEL	os	r h e l	are aitch ee el
+Amazon Linux	os	amazon linux	amazon lie nux
+macOS	os	mac o s	mack oh ess
+Windows	os	windows	windows
+Windows 11	os	windows eleven	windows a leven
+Server Core	os	server core	saver core
+wsl2	os	w s l two	double u ess el two
+FreeBSD	os	free b s d	free bee ess dee
+OpenBSD	os	open b s d	open bee ess dee
+NixOS	os	nix o s	nix oh ess
+Gentoo	os	gentoo	jen too
+Manjaro	os	manjaro	man harrow
+Pop!_OS	os	pop o s	pop oh ess
+Mint	os	mint	mint
+grub	os	grub	grubb
+initramfs	os	init ram f s	in it ram eff ess
+systemd unit	os	system d unit	system dee unit
+kernel panic	os	kernel panic	colonel pannec
+Out of memory killer	os	out of memory killer	out of memory kill er
+swap	os	swap	swop
+page cache	os	page cache	padge cash
+process scheduler	os	process scheduler	pro cess skeduler
+system call	os	system call	system coal
+file descriptor	os	file descriptor	file de scriptor
+signal handler	os	signal handler	signal hand ler
+SIGKILL	os	sig kill	sig kill
+SIGTERM	os	sig term	sig term
+SIGINT	os	sig int	sig in t
+cgroups	os	c groups	see groups
+control group	os	control group	control group
+seccomp	os	sec comp	sec comp
+AppArmor	os	app armor	ep armor
+SELinux	os	selinux	sell inux
+ACL	os	a c l	ay see el
+umask	os	u mask	you mask
+POSIX	os	posix	poz ix
+Win32	os	win thirty two	win thirty two
+Wine	os	wine	wine
+Proton	os	proton	pro ton
+Docker Desktop	os	docker desktop	docker desk top
+Podman	os	podman	pod man
+containerd	os	container d	con tainer dee
+CRI-O	os	c r i o	see are eye oh
+Firecracker	os	firecracker	fire cracker
+gVisor	os	g visor	gee visor
+Kata Containers	os	kata containers	ka ta con tainers
+networking	network	networking	net working
+DNS lookups	network	d n s lookups	see en ess lookups
+DNS resolver	network	d n s resolver	see en ess re solver
+recursive resolver	network	recursive resolver	re cursive re solver
+root server	network	root server	route saver
+authoritative server	network	authoritative server	a uthoritative saver
+SOA record	network	s o a record	ess oh ay record
+TXT record	network	t x t record	tee ex tee record
+zone file	network	zone file	zone file
+Load balancing	network	load balancing	lode balancing
+Round robin	network	round robin	round robin
+sticky session	network	sticky session	sticky sessions
+Anycast	network	anycast	any cast
+BGP	network	b g p	bee gee pee
+OSPF	network	o s p f	oh ess pee eff
+VLAN	network	v l a n	vee el ay en
+tcpdump	network	tcp dump	tee see pee dump
+packet capture	network	packet capture	pack it capture
+throughput test	network	throughput test	threw put text
+jitter	network	jitter	jidd er
+RTT	network	r t t	are tee tee
+latency budget	network	latency budget	lay ten see budget
+bandwidth	network	bandwidth	band width
+ports	network	ports	porch's
+ephemeral port	network	ephemeral port	e fem eral port
+socket timeout	network	socket timeout	sock it time out
+connection reset	network	connection reset	con nection re set
+half open	network	half open	half open
+keepalive probe	network	keepalive probe	keep a live probe
+security	security	security	security
+OWASP	security	o w a s p	oh double u as pee
+OWASP Top 10	security	o w a s p top ten	oh double u as pee top ten
+penetration test	security	penetration test	pen it ration test
+pentest	security	pentest	pen test
+vulnerability	security	vulnerability	vul ner ability
+CVE	security	c v e	see vee ee
+CVSS	security	c v s s	see vee ess ess
+zero day	security	zero day	zero day
+exploit	security	exploit	ex ploy t
+malware	security	malware	mal ware
+ransomware	security	ransomware	ransom ware
+phishing	security	phishing	fishing
+spear phishing	security	spear phishing	spear fishing
+social engineering	security	social engineering	social en gin eering
+brute force	security	brute force	brute force
+dictionary attack	security	dictionary attack	dick shun airy attack
+rainbow table	security	rainbow table	rainbow table
+salt and pepper	security	salt and pepper	salt and pepper
+bcrypt	security	b crypt	be crypt
+argon2	security	argon two	are gon two
+scrypt	security	s crypt	ess crypt
+pbkdf2	security	p b k d f two	pee bee kay dee eff two
+sha256	security	s h a two fifty six	shah two fifty six
+md5	security	m d five	em dee five
+aes256	security	a e s two fifty six	ay ee ess two fifty six
+rsa	security	r s a	are ess ay
+ecdsa	security	e c d s a	ee see dee ess ay
+ed25519	security	ed twenty five five one nine	ed twenty five fifty one nine
+public key	security	public key	public quay
+private key	security	private key	private quay
+key rotation	security	key rotation	quay row tation
+certificate authority	security	certificate authority	sir tificate a uthority
+self signed certificate	security	self signed certificate	self signed sir tificate
+keystore	security	keystore	key store
+truststore	security	trust store	trust stoor
+zero trust	security	zero trust	zero trust
+least privilege	security	least privilege	least priv ilege
+RBAC	security	r b a c	are bee ay see
+ABAC	security	a b a c	ay bee ay see
+oauth scope	security	o auth scope	oh auth scoop
+samL assertion	security	saml assertion	sam el a sertion
+session fixation	security	session fixation	sessions fix ation
+csrf token	security	c s r f token	see ess are eff toe can
+same origin policy	security	same origin policy	same or again polly see
+content security policy	security	content security policy	con tent security polly see
+subresource integrity	security	subresource integrity	sub resource in tegrity
+Android	dev-mobile	android	android
+Kotlin Multiplatform	dev-mobile	kotlin multiplatform	cot lin multi platform
+Jetpack Compose	dev-mobile	jetpack compose	jet pack compoze
+Gradle KTS	dev-mobile	gradle k t s	gradel kay tee ess
+Retrofit	dev-mobile	retrofit	retro fit
+OkHttp	dev-mobile	ok http	okay h t t p
+Room database	dev-mobile	room	room
+DataStore	dev-mobile	data store	data stoor
+WorkManager	dev-mobile	work manager	work manager
+Coroutines	dev-mobile	coroutines	co routines
+Flow	dev-mobile	flow	flow
+LiveData	dev-mobile	live data	live data
+ViewModel	dev-mobile	view model	view modal
+Navigation Component	dev-mobile	navigation component	navigation complement
+iOS	dev-mobile	i o s	eye oh ess
+SwiftUI	dev-mobile	swift u i	swift you eye
+UIKit	dev-mobile	u i kit	you eye kid
+Combine	dev-mobile	combine	com bine
+CoreData	dev-mobile	core data	core data
+CocoaPods	dev-mobile	cocoa pods	co coa pods
+Swift Package Manager	dev-mobile	swift package manager	swift pack age manager
+TestFlight	dev-mobile	test flight	text flight
+App Store Connect	dev-mobile	app store connect	ep store connect
+Flutter	dev-mobile	flutter	fluder
+Dart	dev-mobile	dart	dart
+React Native	dev-mobile	react native	react nativ
+Expo	dev-mobile	expo	ex po
+Hermes	dev-mobile	hermes	her mees
+Metro bundler	dev-mobile	metro bundler	metro bundle er
+Ionic	dev-mobile	ionic	eye onic
+Capacitor	dev-mobile	capacitor	ca pass itor
+Cordova	dev-mobile	cordova	cor dova
+Xamarin	dev-mobile	xamarin	zama rin
+MAUI	dev-mobile	m a u i	maui
+unity	dev-game	unity	you nity
+Unreal	dev-game	unreal	un real
+Godot	dev-game	godot	go dot
+GameMaker	dev-game	game maker	game maker
+Bevy	dev-game	bevy	bev ee
+Phaser	dev-game	phaser	fazer
+Three.js	dev-game	three js	three jazz
+Babylon.js	dev-game	babylon js	babylon jazz
+WebGL	dev-game	web g l	web gee el
+WebGPU	dev-game	web g p u	web gee pee you
+shader	dev-game	shader	shader
+GLSL	dev-game	g l s l	gee el ess el
+HLSL	dev-game	h l s l	aitch el ess el
+WGSL	dev-game	w g s l	double u gee ess el
+vertex shader	dev-game	vertex shader	vertex shader
+fragment shader	dev-game	fragment shader	fragged mint shader
+compute shader	dev-game	compute shader	com mute shader
+texture	dev-game	texture	tex ture
+framebuffer	dev-game	framebuffer	frame buffer
+rasterization	dev-game	rasterization	ras ter eye zation
+ray tracing	dev-game	ray tracing	ray tray cing
+ray marching	dev-game	ray marching	ray marching
+lightmap	dev-game	lightmap	light map
+prefab	dev-game	prefab	pre fab
+sprite	dev-game	sprite	sprite
+tilemap	dev-game	tilemap	tile map
+hitbox	dev-game	hitbox	hit box
+collision	dev-game	collision	co lision
+rigidbody	dev-game	rigidbody	rigid body
+embedded	dev-embedded	embedded	in bedded
+microcontroller	dev-embedded	microcontroller	micro control er
+firmware	dev-embedded	firmware	firm ware
+Arduino	dev-embedded	arduino	ar dwino
+ESP32	dev-embedded	e s p thirty two	ee ess pee thirty two
+Raspberry Pi	dev-embedded	raspberry pie	razz berry pie
+GPIO	dev-embedded	g p i o	gee pee eye oh
+UART	dev-embedded	u a r t	you art
+I2C	dev-embedded	i two c	eye two see
+SPI	dev-embedded	s p i	ess pee eye
+PWM	dev-embedded	p w m	pee double u em
+ADC	dev-embedded	a d c	ay dee see
+RTOS	dev-embedded	r t o s	are tee oh ess
+FreeRTOS	dev-embedded	free r t o s	free are tee oh ess
+Zephyr	dev-embedded	zephyr	zeffer
+PlatformIO	dev-embedded	platform io	plat form io
+cross compiler	dev-embedded	cross compiler	cross come piler
+bootloader	dev-embedded	bootloader	boot load er
+Jira	pm	jira	jeera
+Confluence	pm	confluence	con fluence
+Linear	pm	linear	lin ear
+asana	pm	asana	a sauna
+Trello	pm	trello	trelo
+Monday	pm	monday	munday
+Notion	pm	notion	no shun
+ClickUp	pm	click up	clique up
+Basecamp	pm	basecamp	base camp
+Slack	pm	slack	slak
+Discord	pm	discord	dis cord
+Teams	pm	teams	teems
+Zoom	pm	zoom	zoom
+Miro	pm	miro	meero
+Figma	pm	figma	fig ma
+RFC document	pm	r f c	are eff see
+ADR	pm	a d r	ay dee are
+PRD	pm	p r d	pee are dee
+user story	pm	user story	usher storry
+acceptance criteria	pm	acceptance criteria	ax ceptance cry teeria
+definition of done	pm	definition of done	def in ishun of done
+sprint planning	pm	sprint planning	sprint plan ning
+retrospective	pm	retrospective	re tro spective
+backlog grooming	pm	backlog grooming	back log grooming
+story points	pm	story points	storry points
+velocity	pm	velocity	veh loss ity
+burndown chart	pm	burndown chart	burn down chard
+kanban	pm	kanban	can ban
+scrum	pm	scrum	scrum
+standup	pm	standup	stand up
+epic	pm	epic	ep ik
+initiative	pm	initiative	in ish a tive
+OKR	pm	o k r	oh kay are
+KPIs	pm	k p i s	kay pee eye's

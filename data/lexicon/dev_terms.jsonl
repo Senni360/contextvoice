@@ -342,7 +342,7 @@
 {"term": "throttle", "category": "web", "spoken": ["throttle"], "misheard": ["throttel"], "notes": ""}
 {"term": "debounce", "category": "web", "spoken": ["debounce"], "misheard": ["de bounce"], "notes": ""}
 {"term": "event delegation", "category": "web", "spoken": ["event delegation"], "misheard": ["event del a gation"], "notes": ""}
-{"term": "event bubbling", "category": "web", "spoken": ["event bubbling"], "misheard": [], "notes": ""}
+{"term": "event bubbling", "category": "web", "spoken": ["event bubbling"], "misheard": ["event bubblin"], "notes": ""}
 {"term": "bundle size", "category": "web", "spoken": ["bundle size"], "misheard": ["bun dle size"], "notes": ""}
 {"term": "npm package", "category": "js-package", "spoken": ["n p m package"], "misheard": ["n p m pack age"], "notes": ""}
 {"term": "react", "category": "js-package", "spoken": ["react"], "misheard": [], "notes": ""}
@@ -1313,7 +1313,7 @@
 {"term": "chown", "category": "cli", "spoken": ["change owner"], "misheard": ["ch own"], "notes": ""}
 {"term": "tar -xzvf", "category": "cli", "spoken": ["tar extract"], "misheard": ["extract tar"], "notes": ""}
 {"term": "unzip", "category": "cli", "spoken": ["unzip"], "misheard": ["un zip"], "notes": ""}
-{"term": "zip", "category": "cli", "spoken": ["zip"], "misheard": [], "notes": ""}
+{"term": "zip", "category": "cli", "spoken": ["zip"], "misheard": ["zep"], "notes": ""}
 {"term": "make", "category": "cli", "spoken": ["make"], "misheard": [], "notes": ""}
 {"term": "cmake", "category": "cli", "spoken": ["c make"], "misheard": ["see make"], "notes": ""}
 {"term": "ninja", "category": "cli", "spoken": ["ninja"], "misheard": [], "notes": ""}
@@ -1589,7 +1589,7 @@
 {"term": "horizontal pod autoscaler", "category": "devops", "spoken": ["horizontal pod autoscaler"], "misheard": ["horizontal pot autoscaler"], "notes": ""}
 {"term": "node affinity", "category": "devops", "spoken": ["node affinity"], "misheard": ["note affinity"], "notes": ""}
 {"term": "taint", "category": "devops", "spoken": ["taint"], "misheard": ["tant"], "notes": ""}
-{"term": "toleration", "category": "devops", "spoken": ["toleration"], "misheard": [], "notes": ""}
+{"term": "toleration", "category": "devops", "spoken": ["toleration"], "misheard": ["tolerashun"], "notes": ""}
 {"term": "sidecar", "category": "devops", "spoken": ["sidecar"], "misheard": ["side car"], "notes": ""}
 {"term": "kube-system", "category": "devops", "spoken": ["kube system"], "misheard": ["cube system"], "notes": ""}
 {"term": "Control Plane", "category": "devops", "spoken": ["control plane"], "misheard": ["control plain"], "notes": ""}
@@ -2340,7 +2340,7 @@
 {"term": "throttling", "category": "http", "spoken": ["throttling"], "misheard": ["thrott ling"], "notes": ""}
 {"term": "forward proxy", "category": "http", "spoken": ["forward proxy"], "misheard": ["for word proxies"], "notes": ""}
 {"term": "CDN caching", "category": "http", "spoken": ["c d n caching"], "misheard": ["see dee en cashing"], "notes": ""}
-{"term": "edge function", "category": "http", "spoken": ["edge function"], "misheard": [], "notes": ""}
+{"term": "edge function", "category": "http", "spoken": ["edge function"], "misheard": ["edge funcshun"], "notes": ""}
 {"term": "middleware", "category": "http", "spoken": ["middleware"], "misheard": ["middle ware"], "notes": ""}
 {"term": "endpoint", "category": "http", "spoken": ["endpoint"], "misheard": ["end point"], "notes": ""}
 {"term": "multipart form data", "category": "http", "spoken": ["multipart form data"], "misheard": ["multi part form data"], "notes": ""}
@@ -2676,7 +2676,7 @@
 {"term": "anonymous function", "category": "identifier", "spoken": ["anonymous function"], "misheard": ["a nonymous function"], "notes": ""}
 {"term": "callback function", "category": "identifier", "spoken": ["callback function"], "misheard": ["call back function"], "notes": ""}
 {"term": "higher order function", "category": "identifier", "spoken": ["higher order function"], "misheard": ["higher ordure function"], "notes": ""}
-{"term": "pure function", "category": "identifier", "spoken": ["pure function"], "misheard": [], "notes": ""}
+{"term": "pure function", "category": "identifier", "spoken": ["pure function"], "misheard": ["pure funcshun"], "notes": ""}
 {"term": "side effect", "category": "identifier", "spoken": ["side effect"], "misheard": ["side affect"], "notes": ""}
 {"term": "immutable", "category": "identifier", "spoken": ["immutable"], "misheard": ["im mute able"], "notes": ""}
 {"term": "mutation", "category": "identifier", "spoken": ["mutation"], "misheard": ["mu tation"], "notes": ""}
@@ -2735,3 +2735,1436 @@
 {"term": "healthcheck", "category": "identifier", "spoken": ["health check"], "misheard": ["health cheque"], "notes": ""}
 {"term": "readiness probe", "category": "identifier", "spoken": ["readiness probe"], "misheard": ["read in ess probe"], "notes": ""}
 {"term": "liveness probe", "category": "identifier", "spoken": ["liveness probe"], "misheard": ["live ness probe"], "notes": ""}
+{"term": "Webpack", "category": "build", "spoken": ["webpack"], "misheard": ["web pack"], "notes": ""}
+{"term": "Rollup", "category": "build", "spoken": ["rollup"], "misheard": ["roll up"], "notes": ""}
+{"term": "Parcel", "category": "build", "spoken": ["parcel"], "misheard": ["par sell"], "notes": ""}
+{"term": "SWC", "category": "build", "spoken": ["s w c"], "misheard": ["ess double u see"], "notes": ""}
+{"term": "Babel", "category": "build", "spoken": ["babel"], "misheard": ["babble"], "notes": ""}
+{"term": "Turbopack", "category": "build", "spoken": ["turbopack"], "misheard": ["turbo pack"], "notes": ""}
+{"term": "Rspack", "category": "build", "spoken": ["rspack"], "misheard": ["are ess pack"], "notes": ""}
+{"term": "Vite", "category": "build", "spoken": ["vite"], "misheard": ["veet"], "notes": ""}
+{"term": "Gradle build", "category": "build", "spoken": ["gradle"], "misheard": ["gradel"], "notes": ""}
+{"term": "Maven build", "category": "build", "spoken": ["maven"], "misheard": ["may ven"], "notes": ""}
+{"term": "Ant", "category": "build", "spoken": ["ant"], "misheard": ["aunt"], "notes": ""}
+{"term": "MSBuild", "category": "build", "spoken": ["m s build"], "misheard": ["em ess billed"], "notes": ""}
+{"term": "CMake", "category": "build", "spoken": ["c make"], "misheard": ["see make"], "notes": ""}
+{"term": "Make", "category": "build", "spoken": ["make"], "misheard": [], "notes": ""}
+{"term": "Ninja", "category": "build", "spoken": ["ninja"], "misheard": [], "notes": ""}
+{"term": "Bazel", "category": "build", "spoken": ["bazel"], "misheard": ["basil"], "notes": ""}
+{"term": "Meson", "category": "build", "spoken": ["meson"], "misheard": ["meh son"], "notes": ""}
+{"term": "Autotools", "category": "build", "spoken": ["auto tools"], "misheard": ["auto tules"], "notes": ""}
+{"term": "configure script", "category": "build", "spoken": ["configure script"], "misheard": ["con figure script"], "notes": ""}
+{"term": "pkg-config", "category": "build", "spoken": ["package config"], "misheard": ["pack age con fig"], "notes": ""}
+{"term": "clang", "category": "build", "spoken": ["clang"], "misheard": ["klang"], "notes": ""}
+{"term": "gcc", "category": "build", "spoken": ["g c c"], "misheard": ["gee see see"], "notes": ""}
+{"term": "g++", "category": "build", "spoken": ["g plus plus"], "misheard": ["gee plus plus"], "notes": ""}
+{"term": "lldb", "category": "build", "spoken": ["l l d b"], "misheard": ["el el dee bee"], "notes": ""}
+{"term": "gdb", "category": "build", "spoken": ["g d b"], "misheard": ["gee dee bee"], "notes": ""}
+{"term": "objdump", "category": "build", "spoken": ["obj dump"], "misheard": [], "notes": ""}
+{"term": "nm", "category": "build", "spoken": ["n m"], "misheard": ["en em"], "notes": ""}
+{"term": "ld", "category": "build", "spoken": ["l d"], "misheard": ["el dee"], "notes": ""}
+{"term": "linker", "category": "build", "spoken": ["linker"], "misheard": ["link er"], "notes": ""}
+{"term": "assembler", "category": "build", "spoken": ["assembler"], "misheard": ["a sembler"], "notes": ""}
+{"term": "Cross compile", "category": "build", "spoken": ["cross compile"], "misheard": ["cross com pile"], "notes": ""}
+{"term": "Toolchain", "category": "build", "spoken": ["toolchain"], "misheard": ["tool chain"], "notes": ""}
+{"term": "Target triple", "category": "build", "spoken": ["target triple"], "misheard": ["target tripple"], "notes": ""}
+{"term": "Linux", "category": "os", "spoken": ["linux"], "misheard": ["lie nux", "linnix"], "notes": ""}
+{"term": "Ubuntu", "category": "os", "spoken": ["ubuntu"], "misheard": ["oo boon too"], "notes": ""}
+{"term": "Debian", "category": "os", "spoken": ["debian"], "misheard": ["debbie an"], "notes": ""}
+{"term": "Fedora", "category": "os", "spoken": ["fedora"], "misheard": ["feh dora"], "notes": ""}
+{"term": "Arch Linux", "category": "os", "spoken": ["arch linux"], "misheard": ["ark linux"], "notes": ""}
+{"term": "Alpine", "category": "os", "spoken": ["alpine"], "misheard": ["al pine"], "notes": ""}
+{"term": "CentOS", "category": "os", "spoken": ["cent o s"], "misheard": ["cent oh ess"], "notes": ""}
+{"term": "Rocky Linux", "category": "os", "spoken": ["rocky linux"], "misheard": ["rocky lie nux"], "notes": ""}
+{"term": "RHEL", "category": "os", "spoken": ["r h e l"], "misheard": ["are aitch ee el"], "notes": ""}
+{"term": "Amazon Linux", "category": "os", "spoken": ["amazon linux"], "misheard": ["amazon lie nux"], "notes": ""}
+{"term": "macOS", "category": "os", "spoken": ["mac o s"], "misheard": ["mack oh ess"], "notes": ""}
+{"term": "Windows", "category": "os", "spoken": ["windows"], "misheard": [], "notes": ""}
+{"term": "Windows 11", "category": "os", "spoken": ["windows eleven"], "misheard": ["windows a leven"], "notes": ""}
+{"term": "Server Core", "category": "os", "spoken": ["server core"], "misheard": ["saver core"], "notes": ""}
+{"term": "wsl2", "category": "os", "spoken": ["w s l two"], "misheard": ["double u ess el two"], "notes": ""}
+{"term": "FreeBSD", "category": "os", "spoken": ["free b s d"], "misheard": ["free bee ess dee"], "notes": ""}
+{"term": "OpenBSD", "category": "os", "spoken": ["open b s d"], "misheard": ["open bee ess dee"], "notes": ""}
+{"term": "NixOS", "category": "os", "spoken": ["nix o s"], "misheard": ["nix oh ess"], "notes": ""}
+{"term": "Gentoo", "category": "os", "spoken": ["gentoo"], "misheard": ["jen too"], "notes": ""}
+{"term": "Manjaro", "category": "os", "spoken": ["manjaro"], "misheard": ["man harrow"], "notes": ""}
+{"term": "Pop!_OS", "category": "os", "spoken": ["pop o s"], "misheard": ["pop oh ess"], "notes": ""}
+{"term": "Mint", "category": "os", "spoken": ["mint"], "misheard": [], "notes": ""}
+{"term": "grub", "category": "os", "spoken": ["grub"], "misheard": ["grubb"], "notes": ""}
+{"term": "initramfs", "category": "os", "spoken": ["init ram f s"], "misheard": ["in it ram eff ess"], "notes": ""}
+{"term": "systemd unit", "category": "os", "spoken": ["system d unit"], "misheard": ["system dee unit"], "notes": ""}
+{"term": "kernel panic", "category": "os", "spoken": ["kernel panic"], "misheard": ["colonel pannec"], "notes": ""}
+{"term": "Out of memory killer", "category": "os", "spoken": ["out of memory killer"], "misheard": ["out of memory kill er"], "notes": ""}
+{"term": "swap", "category": "os", "spoken": ["swap"], "misheard": ["swop"], "notes": ""}
+{"term": "page cache", "category": "os", "spoken": ["page cache"], "misheard": ["padge cash"], "notes": ""}
+{"term": "process scheduler", "category": "os", "spoken": ["process scheduler"], "misheard": ["pro cess skeduler"], "notes": ""}
+{"term": "system call", "category": "os", "spoken": ["system call"], "misheard": ["system coal"], "notes": ""}
+{"term": "file descriptor", "category": "os", "spoken": ["file descriptor"], "misheard": ["file de scriptor"], "notes": ""}
+{"term": "signal handler", "category": "os", "spoken": ["signal handler"], "misheard": ["signal hand ler"], "notes": ""}
+{"term": "SIGKILL", "category": "os", "spoken": ["sig kill"], "misheard": [], "notes": ""}
+{"term": "SIGTERM", "category": "os", "spoken": ["sig term"], "misheard": [], "notes": ""}
+{"term": "SIGINT", "category": "os", "spoken": ["sig int"], "misheard": ["sig in t"], "notes": ""}
+{"term": "cgroups", "category": "os", "spoken": ["c groups"], "misheard": ["see groups"], "notes": ""}
+{"term": "control group", "category": "os", "spoken": ["control group"], "misheard": ["con trol group"], "notes": ""}
+{"term": "seccomp", "category": "os", "spoken": ["sec comp"], "misheard": [], "notes": ""}
+{"term": "AppArmor", "category": "os", "spoken": ["app armor"], "misheard": ["ep armor"], "notes": ""}
+{"term": "SELinux", "category": "os", "spoken": ["selinux"], "misheard": ["sell inux"], "notes": ""}
+{"term": "ACL", "category": "os", "spoken": ["a c l"], "misheard": ["ay see el"], "notes": ""}
+{"term": "umask", "category": "os", "spoken": ["u mask"], "misheard": ["you mask"], "notes": ""}
+{"term": "POSIX", "category": "os", "spoken": ["posix"], "misheard": ["poz ix"], "notes": ""}
+{"term": "Win32", "category": "os", "spoken": ["win thirty two"], "misheard": [], "notes": ""}
+{"term": "Wine", "category": "os", "spoken": ["wine"], "misheard": [], "notes": ""}
+{"term": "Proton", "category": "os", "spoken": ["proton"], "misheard": ["pro ton"], "notes": ""}
+{"term": "Podman", "category": "os", "spoken": ["podman"], "misheard": ["pod man"], "notes": ""}
+{"term": "containerd", "category": "os", "spoken": ["container d"], "misheard": ["con tainer dee"], "notes": ""}
+{"term": "CRI-O", "category": "os", "spoken": ["c r i o"], "misheard": ["see are eye oh"], "notes": ""}
+{"term": "Firecracker", "category": "os", "spoken": ["firecracker"], "misheard": ["fire cracker"], "notes": ""}
+{"term": "gVisor", "category": "os", "spoken": ["g visor"], "misheard": ["gee visor"], "notes": ""}
+{"term": "Kata Containers", "category": "os", "spoken": ["kata containers"], "misheard": ["ka ta con tainers"], "notes": ""}
+{"term": "networking", "category": "network", "spoken": ["networking"], "misheard": ["net working"], "notes": ""}
+{"term": "DNS lookups", "category": "network", "spoken": ["d n s lookups"], "misheard": ["see en ess lookups"], "notes": ""}
+{"term": "DNS resolver", "category": "network", "spoken": ["d n s resolver"], "misheard": ["see en ess re solver"], "notes": ""}
+{"term": "recursive resolver", "category": "network", "spoken": ["recursive resolver"], "misheard": ["re cursive re solver"], "notes": ""}
+{"term": "root server", "category": "network", "spoken": ["root server"], "misheard": ["route saver"], "notes": ""}
+{"term": "authoritative server", "category": "network", "spoken": ["authoritative server"], "misheard": ["a uthoritative saver"], "notes": ""}
+{"term": "SOA record", "category": "network", "spoken": ["s o a record"], "misheard": ["ess oh ay record"], "notes": ""}
+{"term": "TXT record", "category": "network", "spoken": ["t x t record"], "misheard": ["tee ex tee record"], "notes": ""}
+{"term": "zone file", "category": "network", "spoken": ["zone file"], "misheard": [], "notes": ""}
+{"term": "Load balancing", "category": "network", "spoken": ["load balancing"], "misheard": ["lode balancing"], "notes": ""}
+{"term": "Round robin", "category": "network", "spoken": ["round robin"], "misheard": [], "notes": ""}
+{"term": "sticky session", "category": "network", "spoken": ["sticky session"], "misheard": ["sticky sessions"], "notes": ""}
+{"term": "Anycast", "category": "network", "spoken": ["anycast"], "misheard": ["any cast"], "notes": ""}
+{"term": "BGP", "category": "network", "spoken": ["b g p"], "misheard": ["bee gee pee"], "notes": ""}
+{"term": "OSPF", "category": "network", "spoken": ["o s p f"], "misheard": ["oh ess pee eff"], "notes": ""}
+{"term": "VLAN", "category": "network", "spoken": ["v l a n"], "misheard": ["vee el ay en"], "notes": ""}
+{"term": "tcpdump", "category": "network", "spoken": ["tcp dump"], "misheard": ["tee see pee dump"], "notes": ""}
+{"term": "packet capture", "category": "network", "spoken": ["packet capture"], "misheard": ["pack it capture"], "notes": ""}
+{"term": "throughput test", "category": "network", "spoken": ["throughput test"], "misheard": ["threw put text"], "notes": ""}
+{"term": "jitter", "category": "network", "spoken": ["jitter"], "misheard": ["jidd er"], "notes": ""}
+{"term": "RTT", "category": "network", "spoken": ["r t t"], "misheard": ["are tee tee"], "notes": ""}
+{"term": "latency budget", "category": "network", "spoken": ["latency budget"], "misheard": ["lay ten see budget"], "notes": ""}
+{"term": "bandwidth", "category": "network", "spoken": ["bandwidth"], "misheard": ["band width"], "notes": ""}
+{"term": "ports", "category": "network", "spoken": ["ports"], "misheard": ["porch's"], "notes": ""}
+{"term": "ephemeral port", "category": "network", "spoken": ["ephemeral port"], "misheard": ["e fem eral port"], "notes": ""}
+{"term": "socket timeout", "category": "network", "spoken": ["socket timeout"], "misheard": ["sock it time out"], "notes": ""}
+{"term": "connection reset", "category": "network", "spoken": ["connection reset"], "misheard": ["con nection re set"], "notes": ""}
+{"term": "half open", "category": "network", "spoken": ["half open"], "misheard": [], "notes": ""}
+{"term": "keepalive probe", "category": "network", "spoken": ["keepalive probe"], "misheard": ["keep a live probe"], "notes": ""}
+{"term": "security", "category": "security", "spoken": ["security"], "misheard": [], "notes": ""}
+{"term": "OWASP", "category": "security", "spoken": ["o w a s p"], "misheard": ["oh double u as pee"], "notes": ""}
+{"term": "OWASP Top 10", "category": "security", "spoken": ["o w a s p top ten"], "misheard": ["oh double u as pee top ten"], "notes": ""}
+{"term": "penetration test", "category": "security", "spoken": ["penetration test"], "misheard": ["pen it ration test"], "notes": ""}
+{"term": "pentest", "category": "security", "spoken": ["pentest"], "misheard": ["pen test"], "notes": ""}
+{"term": "vulnerability", "category": "security", "spoken": ["vulnerability"], "misheard": ["vul ner ability"], "notes": ""}
+{"term": "CVE", "category": "security", "spoken": ["c v e"], "misheard": ["see vee ee"], "notes": ""}
+{"term": "CVSS", "category": "security", "spoken": ["c v s s"], "misheard": ["see vee ess ess"], "notes": ""}
+{"term": "zero day", "category": "security", "spoken": ["zero day"], "misheard": [], "notes": ""}
+{"term": "exploit", "category": "security", "spoken": ["exploit"], "misheard": ["ex ploy t"], "notes": ""}
+{"term": "malware", "category": "security", "spoken": ["malware"], "misheard": ["mal ware"], "notes": ""}
+{"term": "ransomware", "category": "security", "spoken": ["ransomware"], "misheard": ["ransom ware"], "notes": ""}
+{"term": "phishing", "category": "security", "spoken": ["phishing"], "misheard": ["fishing"], "notes": ""}
+{"term": "spear phishing", "category": "security", "spoken": ["spear phishing"], "misheard": ["spear fishing"], "notes": ""}
+{"term": "social engineering", "category": "security", "spoken": ["social engineering"], "misheard": ["social en gin eering"], "notes": ""}
+{"term": "brute force", "category": "security", "spoken": ["brute force"], "misheard": [], "notes": ""}
+{"term": "dictionary attack", "category": "security", "spoken": ["dictionary attack"], "misheard": ["dick shun airy attack"], "notes": ""}
+{"term": "rainbow table", "category": "security", "spoken": ["rainbow table"], "misheard": ["rai nbow table"], "notes": ""}
+{"term": "salt and pepper", "category": "security", "spoken": ["salt and pepper"], "misheard": ["salted and pepper"], "notes": ""}
+{"term": "scrypt", "category": "security", "spoken": ["s crypt"], "misheard": ["ess crypt"], "notes": ""}
+{"term": "pbkdf2", "category": "security", "spoken": ["p b k d f two"], "misheard": ["pee bee kay dee eff two"], "notes": ""}
+{"term": "sha256", "category": "security", "spoken": ["s h a two fifty six"], "misheard": ["shah two fifty six"], "notes": ""}
+{"term": "md5", "category": "security", "spoken": ["m d five"], "misheard": ["em dee five"], "notes": ""}
+{"term": "aes256", "category": "security", "spoken": ["a e s two fifty six"], "misheard": ["ay ee ess two fifty six"], "notes": ""}
+{"term": "rsa", "category": "security", "spoken": ["r s a"], "misheard": ["are ess ay"], "notes": ""}
+{"term": "ecdsa", "category": "security", "spoken": ["e c d s a"], "misheard": ["ee see dee ess ay"], "notes": ""}
+{"term": "ed25519", "category": "security", "spoken": ["ed twenty five five one nine"], "misheard": ["ed twenty five fifty one nine"], "notes": ""}
+{"term": "public key", "category": "security", "spoken": ["public key"], "misheard": ["public quay"], "notes": ""}
+{"term": "private key", "category": "security", "spoken": ["private key"], "misheard": ["private quay"], "notes": ""}
+{"term": "key rotation", "category": "security", "spoken": ["key rotation"], "misheard": ["quay row tation"], "notes": ""}
+{"term": "certificate authority", "category": "security", "spoken": ["certificate authority"], "misheard": ["sir tificate a uthority"], "notes": ""}
+{"term": "self signed certificate", "category": "security", "spoken": ["self signed certificate"], "misheard": ["self signed sir tificate"], "notes": ""}
+{"term": "keystore", "category": "security", "spoken": ["keystore"], "misheard": ["key store"], "notes": ""}
+{"term": "truststore", "category": "security", "spoken": ["trust store"], "misheard": ["trust stoor"], "notes": ""}
+{"term": "zero trust", "category": "security", "spoken": ["zero trust"], "misheard": [], "notes": ""}
+{"term": "least privilege", "category": "security", "spoken": ["least privilege"], "misheard": ["least priv ilege"], "notes": ""}
+{"term": "RBAC", "category": "security", "spoken": ["r b a c"], "misheard": ["are bee ay see"], "notes": ""}
+{"term": "ABAC", "category": "security", "spoken": ["a b a c"], "misheard": ["ay bee ay see"], "notes": ""}
+{"term": "oauth scope", "category": "security", "spoken": ["o auth scope"], "misheard": ["oh auth scoop"], "notes": ""}
+{"term": "samL assertion", "category": "security", "spoken": ["saml assertion"], "misheard": ["sam el a sertion"], "notes": ""}
+{"term": "session fixation", "category": "security", "spoken": ["session fixation"], "misheard": ["sessions fix ation"], "notes": ""}
+{"term": "csrf token", "category": "security", "spoken": ["c s r f token"], "misheard": ["see ess are eff toe can"], "notes": ""}
+{"term": "same origin policy", "category": "security", "spoken": ["same origin policy"], "misheard": ["same or again polly see"], "notes": ""}
+{"term": "content security policy", "category": "security", "spoken": ["content security policy"], "misheard": ["con tent security polly see"], "notes": ""}
+{"term": "subresource integrity", "category": "security", "spoken": ["subresource integrity"], "misheard": ["sub resource in tegrity"], "notes": ""}
+{"term": "Android", "category": "dev-mobile", "spoken": ["android"], "misheard": [], "notes": ""}
+{"term": "Kotlin Multiplatform", "category": "dev-mobile", "spoken": ["kotlin multiplatform"], "misheard": ["cot lin multi platform"], "notes": ""}
+{"term": "Jetpack Compose", "category": "dev-mobile", "spoken": ["jetpack compose"], "misheard": ["jet pack compoze"], "notes": ""}
+{"term": "Gradle KTS", "category": "dev-mobile", "spoken": ["gradle k t s"], "misheard": ["gradel kay tee ess"], "notes": ""}
+{"term": "Retrofit", "category": "dev-mobile", "spoken": ["retrofit"], "misheard": ["retro fit"], "notes": ""}
+{"term": "OkHttp", "category": "dev-mobile", "spoken": ["ok http"], "misheard": ["okay h t t p"], "notes": ""}
+{"term": "Room database", "category": "dev-mobile", "spoken": ["room"], "misheard": [], "notes": ""}
+{"term": "DataStore", "category": "dev-mobile", "spoken": ["data store"], "misheard": ["data stoor"], "notes": ""}
+{"term": "WorkManager", "category": "dev-mobile", "spoken": ["work manager"], "misheard": [], "notes": ""}
+{"term": "Coroutines", "category": "dev-mobile", "spoken": ["coroutines"], "misheard": ["co routines"], "notes": ""}
+{"term": "Flow", "category": "dev-mobile", "spoken": ["flow"], "misheard": [], "notes": ""}
+{"term": "LiveData", "category": "dev-mobile", "spoken": ["live data"], "misheard": [], "notes": ""}
+{"term": "ViewModel", "category": "dev-mobile", "spoken": ["view model"], "misheard": ["view modal"], "notes": ""}
+{"term": "Navigation Component", "category": "dev-mobile", "spoken": ["navigation component"], "misheard": ["navigation complement"], "notes": ""}
+{"term": "iOS", "category": "dev-mobile", "spoken": ["i o s"], "misheard": ["eye oh ess"], "notes": ""}
+{"term": "SwiftUI", "category": "dev-mobile", "spoken": ["swift u i"], "misheard": ["swift you eye"], "notes": ""}
+{"term": "UIKit", "category": "dev-mobile", "spoken": ["u i kit"], "misheard": ["you eye kid"], "notes": ""}
+{"term": "Combine", "category": "dev-mobile", "spoken": ["combine"], "misheard": ["com bine"], "notes": ""}
+{"term": "CoreData", "category": "dev-mobile", "spoken": ["core data"], "misheard": [], "notes": ""}
+{"term": "CocoaPods", "category": "dev-mobile", "spoken": ["cocoa pods"], "misheard": ["co coa pods"], "notes": ""}
+{"term": "Swift Package Manager", "category": "dev-mobile", "spoken": ["swift package manager"], "misheard": ["swift pack age manager"], "notes": ""}
+{"term": "TestFlight", "category": "dev-mobile", "spoken": ["test flight"], "misheard": ["text flight"], "notes": ""}
+{"term": "App Store Connect", "category": "dev-mobile", "spoken": ["app store connect"], "misheard": ["ep store connect"], "notes": ""}
+{"term": "Flutter", "category": "dev-mobile", "spoken": ["flutter"], "misheard": ["fluder"], "notes": ""}
+{"term": "React Native", "category": "dev-mobile", "spoken": ["react native"], "misheard": ["react nativ"], "notes": ""}
+{"term": "Expo", "category": "dev-mobile", "spoken": ["expo"], "misheard": ["ex po"], "notes": ""}
+{"term": "Hermes", "category": "dev-mobile", "spoken": ["hermes"], "misheard": ["her mees"], "notes": ""}
+{"term": "Metro bundler", "category": "dev-mobile", "spoken": ["metro bundler"], "misheard": ["metro bundle er"], "notes": ""}
+{"term": "Ionic", "category": "dev-mobile", "spoken": ["ionic"], "misheard": ["eye onic"], "notes": ""}
+{"term": "Capacitor", "category": "dev-mobile", "spoken": ["capacitor"], "misheard": ["ca pass itor"], "notes": ""}
+{"term": "Cordova", "category": "dev-mobile", "spoken": ["cordova"], "misheard": ["cor dova"], "notes": ""}
+{"term": "Xamarin", "category": "dev-mobile", "spoken": ["xamarin"], "misheard": ["zama rin"], "notes": ""}
+{"term": "MAUI", "category": "dev-mobile", "spoken": ["m a u i"], "misheard": [], "notes": ""}
+{"term": "unity", "category": "dev-game", "spoken": ["unity"], "misheard": ["you nity"], "notes": ""}
+{"term": "Unreal", "category": "dev-game", "spoken": ["unreal"], "misheard": ["un real"], "notes": ""}
+{"term": "GameMaker", "category": "dev-game", "spoken": ["game maker"], "misheard": [], "notes": ""}
+{"term": "Bevy", "category": "dev-game", "spoken": ["bevy"], "misheard": ["bev ee"], "notes": ""}
+{"term": "Phaser", "category": "dev-game", "spoken": ["phaser"], "misheard": ["fazer"], "notes": ""}
+{"term": "Three.js", "category": "dev-game", "spoken": ["three js"], "misheard": ["three jazz"], "notes": ""}
+{"term": "Babylon.js", "category": "dev-game", "spoken": ["babylon js"], "misheard": ["babylon jazz"], "notes": ""}
+{"term": "shader", "category": "dev-game", "spoken": ["shader"], "misheard": [], "notes": ""}
+{"term": "GLSL", "category": "dev-game", "spoken": ["g l s l"], "misheard": ["gee el ess el"], "notes": ""}
+{"term": "HLSL", "category": "dev-game", "spoken": ["h l s l"], "misheard": ["aitch el ess el"], "notes": ""}
+{"term": "WGSL", "category": "dev-game", "spoken": ["w g s l"], "misheard": ["double u gee ess el"], "notes": ""}
+{"term": "vertex shader", "category": "dev-game", "spoken": ["vertex shader"], "misheard": ["ver tex shader"], "notes": ""}
+{"term": "fragment shader", "category": "dev-game", "spoken": ["fragment shader"], "misheard": ["fragged mint shader"], "notes": ""}
+{"term": "compute shader", "category": "dev-game", "spoken": ["compute shader"], "misheard": ["com mute shader"], "notes": ""}
+{"term": "texture", "category": "dev-game", "spoken": ["texture"], "misheard": ["tex ture"], "notes": ""}
+{"term": "framebuffer", "category": "dev-game", "spoken": ["framebuffer"], "misheard": ["frame buffer"], "notes": ""}
+{"term": "rasterization", "category": "dev-game", "spoken": ["rasterization"], "misheard": ["ras ter eye zation"], "notes": ""}
+{"term": "ray tracing", "category": "dev-game", "spoken": ["ray tracing"], "misheard": ["ray tray cing"], "notes": ""}
+{"term": "ray marching", "category": "dev-game", "spoken": ["ray marching"], "misheard": ["ray marchin"], "notes": ""}
+{"term": "lightmap", "category": "dev-game", "spoken": ["lightmap"], "misheard": ["light map"], "notes": ""}
+{"term": "prefab", "category": "dev-game", "spoken": ["prefab"], "misheard": ["pre fab"], "notes": ""}
+{"term": "sprite", "category": "dev-game", "spoken": ["sprite"], "misheard": [], "notes": ""}
+{"term": "tilemap", "category": "dev-game", "spoken": ["tilemap"], "misheard": ["tile map"], "notes": ""}
+{"term": "hitbox", "category": "dev-game", "spoken": ["hitbox"], "misheard": ["hit box"], "notes": ""}
+{"term": "collision", "category": "dev-game", "spoken": ["collision"], "misheard": ["co lision"], "notes": ""}
+{"term": "rigidbody", "category": "dev-game", "spoken": ["rigidbody"], "misheard": ["rigid body"], "notes": ""}
+{"term": "embedded", "category": "dev-embedded", "spoken": ["embedded"], "misheard": ["in bedded"], "notes": ""}
+{"term": "microcontroller", "category": "dev-embedded", "spoken": ["microcontroller"], "misheard": ["micro control er"], "notes": ""}
+{"term": "firmware", "category": "dev-embedded", "spoken": ["firmware"], "misheard": ["firm ware"], "notes": ""}
+{"term": "Arduino", "category": "dev-embedded", "spoken": ["arduino"], "misheard": ["ar dwino"], "notes": ""}
+{"term": "ESP32", "category": "dev-embedded", "spoken": ["e s p thirty two"], "misheard": ["ee ess pee thirty two"], "notes": ""}
+{"term": "Raspberry Pi", "category": "dev-embedded", "spoken": ["raspberry pie"], "misheard": ["razz berry pie"], "notes": ""}
+{"term": "GPIO", "category": "dev-embedded", "spoken": ["g p i o"], "misheard": ["gee pee eye oh"], "notes": ""}
+{"term": "UART", "category": "dev-embedded", "spoken": ["u a r t"], "misheard": ["you art"], "notes": ""}
+{"term": "I2C", "category": "dev-embedded", "spoken": ["i two c"], "misheard": ["eye two see"], "notes": ""}
+{"term": "SPI", "category": "dev-embedded", "spoken": ["s p i"], "misheard": ["ess pee eye"], "notes": ""}
+{"term": "PWM", "category": "dev-embedded", "spoken": ["p w m"], "misheard": ["pee double u em"], "notes": ""}
+{"term": "ADC", "category": "dev-embedded", "spoken": ["a d c"], "misheard": ["ay dee see"], "notes": ""}
+{"term": "RTOS", "category": "dev-embedded", "spoken": ["r t o s"], "misheard": ["are tee oh ess"], "notes": ""}
+{"term": "FreeRTOS", "category": "dev-embedded", "spoken": ["free r t o s"], "misheard": ["free are tee oh ess"], "notes": ""}
+{"term": "Zephyr", "category": "dev-embedded", "spoken": ["zephyr"], "misheard": ["zeffer"], "notes": ""}
+{"term": "PlatformIO", "category": "dev-embedded", "spoken": ["platform io"], "misheard": ["plat form io"], "notes": ""}
+{"term": "cross compiler", "category": "dev-embedded", "spoken": ["cross compiler"], "misheard": ["cross come piler"], "notes": ""}
+{"term": "bootloader", "category": "dev-embedded", "spoken": ["bootloader"], "misheard": ["boot load er"], "notes": ""}
+{"term": "Jira", "category": "pm", "spoken": ["jira"], "misheard": ["jeera"], "notes": ""}
+{"term": "Confluence", "category": "pm", "spoken": ["confluence"], "misheard": ["con fluence"], "notes": ""}
+{"term": "Linear", "category": "pm", "spoken": ["linear"], "misheard": ["lin ear"], "notes": ""}
+{"term": "asana", "category": "pm", "spoken": ["asana"], "misheard": ["a sauna"], "notes": ""}
+{"term": "Trello", "category": "pm", "spoken": ["trello"], "misheard": ["trelo"], "notes": ""}
+{"term": "Monday", "category": "pm", "spoken": ["monday"], "misheard": ["munday"], "notes": ""}
+{"term": "Notion", "category": "pm", "spoken": ["notion"], "misheard": ["no shun"], "notes": ""}
+{"term": "ClickUp", "category": "pm", "spoken": ["click up"], "misheard": ["clique up"], "notes": ""}
+{"term": "Basecamp", "category": "pm", "spoken": ["basecamp"], "misheard": ["base camp"], "notes": ""}
+{"term": "Slack", "category": "pm", "spoken": ["slack"], "misheard": ["slak"], "notes": ""}
+{"term": "Discord", "category": "pm", "spoken": ["discord"], "misheard": ["dis cord"], "notes": ""}
+{"term": "Teams", "category": "pm", "spoken": ["teams"], "misheard": ["teems"], "notes": ""}
+{"term": "Zoom", "category": "pm", "spoken": ["zoom"], "misheard": [], "notes": ""}
+{"term": "Miro", "category": "pm", "spoken": ["miro"], "misheard": ["meero"], "notes": ""}
+{"term": "RFC document", "category": "pm", "spoken": ["r f c"], "misheard": ["are eff see"], "notes": ""}
+{"term": "ADR", "category": "pm", "spoken": ["a d r"], "misheard": ["ay dee are"], "notes": ""}
+{"term": "PRD", "category": "pm", "spoken": ["p r d"], "misheard": ["pee are dee"], "notes": ""}
+{"term": "user story", "category": "pm", "spoken": ["user story"], "misheard": ["usher storry"], "notes": ""}
+{"term": "acceptance criteria", "category": "pm", "spoken": ["acceptance criteria"], "misheard": ["ax ceptance cry teeria"], "notes": ""}
+{"term": "definition of done", "category": "pm", "spoken": ["definition of done"], "misheard": ["def in ishun of done"], "notes": ""}
+{"term": "sprint planning", "category": "pm", "spoken": ["sprint planning"], "misheard": ["sprint plan ning"], "notes": ""}
+{"term": "retrospective", "category": "pm", "spoken": ["retrospective"], "misheard": ["re tro spective"], "notes": ""}
+{"term": "backlog grooming", "category": "pm", "spoken": ["backlog grooming"], "misheard": ["back log grooming"], "notes": ""}
+{"term": "story points", "category": "pm", "spoken": ["story points"], "misheard": ["storry points"], "notes": ""}
+{"term": "velocity", "category": "pm", "spoken": ["velocity"], "misheard": ["veh loss ity"], "notes": ""}
+{"term": "burndown chart", "category": "pm", "spoken": ["burndown chart"], "misheard": ["burn down chard"], "notes": ""}
+{"term": "kanban", "category": "pm", "spoken": ["kanban"], "misheard": ["can ban"], "notes": ""}
+{"term": "scrum", "category": "pm", "spoken": ["scrum"], "misheard": [], "notes": ""}
+{"term": "standup", "category": "pm", "spoken": ["standup"], "misheard": ["stand up"], "notes": ""}
+{"term": "epic", "category": "pm", "spoken": ["epic"], "misheard": ["ep ik"], "notes": ""}
+{"term": "initiative", "category": "pm", "spoken": ["initiative"], "misheard": ["in ish a tive"], "notes": ""}
+{"term": "OKR", "category": "pm", "spoken": ["o k r"], "misheard": ["oh kay are"], "notes": ""}
+{"term": "KPIs", "category": "pm", "spoken": ["k p i s"], "misheard": ["kay pee eye's"], "notes": ""}
+{"term": "svelte-check", "category": "npm-package", "spoken": ["svelte check"], "misheard": ["svelt check"], "notes": ""}
+{"term": "svelte-preprocess", "category": "npm-package", "spoken": ["svelte preprocess"], "misheard": ["svelt preprocess"], "notes": ""}
+{"term": "@sveltejs/kit", "category": "npm-package", "spoken": ["at sveltejs kit"], "misheard": ["at sveltejs kid"], "notes": ""}
+{"term": "@angular/core", "category": "npm-package", "spoken": ["at angular core"], "misheard": ["at angle ar core", "at angular corps", "at angular coal"], "notes": ""}
+{"term": "@angular/cli", "category": "npm-package", "spoken": ["at angular cli"], "misheard": ["at angle ar cli", "at angular cly", "at angular see el eye"], "notes": ""}
+{"term": "@angular/common", "category": "npm-package", "spoken": ["at angular common"], "misheard": ["at angle ar common"], "notes": ""}
+{"term": "@angular/router", "category": "npm-package", "spoken": ["at angular router"], "misheard": ["at angle ar router", "at angular rooter"], "notes": ""}
+{"term": "@angular/forms", "category": "npm-package", "spoken": ["at angular forms"], "misheard": ["at angle ar forms"], "notes": ""}
+{"term": "@nestjs/core", "category": "npm-package", "spoken": ["at nestjs core"], "misheard": ["at nestjs corps", "at nestjs coal"], "notes": ""}
+{"term": "@nestjs/common", "category": "npm-package", "spoken": ["at nestjs common"], "misheard": [], "notes": ""}
+{"term": "@nestjs/config", "category": "npm-package", "spoken": ["at nestjs config"], "misheard": [], "notes": ""}
+{"term": "@nestjs/typeorm", "category": "npm-package", "spoken": ["at nestjs typeorm"], "misheard": [], "notes": ""}
+{"term": "@prisma/client", "category": "npm-package", "spoken": ["at prisma client"], "misheard": ["at prizma client", "at prisma clint"], "notes": ""}
+{"term": "@types/node", "category": "npm-package", "spoken": ["at types node"], "misheard": ["at tapes node", "at types note"], "notes": ""}
+{"term": "@types/react", "category": "npm-package", "spoken": ["at types react"], "misheard": ["at tapes react"], "notes": ""}
+{"term": "@types/express", "category": "npm-package", "spoken": ["at types express"], "misheard": ["at tapes express", "at types ex press"], "notes": ""}
+{"term": "@types/jest", "category": "npm-package", "spoken": ["at types jest"], "misheard": ["at tapes jest"], "notes": ""}
+{"term": "@typescript-eslint", "category": "npm-package", "spoken": ["at typescript eslint"], "misheard": ["at typescript e s lint", "at typescript is lint"], "notes": ""}
+{"term": "@commitlint/cli", "category": "npm-package", "spoken": ["at commitlint cli"], "misheard": ["at commitlint cly", "at commitlint see el eye"], "notes": ""}
+{"term": "@changesets/cli", "category": "npm-package", "spoken": ["at changesets cli"], "misheard": ["at changesets cly", "at changesets see el eye"], "notes": ""}
+{"term": "@storybook/react", "category": "npm-package", "spoken": ["at storybook react"], "misheard": ["at story book react"], "notes": ""}
+{"term": "@testing-library/react", "category": "npm-package", "spoken": ["at testing library react"], "misheard": ["at texting library react"], "notes": ""}
+{"term": "@testing-library/jest-dom", "category": "npm-package", "spoken": ["at testing library jest dom"], "misheard": ["at texting library jest dom"], "notes": ""}
+{"term": "@playwright/test", "category": "npm-package", "spoken": ["at playwright test"], "misheard": ["at play right test", "at playwright text"], "notes": ""}
+{"term": "@tanstack/react-query", "category": "npm-package", "spoken": ["at tanstack react query"], "misheard": ["at tan stack react query", "at tanstack react quarry"], "notes": ""}
+{"term": "@tanstack/react-table", "category": "npm-package", "spoken": ["at tanstack react table"], "misheard": ["at tan stack react table"], "notes": ""}
+{"term": "@tanstack/react-router", "category": "npm-package", "spoken": ["at tanstack react router"], "misheard": ["at tan stack react router", "at tanstack react rooter"], "notes": ""}
+{"term": "@trpc/server", "category": "npm-package", "spoken": ["at trpc server"], "misheard": ["at trpc saver"], "notes": ""}
+{"term": "@trpc/client", "category": "npm-package", "spoken": ["at trpc client"], "misheard": ["at trpc clint"], "notes": ""}
+{"term": "@apollo/client", "category": "npm-package", "spoken": ["at apollo client"], "misheard": ["at apollo clint"], "notes": ""}
+{"term": "@graphql-tools", "category": "npm-package", "spoken": ["at graphql tools"], "misheard": ["at graph q l tools", "at graph cool tools", "at graphql tules"], "notes": ""}
+{"term": "@emotion/react", "category": "npm-package", "spoken": ["at emotion react"], "misheard": ["at e motion react"], "notes": ""}
+{"term": "@emotion/styled", "category": "npm-package", "spoken": ["at emotion styled"], "misheard": ["at e motion styled"], "notes": ""}
+{"term": "@mui/material", "category": "npm-package", "spoken": ["at mui material"], "misheard": [], "notes": ""}
+{"term": "@mui/icons-material", "category": "npm-package", "spoken": ["at mui icons material"], "misheard": [], "notes": ""}
+{"term": "@chakra-ui/react", "category": "npm-package", "spoken": ["at chakra ui react"], "misheard": ["at shock ra ui react", "at chakra you eye react", "at chakra we react"], "notes": ""}
+{"term": "@radix-ui/react-dialog", "category": "npm-package", "spoken": ["at radix ui react dialog"], "misheard": ["at ray dix ui react dialog", "at radix you eye react dialog", "at radix we react dialog"], "notes": ""}
+{"term": "@radix-ui/react-dropdown-menu", "category": "npm-package", "spoken": ["at radix ui react dropdown menu"], "misheard": ["at ray dix ui react dropdown menu", "at radix you eye react dropdown menu", "at radix we react dropdown menu"], "notes": ""}
+{"term": "@headlessui/react", "category": "npm-package", "spoken": ["at headlessui react"], "misheard": [], "notes": ""}
+{"term": "@tailwindcss/forms", "category": "npm-package", "spoken": ["at tailwindcss forms"], "misheard": [], "notes": ""}
+{"term": "@vercel/analytics", "category": "npm-package", "spoken": ["at vercel analytics"], "misheard": ["at versel analytics"], "notes": ""}
+{"term": "@vercel/og", "category": "npm-package", "spoken": ["at vercel og"], "misheard": ["at versel og"], "notes": ""}
+{"term": "@clerk/nextjs", "category": "npm-package", "spoken": ["at clerk nextjs"], "misheard": [], "notes": ""}
+{"term": "@sentry/nextjs", "category": "npm-package", "spoken": ["at sentry nextjs"], "misheard": [], "notes": ""}
+{"term": "@upstash/redis", "category": "npm-package", "spoken": ["at upstash redis"], "misheard": [], "notes": ""}
+{"term": "@aws-sdk/client-s3", "category": "npm-package", "spoken": ["at aws sdk client s 3"], "misheard": ["at awes sdk client s 3", "at aws ess dee kay client s 3", "at aws sdk clint s 3"], "notes": ""}
+{"term": "@aws-sdk/client-dynamodb", "category": "npm-package", "spoken": ["at aws sdk client dynamodb"], "misheard": ["at awes sdk client dynamodb", "at aws ess dee kay client dynamodb", "at aws sdk clint dynamodb"], "notes": ""}
+{"term": "@google-cloud/storage", "category": "npm-package", "spoken": ["at google cloud storage"], "misheard": [], "notes": ""}
+{"term": "@azure/storage-blob", "category": "npm-package", "spoken": ["at azure storage blob"], "misheard": ["at as you're storage blob"], "notes": ""}
+{"term": "@octokit/rest", "category": "npm-package", "spoken": ["at octokit rest"], "misheard": ["at octokit wrest"], "notes": ""}
+{"term": "nodemailer", "category": "npm-package", "spoken": ["nodemailer"], "misheard": [], "notes": ""}
+{"term": "resend", "category": "npm-package", "spoken": ["resend"], "misheard": [], "notes": ""}
+{"term": "postmark", "category": "npm-package", "spoken": ["postmark"], "misheard": [], "notes": ""}
+{"term": "sendgrid", "category": "npm-package", "spoken": ["sendgrid"], "misheard": [], "notes": ""}
+{"term": "mailgun", "category": "npm-package", "spoken": ["mailgun"], "misheard": [], "notes": ""}
+{"term": "twilio", "category": "npm-package", "spoken": ["twilio"], "misheard": [], "notes": ""}
+{"term": "stripe", "category": "npm-package", "spoken": ["stripe"], "misheard": [], "notes": ""}
+{"term": "paddle", "category": "npm-package", "spoken": ["paddle"], "misheard": [], "notes": ""}
+{"term": "lemonsqueezy", "category": "npm-package", "spoken": ["lemonsqueezy"], "misheard": [], "notes": ""}
+{"term": "razorpay", "category": "npm-package", "spoken": ["razorpay"], "misheard": [], "notes": ""}
+{"term": "bulma", "category": "npm-package", "spoken": ["bulma"], "misheard": [], "notes": ""}
+{"term": "foundation-css", "category": "npm-package", "spoken": ["foundation css"], "misheard": ["found ation css"], "notes": ""}
+{"term": "materialize", "category": "npm-package", "spoken": ["materialize"], "misheard": [], "notes": ""}
+{"term": "semantic-ui", "category": "npm-package", "spoken": ["semantic ui"], "misheard": ["semantic you eye", "semantic we"], "notes": ""}
+{"term": "ant-design", "category": "npm-package", "spoken": ["ant design"], "misheard": [], "notes": ""}
+{"term": "element-plus", "category": "npm-package", "spoken": ["element plus"], "misheard": ["ele ment plus"], "notes": ""}
+{"term": "vuetify", "category": "npm-package", "spoken": ["vuetify"], "misheard": [], "notes": ""}
+{"term": "primevue", "category": "npm-package", "spoken": ["primevue"], "misheard": [], "notes": ""}
+{"term": "shoelace", "category": "npm-package", "spoken": ["shoelace"], "misheard": [], "notes": ""}
+{"term": "daisyui", "category": "npm-package", "spoken": ["daisyui"], "misheard": [], "notes": ""}
+{"term": "flowbite", "category": "npm-package", "spoken": ["flowbite"], "misheard": [], "notes": ""}
+{"term": "preline", "category": "npm-package", "spoken": ["preline"], "misheard": [], "notes": ""}
+{"term": "animate.css", "category": "npm-package", "spoken": ["animate dot css"], "misheard": ["ani mate dot css"], "notes": ""}
+{"term": "gsap", "category": "npm-package", "spoken": ["gsap"], "misheard": ["g snap"], "notes": ""}
+{"term": "framer-motion", "category": "npm-package", "spoken": ["framer motion"], "misheard": ["fra mer motion"], "notes": ""}
+{"term": "motion", "category": "npm-package", "spoken": ["motion"], "misheard": [], "notes": ""}
+{"term": "lottie-web", "category": "npm-package", "spoken": ["lottie web"], "misheard": ["lot tie web"], "notes": ""}
+{"term": "rive-wasm", "category": "npm-package", "spoken": ["rive wasm"], "misheard": [], "notes": ""}
+{"term": "animejs", "category": "npm-package", "spoken": ["animejs"], "misheard": [], "notes": ""}
+{"term": "popmotion", "category": "npm-package", "spoken": ["popmotion"], "misheard": ["popmoshun"], "notes": ""}
+{"term": "react-spring", "category": "npm-package", "spoken": ["react spring"], "misheard": ["react sprin"], "notes": ""}
+{"term": "react-transition-group", "category": "npm-package", "spoken": ["react transition group"], "misheard": [], "notes": ""}
+{"term": "auto-animate", "category": "npm-package", "spoken": ["auto animate"], "misheard": [], "notes": ""}
+{"term": "swiper", "category": "npm-package", "spoken": ["swiper"], "misheard": [], "notes": ""}
+{"term": "splide", "category": "npm-package", "spoken": ["splide"], "misheard": [], "notes": ""}
+{"term": "keen-slider", "category": "npm-package", "spoken": ["keen slider"], "misheard": [], "notes": ""}
+{"term": "embla-carousel", "category": "npm-package", "spoken": ["embla carousel"], "misheard": [], "notes": ""}
+{"term": "photoswipe", "category": "npm-package", "spoken": ["photoswipe"], "misheard": [], "notes": ""}
+{"term": "lightgallery", "category": "npm-package", "spoken": ["lightgallery"], "misheard": [], "notes": ""}
+{"term": "flatpickr", "category": "npm-package", "spoken": ["flatpickr"], "misheard": [], "notes": ""}
+{"term": "date-fns", "category": "npm-package", "spoken": ["date fns"], "misheard": [], "notes": ""}
+{"term": "luxon", "category": "npm-package", "spoken": ["luxon"], "misheard": [], "notes": ""}
+{"term": "dayjs", "category": "npm-package", "spoken": ["dayjs"], "misheard": ["day j s"], "notes": ""}
+{"term": "temporal-polyfill", "category": "npm-package", "spoken": ["temporal polyfill"], "misheard": ["temp oral polyfill"], "notes": ""}
+{"term": "moment-timezone", "category": "npm-package", "spoken": ["moment timezone"], "misheard": ["momentum timezone", "moment time zone"], "notes": ""}
+{"term": "validator", "category": "npm-package", "spoken": ["validator"], "misheard": [], "notes": ""}
+{"term": "class-validator", "category": "npm-package", "spoken": ["class validator"], "misheard": ["clash validator", "klaus validator"], "notes": ""}
+{"term": "zod-to-json-schema", "category": "npm-package", "spoken": ["zod to json schema"], "misheard": ["sod to json schema", "zod to jason schema", "zod to json skee ma"], "notes": ""}
+{"term": "ajv", "category": "npm-package", "spoken": ["ajv"], "misheard": [], "notes": ""}
+{"term": "jsonschema", "category": "npm-package", "spoken": ["jsonschema"], "misheard": [], "notes": ""}
+{"term": "fast-json-stringify", "category": "npm-package", "spoken": ["fast json stringify"], "misheard": ["fast jason stringify"], "notes": ""}
+{"term": "protobufjs", "category": "npm-package", "spoken": ["protobufjs"], "misheard": [], "notes": ""}
+{"term": "grpc-js", "category": "npm-package", "spoken": ["grpc js"], "misheard": ["gee are pee see js", "grpc j s"], "notes": ""}
+{"term": "msgpackr", "category": "npm-package", "spoken": ["msgpackr"], "misheard": [], "notes": ""}
+{"term": "cbor-x", "category": "npm-package", "spoken": ["cbor x"], "misheard": [], "notes": ""}
+{"term": "yaml", "category": "npm-package", "spoken": ["yaml", "yam el"], "misheard": [], "notes": ""}
+{"term": "js-yaml", "category": "npm-package", "spoken": ["js yaml"], "misheard": ["j s yaml", "js yam el"], "notes": ""}
+{"term": "smol-toml", "category": "npm-package", "spoken": ["smol toml"], "misheard": ["smol tom el"], "notes": ""}
+{"term": "ini", "category": "npm-package", "spoken": ["ini"], "misheard": ["iny"], "notes": ""}
+{"term": "dotenv", "category": "npm-package", "spoken": ["dotenv", "dot envy"], "misheard": [], "notes": ""}
+{"term": "dotenv-expand", "category": "npm-package", "spoken": ["dotenv expand"], "misheard": ["dot env expand"], "notes": ""}
+{"term": "cross-env", "category": "npm-package", "spoken": ["cross env"], "misheard": [], "notes": ""}
+{"term": "concurrently", "category": "npm-package", "spoken": ["concurrently"], "misheard": [], "notes": ""}
+{"term": "npm-run-all", "category": "npm-package", "spoken": ["npm run all"], "misheard": ["npm won all"], "notes": ""}
+{"term": "ts-node", "category": "npm-package", "spoken": ["ts node"], "misheard": ["t s node", "ts note"], "notes": ""}
+{"term": "tsx", "category": "npm-package", "spoken": ["tsx", "t s x"], "misheard": ["t s ex"], "notes": ""}
+{"term": "tsx-npm", "category": "npm-package", "spoken": ["tsx npm"], "misheard": [], "notes": ""}
+{"term": "tsc-watch", "category": "npm-package", "spoken": ["tsc watch"], "misheard": [], "notes": ""}
+{"term": "nodemon", "category": "npm-package", "spoken": ["nodemon"], "misheard": [], "notes": ""}
+{"term": "pm2", "category": "npm-package", "spoken": ["pm 2", "pm2"], "misheard": [], "notes": ""}
+{"term": "forever", "category": "npm-package", "spoken": ["forever"], "misheard": [], "notes": ""}
+{"term": "bunyan", "category": "npm-package", "spoken": ["bunyan"], "misheard": [], "notes": ""}
+{"term": "pino", "category": "npm-package", "spoken": ["pino"], "misheard": [], "notes": ""}
+{"term": "winston", "category": "npm-package", "spoken": ["winston"], "misheard": [], "notes": ""}
+{"term": "morgan", "category": "npm-package", "spoken": ["morgan"], "misheard": [], "notes": ""}
+{"term": "debug", "category": "npm-package", "spoken": ["debug"], "misheard": ["the bug", "de bug"], "notes": ""}
+{"term": "chalk", "category": "npm-package", "spoken": ["chalk"], "misheard": [], "notes": ""}
+{"term": "kleur", "category": "npm-package", "spoken": ["kleur"], "misheard": [], "notes": ""}
+{"term": "picocolors", "category": "npm-package", "spoken": ["picocolors"], "misheard": [], "notes": ""}
+{"term": "ora", "category": "npm-package", "spoken": ["ora"], "misheard": [], "notes": ""}
+{"term": "listr2", "category": "npm-package", "spoken": ["listr 2", "listr2"], "misheard": [], "notes": ""}
+{"term": "inquirer", "category": "npm-package", "spoken": ["inquirer"], "misheard": [], "notes": ""}
+{"term": "prompts", "category": "npm-package", "spoken": ["prompts"], "misheard": ["proms"], "notes": ""}
+{"term": "yargs", "category": "npm-package", "spoken": ["yargs"], "misheard": [], "notes": ""}
+{"term": "commander", "category": "npm-package", "spoken": ["commander"], "misheard": [], "notes": ""}
+{"term": "meow", "category": "npm-package", "spoken": ["meow"], "misheard": [], "notes": ""}
+{"term": "oclif", "category": "npm-package", "spoken": ["oclif"], "misheard": [], "notes": ""}
+{"term": "caporal", "category": "npm-package", "spoken": ["caporal"], "misheard": [], "notes": ""}
+{"term": "sade", "category": "npm-package", "spoken": ["sade"], "misheard": [], "notes": ""}
+{"term": "boxen", "category": "npm-package", "spoken": ["boxen"], "misheard": [], "notes": ""}
+{"term": "cli-table3", "category": "npm-package", "spoken": ["cli table 3"], "misheard": ["cly table 3", "see el eye table 3"], "notes": ""}
+{"term": "blessed", "category": "npm-package", "spoken": ["blessed"], "misheard": [], "notes": ""}
+{"term": "ink", "category": "npm-package", "spoken": ["ink"], "misheard": [], "notes": ""}
+{"term": "react-ink", "category": "npm-package", "spoken": ["react ink"], "misheard": [], "notes": ""}
+{"term": "figures", "category": "npm-package", "spoken": ["figures"], "misheard": [], "notes": ""}
+{"term": "log-update", "category": "npm-package", "spoken": ["log update"], "misheard": ["lock update"], "notes": ""}
+{"term": "execa", "category": "npm-package", "spoken": ["execa"], "misheard": [], "notes": ""}
+{"term": "shelljs", "category": "npm-package", "spoken": ["shelljs"], "misheard": [], "notes": ""}
+{"term": "zx", "category": "npm-package", "spoken": ["zx"], "misheard": [], "notes": ""}
+{"term": "cross-spawn", "category": "npm-package", "spoken": ["cross spawn"], "misheard": [], "notes": ""}
+{"term": "rimraf", "category": "npm-package", "spoken": ["rimraf"], "misheard": [], "notes": ""}
+{"term": "del", "category": "npm-package", "spoken": ["del"], "misheard": [], "notes": ""}
+{"term": "globby", "category": "npm-package", "spoken": ["globby"], "misheard": [], "notes": ""}
+{"term": "fast-glob", "category": "npm-package", "spoken": ["fast glob"], "misheard": [], "notes": ""}
+{"term": "micromatch", "category": "npm-package", "spoken": ["micromatch"], "misheard": [], "notes": ""}
+{"term": "chokidar", "category": "npm-package", "spoken": ["chokidar"], "misheard": [], "notes": ""}
+{"term": "chokidar-cli", "category": "npm-package", "spoken": ["chokidar cli"], "misheard": ["chokidar cly", "chokidar see el eye"], "notes": ""}
+{"term": "tinyglobby", "category": "npm-package", "spoken": ["tinyglobby"], "misheard": [], "notes": ""}
+{"term": "fs-extra", "category": "npm-package", "spoken": ["fs extra"], "misheard": [], "notes": ""}
+{"term": "graceful-fs", "category": "npm-package", "spoken": ["graceful fs"], "misheard": ["grac eful fs"], "notes": ""}
+{"term": "memfs", "category": "npm-package", "spoken": ["memfs"], "misheard": [], "notes": ""}
+{"term": "archiver", "category": "npm-package", "spoken": ["archiver"], "misheard": [], "notes": ""}
+{"term": "tar", "category": "npm-package", "spoken": ["tar", "tarball"], "misheard": [], "notes": ""}
+{"term": "yauzl", "category": "npm-package", "spoken": ["yauzl"], "misheard": [], "notes": ""}
+{"term": "unzipper", "category": "npm-package", "spoken": ["unzipper"], "misheard": [], "notes": ""}
+{"term": "adm-zip", "category": "npm-package", "spoken": ["adm zip"], "misheard": ["adm zep"], "notes": ""}
+{"term": "sharp", "category": "npm-package", "spoken": ["sharp"], "misheard": [], "notes": ""}
+{"term": "jimp", "category": "npm-package", "spoken": ["jimp"], "misheard": [], "notes": ""}
+{"term": "imagemin", "category": "npm-package", "spoken": ["imagemin"], "misheard": [], "notes": ""}
+{"term": "svgo", "category": "npm-package", "spoken": ["svgo"], "misheard": [], "notes": ""}
+{"term": "svgr", "category": "npm-package", "spoken": ["svgr"], "misheard": [], "notes": ""}
+{"term": "qrcode", "category": "npm-package", "spoken": ["qrcode"], "misheard": [], "notes": ""}
+{"term": "barcode", "category": "npm-package", "spoken": ["barcode"], "misheard": [], "notes": ""}
+{"term": "pdfkit", "category": "npm-package", "spoken": ["pdfkit"], "misheard": [], "notes": ""}
+{"term": "pdf-lib", "category": "npm-package", "spoken": ["pdf lib"], "misheard": ["pee dee eff lib"], "notes": ""}
+{"term": "puppeteer-core", "category": "npm-package", "spoken": ["puppeteer core"], "misheard": ["puppeteer corps", "puppeteer coal"], "notes": ""}
+{"term": "playwright-core", "category": "npm-package", "spoken": ["playwright core"], "misheard": ["play right core", "playwright corps", "playwright coal"], "notes": ""}
+{"term": "csv-parse", "category": "npm-package", "spoken": ["csv parse"], "misheard": ["see ess vee parse", "csv pars"], "notes": ""}
+{"term": "csv-stringify", "category": "npm-package", "spoken": ["csv stringify"], "misheard": ["see ess vee stringify"], "notes": ""}
+{"term": "papaparse", "category": "npm-package", "spoken": ["papaparse"], "misheard": [], "notes": ""}
+{"term": "xlsx", "category": "npm-package", "spoken": ["xlsx"], "misheard": [], "notes": ""}
+{"term": "exceljs", "category": "npm-package", "spoken": ["exceljs"], "misheard": [], "notes": ""}
+{"term": "fast-csv", "category": "npm-package", "spoken": ["fast csv"], "misheard": ["fast see ess vee"], "notes": ""}
+{"term": "iconv-lite", "category": "npm-package", "spoken": ["iconv lite"], "misheard": [], "notes": ""}
+{"term": "he", "category": "npm-package", "spoken": ["he"], "misheard": [], "notes": ""}
+{"term": "entities", "category": "npm-package", "spoken": ["entities"], "misheard": ["entitees"], "notes": ""}
+{"term": "sanitize-html", "category": "npm-package", "spoken": ["sanitize html"], "misheard": ["sani tize html"], "notes": ""}
+{"term": "dompurify", "category": "npm-package", "spoken": ["dompurify"], "misheard": [], "notes": ""}
+{"term": "marked", "category": "npm-package", "spoken": ["marked"], "misheard": [], "notes": ""}
+{"term": "markdown-it", "category": "npm-package", "spoken": ["markdown it"], "misheard": ["mark down it"], "notes": ""}
+{"term": "remark", "category": "npm-package", "spoken": ["remark"], "misheard": [], "notes": ""}
+{"term": "rehype", "category": "npm-package", "spoken": ["rehype"], "misheard": [], "notes": ""}
+{"term": "unified", "category": "npm-package", "spoken": ["unified"], "misheard": [], "notes": ""}
+{"term": "gray-matter", "category": "npm-package", "spoken": ["gray matter"], "misheard": [], "notes": ""}
+{"term": "mdx", "category": "npm-package", "spoken": ["mdx"], "misheard": [], "notes": ""}
+{"term": "shiki", "category": "npm-package", "spoken": ["shiki"], "misheard": [], "notes": ""}
+{"term": "prismjs", "category": "npm-package", "spoken": ["prismjs"], "misheard": [], "notes": ""}
+{"term": "highlight-js", "category": "npm-package", "spoken": ["highlight js"], "misheard": ["highlight j s"], "notes": ""}
+{"term": "mermaid", "category": "npm-package", "spoken": ["mermaid"], "misheard": [], "notes": ""}
+{"term": "katex", "category": "npm-package", "spoken": ["katex"], "misheard": [], "notes": ""}
+{"term": "turf", "category": "npm-package", "spoken": ["turf"], "misheard": [], "notes": ""}
+{"term": "mapbox-gl", "category": "npm-package", "spoken": ["mapbox gl"], "misheard": ["map box gl"], "notes": ""}
+{"term": "maplibre-gl", "category": "npm-package", "spoken": ["maplibre gl"], "misheard": ["mapl ibre gl"], "notes": ""}
+{"term": "leaflet", "category": "npm-package", "spoken": ["leaflet"], "misheard": [], "notes": ""}
+{"term": "mapbox-gl-draw", "category": "npm-package", "spoken": ["mapbox gl draw"], "misheard": ["map box gl draw"], "notes": ""}
+{"term": "deck-js", "category": "npm-package", "spoken": ["deck js"], "misheard": ["deck j s"], "notes": ""}
+{"term": "d3-array", "category": "npm-package", "spoken": ["d 3 array"], "misheard": ["d 3 a ray", "d 3 arrow"], "notes": ""}
+{"term": "d3-scale", "category": "npm-package", "spoken": ["d 3 scale"], "misheard": [], "notes": ""}
+{"term": "d3-shape", "category": "npm-package", "spoken": ["d 3 shape"], "misheard": [], "notes": ""}
+{"term": "d3-force", "category": "npm-package", "spoken": ["d 3 force"], "misheard": [], "notes": ""}
+{"term": "d3-hierarchy", "category": "npm-package", "spoken": ["d 3 hierarchy"], "misheard": [], "notes": ""}
+{"term": "recharts", "category": "npm-package", "spoken": ["recharts"], "misheard": [], "notes": ""}
+{"term": "victory", "category": "npm-package", "spoken": ["victory"], "misheard": [], "notes": ""}
+{"term": "nivo", "category": "npm-package", "spoken": ["nivo"], "misheard": [], "notes": ""}
+{"term": "visx", "category": "npm-package", "spoken": ["visx"], "misheard": [], "notes": ""}
+{"term": "echarts", "category": "npm-package", "spoken": ["echarts"], "misheard": [], "notes": ""}
+{"term": "chart-js", "category": "npm-package", "spoken": ["chart js"], "misheard": ["chard js", "chart j s"], "notes": ""}
+{"term": "apexcharts", "category": "npm-package", "spoken": ["apexcharts"], "misheard": [], "notes": ""}
+{"term": "plotly-js", "category": "npm-package", "spoken": ["plotly js"], "misheard": ["plotly j s"], "notes": ""}
+{"term": "three", "category": "npm-package", "spoken": ["three"], "misheard": [], "notes": ""}
+{"term": "react-three-fiber", "category": "npm-package", "spoken": ["react three fiber"], "misheard": [], "notes": ""}
+{"term": "drei", "category": "npm-package", "spoken": ["drei"], "misheard": [], "notes": ""}
+{"term": "cannon-es", "category": "npm-package", "spoken": ["cannon es"], "misheard": ["can non es"], "notes": ""}
+{"term": "rapier", "category": "npm-package", "spoken": ["rapier"], "misheard": [], "notes": ""}
+{"term": "ammo-js", "category": "npm-package", "spoken": ["ammo js"], "misheard": ["ammo j s"], "notes": ""}
+{"term": "howler", "category": "npm-package", "spoken": ["howler"], "misheard": [], "notes": ""}
+{"term": "tone-js", "category": "npm-package", "spoken": ["tone js"], "misheard": ["tone j s"], "notes": ""}
+{"term": "wavesurfer-js", "category": "npm-package", "spoken": ["wavesurfer js"], "misheard": ["wavesurfer j s"], "notes": ""}
+{"term": "matter-js", "category": "npm-package", "spoken": ["matter js"], "misheard": ["matter j s"], "notes": ""}
+{"term": "pixi-js", "category": "npm-package", "spoken": ["pixi js"], "misheard": ["pixi j s"], "notes": ""}
+{"term": "phaser", "category": "npm-package", "spoken": ["phaser"], "misheard": [], "notes": ""}
+{"term": "kaboom", "category": "npm-package", "spoken": ["kaboom"], "misheard": [], "notes": ""}
+{"term": "excalibur", "category": "npm-package", "spoken": ["excalibur"], "misheard": [], "notes": ""}
+{"term": "melonjs", "category": "npm-package", "spoken": ["melonjs"], "misheard": [], "notes": ""}
+{"term": "protobuf-ts", "category": "npm-package", "spoken": ["protobuf ts"], "misheard": ["protobuf t s"], "notes": ""}
+{"term": "openapi-typescript", "category": "npm-package", "spoken": ["openapi typescript"], "misheard": ["ope napi typescript"], "notes": ""}
+{"term": "swagger-ui", "category": "npm-package", "spoken": ["swagger ui"], "misheard": ["swag er ui", "swagger you eye", "swagger we"], "notes": ""}
+{"term": "redoc", "category": "npm-package", "spoken": ["redoc"], "misheard": [], "notes": ""}
+{"term": "scalar-api", "category": "npm-package", "spoken": ["scalar api"], "misheard": ["scalar a p i", "scalar appy"], "notes": ""}
+{"term": "graphql-yoga", "category": "npm-package", "spoken": ["graphql yoga"], "misheard": ["graph q l yoga", "graph cool yoga"], "notes": ""}
+{"term": "apollo-server", "category": "npm-package", "spoken": ["apollo server"], "misheard": ["apollo saver"], "notes": ""}
+{"term": "mercurius", "category": "npm-package", "spoken": ["mercurius"], "misheard": [], "notes": ""}
+{"term": "graphql-ws", "category": "npm-package", "spoken": ["graphql ws"], "misheard": ["graph q l ws", "graph cool ws"], "notes": ""}
+{"term": "prisma-npm", "category": "npm-package", "spoken": ["prisma npm"], "misheard": ["prizma npm"], "notes": ""}
+{"term": "knex-npm", "category": "npm-package", "spoken": ["knex npm"], "misheard": [], "notes": ""}
+{"term": "bookshelf", "category": "npm-package", "spoken": ["bookshelf"], "misheard": [], "notes": ""}
+{"term": "objection", "category": "npm-package", "spoken": ["objection"], "misheard": ["objecshun"], "notes": ""}
+{"term": "sequelize-cli", "category": "npm-package", "spoken": ["sequelize cli"], "misheard": ["sequel eyes cli", "sequelize cly", "sequelize see el eye"], "notes": ""}
+{"term": "typeorm-cli", "category": "npm-package", "spoken": ["typeorm cli"], "misheard": ["typeorm cly", "typeorm see el eye"], "notes": ""}
+{"term": "micro-orm", "category": "npm-package", "spoken": ["micro orm"], "misheard": [], "notes": ""}
+{"term": "pg-pool", "category": "npm-package", "spoken": ["pg pool"], "misheard": [], "notes": ""}
+{"term": "postgres", "category": "npm-package", "spoken": ["postgres", "post gress"], "misheard": [], "notes": ""}
+{"term": "mysql", "category": "npm-package", "spoken": ["mysql", "my sequel"], "misheard": [], "notes": ""}
+{"term": "mysql2-npm", "category": "npm-package", "spoken": ["mysql 2 npm"], "misheard": [], "notes": ""}
+{"term": "mariadb", "category": "npm-package", "spoken": ["mariadb"], "misheard": [], "notes": ""}
+{"term": "sqlite", "category": "npm-package", "spoken": ["sqlite", "sequel lite", "sequel light"], "misheard": ["seq uel lite", "seq uel light"], "notes": ""}
+{"term": "mongodb-npm", "category": "npm-package", "spoken": ["mongodb npm"], "misheard": ["mon godb npm"], "notes": ""}
+{"term": "redis-npm", "category": "npm-package", "spoken": ["redis npm"], "misheard": [], "notes": ""}
+{"term": "keyv", "category": "npm-package", "spoken": ["keyv"], "misheard": [], "notes": ""}
+{"term": "lru-cache", "category": "npm-package", "spoken": ["lru cache"], "misheard": ["lru cash", "lru catch"], "notes": ""}
+{"term": "node-cache", "category": "npm-package", "spoken": ["node cache"], "misheard": ["note cache", "node cash", "node catch"], "notes": ""}
+{"term": "bullmq", "category": "npm-package", "spoken": ["bullmq"], "misheard": [], "notes": ""}
+{"term": "bull", "category": "npm-package", "spoken": ["bull"], "misheard": [], "notes": ""}
+{"term": "agenda", "category": "npm-package", "spoken": ["agenda"], "misheard": [], "notes": ""}
+{"term": "node-cron", "category": "npm-package", "spoken": ["node cron"], "misheard": ["note cron", "node krone"], "notes": ""}
+{"term": "bree", "category": "npm-package", "spoken": ["bree"], "misheard": [], "notes": ""}
+{"term": "fastq", "category": "npm-package", "spoken": ["fastq"], "misheard": [], "notes": ""}
+{"term": "p-queue", "category": "npm-package", "spoken": ["p queue"], "misheard": ["p cue", "p q"], "notes": ""}
+{"term": "p-limit", "category": "npm-package", "spoken": ["p limit"], "misheard": [], "notes": ""}
+{"term": "p-retry", "category": "npm-package", "spoken": ["p retry"], "misheard": ["p re try"], "notes": ""}
+{"term": "p-map", "category": "npm-package", "spoken": ["p map"], "misheard": [], "notes": ""}
+{"term": "async", "category": "npm-package", "spoken": ["async", "a sink"], "misheard": ["a sync"], "notes": ""}
+{"term": "bluebird", "category": "npm-package", "spoken": ["bluebird"], "misheard": [], "notes": ""}
+{"term": "rxjs", "category": "npm-package", "spoken": ["rxjs"], "misheard": [], "notes": ""}
+{"term": "most", "category": "npm-package", "spoken": ["most"], "misheard": [], "notes": ""}
+{"term": "baconjs", "category": "npm-package", "spoken": ["baconjs"], "misheard": [], "notes": ""}
+{"term": "callbag", "category": "npm-package", "spoken": ["callbag"], "misheard": [], "notes": ""}
+{"term": "xstate", "category": "npm-package", "spoken": ["xstate"], "misheard": [], "notes": ""}
+{"term": "robot3", "category": "npm-package", "spoken": ["robot 3", "robot3"], "misheard": [], "notes": ""}
+{"term": "machina", "category": "npm-package", "spoken": ["machina"], "misheard": [], "notes": ""}
+{"term": "effector", "category": "npm-package", "spoken": ["effector"], "misheard": [], "notes": ""}
+{"term": "valtio", "category": "npm-package", "spoken": ["valtio"], "misheard": [], "notes": ""}
+{"term": "jotai", "category": "npm-package", "spoken": ["jotai"], "misheard": ["joe tie"], "notes": ""}
+{"term": "recoil", "category": "npm-package", "spoken": ["recoil"], "misheard": ["re coil"], "notes": ""}
+{"term": "zustand", "category": "npm-package", "spoken": ["zustand"], "misheard": ["zoo stand"], "notes": ""}
+{"term": "redux-toolkit", "category": "npm-package", "spoken": ["redux toolkit"], "misheard": ["re ducks toolkit", "re ducts toolkit"], "notes": ""}
+{"term": "react-redux", "category": "npm-package", "spoken": ["react redux"], "misheard": ["react re ducks", "react re ducts"], "notes": ""}
+{"term": "mobx-react", "category": "npm-package", "spoken": ["mobx react"], "misheard": ["mob x react"], "notes": ""}
+{"term": "relay", "category": "npm-package", "spoken": ["relay"], "misheard": [], "notes": ""}
+{"term": "immer", "category": "npm-package", "spoken": ["immer"], "misheard": [], "notes": ""}
+{"term": "immutable-js", "category": "npm-package", "spoken": ["immutable js"], "misheard": ["im mute able js", "immutable j s"], "notes": ""}
+{"term": "lodash-es", "category": "npm-package", "spoken": ["lodash es"], "misheard": ["low dash es"], "notes": ""}
+{"term": "underscore-js", "category": "npm-package", "spoken": ["underscore js"], "misheard": ["under score js", "underscore j s"], "notes": ""}
+{"term": "ramda", "category": "npm-package", "spoken": ["ramda"], "misheard": [], "notes": ""}
+{"term": "rxjs-operators", "category": "npm-package", "spoken": ["rxjs operators"], "misheard": [], "notes": ""}
+{"term": "date-fns-tz", "category": "npm-package", "spoken": ["date fns tz"], "misheard": [], "notes": ""}
+{"term": "nanoid", "category": "npm-package", "spoken": ["nanoid"], "misheard": ["nano id"], "notes": ""}
+{"term": "uuid-npm", "category": "npm-package", "spoken": ["uuid npm"], "misheard": [], "notes": ""}
+{"term": "cuid2", "category": "npm-package", "spoken": ["cuid 2", "cuid2"], "misheard": [], "notes": ""}
+{"term": "ulid", "category": "npm-package", "spoken": ["ulid"], "misheard": [], "notes": ""}
+{"term": "pluralize", "category": "npm-package", "spoken": ["pluralize"], "misheard": [], "notes": ""}
+{"term": "change-case", "category": "npm-package", "spoken": ["change case"], "misheard": ["cha nge case"], "notes": ""}
+{"term": "camelcase", "category": "npm-package", "spoken": ["camelcase"], "misheard": ["camel case"], "notes": ""}
+{"term": "decamelize", "category": "npm-package", "spoken": ["decamelize"], "misheard": [], "notes": ""}
+{"term": "humps", "category": "npm-package", "spoken": ["humps"], "misheard": [], "notes": ""}
+{"term": "deepmerge", "category": "npm-package", "spoken": ["deepmerge"], "misheard": [], "notes": ""}
+{"term": "deep-equal", "category": "npm-package", "spoken": ["deep equal"], "misheard": [], "notes": ""}
+{"term": "fast-deep-equal", "category": "npm-package", "spoken": ["fast deep equal"], "misheard": [], "notes": ""}
+{"term": "klona", "category": "npm-package", "spoken": ["klona"], "misheard": [], "notes": ""}
+{"term": "structured-clone", "category": "npm-package", "spoken": ["structured clone"], "misheard": ["structured clown"], "notes": ""}
+{"term": "flatted", "category": "npm-package", "spoken": ["flatted"], "misheard": [], "notes": ""}
+{"term": "devalue", "category": "npm-package", "spoken": ["devalue"], "misheard": [], "notes": ""}
+{"term": "superjson", "category": "npm-package", "spoken": ["superjson"], "misheard": [], "notes": ""}
+{"term": "serialize-javascript", "category": "npm-package", "spoken": ["serialize javascript"], "misheard": ["cereal ize javascript"], "notes": ""}
+{"term": "lru-cache-npm", "category": "npm-package", "spoken": ["lru cache npm"], "misheard": ["lru cash npm", "lru catch npm"], "notes": ""}
+{"term": "clone-deep", "category": "npm-package", "spoken": ["clone deep"], "misheard": ["clown deep"], "notes": ""}
+{"term": "get-value", "category": "npm-package", "spoken": ["get value"], "misheard": ["git value", "gut value", "get val you"], "notes": ""}
+{"term": "set-value", "category": "npm-package", "spoken": ["set value"], "misheard": ["said value", "set val you"], "notes": ""}
+{"term": "unset-value", "category": "npm-package", "spoken": ["unset value"], "misheard": ["unset val you"], "notes": ""}
+{"term": "has-value", "category": "npm-package", "spoken": ["has value"], "misheard": ["has val you"], "notes": ""}
+{"term": "object-path", "category": "npm-package", "spoken": ["object path"], "misheard": ["obj ect path"], "notes": ""}
+{"term": "dot-prop", "category": "npm-package", "spoken": ["dot prop"], "misheard": ["dot props", "dot prap"], "notes": ""}
+{"term": "flat", "category": "npm-package", "spoken": ["flat"], "misheard": [], "notes": ""}
+{"term": "unflatten", "category": "npm-package", "spoken": ["unflatten"], "misheard": [], "notes": ""}
+{"term": "mitt", "category": "npm-package", "spoken": ["mitt"], "misheard": [], "notes": ""}
+{"term": "eventemitter3", "category": "npm-package", "spoken": ["eventemitter 3", "eventemitter3"], "misheard": ["evente mitter 3"], "notes": ""}
+{"term": "nanoevents", "category": "npm-package", "spoken": ["nanoevents"], "misheard": [], "notes": ""}
+{"term": "tiny-emitter", "category": "npm-package", "spoken": ["tiny emitter"], "misheard": [], "notes": ""}
+{"term": "emittery", "category": "npm-package", "spoken": ["emittery"], "misheard": [], "notes": ""}
+{"term": "eventemitter2", "category": "npm-package", "spoken": ["eventemitter 2", "eventemitter2"], "misheard": ["evente mitter 2"], "notes": ""}
+{"term": "ws-client", "category": "npm-package", "spoken": ["ws client"], "misheard": ["ws clint"], "notes": ""}
+{"term": "socket-io-client", "category": "npm-package", "spoken": ["socket io client"], "misheard": ["sock it io client", "socket io clint"], "notes": ""}
+{"term": "sockjs-client", "category": "npm-package", "spoken": ["sockjs client"], "misheard": ["sockjs clint"], "notes": ""}
+{"term": "engine-io-client", "category": "npm-package", "spoken": ["engine io client"], "misheard": ["engine io clint"], "notes": ""}
+{"term": "centrifuge", "category": "npm-package", "spoken": ["centrifuge"], "misheard": [], "notes": ""}
+{"term": "ably", "category": "npm-package", "spoken": ["ably"], "misheard": [], "notes": ""}
+{"term": "pusher-js", "category": "npm-package", "spoken": ["pusher js"], "misheard": ["pusher j s"], "notes": ""}
+{"term": "mqtt-js", "category": "npm-package", "spoken": ["mqtt js"], "misheard": ["mqtt j s"], "notes": ""}
+{"term": "amqplib", "category": "npm-package", "spoken": ["amqplib"], "misheard": [], "notes": ""}
+{"term": "kafkajs", "category": "npm-package", "spoken": ["kafkajs"], "misheard": [], "notes": ""}
+{"term": "nats-js", "category": "npm-package", "spoken": ["nats js"], "misheard": ["nats j s"], "notes": ""}
+{"term": "node-rdkafka", "category": "npm-package", "spoken": ["node rdkafka"], "misheard": ["note rdkafka"], "notes": ""}
+{"term": "zeromq-js", "category": "npm-package", "spoken": ["zeromq js"], "misheard": ["zeromq j s"], "notes": ""}
+{"term": "grpc-client", "category": "npm-package", "spoken": ["grpc client"], "misheard": ["gee are pee see client", "grpc clint"], "notes": ""}
+{"term": "undici-npm", "category": "npm-package", "spoken": ["undici npm"], "misheard": ["und ici npm"], "notes": ""}
+{"term": "agentkeepalive", "category": "npm-package", "spoken": ["agentkeepalive"], "misheard": [], "notes": ""}
+{"term": "http-proxy", "category": "npm-package", "spoken": ["http proxy"], "misheard": ["h t t p proxy", "http proxies"], "notes": ""}
+{"term": "http-proxy-middleware", "category": "npm-package", "spoken": ["http proxy middleware"], "misheard": ["h t t p proxy middleware", "http proxies middleware", "http proxy middle ware"], "notes": ""}
+{"term": "cors-npm", "category": "npm-package", "spoken": ["cors npm"], "misheard": ["cores npm"], "notes": ""}
+{"term": "compression", "category": "npm-package", "spoken": ["compression"], "misheard": [], "notes": ""}
+{"term": "body-parser", "category": "npm-package", "spoken": ["body parser"], "misheard": ["body parcer"], "notes": ""}
+{"term": "cookie-parser", "category": "npm-package", "spoken": ["cookie parser"], "misheard": ["kooky parser", "cookie parcer"], "notes": ""}
+{"term": "express-session", "category": "npm-package", "spoken": ["express session"], "misheard": ["ex press session", "express sessions", "express shun"], "notes": ""}
+{"term": "passport-jwt", "category": "npm-package", "spoken": ["passport jwt"], "misheard": ["pass port jwt"], "notes": ""}
+{"term": "passport-local", "category": "npm-package", "spoken": ["passport local"], "misheard": ["pass port local"], "notes": ""}
+{"term": "express-validator", "category": "npm-package", "spoken": ["express validator"], "misheard": ["ex press validator"], "notes": ""}
+{"term": "csurf", "category": "npm-package", "spoken": ["csurf"], "misheard": [], "notes": ""}
+{"term": "express-rate-limit", "category": "npm-package", "spoken": ["express rate limit"], "misheard": ["ex press rate limit"], "notes": ""}
+{"term": "slow-down", "category": "npm-package", "spoken": ["slow down"], "misheard": [], "notes": ""}
+{"term": "serve-static", "category": "npm-package", "spoken": ["serve static"], "misheard": [], "notes": ""}
+{"term": "serve", "category": "npm-package", "spoken": ["serve"], "misheard": [], "notes": ""}
+{"term": "http-server", "category": "npm-package", "spoken": ["http server"], "misheard": ["h t t p server", "http saver"], "notes": ""}
+{"term": "sirv", "category": "npm-package", "spoken": ["sirv"], "misheard": [], "notes": ""}
+{"term": "sirv-cli", "category": "npm-package", "spoken": ["sirv cli"], "misheard": ["sirv cly", "sirv see el eye"], "notes": ""}
+{"term": "polka", "category": "npm-package", "spoken": ["polka"], "misheard": [], "notes": ""}
+{"term": "h3", "category": "npm-package", "spoken": ["h 3", "h3"], "misheard": [], "notes": ""}
+{"term": "nitro", "category": "npm-package", "spoken": ["nitro"], "misheard": [], "notes": ""}
+{"term": "ofetch", "category": "npm-package", "spoken": ["ofetch"], "misheard": [], "notes": ""}
+{"term": "unstorage", "category": "npm-package", "spoken": ["unstorage"], "misheard": [], "notes": ""}
+{"term": "unjs", "category": "npm-package", "spoken": ["unjs"], "misheard": [], "notes": ""}
+{"term": "nitropack", "category": "npm-package", "spoken": ["nitropack"], "misheard": [], "notes": ""}
+{"term": "listhen", "category": "npm-package", "spoken": ["listhen"], "misheard": [], "notes": ""}
+{"term": "citty", "category": "npm-package", "spoken": ["citty"], "misheard": [], "notes": ""}
+{"term": "consola", "category": "npm-package", "spoken": ["consola"], "misheard": [], "notes": ""}
+{"term": "defu", "category": "npm-package", "spoken": ["defu"], "misheard": [], "notes": ""}
+{"term": "destr", "category": "npm-package", "spoken": ["destr"], "misheard": [], "notes": ""}
+{"term": "pathe", "category": "npm-package", "spoken": ["pathe"], "misheard": [], "notes": ""}
+{"term": "ufo", "category": "npm-package", "spoken": ["ufo"], "misheard": [], "notes": ""}
+{"term": "scule", "category": "npm-package", "spoken": ["scule"], "misheard": [], "notes": ""}
+{"term": "unctx", "category": "npm-package", "spoken": ["unctx"], "misheard": [], "notes": ""}
+{"term": "jiti", "category": "npm-package", "spoken": ["jiti"], "misheard": [], "notes": ""}
+{"term": "mlly", "category": "npm-package", "spoken": ["mlly"], "misheard": [], "notes": ""}
+{"term": "unimport", "category": "npm-package", "spoken": ["unimport"], "misheard": [], "notes": ""}
+{"term": "unplugin", "category": "npm-package", "spoken": ["unplugin"], "misheard": [], "notes": ""}
+{"term": "magic-string", "category": "npm-package", "spoken": ["magic string"], "misheard": ["magic sting", "magic strin"], "notes": ""}
+{"term": "estree-walker", "category": "npm-package", "spoken": ["estree walker"], "misheard": ["est ree walker"], "notes": ""}
+{"term": "acorn", "category": "npm-package", "spoken": ["acorn"], "misheard": [], "notes": ""}
+{"term": "esprima", "category": "npm-package", "spoken": ["esprima"], "misheard": [], "notes": ""}
+{"term": "meriyah", "category": "npm-package", "spoken": ["meriyah"], "misheard": [], "notes": ""}
+{"term": "typescript-eslint", "category": "npm-package", "spoken": ["typescript eslint"], "misheard": ["typescript e s lint", "typescript is lint"], "notes": ""}
+{"term": "oxc", "category": "npm-package", "spoken": ["oxc"], "misheard": [], "notes": ""}
+{"term": "biome-js", "category": "npm-package", "spoken": ["biome js"], "misheard": ["biome j s"], "notes": ""}
+{"term": "knip", "category": "npm-package", "spoken": ["knip"], "misheard": [], "notes": ""}
+{"term": "depcheck", "category": "npm-package", "spoken": ["depcheck"], "misheard": [], "notes": ""}
+{"term": "size-limit", "category": "npm-package", "spoken": ["size limit"], "misheard": [], "notes": ""}
+{"term": "bundlesize", "category": "npm-package", "spoken": ["bundlesize"], "misheard": [], "notes": ""}
+{"term": "bundlewatch", "category": "npm-package", "spoken": ["bundlewatch"], "misheard": [], "notes": ""}
+{"term": "madge", "category": "npm-package", "spoken": ["madge"], "misheard": [], "notes": ""}
+{"term": "dependency-cruiser", "category": "npm-package", "spoken": ["dependency cruiser"], "misheard": ["depen dency cruiser"], "notes": ""}
+{"term": "publint", "category": "npm-package", "spoken": ["publint"], "misheard": [], "notes": ""}
+{"term": "arethetypeswrong", "category": "npm-package", "spoken": ["arethetypeswrong"], "misheard": [], "notes": ""}
+{"term": "attw", "category": "npm-package", "spoken": ["attw"], "misheard": [], "notes": ""}
+{"term": "np", "category": "npm-package", "spoken": ["np"], "misheard": [], "notes": ""}
+{"term": "release-it", "category": "npm-package", "spoken": ["release it"], "misheard": ["rel ease it"], "notes": ""}
+{"term": "standard-version", "category": "npm-package", "spoken": ["standard version"], "misheard": ["stan dard version"], "notes": ""}
+{"term": "verdaccio", "category": "npm-package", "spoken": ["verdaccio"], "misheard": [], "notes": ""}
+{"term": "yalc", "category": "npm-package", "spoken": ["yalc"], "misheard": [], "notes": ""}
+{"term": "npm-check-updates", "category": "npm-package", "spoken": ["npm check updates"], "misheard": [], "notes": ""}
+{"term": "syncpack", "category": "npm-package", "spoken": ["syncpack"], "misheard": [], "notes": ""}
+{"term": "sympy", "category": "py-package", "spoken": ["sympy"], "misheard": [], "notes": ""}
+{"term": "statsmodels", "category": "py-package", "spoken": ["statsmodels"], "misheard": [], "notes": ""}
+{"term": "networkx", "category": "py-package", "spoken": ["networkx"], "misheard": [], "notes": ""}
+{"term": "bottleneck", "category": "py-package", "spoken": ["bottleneck"], "misheard": [], "notes": ""}
+{"term": "pyarrow", "category": "py-package", "spoken": ["pyarrow"], "misheard": [], "notes": ""}
+{"term": "fastparquet", "category": "py-package", "spoken": ["fastparquet"], "misheard": [], "notes": ""}
+{"term": "pyorc", "category": "py-package", "spoken": ["pyorc"], "misheard": [], "notes": ""}
+{"term": "openpyxl", "category": "py-package", "spoken": ["openpyxl"], "misheard": [], "notes": ""}
+{"term": "xlsxwriter", "category": "py-package", "spoken": ["xlsxwriter"], "misheard": [], "notes": ""}
+{"term": "xlrd", "category": "py-package", "spoken": ["xlrd"], "misheard": [], "notes": ""}
+{"term": "pandas-stubs", "category": "py-package", "spoken": ["pandas stubs"], "misheard": ["pan das stubs"], "notes": ""}
+{"term": "polars-lts", "category": "py-package", "spoken": ["polars lts"], "misheard": ["pol ars lts"], "notes": ""}
+{"term": "duckdb-python", "category": "py-package", "spoken": ["duckdb python"], "misheard": ["duckdb pie thon"], "notes": ""}
+{"term": "ibis", "category": "py-package", "spoken": ["ibis"], "misheard": [], "notes": ""}
+{"term": "dask-distributed", "category": "py-package", "spoken": ["dask distributed"], "misheard": [], "notes": ""}
+{"term": "modin", "category": "py-package", "spoken": ["modin"], "misheard": [], "notes": ""}
+{"term": "vaex", "category": "py-package", "spoken": ["vaex"], "misheard": [], "notes": ""}
+{"term": "petl", "category": "py-package", "spoken": ["petl"], "misheard": [], "notes": ""}
+{"term": "great-expectations", "category": "py-package", "spoken": ["great expectations"], "misheard": [], "notes": ""}
+{"term": "pandera", "category": "py-package", "spoken": ["pandera"], "misheard": [], "notes": ""}
+{"term": "pydantic-settings", "category": "py-package", "spoken": ["pydantic settings"], "misheard": ["pie dantic settings"], "notes": ""}
+{"term": "environs", "category": "py-package", "spoken": ["environs"], "misheard": [], "notes": ""}
+{"term": "python-dotenv", "category": "py-package", "spoken": ["python dotenv"], "misheard": ["pie thon dotenv"], "notes": ""}
+{"term": "dynaconf", "category": "py-package", "spoken": ["dynaconf"], "misheard": [], "notes": ""}
+{"term": "hydra-core", "category": "py-package", "spoken": ["hydra core"], "misheard": ["hydra corps", "hydra coal"], "notes": ""}
+{"term": "omegaconf", "category": "py-package", "spoken": ["omegaconf"], "misheard": [], "notes": ""}
+{"term": "click-cli", "category": "py-package", "spoken": ["click cli"], "misheard": ["click cly", "click see el eye"], "notes": ""}
+{"term": "typer-cli", "category": "py-package", "spoken": ["typer cli"], "misheard": ["typer cly", "typer see el eye"], "notes": ""}
+{"term": "argparse-cli", "category": "py-package", "spoken": ["argparse cli"], "misheard": ["arg parse cli", "argparse cly", "argparse see el eye"], "notes": ""}
+{"term": "docopt", "category": "py-package", "spoken": ["docopt"], "misheard": [], "notes": ""}
+{"term": "fire", "category": "py-package", "spoken": ["fire"], "misheard": [], "notes": ""}
+{"term": "rich-cli", "category": "py-package", "spoken": ["rich cli"], "misheard": ["rich cly", "rich see el eye"], "notes": ""}
+{"term": "colorama", "category": "py-package", "spoken": ["colorama"], "misheard": [], "notes": ""}
+{"term": "prettytable", "category": "py-package", "spoken": ["prettytable"], "misheard": [], "notes": ""}
+{"term": "tabulate", "category": "py-package", "spoken": ["tabulate"], "misheard": [], "notes": ""}
+{"term": "termcolor", "category": "py-package", "spoken": ["termcolor"], "misheard": [], "notes": ""}
+{"term": "clickhouse-driver", "category": "py-package", "spoken": ["clickhouse driver"], "misheard": ["click house driver"], "notes": ""}
+{"term": "psycopg", "category": "py-package", "spoken": ["psycopg"], "misheard": [], "notes": ""}
+{"term": "asyncpg-pool", "category": "py-package", "spoken": ["asyncpg pool"], "misheard": ["asy ncpg pool"], "notes": ""}
+{"term": "aiomysql", "category": "py-package", "spoken": ["aiomysql"], "misheard": [], "notes": ""}
+{"term": "pymysql", "category": "py-package", "spoken": ["pymysql"], "misheard": [], "notes": ""}
+{"term": "aiosqlite", "category": "py-package", "spoken": ["aiosqlite"], "misheard": [], "notes": ""}
+{"term": "sqlmodel", "category": "py-package", "spoken": ["sqlmodel"], "misheard": [], "notes": ""}
+{"term": "databases", "category": "py-package", "spoken": ["databases"], "misheard": [], "notes": ""}
+{"term": "pony", "category": "py-package", "spoken": ["pony"], "misheard": [], "notes": ""}
+{"term": "records", "category": "py-package", "spoken": ["records"], "misheard": [], "notes": ""}
+{"term": "mongoengine", "category": "py-package", "spoken": ["mongoengine"], "misheard": [], "notes": ""}
+{"term": "pymongo", "category": "py-package", "spoken": ["pymongo"], "misheard": [], "notes": ""}
+{"term": "motor", "category": "py-package", "spoken": ["motor"], "misheard": [], "notes": ""}
+{"term": "beanie", "category": "py-package", "spoken": ["beanie"], "misheard": [], "notes": ""}
+{"term": "redis-py-cluster", "category": "py-package", "spoken": ["redis py cluster"], "misheard": ["redis pie cluster"], "notes": ""}
+{"term": "hiredis", "category": "py-package", "spoken": ["hiredis"], "misheard": [], "notes": ""}
+{"term": "celery-beat", "category": "py-package", "spoken": ["celery beat"], "misheard": ["cel ery beat"], "notes": ""}
+{"term": "dramatiq", "category": "py-package", "spoken": ["dramatiq"], "misheard": [], "notes": ""}
+{"term": "huey", "category": "py-package", "spoken": ["huey"], "misheard": [], "notes": ""}
+{"term": "arq", "category": "py-package", "spoken": ["arq"], "misheard": [], "notes": ""}
+{"term": "taskiq", "category": "py-package", "spoken": ["taskiq"], "misheard": [], "notes": ""}
+{"term": "apscheduler", "category": "py-package", "spoken": ["apscheduler"], "misheard": [], "notes": ""}
+{"term": "schedule", "category": "py-package", "spoken": ["schedule"], "misheard": [], "notes": ""}
+{"term": "fastapi-users", "category": "py-package", "spoken": ["fastapi users"], "misheard": ["fast a p i users", "fast appy users"], "notes": ""}
+{"term": "fastapi-cache", "category": "py-package", "spoken": ["fastapi cache"], "misheard": ["fast a p i cache", "fast appy cache", "fastapi cash", "fastapi catch"], "notes": ""}
+{"term": "fastapi-pagination", "category": "py-package", "spoken": ["fastapi pagination"], "misheard": ["fast a p i pagination", "fast appy pagination", "fastapi padge in ation", "fastapi paginashun"], "notes": ""}
+{"term": "fastapi-limiter", "category": "py-package", "spoken": ["fastapi limiter"], "misheard": ["fast a p i limiter", "fast appy limiter"], "notes": ""}
+{"term": "flask-sqlalchemy", "category": "py-package", "spoken": ["flask sqlalchemy"], "misheard": ["floss k sqlalchemy"], "notes": ""}
+{"term": "flask-migrate", "category": "py-package", "spoken": ["flask migrate"], "misheard": ["floss k migrate", "flask my grate"], "notes": ""}
+{"term": "flask-login", "category": "py-package", "spoken": ["flask login"], "misheard": ["floss k login"], "notes": ""}
+{"term": "flask-cors", "category": "py-package", "spoken": ["flask cors"], "misheard": ["floss k cors", "flask cores"], "notes": ""}
+{"term": "flask-restful", "category": "py-package", "spoken": ["flask restful"], "misheard": ["floss k restful"], "notes": ""}
+{"term": "flask-admin", "category": "py-package", "spoken": ["flask admin"], "misheard": ["floss k admin"], "notes": ""}
+{"term": "flask-wtf", "category": "py-package", "spoken": ["flask wtf"], "misheard": ["floss k wtf"], "notes": ""}
+{"term": "django-rest-framework", "category": "py-package", "spoken": ["django rest framework"], "misheard": ["jango rest framework", "dee jango rest framework", "django wrest framework"], "notes": ""}
+{"term": "djangorestframework", "category": "py-package", "spoken": ["djangorestframework"], "misheard": [], "notes": ""}
+{"term": "django-cors-headers", "category": "py-package", "spoken": ["django cors headers"], "misheard": ["jango cors headers", "dee jango cors headers", "django cores headers", "django cors head ers"], "notes": ""}
+{"term": "django-filter", "category": "py-package", "spoken": ["django filter"], "misheard": ["jango filter", "dee jango filter"], "notes": ""}
+{"term": "django-debug-toolbar", "category": "py-package", "spoken": ["django debug toolbar"], "misheard": ["jango debug toolbar", "dee jango debug toolbar", "django the bug toolbar", "django de bug toolbar"], "notes": ""}
+{"term": "django-redis", "category": "py-package", "spoken": ["django redis"], "misheard": ["jango redis", "dee jango redis"], "notes": ""}
+{"term": "django-celery", "category": "py-package", "spoken": ["django celery"], "misheard": ["jango celery", "dee jango celery"], "notes": ""}
+{"term": "channels", "category": "py-package", "spoken": ["channels"], "misheard": [], "notes": ""}
+{"term": "daphne", "category": "py-package", "spoken": ["daphne"], "misheard": [], "notes": ""}
+{"term": "allauth", "category": "py-package", "spoken": ["allauth"], "misheard": [], "notes": ""}
+{"term": "django-allauth", "category": "py-package", "spoken": ["django allauth"], "misheard": ["jango allauth", "dee jango allauth"], "notes": ""}
+{"term": "wagtail", "category": "py-package", "spoken": ["wagtail"], "misheard": [], "notes": ""}
+{"term": "mezzanine", "category": "py-package", "spoken": ["mezzanine"], "misheard": [], "notes": ""}
+{"term": "oscar", "category": "py-package", "spoken": ["oscar"], "misheard": [], "notes": ""}
+{"term": "saleor", "category": "py-package", "spoken": ["saleor"], "misheard": [], "notes": ""}
+{"term": "python-telegram-bot", "category": "py-package", "spoken": ["python telegram bot"], "misheard": ["pie thon telegram bot"], "notes": ""}
+{"term": "discord-py", "category": "py-package", "spoken": ["discord py"], "misheard": ["discord pie"], "notes": ""}
+{"term": "slack-sdk", "category": "py-package", "spoken": ["slack sdk"], "misheard": ["slack ess dee kay"], "notes": ""}
+{"term": "tweepy", "category": "py-package", "spoken": ["tweepy"], "misheard": [], "notes": ""}
+{"term": "praw", "category": "py-package", "spoken": ["praw"], "misheard": [], "notes": ""}
+{"term": "instagrapi", "category": "py-package", "spoken": ["instagrapi"], "misheard": [], "notes": ""}
+{"term": "pygithub", "category": "py-package", "spoken": ["pygithub"], "misheard": [], "notes": ""}
+{"term": "gitpython", "category": "py-package", "spoken": ["gitpython"], "misheard": [], "notes": ""}
+{"term": "pre-commit-py", "category": "py-package", "spoken": ["pre commit py"], "misheard": ["pre come it py", "pre committed py", "pre commit pie"], "notes": ""}
+{"term": "cookiecutter", "category": "py-package", "spoken": ["cookiecutter"], "misheard": [], "notes": ""}
+{"term": "copier", "category": "py-package", "spoken": ["copier"], "misheard": [], "notes": ""}
+{"term": "cruft", "category": "py-package", "spoken": ["cruft"], "misheard": [], "notes": ""}
+{"term": "pytest-django", "category": "py-package", "spoken": ["pytest django"], "misheard": ["pie test django", "pytest jango", "pytest dee jango"], "notes": ""}
+{"term": "pytest-mock", "category": "py-package", "spoken": ["pytest mock"], "misheard": ["pie test mock", "pytest muck"], "notes": ""}
+{"term": "pytest-cov-py", "category": "py-package", "spoken": ["pytest cov py"], "misheard": ["pie test cov py", "pytest cov pie"], "notes": ""}
+{"term": "pytest-xdist-py", "category": "py-package", "spoken": ["pytest xdist py"], "misheard": ["pie test xdist py", "pytest xdist pie"], "notes": ""}
+{"term": "pytest-randomly", "category": "py-package", "spoken": ["pytest randomly"], "misheard": ["pie test randomly"], "notes": ""}
+{"term": "pytest-sugar", "category": "py-package", "spoken": ["pytest sugar"], "misheard": ["pie test sugar"], "notes": ""}
+{"term": "pytest-watch", "category": "py-package", "spoken": ["pytest watch"], "misheard": ["pie test watch"], "notes": ""}
+{"term": "faker-py", "category": "py-package", "spoken": ["faker py"], "misheard": ["faker pie"], "notes": ""}
+{"term": "factory-boy", "category": "py-package", "spoken": ["factory boy"], "misheard": ["fac tory boy"], "notes": ""}
+{"term": "model-bakery", "category": "py-package", "spoken": ["model bakery"], "misheard": ["modal bakery"], "notes": ""}
+{"term": "nose", "category": "py-package", "spoken": ["nose"], "misheard": [], "notes": ""}
+{"term": "coverage-py", "category": "py-package", "spoken": ["coverage py"], "misheard": ["cover age py", "coverage pie"], "notes": ""}
+{"term": "mutmut", "category": "py-package", "spoken": ["mutmut"], "misheard": [], "notes": ""}
+{"term": "cosmic-ray", "category": "py-package", "spoken": ["cosmic ray"], "misheard": ["cos mic ray"], "notes": ""}
+{"term": "pyright-stubs", "category": "py-package", "spoken": ["pyright stubs"], "misheard": ["pyr ight stubs"], "notes": ""}
+{"term": "mypy-extensions", "category": "py-package", "spoken": ["mypy extensions"], "misheard": [], "notes": ""}
+{"term": "types-requests", "category": "py-package", "spoken": ["types requests"], "misheard": ["tapes requests", "types re quests"], "notes": ""}
+{"term": "flake8-py", "category": "py-package", "spoken": ["flake 8 py"], "misheard": ["flake 8 pie"], "notes": ""}
+{"term": "flake8-bugbear", "category": "py-package", "spoken": ["flake 8 bugbear"], "misheard": [], "notes": ""}
+{"term": "pylint-py", "category": "py-package", "spoken": ["pylint py"], "misheard": ["pylint pie"], "notes": ""}
+{"term": "ruff-lsp", "category": "py-package", "spoken": ["ruff lsp"], "misheard": [], "notes": ""}
+{"term": "black-py", "category": "py-package", "spoken": ["black py"], "misheard": ["black pie"], "notes": ""}
+{"term": "isort-py", "category": "py-package", "spoken": ["isort py"], "misheard": ["isort pie"], "notes": ""}
+{"term": "autoflake", "category": "py-package", "spoken": ["autoflake"], "misheard": [], "notes": ""}
+{"term": "pyupgrade", "category": "py-package", "spoken": ["pyupgrade"], "misheard": [], "notes": ""}
+{"term": "bandit-py", "category": "py-package", "spoken": ["bandit py"], "misheard": ["bandit pie"], "notes": ""}
+{"term": "semgrep", "category": "py-package", "spoken": ["semgrep"], "misheard": [], "notes": ""}
+{"term": "vulture", "category": "py-package", "spoken": ["vulture"], "misheard": [], "notes": ""}
+{"term": "radon", "category": "py-package", "spoken": ["radon"], "misheard": [], "notes": ""}
+{"term": "xenon", "category": "py-package", "spoken": ["xenon"], "misheard": [], "notes": ""}
+{"term": "pydocstyle", "category": "py-package", "spoken": ["pydocstyle"], "misheard": [], "notes": ""}
+{"term": "interrogate", "category": "py-package", "spoken": ["interrogate"], "misheard": [], "notes": ""}
+{"term": "mkdocs", "category": "py-package", "spoken": ["mkdocs"], "misheard": [], "notes": ""}
+{"term": "sphinx", "category": "py-package", "spoken": ["sphinx"], "misheard": [], "notes": ""}
+{"term": "pdoc", "category": "py-package", "spoken": ["pdoc"], "misheard": [], "notes": ""}
+{"term": "pydoc-markdown", "category": "py-package", "spoken": ["pydoc markdown"], "misheard": ["pydoc mark down"], "notes": ""}
+{"term": "readthedocs", "category": "py-package", "spoken": ["readthedocs"], "misheard": [], "notes": ""}
+{"term": "nbformat", "category": "py-package", "spoken": ["nbformat"], "misheard": [], "notes": ""}
+{"term": "nbclient", "category": "py-package", "spoken": ["nbclient"], "misheard": [], "notes": ""}
+{"term": "nbconvert-py", "category": "py-package", "spoken": ["nbconvert py"], "misheard": ["nbconvert pie"], "notes": ""}
+{"term": "voila", "category": "py-package", "spoken": ["voila"], "misheard": [], "notes": ""}
+{"term": "panel-py", "category": "py-package", "spoken": ["panel py"], "misheard": ["panel pie"], "notes": ""}
+{"term": "holoviews", "category": "py-package", "spoken": ["holoviews"], "misheard": [], "notes": ""}
+{"term": "hvplot", "category": "py-package", "spoken": ["hvplot"], "misheard": [], "notes": ""}
+{"term": "bokeh", "category": "py-package", "spoken": ["bokeh"], "misheard": [], "notes": ""}
+{"term": "altair", "category": "py-package", "spoken": ["altair"], "misheard": [], "notes": ""}
+{"term": "plotnine", "category": "py-package", "spoken": ["plotnine"], "misheard": [], "notes": ""}
+{"term": "folium", "category": "py-package", "spoken": ["folium"], "misheard": [], "notes": ""}
+{"term": "geopandas", "category": "py-package", "spoken": ["geopandas"], "misheard": [], "notes": ""}
+{"term": "shapely", "category": "py-package", "spoken": ["shapely"], "misheard": [], "notes": ""}
+{"term": "pyproj", "category": "py-package", "spoken": ["pyproj"], "misheard": [], "notes": ""}
+{"term": "rasterio", "category": "py-package", "spoken": ["rasterio"], "misheard": [], "notes": ""}
+{"term": "fiona", "category": "py-package", "spoken": ["fiona"], "misheard": [], "notes": ""}
+{"term": "osmnx", "category": "py-package", "spoken": ["osmnx"], "misheard": [], "notes": ""}
+{"term": "cartopy", "category": "py-package", "spoken": ["cartopy"], "misheard": [], "notes": ""}
+{"term": "pygame", "category": "py-package", "spoken": ["pygame"], "misheard": [], "notes": ""}
+{"term": "arcade", "category": "py-package", "spoken": ["arcade"], "misheard": [], "notes": ""}
+{"term": "pyglet", "category": "py-package", "spoken": ["pyglet"], "misheard": [], "notes": ""}
+{"term": "panda3d", "category": "py-package", "spoken": ["panda 3 d", "panda3d"], "misheard": [], "notes": ""}
+{"term": "ursina", "category": "py-package", "spoken": ["ursina"], "misheard": [], "notes": ""}
+{"term": "godot-python", "category": "py-package", "spoken": ["godot python"], "misheard": ["godot pie thon"], "notes": ""}
+{"term": "kivy", "category": "py-package", "spoken": ["kivy"], "misheard": [], "notes": ""}
+{"term": "beeware", "category": "py-package", "spoken": ["beeware"], "misheard": [], "notes": ""}
+{"term": "briefcase", "category": "py-package", "spoken": ["briefcase"], "misheard": [], "notes": ""}
+{"term": "pyqt5", "category": "py-package", "spoken": ["pyqt 5", "pyqt5"], "misheard": [], "notes": ""}
+{"term": "pyqt6", "category": "py-package", "spoken": ["pyqt 6", "pyqt6"], "misheard": [], "notes": ""}
+{"term": "pyside6", "category": "py-package", "spoken": ["pyside 6", "pyside6"], "misheard": ["pys ide 6"], "notes": ""}
+{"term": "wxpython", "category": "py-package", "spoken": ["wxpython"], "misheard": [], "notes": ""}
+{"term": "tkinter", "category": "py-package", "spoken": ["tkinter"], "misheard": [], "notes": ""}
+{"term": "customtkinter", "category": "py-package", "spoken": ["customtkinter"], "misheard": [], "notes": ""}
+{"term": "flet", "category": "py-package", "spoken": ["flet"], "misheard": [], "notes": ""}
+{"term": "nicegui", "category": "py-package", "spoken": ["nicegui"], "misheard": [], "notes": ""}
+{"term": "pywebview", "category": "py-package", "spoken": ["pywebview"], "misheard": [], "notes": ""}
+{"term": "eel", "category": "py-package", "spoken": ["eel"], "misheard": [], "notes": ""}
+{"term": "flask-socketio", "category": "py-package", "spoken": ["flask socketio"], "misheard": ["floss k socketio"], "notes": ""}
+{"term": "websockets-py", "category": "py-package", "spoken": ["websockets py"], "misheard": ["websockets pie"], "notes": ""}
+{"term": "zeroconf", "category": "py-package", "spoken": ["zeroconf"], "misheard": [], "notes": ""}
+{"term": "scapy", "category": "py-package", "spoken": ["scapy"], "misheard": [], "notes": ""}
+{"term": "netmiko", "category": "py-package", "spoken": ["netmiko"], "misheard": [], "notes": ""}
+{"term": "ansible-py", "category": "py-package", "spoken": ["ansible py"], "misheard": ["ansi bull py", "ansible pie"], "notes": ""}
+{"term": "fabric", "category": "py-package", "spoken": ["fabric"], "misheard": [], "notes": ""}
+{"term": "invoke", "category": "py-package", "spoken": ["invoke"], "misheard": [], "notes": ""}
+{"term": "paramiko-py", "category": "py-package", "spoken": ["paramiko py"], "misheard": ["paramiko pie"], "notes": ""}
+{"term": "docker-py", "category": "py-package", "spoken": ["docker py"], "misheard": ["dok er py", "docker pie"], "notes": ""}
+{"term": "kubernetes-py", "category": "py-package", "spoken": ["kubernetes py"], "misheard": ["koobernetes py", "kubernetes pie"], "notes": ""}
+{"term": "openshift-py", "category": "py-package", "spoken": ["openshift py"], "misheard": ["openshift pie"], "notes": ""}
+{"term": "boto3-py", "category": "py-package", "spoken": ["boto 3 py"], "misheard": ["boto 3 pie"], "notes": ""}
+{"term": "botocore-py", "category": "py-package", "spoken": ["botocore py"], "misheard": ["botocore pie"], "notes": ""}
+{"term": "google-cloud-storage", "category": "py-package", "spoken": ["google cloud storage"], "misheard": ["goo gle cloud storage"], "notes": ""}
+{"term": "google-generativeai", "category": "py-package", "spoken": ["google generativeai"], "misheard": ["goo gle generativeai"], "notes": ""}
+{"term": "google-genai", "category": "py-package", "spoken": ["google genai"], "misheard": ["goo gle genai"], "notes": ""}
+{"term": "anthropic-py", "category": "py-package", "spoken": ["anthropic py"], "misheard": ["anthropic pie"], "notes": ""}
+{"term": "openai-py", "category": "py-package", "spoken": ["openai py"], "misheard": ["openai pie"], "notes": ""}
+{"term": "litellm", "category": "py-package", "spoken": ["litellm"], "misheard": [], "notes": ""}
+{"term": "langchain", "category": "py-package", "spoken": ["langchain"], "misheard": [], "notes": ""}
+{"term": "langgraph", "category": "py-package", "spoken": ["langgraph"], "misheard": [], "notes": ""}
+{"term": "llama-index", "category": "py-package", "spoken": ["llama index"], "misheard": ["llama in dex"], "notes": ""}
+{"term": "haystack", "category": "py-package", "spoken": ["haystack"], "misheard": [], "notes": ""}
+{"term": "dspy", "category": "py-package", "spoken": ["dspy"], "misheard": [], "notes": ""}
+{"term": "instructor", "category": "py-package", "spoken": ["instructor"], "misheard": [], "notes": ""}
+{"term": "outlines", "category": "py-package", "spoken": ["outlines"], "misheard": [], "notes": ""}
+{"term": "guidance", "category": "py-package", "spoken": ["guidance"], "misheard": [], "notes": ""}
+{"term": "semantic-kernel", "category": "py-package", "spoken": ["semantic kernel"], "misheard": ["semantic colonel"], "notes": ""}
+{"term": "autogen", "category": "py-package", "spoken": ["autogen"], "misheard": [], "notes": ""}
+{"term": "crewai", "category": "py-package", "spoken": ["crewai"], "misheard": [], "notes": ""}
+{"term": "smolagents", "category": "py-package", "spoken": ["smolagents"], "misheard": [], "notes": ""}
+{"term": "pydantic-ai", "category": "py-package", "spoken": ["pydantic ai"], "misheard": ["pie dantic ai"], "notes": ""}
+{"term": "transformers-py", "category": "py-package", "spoken": ["transformers py"], "misheard": ["transform errs py", "transformers pie"], "notes": ""}
+{"term": "diffusers-py", "category": "py-package", "spoken": ["diffusers py"], "misheard": ["diffusers pie"], "notes": ""}
+{"term": "accelerate-py", "category": "py-package", "spoken": ["accelerate py"], "misheard": ["accelerate pie"], "notes": ""}
+{"term": "datasets-py", "category": "py-package", "spoken": ["datasets py"], "misheard": ["data sets py", "datasets pie"], "notes": ""}
+{"term": "evaluate", "category": "py-package", "spoken": ["evaluate"], "misheard": [], "notes": ""}
+{"term": "tokenizers-py", "category": "py-package", "spoken": ["tokenizers py"], "misheard": ["tokenizers pie"], "notes": ""}
+{"term": "sentencepiece", "category": "py-package", "spoken": ["sentencepiece"], "misheard": [], "notes": ""}
+{"term": "tiktoken", "category": "py-package", "spoken": ["tiktoken"], "misheard": [], "notes": ""}
+{"term": "safetensors-py", "category": "py-package", "spoken": ["safetensors py"], "misheard": ["safetensors pie"], "notes": ""}
+{"term": "peft-py", "category": "py-package", "spoken": ["peft py"], "misheard": ["peft pie"], "notes": ""}
+{"term": "trl", "category": "py-package", "spoken": ["trl"], "misheard": [], "notes": ""}
+{"term": "bitsandbytes-py", "category": "py-package", "spoken": ["bitsandbytes py"], "misheard": ["bitsandbytes pie"], "notes": ""}
+{"term": "deepspeed", "category": "py-package", "spoken": ["deepspeed"], "misheard": [], "notes": ""}
+{"term": "vllm", "category": "py-package", "spoken": ["vllm", "v l l m"], "misheard": [], "notes": ""}
+{"term": "sglang", "category": "py-package", "spoken": ["sglang"], "misheard": [], "notes": ""}
+{"term": "tgi", "category": "py-package", "spoken": ["tgi"], "misheard": [], "notes": ""}
+{"term": "text-generation-inference", "category": "py-package", "spoken": ["text generation inference"], "misheard": ["text generation in ference"], "notes": ""}
+{"term": "optimum", "category": "py-package", "spoken": ["optimum"], "misheard": [], "notes": ""}
+{"term": "onnx-py", "category": "py-package", "spoken": ["onnx py"], "misheard": ["onnx pie"], "notes": ""}
+{"term": "onnxruntime-py", "category": "py-package", "spoken": ["onnxruntime py"], "misheard": ["onnxruntime pie"], "notes": ""}
+{"term": "openvino", "category": "py-package", "spoken": ["openvino"], "misheard": [], "notes": ""}
+{"term": "torchvision", "category": "py-package", "spoken": ["torchvision"], "misheard": [], "notes": ""}
+{"term": "torchaudio", "category": "py-package", "spoken": ["torchaudio"], "misheard": [], "notes": ""}
+{"term": "torchtext", "category": "py-package", "spoken": ["torchtext"], "misheard": [], "notes": ""}
+{"term": "pytorch-lightning", "category": "py-package", "spoken": ["pytorch lightning"], "misheard": ["py torch lightning", "pie torch lightning", "pytorch lightnin"], "notes": ""}
+{"term": "lightning", "category": "py-package", "spoken": ["lightning"], "misheard": ["lightnin"], "notes": ""}
+{"term": "pytorch-geometric", "category": "py-package", "spoken": ["pytorch geometric"], "misheard": ["py torch geometric", "pie torch geometric"], "notes": ""}
+{"term": "torchmetrics", "category": "py-package", "spoken": ["torchmetrics"], "misheard": [], "notes": ""}
+{"term": "timm", "category": "py-package", "spoken": ["timm"], "misheard": [], "notes": ""}
+{"term": "fastai", "category": "py-package", "spoken": ["fastai"], "misheard": [], "notes": ""}
+{"term": "keras-cv", "category": "py-package", "spoken": ["keras cv"], "misheard": ["care as cv"], "notes": ""}
+{"term": "keras-nlp", "category": "py-package", "spoken": ["keras nlp"], "misheard": ["care as nlp"], "notes": ""}
+{"term": "mediapipe", "category": "py-package", "spoken": ["mediapipe"], "misheard": [], "notes": ""}
+{"term": "ultralytics", "category": "py-package", "spoken": ["ultralytics"], "misheard": [], "notes": ""}
+{"term": "yolov8", "category": "py-package", "spoken": ["yolov 8", "yolov8"], "misheard": [], "notes": ""}
+{"term": "detectron2", "category": "py-package", "spoken": ["detectron 2", "detectron2"], "misheard": ["dete ctron 2"], "notes": ""}
+{"term": "mmdetection", "category": "py-package", "spoken": ["mmdetection"], "misheard": ["mmdetecshun"], "notes": ""}
+{"term": "segment-anything", "category": "py-package", "spoken": ["segment anything"], "misheard": ["seg mint anything", "segment anythin"], "notes": ""}
+{"term": "diffusers-flax", "category": "py-package", "spoken": ["diffusers flax"], "misheard": ["diff users flax"], "notes": ""}
+{"term": "open-clip", "category": "py-package", "spoken": ["open clip"], "misheard": [], "notes": ""}
+{"term": "sentence-transformers-py", "category": "py-package", "spoken": ["sentence transformers py"], "misheard": ["sentence transform errs py", "sentence transformers pie"], "notes": ""}
+{"term": "faiss-cpu", "category": "py-package", "spoken": ["faiss cpu"], "misheard": [], "notes": ""}
+{"term": "faiss-gpu", "category": "py-package", "spoken": ["faiss gpu"], "misheard": [], "notes": ""}
+{"term": "annoy", "category": "py-package", "spoken": ["annoy"], "misheard": [], "notes": ""}
+{"term": "hnswlib", "category": "py-package", "spoken": ["hnswlib"], "misheard": [], "notes": ""}
+{"term": "chromadb", "category": "py-package", "spoken": ["chromadb"], "misheard": [], "notes": ""}
+{"term": "weaviate-client", "category": "py-package", "spoken": ["weaviate client"], "misheard": ["weaviate clint"], "notes": ""}
+{"term": "pinecone-client", "category": "py-package", "spoken": ["pinecone client"], "misheard": ["pinecone clint"], "notes": ""}
+{"term": "qdrant-client", "category": "py-package", "spoken": ["qdrant client"], "misheard": ["qdrant clint"], "notes": ""}
+{"term": "pgvector", "category": "py-package", "spoken": ["pgvector"], "misheard": [], "notes": ""}
+{"term": "milvus", "category": "py-package", "spoken": ["milvus"], "misheard": [], "notes": ""}
+{"term": "lancedb", "category": "py-package", "spoken": ["lancedb"], "misheard": [], "notes": ""}
+{"term": "duckdb-vector", "category": "py-package", "spoken": ["duckdb vector"], "misheard": ["duckdb victor"], "notes": ""}
+{"term": "pymilvus", "category": "py-package", "spoken": ["pymilvus"], "misheard": [], "notes": ""}
+{"term": "ragas", "category": "py-package", "spoken": ["ragas"], "misheard": [], "notes": ""}
+{"term": "deepeval", "category": "py-package", "spoken": ["deepeval"], "misheard": [], "notes": ""}
+{"term": "promptfoo", "category": "py-package", "spoken": ["promptfoo"], "misheard": [], "notes": ""}
+{"term": "langsmith", "category": "py-package", "spoken": ["langsmith"], "misheard": [], "notes": ""}
+{"term": "wandb", "category": "py-package", "spoken": ["wandb"], "misheard": [], "notes": ""}
+{"term": "mlflow-py", "category": "py-package", "spoken": ["mlflow py"], "misheard": ["m l flow py", "mlflow pie"], "notes": ""}
+{"term": "tensorboard", "category": "py-package", "spoken": ["tensorboard"], "misheard": [], "notes": ""}
+{"term": "neptune", "category": "py-package", "spoken": ["neptune"], "misheard": [], "notes": ""}
+{"term": "clearml", "category": "py-package", "spoken": ["clearml"], "misheard": [], "notes": ""}
+{"term": "dvc", "category": "py-package", "spoken": ["dvc"], "misheard": [], "notes": ""}
+{"term": "lakefs", "category": "py-package", "spoken": ["lakefs"], "misheard": [], "notes": ""}
+{"term": "kedro", "category": "py-package", "spoken": ["kedro"], "misheard": [], "notes": ""}
+{"term": "prefect-py", "category": "py-package", "spoken": ["prefect py"], "misheard": ["prefect pie"], "notes": ""}
+{"term": "dagster-py", "category": "py-package", "spoken": ["dagster py"], "misheard": ["dag ster py", "dagster pie"], "notes": ""}
+{"term": "flyte", "category": "py-package", "spoken": ["flyte"], "misheard": [], "notes": ""}
+{"term": "metaflow", "category": "py-package", "spoken": ["metaflow"], "misheard": [], "notes": ""}
+{"term": "zenml", "category": "py-package", "spoken": ["zenml"], "misheard": [], "notes": ""}
+{"term": "bentoml", "category": "py-package", "spoken": ["bentoml"], "misheard": [], "notes": ""}
+{"term": "ray-py", "category": "py-package", "spoken": ["ray py"], "misheard": ["ray pie"], "notes": ""}
+{"term": "molten", "category": "py-package", "spoken": ["molten"], "misheard": [], "notes": ""}
+{"term": "truss", "category": "py-package", "spoken": ["truss"], "misheard": [], "notes": ""}
+{"term": "litestar", "category": "py-package", "spoken": ["litestar"], "misheard": [], "notes": ""}
+{"term": "blacksheep", "category": "py-package", "spoken": ["blacksheep"], "misheard": [], "notes": ""}
+{"term": "sanic", "category": "py-package", "spoken": ["sanic"], "misheard": [], "notes": ""}
+{"term": "aiohttp-py", "category": "py-package", "spoken": ["aiohttp py"], "misheard": ["aiohttp pie"], "notes": ""}
+{"term": "tornado", "category": "py-package", "spoken": ["tornado"], "misheard": [], "notes": ""}
+{"term": "twisted", "category": "py-package", "spoken": ["twisted"], "misheard": [], "notes": ""}
+{"term": "bottle", "category": "py-package", "spoken": ["bottle"], "misheard": [], "notes": ""}
+{"term": "falcon", "category": "py-package", "spoken": ["falcon"], "misheard": [], "notes": ""}
+{"term": "hug", "category": "py-package", "spoken": ["hug"], "misheard": [], "notes": ""}
+{"term": "connexion", "category": "py-package", "spoken": ["connexion"], "misheard": [], "notes": ""}
+{"term": "flask-restx", "category": "py-package", "spoken": ["flask restx"], "misheard": ["floss k restx"], "notes": ""}
+{"term": "eve", "category": "py-package", "spoken": ["eve"], "misheard": [], "notes": ""}
+{"term": "quart", "category": "py-package", "spoken": ["quart"], "misheard": [], "notes": ""}
+{"term": "asyncpg-py", "category": "py-package", "spoken": ["asyncpg py"], "misheard": ["asyncpg pie"], "notes": ""}
+{"term": "httpx-py", "category": "py-package", "spoken": ["httpx py"], "misheard": ["httpx pie"], "notes": ""}
+{"term": "requests-oauthlib", "category": "py-package", "spoken": ["requests oauthlib"], "misheard": ["re quests oauthlib"], "notes": ""}
+{"term": "authlib", "category": "py-package", "spoken": ["authlib"], "misheard": [], "notes": ""}
+{"term": "python-jose", "category": "py-package", "spoken": ["python jose"], "misheard": ["pie thon jose"], "notes": ""}
+{"term": "pyjwt", "category": "py-package", "spoken": ["pyjwt"], "misheard": [], "notes": ""}
+{"term": "passlib", "category": "py-package", "spoken": ["passlib"], "misheard": [], "notes": ""}
+{"term": "itsdangerous", "category": "py-package", "spoken": ["itsdangerous"], "misheard": [], "notes": ""}
+{"term": "cryptography", "category": "py-package", "spoken": ["cryptography"], "misheard": [], "notes": ""}
+{"term": "pyopenssl", "category": "py-package", "spoken": ["pyopenssl"], "misheard": [], "notes": ""}
+{"term": "certifi", "category": "py-package", "spoken": ["certifi"], "misheard": [], "notes": ""}
+{"term": "websocket-client", "category": "py-package", "spoken": ["websocket client"], "misheard": ["web socket client", "websocket clint"], "notes": ""}
+{"term": "httptools", "category": "py-package", "spoken": ["httptools"], "misheard": [], "notes": ""}
+{"term": "uvloop", "category": "py-package", "spoken": ["uvloop"], "misheard": [], "notes": ""}
+{"term": "orjson", "category": "py-package", "spoken": ["orjson"], "misheard": [], "notes": ""}
+{"term": "ujson", "category": "py-package", "spoken": ["ujson"], "misheard": [], "notes": ""}
+{"term": "simplejson", "category": "py-package", "spoken": ["simplejson"], "misheard": [], "notes": ""}
+{"term": "msgpack", "category": "py-package", "spoken": ["msgpack"], "misheard": [], "notes": ""}
+{"term": "protobuf", "category": "py-package", "spoken": ["protobuf"], "misheard": [], "notes": ""}
+{"term": "grpcio", "category": "py-package", "spoken": ["grpcio"], "misheard": [], "notes": ""}
+{"term": "grpcio-tools", "category": "py-package", "spoken": ["grpcio tools"], "misheard": ["grpcio tules"], "notes": ""}
+{"term": "thriftpy2", "category": "py-package", "spoken": ["thriftpy 2", "thriftpy2"], "misheard": ["thri ftpy 2"], "notes": ""}
+{"term": "avro-python3", "category": "py-package", "spoken": ["avro python 3"], "misheard": ["avro pie thon 3"], "notes": ""}
+{"term": "fastavro", "category": "py-package", "spoken": ["fastavro"], "misheard": [], "notes": ""}
+{"term": "pika", "category": "py-package", "spoken": ["pika"], "misheard": [], "notes": ""}
+{"term": "kombu-py", "category": "py-package", "spoken": ["kombu py"], "misheard": ["kombu pie"], "notes": ""}
+{"term": "confluent-kafka", "category": "py-package", "spoken": ["confluent kafka"], "misheard": ["conf luent kafka"], "notes": ""}
+{"term": "paho-mqtt", "category": "py-package", "spoken": ["paho mqtt"], "misheard": [], "notes": ""}
+{"term": "zmq", "category": "py-package", "spoken": ["zmq"], "misheard": [], "notes": ""}
+{"term": "pyzmq", "category": "py-package", "spoken": ["pyzmq"], "misheard": [], "notes": ""}
+{"term": "fabric2", "category": "py-package", "spoken": ["fabric 2", "fabric2"], "misheard": ["fab ric 2"], "notes": ""}
+{"term": "pexpect", "category": "py-package", "spoken": ["pexpect"], "misheard": [], "notes": ""}
+{"term": "ptyprocess", "category": "py-package", "spoken": ["ptyprocess"], "misheard": [], "notes": ""}
+{"term": "psutil", "category": "py-package", "spoken": ["psutil"], "misheard": [], "notes": ""}
+{"term": "pywin32", "category": "py-package", "spoken": ["pywin 32", "pywin32"], "misheard": [], "notes": ""}
+{"term": "watchdog", "category": "py-package", "spoken": ["watchdog"], "misheard": [], "notes": ""}
+{"term": "schedule-py", "category": "py-package", "spoken": ["schedule py"], "misheard": ["schedule pie"], "notes": ""}
+{"term": "portalocker", "category": "py-package", "spoken": ["portalocker"], "misheard": [], "notes": ""}
+{"term": "filelock", "category": "py-package", "spoken": ["filelock"], "misheard": [], "notes": ""}
+{"term": "tenacity", "category": "py-package", "spoken": ["tenacity"], "misheard": [], "notes": ""}
+{"term": "backoff-py", "category": "py-package", "spoken": ["backoff py"], "misheard": ["back off py", "backoff pie"], "notes": ""}
+{"term": "retrying", "category": "py-package", "spoken": ["retrying"], "misheard": ["retryin"], "notes": ""}
+{"term": "cachetools", "category": "py-package", "spoken": ["cachetools"], "misheard": [], "notes": ""}
+{"term": "diskcache", "category": "py-package", "spoken": ["diskcache"], "misheard": [], "notes": ""}
+{"term": "joblib", "category": "py-package", "spoken": ["joblib"], "misheard": [], "notes": ""}
+{"term": "cloudpickle", "category": "py-package", "spoken": ["cloudpickle"], "misheard": [], "notes": ""}
+{"term": "dill", "category": "py-package", "spoken": ["dill"], "misheard": [], "notes": ""}
+{"term": "multiprocess", "category": "py-package", "spoken": ["multiprocess"], "misheard": [], "notes": ""}
+{"term": "pathos", "category": "py-package", "spoken": ["pathos"], "misheard": [], "notes": ""}
+{"term": "tqdm-py", "category": "py-package", "spoken": ["tqdm py"], "misheard": ["tqdm pie"], "notes": ""}
+{"term": "halo", "category": "py-package", "spoken": ["halo"], "misheard": [], "notes": ""}
+{"term": "yaspin", "category": "py-package", "spoken": ["yaspin"], "misheard": [], "notes": ""}
+{"term": "alive-progress", "category": "py-package", "spoken": ["alive progress"], "misheard": [], "notes": ""}
+{"term": "progressbar2", "category": "py-package", "spoken": ["progressbar 2", "progressbar2"], "misheard": ["progr essbar 2"], "notes": ""}
+{"term": "humanize", "category": "py-package", "spoken": ["humanize"], "misheard": [], "notes": ""}
+{"term": "python-dateutil", "category": "py-package", "spoken": ["python dateutil"], "misheard": ["pie thon dateutil"], "notes": ""}
+{"term": "pendulum", "category": "py-package", "spoken": ["pendulum"], "misheard": [], "notes": ""}
+{"term": "arrow-py", "category": "py-package", "spoken": ["arrow py"], "misheard": ["a row py", "arrow pie"], "notes": ""}
+{"term": "maya", "category": "py-package", "spoken": ["maya"], "misheard": [], "notes": ""}
+{"term": "pytz", "category": "py-package", "spoken": ["pytz"], "misheard": [], "notes": ""}
+{"term": "babel-py", "category": "py-package", "spoken": ["babel py"], "misheard": ["babble py", "babel pie"], "notes": ""}
+{"term": "phonenumbers", "category": "py-package", "spoken": ["phonenumbers"], "misheard": [], "notes": ""}
+{"term": "email-validator", "category": "py-package", "spoken": ["email validator"], "misheard": [], "notes": ""}
+{"term": "validate-email", "category": "py-package", "spoken": ["validate email"], "misheard": ["vali date email"], "notes": ""}
+{"term": "python-slugify", "category": "py-package", "spoken": ["python slugify"], "misheard": ["pie thon slugify"], "notes": ""}
+{"term": "unidecode", "category": "py-package", "spoken": ["unidecode"], "misheard": [], "notes": ""}
+{"term": "ftfy", "category": "py-package", "spoken": ["ftfy"], "misheard": [], "notes": ""}
+{"term": "text-unidecode", "category": "py-package", "spoken": ["text unidecode"], "misheard": [], "notes": ""}
+{"term": "python-Levenshtein", "category": "py-package", "spoken": ["python levenshtein"], "misheard": ["pie thon levenshtein"], "notes": ""}
+{"term": "rapidfuzz", "category": "py-package", "spoken": ["rapidfuzz"], "misheard": [], "notes": ""}
+{"term": "fuzzywuzzy", "category": "py-package", "spoken": ["fuzzywuzzy"], "misheard": [], "notes": ""}
+{"term": "jellyfish", "category": "py-package", "spoken": ["jellyfish"], "misheard": [], "notes": ""}
+{"term": "metaphone", "category": "py-package", "spoken": ["metaphone"], "misheard": [], "notes": ""}
+{"term": "phonetics", "category": "py-package", "spoken": ["phonetics"], "misheard": [], "notes": ""}
+{"term": "g2p-en", "category": "py-package", "spoken": ["g 2 p en"], "misheard": [], "notes": ""}
+{"term": "gruut", "category": "py-package", "spoken": ["gruut"], "misheard": [], "notes": ""}
+{"term": "espeak-ng", "category": "py-package", "spoken": ["espeak ng"], "misheard": ["esp eak ng"], "notes": ""}
+{"term": "phonemizer", "category": "py-package", "spoken": ["phonemizer"], "misheard": [], "notes": ""}
+{"term": "piper-tts", "category": "py-package", "spoken": ["piper tts"], "misheard": [], "notes": ""}
+{"term": "coqui-tts", "category": "py-package", "spoken": ["coqui tts"], "misheard": [], "notes": ""}
+{"term": "tortoise-tts", "category": "py-package", "spoken": ["tortoise tts"], "misheard": ["tort oise tts"], "notes": ""}
+{"term": "bark", "category": "py-package", "spoken": ["bark"], "misheard": [], "notes": ""}
+{"term": "sovits", "category": "py-package", "spoken": ["sovits"], "misheard": [], "notes": ""}
+{"term": "faster-whisper-py", "category": "py-package", "spoken": ["faster whisper py"], "misheard": ["faster whisper pie"], "notes": ""}
+{"term": "whisper-timestamped", "category": "py-package", "spoken": ["whisper timestamped"], "misheard": ["whi sper timestamped"], "notes": ""}
+{"term": "whisperx", "category": "py-package", "spoken": ["whisperx"], "misheard": [], "notes": ""}
+{"term": "openai-whisper", "category": "py-package", "spoken": ["openai whisper"], "misheard": ["ope nai whisper"], "notes": ""}
+{"term": "vosk", "category": "py-package", "spoken": ["vosk"], "misheard": [], "notes": ""}
+{"term": "deepspeech", "category": "py-package", "spoken": ["deepspeech"], "misheard": [], "notes": ""}
+{"term": "pyannote-audio", "category": "py-package", "spoken": ["pyannote audio"], "misheard": ["pyan note audio"], "notes": ""}
+{"term": "silero-vad", "category": "py-package", "spoken": ["silero vad"], "misheard": ["sil ero vad"], "notes": ""}
+{"term": "webrtcvad", "category": "py-package", "spoken": ["webrtcvad"], "misheard": [], "notes": ""}
+{"term": "pydub-py", "category": "py-package", "spoken": ["pydub py"], "misheard": ["pydub pie"], "notes": ""}
+{"term": "sounddevice", "category": "py-package", "spoken": ["sounddevice"], "misheard": [], "notes": ""}
+{"term": "pyaudio", "category": "py-package", "spoken": ["pyaudio"], "misheard": [], "notes": ""}
+{"term": "wave", "category": "py-package", "spoken": ["wave"], "misheard": [], "notes": ""}
+{"term": "scipy-io", "category": "py-package", "spoken": ["scipy io"], "misheard": [], "notes": ""}
+{"term": "librosa-py", "category": "py-package", "spoken": ["librosa py"], "misheard": ["librosa pie"], "notes": ""}
+{"term": "madmom", "category": "py-package", "spoken": ["madmom"], "misheard": [], "notes": ""}
+{"term": "essentia", "category": "py-package", "spoken": ["essentia"], "misheard": [], "notes": ""}
+{"term": "demucs", "category": "py-package", "spoken": ["demucs"], "misheard": [], "notes": ""}
+{"term": "pedalboard", "category": "py-package", "spoken": ["pedalboard"], "misheard": [], "notes": ""}
+{"term": "Chrome", "category": "browser", "spoken": ["chrome"], "misheard": ["chrom"], "notes": ""}
+{"term": "Chromium", "category": "browser", "spoken": ["chromium"], "misheard": ["chrome ee um"], "notes": ""}
+{"term": "Firefox", "category": "browser", "spoken": ["fire fox"], "misheard": ["fire fucks"], "notes": ""}
+{"term": "Safari", "category": "browser", "spoken": ["safari"], "misheard": ["sa far ee"], "notes": ""}
+{"term": "Edge", "category": "browser", "spoken": ["edge"], "misheard": ["edged"], "notes": ""}
+{"term": "Brave", "category": "browser", "spoken": ["brave"], "misheard": [], "notes": ""}
+{"term": "Arc browser", "category": "browser", "spoken": ["arc"], "misheard": ["ark"], "notes": ""}
+{"term": "Opera", "category": "browser", "spoken": ["opera"], "misheard": ["opp er a"], "notes": ""}
+{"term": "Vivaldi", "category": "browser", "spoken": ["vivaldi"], "misheard": ["vi val dee"], "notes": ""}
+{"term": "DuckDuckGo", "category": "browser", "spoken": ["duck duck go"], "misheard": [], "notes": ""}
+{"term": "Chrome DevTools", "category": "browser", "spoken": ["chrome dev tools"], "misheard": ["chrome dev tules"], "notes": ""}
+{"term": "DevTools", "category": "browser", "spoken": ["dev tools"], "misheard": ["death tules"], "notes": ""}
+{"term": "Lighthouse", "category": "browser", "spoken": ["lighthouse"], "misheard": ["light house"], "notes": ""}
+{"term": "gpu rendering", "category": "browser", "spoken": ["g p u rendering"], "misheard": ["gee pee you rend ering"], "notes": ""}
+{"term": "layout engine", "category": "browser", "spoken": ["layout engine"], "misheard": ["lay out engine"], "notes": ""}
+{"term": "Blink", "category": "browser", "spoken": ["blink"], "misheard": [], "notes": ""}
+{"term": "WebKit", "category": "browser", "spoken": ["webkit"], "misheard": ["web kit"], "notes": ""}
+{"term": "Gecko", "category": "browser", "spoken": ["gecko"], "misheard": [], "notes": ""}
+{"term": "V8 engine", "category": "browser", "spoken": ["v eight engine"], "misheard": ["vee eight engine"], "notes": ""}
+{"term": "SpiderMonkey", "category": "browser", "spoken": ["spider monkey"], "misheard": [], "notes": ""}
+{"term": "JavaScript engine", "category": "browser", "spoken": ["java script engine"], "misheard": ["java skript engine"], "notes": ""}
+{"term": "paint", "category": "browser", "spoken": ["paint"], "misheard": [], "notes": ""}
+{"term": "reflow", "category": "browser", "spoken": ["reflow"], "misheard": ["re flow"], "notes": ""}
+{"term": "repaint", "category": "browser", "spoken": ["repaint"], "misheard": ["re paint"], "notes": ""}
+{"term": "compositing", "category": "browser", "spoken": ["compositing"], "misheard": ["com positing"], "notes": ""}
+{"term": "GPU acceleration", "category": "browser", "spoken": ["g p u acceleration"], "misheard": ["gee pee you acceleration"], "notes": ""}
+{"term": "request waterfall", "category": "browser", "spoken": ["request waterfall"], "misheard": ["re quest waterfall"], "notes": ""}
+{"term": "preload", "category": "browser", "spoken": ["preload"], "misheard": ["pre load"], "notes": ""}
+{"term": "prefetch", "category": "browser", "spoken": ["prefetch"], "misheard": ["pre fitch"], "notes": ""}
+{"term": "lazy loading", "category": "browser", "spoken": ["lazy loading"], "misheard": ["lazy low ding"], "notes": ""}
+{"term": "code splitting", "category": "browser", "spoken": ["code splitting"], "misheard": ["code spliting"], "notes": ""}
+{"term": "bundle", "category": "browser", "spoken": ["bundle"], "misheard": [], "notes": ""}
+{"term": "chunk", "category": "browser", "spoken": ["chunk"], "misheard": ["chonk"], "notes": ""}
+{"term": "Service Worker", "category": "browser", "spoken": ["service worker"], "misheard": ["servus work er"], "notes": ""}
+{"term": "PWA", "category": "browser", "spoken": ["p w a"], "misheard": ["pee double u ay"], "notes": ""}
+{"term": "offline first", "category": "browser", "spoken": ["offline first"], "misheard": ["off line first"], "notes": ""}
+{"term": "manifest", "category": "browser", "spoken": ["manifest"], "misheard": ["man i fest"], "notes": ""}
+{"term": "SEO", "category": "browser", "spoken": ["s e o"], "misheard": ["ess ee oh"], "notes": ""}
+{"term": "meta tags", "category": "browser", "spoken": ["meta tags"], "misheard": [], "notes": ""}
+{"term": "Open Graph", "category": "browser", "spoken": ["open graph"], "misheard": [], "notes": ""}
+{"term": "sitemap", "category": "browser", "spoken": ["sitemap"], "misheard": ["site map"], "notes": ""}
+{"term": "canonical url", "category": "browser", "spoken": ["canonical u r l"], "misheard": ["ca nonical you are el"], "notes": ""}
+{"term": "Core Web Vitals", "category": "browser", "spoken": ["core web vitals"], "misheard": ["core web vy tels"], "notes": ""}
+{"term": "LCP", "category": "browser", "spoken": ["l c p"], "misheard": ["el see pee"], "notes": ""}
+{"term": "CLS", "category": "browser", "spoken": ["c l s"], "misheard": ["see el ess"], "notes": ""}
+{"term": "INP", "category": "browser", "spoken": ["i n p"], "misheard": ["eye en pee"], "notes": ""}
+{"term": "TTFB", "category": "browser", "spoken": ["t t f b"], "misheard": ["tee tee eff bee"], "notes": ""}
+{"term": "FID", "category": "browser", "spoken": ["f i d"], "misheard": ["eff eye dee"], "notes": ""}
+{"term": "accessibility", "category": "a11y", "spoken": ["accessibility"], "misheard": ["ax sess ability"], "notes": ""}
+{"term": "a11y", "category": "a11y", "spoken": ["a eleven y"], "misheard": ["a eleven why"], "notes": ""}
+{"term": "WCAG", "category": "a11y", "spoken": ["w c a g"], "misheard": ["double u see ay gee"], "notes": ""}
+{"term": "ARIA", "category": "a11y", "spoken": ["aria"], "misheard": ["area"], "notes": ""}
+{"term": "aria-label", "category": "a11y", "spoken": ["aria label"], "misheard": ["area label"], "notes": ""}
+{"term": "screen reader", "category": "a11y", "spoken": ["screen reader"], "misheard": ["scream reader"], "notes": ""}
+{"term": "keyboard navigation", "category": "a11y", "spoken": ["keyboard navigation"], "misheard": ["key board navigation"], "notes": ""}
+{"term": "focus trap", "category": "a11y", "spoken": ["focus trap"], "misheard": ["focuss trap"], "notes": ""}
+{"term": "color contrast", "category": "a11y", "spoken": ["color contrast"], "misheard": ["colour contrast"], "notes": ""}
+{"term": "alt text", "category": "a11y", "spoken": ["alt text"], "misheard": ["alt tex"], "notes": ""}
+{"term": "semantic html", "category": "a11y", "spoken": ["semantic h t m l"], "misheard": ["se mantic aitch tee em el"], "notes": ""}
+{"term": "skip link", "category": "a11y", "spoken": ["skip link"], "misheard": ["skip lynx"], "notes": ""}
+{"term": "reduced motion", "category": "a11y", "spoken": ["reduced motion"], "misheard": ["re doosed motion"], "notes": ""}
+{"term": "high contrast", "category": "a11y", "spoken": ["high contrast"], "misheard": [], "notes": ""}
+{"term": "flexbox", "category": "css", "spoken": ["flex box"], "misheard": [], "notes": ""}
+{"term": "CSS Grid", "category": "css", "spoken": ["c s s grid"], "misheard": ["see ess ess grid"], "notes": ""}
+{"term": "media query", "category": "css", "spoken": ["media query"], "misheard": ["media quarry"], "notes": ""}
+{"term": "container query", "category": "css", "spoken": ["container query"], "misheard": ["con tainer quarry"], "notes": ""}
+{"term": "specificity", "category": "css", "spoken": ["specificity"], "misheard": ["speci ficity"], "notes": ""}
+{"term": "cascade", "category": "css", "spoken": ["cascade"], "misheard": ["cas cade"], "notes": ""}
+{"term": "box model", "category": "css", "spoken": ["box model"], "misheard": ["box modal"], "notes": ""}
+{"term": "margin collapse", "category": "css", "spoken": ["margin collapse"], "misheard": ["margin coll apse"], "notes": ""}
+{"term": "pseudo class", "category": "css", "spoken": ["pseudo class"], "misheard": ["pseudo clash"], "notes": ""}
+{"term": "pseudo element", "category": "css", "spoken": ["pseudo element"], "misheard": ["pseudo elements"], "notes": ""}
+{"term": "selector", "category": "css", "spoken": ["selector"], "misheard": ["select er"], "notes": ""}
+{"term": "custom property", "category": "css", "spoken": ["custom property"], "misheard": ["custom prop erty"], "notes": ""}
+{"term": "css variable", "category": "css", "spoken": ["c s s variable"], "misheard": ["see ess ess variable"], "notes": ""}
+{"term": "rem unit", "category": "css", "spoken": ["rem unit"], "misheard": ["rem you nit"], "notes": ""}
+{"term": "em unit", "category": "css", "spoken": ["em unit"], "misheard": ["em you nit"], "notes": ""}
+{"term": "viewport", "category": "css", "spoken": ["viewport"], "misheard": ["view port"], "notes": ""}
+{"term": "responsive design", "category": "css", "spoken": ["responsive design"], "misheard": ["re sponsive design"], "notes": ""}
+{"term": "mobile first", "category": "css", "spoken": ["mobile first"], "misheard": ["mobile firs"], "notes": ""}
+{"term": "z-index", "category": "css", "spoken": ["z index"], "misheard": ["zed in dex"], "notes": ""}
+{"term": "opacity", "category": "css", "spoken": ["opacity"], "misheard": ["oh pass ity"], "notes": ""}
+{"term": "transform", "category": "css", "spoken": ["transform"], "misheard": ["trans form"], "notes": ""}
+{"term": "transition", "category": "css", "spoken": ["transition"], "misheard": ["tran sition"], "notes": ""}
+{"term": "animation keyframes", "category": "css", "spoken": ["animation keyframes"], "misheard": ["animation key frames"], "notes": ""}
+{"term": "tailwind class", "category": "css", "spoken": ["tailwind class"], "misheard": ["tail wind clash"], "notes": ""}
+{"term": "utility class", "category": "css", "spoken": ["utility class"], "misheard": ["you tillity clash"], "notes": ""}
+{"term": "BEM naming", "category": "css", "spoken": ["b e m naming"], "misheard": ["be em naming"], "notes": ""}
+{"term": "scss mixin", "category": "css", "spoken": ["s c s s mixin"], "misheard": ["ess see ess ess mix in"], "notes": ""}
+{"term": "postcss", "category": "css", "spoken": ["post css"], "misheard": ["post see ess ess"], "notes": ""}
+{"term": "autoprefixer", "category": "css", "spoken": ["autoprefixer"], "misheard": ["auto prefix er"], "notes": ""}
+{"term": "CSS Modules", "category": "css", "spoken": ["c s s modules"], "misheard": ["see ess ess mod jewels"], "notes": ""}
+{"term": "styled components", "category": "css", "spoken": ["styled components"], "misheard": ["styled complements"], "notes": ""}
+{"term": "CSS-in-JS", "category": "css", "spoken": ["c s s in j s"], "misheard": ["see ess ess in j s"], "notes": ""}
+{"term": "hosting", "category": "hosting", "spoken": ["hosting"], "misheard": ["hoasting"], "notes": ""}
+{"term": "static hosting", "category": "hosting", "spoken": ["static hosting"], "misheard": ["static hoasting"], "notes": ""}
+{"term": "object storage", "category": "hosting", "spoken": ["object storage"], "misheard": ["object storridge"], "notes": ""}
+{"term": "edge network", "category": "hosting", "spoken": ["edge network"], "misheard": ["edge net work"], "notes": ""}
+{"term": "origin server", "category": "hosting", "spoken": ["origin server"], "misheard": ["or again saver"], "notes": ""}
+{"term": "domain registrar", "category": "hosting", "spoken": ["domain registrar"], "misheard": ["the main registrar"], "notes": ""}
+{"term": "name server", "category": "hosting", "spoken": ["name server"], "misheard": ["name saver"], "notes": ""}
+{"term": "wildcard certificate", "category": "hosting", "spoken": ["wildcard certificate"], "misheard": ["wild card sir tificate"], "notes": ""}
+{"term": "reverse DNS", "category": "hosting", "spoken": ["reverse d n s"], "misheard": ["re verse see en ess"], "notes": ""}
+{"term": "GitHub Pages", "category": "hosting", "spoken": ["git hub pages"], "misheard": ["git hub padges"], "notes": ""}
+{"term": "Vercel deployment", "category": "hosting", "spoken": ["vercel deployment"], "misheard": ["versel de ploy mint"], "notes": ""}
+{"term": "Netlify deploy", "category": "hosting", "spoken": ["netlify deploy"], "misheard": ["net li fy de ploy"], "notes": ""}
+{"term": "Render hosting", "category": "hosting", "spoken": ["render"], "misheard": ["renter"], "notes": ""}
+{"term": "Railway hosting", "category": "hosting", "spoken": ["railway"], "misheard": ["rail way"], "notes": ""}
+{"term": "Deno Deploy", "category": "hosting", "spoken": ["deno deploy"], "misheard": ["dee no de ploy"], "notes": ""}
+{"term": "Deno", "category": "language", "spoken": ["deno"], "misheard": ["dee no"], "notes": ""}
+{"term": "Bun runtime", "category": "language", "spoken": ["bun"], "misheard": [], "notes": ""}
+{"term": "Node runtime", "category": "language", "spoken": ["node runtime"], "misheard": ["node run time"], "notes": ""}
+{"term": "Bun test", "category": "language", "spoken": ["bun test"], "misheard": ["bun text"], "notes": ""}
+{"term": "TanStack", "category": "js-package", "spoken": ["tan stack"], "misheard": [], "notes": ""}
+{"term": "TanStack Router", "category": "js-package", "spoken": ["tan stack router"], "misheard": ["tan stack rooter"], "notes": ""}
+{"term": "TanStack Table", "category": "js-package", "spoken": ["tan stack table"], "misheard": [], "notes": ""}
+{"term": "TanStack Form", "category": "js-package", "spoken": ["tan stack form"], "misheard": [], "notes": ""}
+{"term": "SolidStart", "category": "js-package", "spoken": ["solid start"], "misheard": ["solid stat"], "notes": ""}
+{"term": "Qwik City", "category": "js-package", "spoken": ["qwik city"], "misheard": ["quick city"], "notes": ""}
+{"term": "Astro islands", "category": "js-package", "spoken": ["astro islands"], "misheard": ["ass tro ilands"], "notes": ""}
+{"term": "Island architecture", "category": "js-package", "spoken": ["island architecture"], "misheard": ["iland architecture"], "notes": ""}
+{"term": "server islands", "category": "js-package", "spoken": ["server islands"], "misheard": ["saver ilands"], "notes": ""}
+{"term": "partial hydration", "category": "js-package", "spoken": ["partial hydration"], "misheard": ["par shal hydration"], "notes": ""}
+{"term": "progressive enhancement", "category": "js-package", "spoken": ["progressive enhancement"], "misheard": ["pro gressive enhancement"], "notes": ""}
+{"term": "islands architecture", "category": "js-package", "spoken": ["islands architecture"], "misheard": ["ilands architecture"], "notes": ""}
+{"term": "Vite plugin", "category": "build", "spoken": ["vite plugin"], "misheard": ["veet plug in"], "notes": ""}
+{"term": "PostCSS plugin", "category": "build", "spoken": ["post css plugin"], "misheard": ["post see ess ess plug in"], "notes": ""}
+{"term": "Babel plugin", "category": "build", "spoken": ["babel plugin"], "misheard": ["babble plug in"], "notes": ""}
+{"term": "Webpack loader", "category": "build", "spoken": ["webpack loader"], "misheard": ["web pack load er"], "notes": ""}
+{"term": "esbuild plugin", "category": "build", "spoken": ["e s build plugin"], "misheard": ["ees billed plug in"], "notes": ""}
+{"term": "Rollup plugin", "category": "build", "spoken": ["rollup plugin"], "misheard": ["roll up plug in"], "notes": ""}
+{"term": "monorepo tooling", "category": "build", "spoken": ["monorepo tooling"], "misheard": ["mono reppo tooling"], "notes": ""}
+{"term": "Turborepo", "category": "build", "spoken": ["turborepo"], "misheard": ["turbo reppo"], "notes": ""}
+{"term": "pnpm workspace", "category": "build", "spoken": ["p n p m workspace"], "misheard": ["p n p m work space"], "notes": ""}
+{"term": "npm workspace", "category": "build", "spoken": ["n p m workspace"], "misheard": ["n p m work space"], "notes": ""}
+{"term": "changeset", "category": "build", "spoken": ["changeset"], "misheard": ["change set"], "notes": ""}
+{"term": "semantic versioning", "category": "build", "spoken": ["semantic versioning"], "misheard": ["se mantic ver sioning"], "notes": ""}
+{"term": "major version", "category": "build", "spoken": ["major version"], "misheard": ["may jor version"], "notes": ""}
+{"term": "minor version", "category": "build", "spoken": ["minor version"], "misheard": ["miner version"], "notes": ""}
+{"term": "patch version", "category": "build", "spoken": ["patch version"], "misheard": [], "notes": ""}
+{"term": "pre-release", "category": "build", "spoken": ["pre release"], "misheard": ["pre re lease"], "notes": ""}
+{"term": "version tag", "category": "build", "spoken": ["version tag"], "misheard": ["ver sion tag"], "notes": ""}
+{"term": "release candidate", "category": "build", "spoken": ["release candidate"], "misheard": ["re lease candidate"], "notes": ""}
+{"term": "canary release", "category": "build", "spoken": ["canary release"], "misheard": ["kanary re lease"], "notes": ""}
+{"term": "nightly build", "category": "build", "spoken": ["nightly build"], "misheard": ["nightly billed"], "notes": ""}
+{"term": "semver range", "category": "build", "spoken": ["semver range"], "misheard": ["sem ver rain j"], "notes": ""}
+{"term": "caret range", "category": "build", "spoken": ["caret range"], "misheard": ["carrot range"], "notes": ""}
+{"term": "tilde range", "category": "build", "spoken": ["tilde range"], "misheard": ["till duh range"], "notes": ""}
+{"term": "lockfile update", "category": "build", "spoken": ["lockfile update"], "misheard": ["lock file up date"], "notes": ""}
+{"term": "Anthropic Console", "category": "ai-tool", "spoken": ["anthropic console"], "misheard": ["an throppic console"], "notes": ""}
+{"term": "Claude Desktop", "category": "ai-tool", "spoken": ["claude desktop"], "misheard": ["cloud desk top"], "notes": ""}
+{"term": "Claude Projects", "category": "ai-tool", "spoken": ["claude projects"], "misheard": ["cloud projects"], "notes": ""}
+{"term": "Claude Agent SDK", "category": "ai-tool", "spoken": ["claude agent s d k"], "misheard": ["cloud a gent ess dee kay"], "notes": ""}
+{"term": "MCP server", "category": "ai-protocol", "spoken": ["m c p server"], "misheard": ["em cee pee saver"], "notes": ""}
+{"term": "MCP tool", "category": "ai-protocol", "spoken": ["m c p tool"], "misheard": ["em cee pee tule"], "notes": ""}
+{"term": "MCP resource", "category": "ai-protocol", "spoken": ["m c p resource"], "misheard": ["em cee pee ree source"], "notes": ""}
+{"term": "MCP prompt", "category": "ai-protocol", "spoken": ["m c p prompt"], "misheard": ["em cee pee prom"], "notes": ""}
+{"term": "stdio transport", "category": "ai-protocol", "spoken": ["standard io transport"], "misheard": ["standard eye oh transport"], "notes": ""}
+{"term": "streamable http", "category": "ai-protocol", "spoken": ["streamable h t t p"], "misheard": ["stream able aitch tee tee pee"], "notes": ""}
+{"term": "agent skills", "category": "ai-concept", "spoken": ["agent skills"], "misheard": ["a gent skills"], "notes": ""}
+{"term": "subagents", "category": "ai-concept", "spoken": ["subagents"], "misheard": ["sub a gents"], "notes": ""}
+{"term": "tool use", "category": "ai-concept", "spoken": ["tool use"], "misheard": ["tule use"], "notes": ""}
+{"term": "computer use", "category": "ai-concept", "spoken": ["computer use"], "misheard": ["com pewter use"], "notes": ""}
+{"term": "context compaction", "category": "ai-concept", "spoken": ["context compaction"], "misheard": ["con text com paction"], "notes": ""}
+{"term": "system instructions", "category": "ai-concept", "spoken": ["system instructions"], "misheard": ["system in structions"], "notes": ""}
+{"term": "thinking budget", "category": "ai-concept", "spoken": ["thinking budget"], "misheard": ["think ing budget"], "notes": ""}
+{"term": "extended thinking", "category": "ai-concept", "spoken": ["extended thinking"], "misheard": ["ex tended think ing"], "notes": ""}
+{"term": "interleaved thinking", "category": "ai-concept", "spoken": ["interleaved thinking"], "misheard": ["inter leafed thinking"], "notes": ""}
+{"term": "reasoning effort", "category": "ai-concept", "spoken": ["reasoning effort"], "misheard": ["reason ing effort"], "notes": ""}
+{"term": "structured outputs", "category": "ai-concept", "spoken": ["structured outputs"], "misheard": ["structured out puts"], "notes": ""}
+{"term": "json mode", "category": "ai-concept", "spoken": ["jason mode"], "misheard": ["jason mood"], "notes": ""}
+{"term": "parallel tool calls", "category": "ai-concept", "spoken": ["parallel tool calls"], "misheard": ["parallel tule coals"], "notes": ""}
+{"term": "agent loop", "category": "ai-concept", "spoken": ["agent loop"], "misheard": ["a gent loupe"], "notes": ""}
+{"term": "orchestrator worker", "category": "ai-concept", "spoken": ["orchestrator worker"], "misheard": ["orchestra tor work er"], "notes": ""}
+{"term": "human in the loop", "category": "ai-concept", "spoken": ["human in the loop"], "misheard": ["human in the loupe"], "notes": ""}
+{"term": "eval harness", "category": "ai-concept", "spoken": ["eval harness"], "misheard": ["e val harness"], "notes": ""}
+{"term": "gold labels", "category": "ai-concept", "spoken": ["gold labels"], "misheard": ["gold label's"], "notes": ""}
+{"term": "silver labels", "category": "ai-concept", "spoken": ["silver labels"], "misheard": ["silver label's"], "notes": ""}
+{"term": "term accuracy", "category": "ai-concept", "spoken": ["term accuracy"], "misheard": ["term ax you racy"], "notes": ""}
+{"term": "word error rate", "category": "ai-concept", "spoken": ["word error rate"], "misheard": ["word air or rate"], "notes": ""}
+{"term": "false alarm", "category": "ai-concept", "spoken": ["false alarm"], "misheard": ["fals alarm"], "notes": ""}
+{"term": "precision recall", "category": "ai-concept", "spoken": ["precision recall"], "misheard": ["pre cision re call"], "notes": ""}
+{"term": "mean reciprocal rank", "category": "ai-concept", "spoken": ["mean reciprocal rank"], "misheard": ["mean re ciprocal rank"], "notes": ""}
+{"term": "normalized edit distance", "category": "ai-concept", "spoken": ["normalized edit distance"], "misheard": ["normal eyesd edit distance"], "notes": ""}
+{"term": "Levenshtein", "category": "ai-concept", "spoken": ["levenshtein"], "misheard": ["leven shtein"], "notes": ""}
+{"term": "phoneme", "category": "ai-concept", "spoken": ["phoneme"], "misheard": ["foe neem"], "notes": ""}
+{"term": "phonetic", "category": "ai-concept", "spoken": ["phonetic"], "misheard": ["foe netic"], "notes": ""}
+{"term": "grapheme", "category": "ai-concept", "spoken": ["grapheme"], "misheard": ["graph eem"], "notes": ""}
+{"term": "G2P", "category": "ai-concept", "spoken": ["g two p"], "misheard": ["gee two pee"], "notes": ""}
+{"term": "text to speech", "category": "ai-concept", "spoken": ["text to speech"], "misheard": ["tex to speech"], "notes": ""}
+{"term": "speech to text", "category": "ai-concept", "spoken": ["speech to text"], "misheard": ["speech to tex"], "notes": ""}
+{"term": "voice activity detection", "category": "ai-concept", "spoken": ["voice activity detection"], "misheard": ["voice ax tivity detection"], "notes": ""}
+{"term": "wake word", "category": "ai-concept", "spoken": ["wake word"], "misheard": [], "notes": ""}
+{"term": "greedy search", "category": "ai-concept", "spoken": ["greedy search"], "misheard": ["gre edy search"], "notes": ""}
+{"term": "temperature zero", "category": "ai-concept", "spoken": ["temperature zero"], "misheard": ["temper ature zero"], "notes": ""}
+{"term": "top k sampling", "category": "ai-concept", "spoken": ["top k sampling"], "misheard": ["top kay sampling"], "notes": ""}
+{"term": "repetition penalty", "category": "ai-concept", "spoken": ["repetition penalty"], "misheard": ["rep a tition penalty"], "notes": ""}
+{"term": "logit bias", "category": "ai-concept", "spoken": ["logit bias"], "misheard": ["lodge it bias"], "notes": ""}
+{"term": "trie", "category": "ai-concept", "spoken": ["trie"], "misheard": ["tree"], "notes": ""}
+{"term": "word boosting", "category": "ai-concept", "spoken": ["word boosting"], "misheard": ["word boostin"], "notes": ""}
+{"term": "keyterms", "category": "ai-concept", "spoken": ["keyterms"], "misheard": ["key terms"], "notes": ""}
+{"term": "phrase list", "category": "ai-concept", "spoken": ["phrase list"], "misheard": ["frays list"], "notes": ""}
+{"term": "diarization", "category": "ai-concept", "spoken": ["diarization"], "misheard": ["diary zation"], "notes": ""}
+{"term": "speaker diarization", "category": "ai-concept", "spoken": ["speaker diarization"], "misheard": ["speaker diary zation"], "notes": ""}
+{"term": "word timestamps", "category": "ai-concept", "spoken": ["word timestamps"], "misheard": ["word time stamps"], "notes": ""}
+{"term": "confidence score", "category": "ai-concept", "spoken": ["confidence score"], "misheard": ["con fidence score"], "notes": ""}
+{"term": "calibration", "category": "ai-concept", "spoken": ["calibration"], "misheard": ["cali bration"], "notes": ""}
+{"term": "false positive", "category": "ai-concept", "spoken": ["false positive"], "misheard": ["fals positive"], "notes": ""}
+{"term": "false negative", "category": "ai-concept", "spoken": ["false negative"], "misheard": ["fals negative"], "notes": ""}
+{"term": "ground truth", "category": "ai-concept", "spoken": ["ground truth"], "misheard": ["ground trooth"], "notes": ""}
+{"term": "silver reference", "category": "ai-concept", "spoken": ["silver reference"], "misheard": ["silver refer ence"], "notes": ""}
+{"term": "held out split", "category": "ai-concept", "spoken": ["held out split"], "misheard": [], "notes": ""}
+{"term": "Gemini Three", "category": "ai-model", "spoken": ["gemini three"], "misheard": ["gemini tree"], "notes": ""}
+{"term": "Gemini 3 Pro", "category": "ai-model", "spoken": ["gemini three pro"], "misheard": ["gemini three prow"], "notes": ""}
+{"term": "Claude Opus Five", "category": "ai-model", "spoken": ["claude opus five"], "misheard": ["cloud opus fife"], "notes": ""}
+{"term": "Claude Sonnet Five", "category": "ai-model", "spoken": ["claude sonnet five"], "misheard": ["cloud son it five"], "notes": ""}
+{"term": "Claude Haiku Five", "category": "ai-model", "spoken": ["claude haiku five"], "misheard": ["cloud high coo five"], "notes": ""}
+{"term": "Claude Fable Five", "category": "ai-model", "spoken": ["claude fable five"], "misheard": ["cloud fable five"], "notes": ""}
+{"term": "GPT Six", "category": "ai-model", "spoken": ["g p t six"], "misheard": ["g p t sex"], "notes": ""}
+{"term": "GPT Six One", "category": "ai-model", "spoken": ["g p t six one"], "misheard": ["g p t six won"], "notes": ""}
+{"term": "Sol model", "category": "ai-model", "spoken": ["sol"], "misheard": ["sole"], "notes": ""}
+{"term": "Grok Five", "category": "ai-model", "spoken": ["grok five"], "misheard": ["grock five"], "notes": ""}
+{"term": "Qwen Three", "category": "ai-model", "spoken": ["qwen three"], "misheard": ["queen three"], "notes": ""}
+{"term": "DeepSeek V Four", "category": "ai-model", "spoken": ["deep seek v four"], "misheard": ["deep sick vee four"], "notes": ""}
+{"term": "Kimi K Two", "category": "ai-model", "spoken": ["kimi k two"], "misheard": ["kimmy kay two"], "notes": ""}
+{"term": "GLM Five", "category": "ai-model", "spoken": ["g l m five"], "misheard": ["gee el em five"], "notes": ""}
+{"term": "MiniMax", "category": "ai-model", "spoken": ["mini max"], "misheard": ["minnie max"], "notes": ""}
+{"term": "MiniMax M Two", "category": "ai-model", "spoken": ["mini max m two"], "misheard": ["minnie max em two"], "notes": ""}
+{"term": "Llama Four", "category": "ai-model", "spoken": ["llama four"], "misheard": ["lama four"], "notes": ""}
+{"term": "Mistral Medium", "category": "ai-model", "spoken": ["mistral medium"], "misheard": ["miss troll medium"], "notes": ""}
+{"term": "Nemotron", "category": "ai-model", "spoken": ["nemotron"], "misheard": ["nemo tron"], "notes": ""}
+{"term": "Phi Four", "category": "ai-model", "spoken": ["phi four"], "misheard": ["fee four"], "notes": ""}
+{"term": "Command A", "category": "ai-model", "spoken": ["command a"], "misheard": ["command ay"], "notes": ""}
+{"term": "Watson X", "category": "ai-model", "spoken": ["watson x"], "misheard": ["watson ex"], "notes": ""}
+{"term": "Falcon", "category": "ai-model", "spoken": ["falcon"], "misheard": ["fal con"], "notes": ""}
+{"term": "Stable LM", "category": "ai-model", "spoken": ["stable l m"], "misheard": ["stable el em"], "notes": ""}
+{"term": "Zephyr model", "category": "ai-model", "spoken": ["zephyr"], "misheard": ["zeffer"], "notes": ""}
+{"term": "Tulu", "category": "ai-model", "spoken": ["tulu"], "misheard": ["two loo"], "notes": ""}
+{"term": "Vicuna", "category": "ai-model", "spoken": ["vicuna"], "misheard": ["vy coona"], "notes": ""}
+{"term": "Alpaca", "category": "ai-model", "spoken": ["alpaca"], "misheard": ["al pack a"], "notes": ""}
+{"term": "Wizard", "category": "ai-model", "spoken": ["wizard"], "misheard": ["wizzard"], "notes": ""}
+{"term": "Starling", "category": "ai-model", "spoken": ["starling"], "misheard": ["star ling"], "notes": ""}
+{"term": "Dolphin", "category": "ai-model", "spoken": ["dolphin"], "misheard": ["dolfin"], "notes": ""}
+{"term": "Nous", "category": "ai-model", "spoken": ["nous"], "misheard": ["noose"], "notes": ""}
+{"term": "Solar", "category": "ai-model", "spoken": ["solar"], "misheard": ["so lar"], "notes": ""}
+{"term": "Kanana", "category": "ai-model", "spoken": ["kanana"], "misheard": ["ka na na"], "notes": ""}
+{"term": "EXAONE", "category": "ai-model", "spoken": ["exaone"], "misheard": ["ex a one"], "notes": ""}
+{"term": "Persimmon", "category": "ai-model", "spoken": ["persimmon"], "misheard": ["per simmon"], "notes": ""}
+{"term": "Sea Lion", "category": "ai-model", "spoken": ["sea lion"], "misheard": ["see lion"], "notes": ""}
+{"term": "Nova", "category": "ai-model", "spoken": ["nova"], "misheard": ["no va"], "notes": ""}
+{"term": "Amazon Nova", "category": "ai-model", "spoken": ["amazon nova"], "misheard": ["amazon no va"], "notes": ""}
+{"term": "Titan", "category": "ai-model", "spoken": ["titan"], "misheard": ["tie tan"], "notes": ""}
+{"term": "Azure OpenAI", "category": "ai-provider", "spoken": ["azure open a i"], "misheard": ["as you're open eye"], "notes": ""}
+{"term": "Bedrock Claude", "category": "ai-provider", "spoken": ["bedrock claude"], "misheard": ["bed rock cloud"], "notes": ""}
+{"term": "Vertex Gemini", "category": "ai-provider", "spoken": ["vertex gemini"], "misheard": ["vertex gem in eye"], "notes": ""}
+{"term": "Groq", "category": "ai-provider", "spoken": ["groq"], "misheard": ["grock"], "notes": ""}
+{"term": "Cerebras", "category": "ai-provider", "spoken": ["cerebras"], "misheard": ["sir ebras"], "notes": ""}
+{"term": "Together AI", "category": "ai-provider", "spoken": ["together a i"], "misheard": ["to gether eye"], "notes": ""}
+{"term": "Fireworks AI", "category": "ai-provider", "spoken": ["fireworks a i"], "misheard": ["fire works eye"], "notes": ""}
+{"term": "DeepInfra", "category": "ai-provider", "spoken": ["deep infra"], "misheard": ["deep in fra"], "notes": ""}
+{"term": "Replicate", "category": "ai-provider", "spoken": ["replicate"], "misheard": ["replick ate"], "notes": ""}
+{"term": "Modal", "category": "ai-provider", "spoken": ["modal"], "misheard": [], "notes": ""}
+{"term": "Baseten", "category": "ai-provider", "spoken": ["baseten"], "misheard": ["base ten"], "notes": ""}
+{"term": "Portkey", "category": "ai-provider", "spoken": ["portkey"], "misheard": ["port key"], "notes": ""}
+{"term": "Helicone", "category": "ai-provider", "spoken": ["helicone"], "misheard": ["hell ee cone"], "notes": ""}
+{"term": "LangSmith", "category": "ai-tool", "spoken": ["lang smith"], "misheard": [], "notes": ""}
+{"term": "Weights and Biases", "category": "ai-tool", "spoken": ["weights and biases"], "misheard": ["wei ghts and biases"], "notes": ""}
+{"term": "Comet ML", "category": "ai-tool", "spoken": ["comet"], "misheard": [], "notes": ""}
+{"term": "vLLM server", "category": "ai-tool", "spoken": ["v l l m server"], "misheard": ["vee l l m saver"], "notes": ""}
+{"term": "TGI server", "category": "ai-tool", "spoken": ["t g i server"], "misheard": ["tee gee eye saver"], "notes": ""}
+{"term": "Ollama model", "category": "ai-tool", "spoken": ["ollama"], "misheard": ["oh llama"], "notes": ""}
+{"term": "Jan", "category": "ai-tool", "spoken": ["jan"], "misheard": [], "notes": ""}
+{"term": "GPT4All", "category": "ai-tool", "spoken": ["g p t for all"], "misheard": ["g p t four all"], "notes": ""}
+{"term": "text-generation-webui", "category": "ai-tool", "spoken": ["text generation web u i"], "misheard": ["text gen eration web you eye"], "notes": ""}
+{"term": "ComfyUI", "category": "ai-tool", "spoken": ["comfy u i"], "misheard": ["comfy you eye"], "notes": ""}
+{"term": "Automatic1111", "category": "ai-tool", "spoken": ["automatic eleven eleven"], "misheard": ["automatic one one one one"], "notes": ""}
+{"term": "InvokeAI", "category": "ai-tool", "spoken": ["invoke a i"], "misheard": ["in voke eye"], "notes": ""}
+{"term": "Fooocus", "category": "ai-tool", "spoken": ["fooocus"], "misheard": ["focus"], "notes": ""}
+{"term": "WhisperX", "category": "ai-tool", "spoken": ["whisper x"], "misheard": ["wisp er ex"], "notes": ""}
+{"term": "WhisperKit", "category": "ai-tool", "spoken": ["whisper kit"], "misheard": ["wisp er kid"], "notes": ""}
+{"term": "Parakeet TDT", "category": "asr-model", "spoken": ["parakeet t d t"], "misheard": ["para keet tee dee tee"], "notes": ""}
+{"term": "NeMo toolkit", "category": "ai-tool", "spoken": ["nemo toolkit"], "misheard": ["neemo tule kit"], "notes": ""}
+{"term": "Speechmatics", "category": "asr-provider", "spoken": ["speechmatics"], "misheard": ["speech matics"], "notes": ""}
+{"term": "Rev AI", "category": "asr-provider", "spoken": ["rev a i"], "misheard": ["rev eye"], "notes": ""}
+{"term": "Soniox", "category": "asr-provider", "spoken": ["soniox"], "misheard": ["so niox"], "notes": ""}
+{"term": "Gladia", "category": "asr-provider", "spoken": ["gladia"], "misheard": ["glad ee a"], "notes": ""}
+{"term": "Happy Scribe", "category": "asr-provider", "spoken": ["happy scribe"], "misheard": ["happy skribe"], "notes": ""}
+{"term": "Voiceflow", "category": "ai-tool", "spoken": ["voice flow"], "misheard": [], "notes": ""}
+{"term": "Vapi", "category": "ai-tool", "spoken": ["vapi"], "misheard": ["vap ee"], "notes": ""}
+{"term": "Retell", "category": "ai-tool", "spoken": ["retell"], "misheard": ["re tell"], "notes": ""}
+{"term": "Bland", "category": "ai-tool", "spoken": ["bland"], "misheard": ["blanned"], "notes": ""}
+{"term": "Pipecat", "category": "ai-tool", "spoken": ["pipecat"], "misheard": ["pipe cat"], "notes": ""}
+{"term": "LiveKit", "category": "ai-tool", "spoken": ["live kit"], "misheard": ["live kid"], "notes": ""}
+{"term": "Daily.co", "category": "ai-tool", "spoken": ["daily"], "misheard": ["day lee"], "notes": ""}
+{"term": "Deepgram Nova", "category": "asr-model", "spoken": ["deep gram nova"], "misheard": ["deep gram no va"], "notes": ""}
+{"term": "ElevenLabs Turbo", "category": "asr-model", "spoken": ["eleven labs turbo"], "misheard": [], "notes": ""}
+{"term": "Speech to text API", "category": "asr-model", "spoken": ["speech to text a p i"], "misheard": ["speech to tex appy"], "notes": ""}
+{"term": "p50 latency", "category": "metric", "spoken": ["p fifty latency"], "misheard": ["pee fifty latency"], "notes": ""}
+{"term": "p95 latency", "category": "metric", "spoken": ["p ninety five latency"], "misheard": ["pee ninety five latency"], "notes": ""}
+{"term": "p99 latency", "category": "metric", "spoken": ["p ninety nine latency"], "misheard": ["pee ninety nine latency"], "notes": ""}
+{"term": "wall clock", "category": "metric", "spoken": ["wall clock"], "misheard": ["wall lock"], "notes": ""}
+{"term": "real time factor", "category": "metric", "spoken": ["real time factor"], "misheard": ["real thyme factor"], "notes": ""}
+{"term": "cost per million", "category": "metric", "spoken": ["cost per million"], "misheard": ["cost per mill ion"], "notes": ""}
+{"term": "spend ledger", "category": "metric", "spoken": ["spend ledger"], "misheard": [], "notes": ""}
+{"term": "budget guard", "category": "metric", "spoken": ["budget guard"], "misheard": ["budget gard"], "notes": ""}
+{"term": "django-celery-beat", "category": "py-package", "spoken": ["django celery beat"], "misheard": ["jango seller ee beat"], "notes": ""}
+{"term": "django-channels", "category": "py-package", "spoken": ["django channels"], "misheard": ["jango chain nels"], "notes": ""}
+{"term": "fastapi-sqlalchemy", "category": "py-package", "spoken": ["fast api sql alchemy"], "misheard": ["fast appy sequel alchemy"], "notes": ""}
+{"term": "sqlalchemy-utils", "category": "py-package", "spoken": ["sql alchemy utils"], "misheard": ["sequel alchemy you tils"], "notes": ""}
+{"term": "python-multipart", "category": "py-package", "spoken": ["python multipart"], "misheard": ["pie thon multi part"], "notes": ""}
+{"term": "azure-storage-blob", "category": "py-package", "spoken": ["azure storage blob"], "misheard": ["as you're storridge blob"], "notes": ""}
+{"term": "azure-identity", "category": "py-package", "spoken": ["azure identity"], "misheard": ["as you're identity"], "notes": ""}
+{"term": "scikit-image", "category": "py-package", "spoken": ["scikit image"], "misheard": ["sci kit im a ge"], "notes": ""}
+{"term": "langchain-core", "category": "py-package", "spoken": ["lang chain core"], "misheard": ["lang chain corps"], "notes": ""}
+{"term": "langchain-community", "category": "py-package", "spoken": ["lang chain community"], "misheard": ["lang chain com you nity"], "notes": ""}
+{"term": "opentelemetry-sdk", "category": "py-package", "spoken": ["open telemetry s d k"], "misheard": ["open tell em a tree ess dee kay"], "notes": ""}
+{"term": "prometheus-client", "category": "py-package", "spoken": ["prometheus client"], "misheard": ["pro metheus clint"], "notes": ""}
+{"term": "grafana-api", "category": "py-package", "spoken": ["grafana api"], "misheard": ["gra fana appy"], "notes": ""}
+{"term": "elasticsearch-py", "category": "py-package", "spoken": ["elastic search py"], "misheard": ["elastic search pie"], "notes": ""}
+{"term": "clickhouse-connect", "category": "py-package", "spoken": ["click house connect"], "misheard": ["clique house connect"], "notes": ""}
+{"term": "djangorestframework-simplejwt", "category": "py-package", "spoken": ["django rest framework simple j w t"], "misheard": ["jango rest frame work simple jay double u tee"], "notes": ""}
+{"term": "rest-framework", "category": "py-package", "spoken": ["rest framework"], "misheard": ["wrest frame work"], "notes": ""}
+{"term": "react-hook-form", "category": "js-package", "spoken": ["react hook form"], "misheard": ["react huck form"], "notes": ""}
+{"term": "react-router-dom", "category": "js-package", "spoken": ["react router dom"], "misheard": ["react rooter dom"], "notes": ""}
+{"term": "react-error-boundary", "category": "js-package", "spoken": ["react error boundary"], "misheard": ["react air or boundary"], "notes": ""}
+{"term": "react-intersection-observer", "category": "js-package", "spoken": ["react intersection observer"], "misheard": [], "notes": ""}
+{"term": "react-dropzone", "category": "js-package", "spoken": ["react dropzone"], "misheard": ["react drop zone"], "notes": ""}
+{"term": "react-select", "category": "js-package", "spoken": ["react select"], "misheard": ["react se lect"], "notes": ""}
+{"term": "react-virtualized", "category": "js-package", "spoken": ["react virtualized"], "misheard": ["react virt you alized"], "notes": ""}
+{"term": "react-window", "category": "js-package", "spoken": ["react window"], "misheard": [], "notes": ""}
+{"term": "react-dnd", "category": "js-package", "spoken": ["react d n d"], "misheard": ["react dee en dee"], "notes": ""}
+{"term": "react-markdown", "category": "js-package", "spoken": ["react markdown"], "misheard": ["react mark down"], "notes": ""}
+{"term": "react-pdf", "category": "js-package", "spoken": ["react p d f"], "misheard": ["react pee dee eff"], "notes": ""}
+{"term": "react-helmet-async", "category": "js-package", "spoken": ["react helmet async"], "misheard": ["react hell met a sink"], "notes": ""}
+{"term": "react-use", "category": "js-package", "spoken": ["react use"], "misheard": [], "notes": ""}
+{"term": "react-i18next", "category": "js-package", "spoken": ["react i eighteen next"], "misheard": ["react eye eighteen next"], "notes": ""}
+{"term": "react-hot-toast", "category": "js-package", "spoken": ["react hot toast"], "misheard": [], "notes": ""}
+{"term": "react-popper", "category": "js-package", "spoken": ["react popper"], "misheard": ["react pop er"], "notes": ""}
+{"term": "react-syntax-highlighter", "category": "js-package", "spoken": ["react syntax highlighter"], "misheard": ["react sin tax high light er"], "notes": ""}
+{"term": "react-testing-library", "category": "js-package", "spoken": ["react testing library"], "misheard": ["react texting library"], "notes": ""}
+{"term": "angular-material", "category": "js-package", "spoken": ["angular material"], "misheard": ["angle ar material"], "notes": ""}
+{"term": "vue-router", "category": "js-package", "spoken": ["vue router"], "misheard": ["view rooter"], "notes": ""}
+{"term": "vuex-store", "category": "js-package", "spoken": ["vuex store"], "misheard": ["view x stoor"], "notes": ""}
+{"term": "nuxt-auth", "category": "js-package", "spoken": ["nuxt auth"], "misheard": ["nuxt oath"], "notes": ""}
+{"term": "svelte-store", "category": "js-package", "spoken": ["svelte store"], "misheard": ["svelt stoor"], "notes": ""}
+{"term": "solid-router", "category": "js-package", "spoken": ["solid router"], "misheard": ["solid rooter"], "notes": ""}
+{"term": "next-intl", "category": "js-package", "spoken": ["next intl"], "misheard": ["next in tel"], "notes": ""}
+{"term": "next-seo", "category": "js-package", "spoken": ["next s e o"], "misheard": ["next ess ee oh"], "notes": ""}
+{"term": "next-sitemap", "category": "js-package", "spoken": ["next sitemap"], "misheard": ["next site map"], "notes": ""}
+{"term": "next-pwa", "category": "js-package", "spoken": ["next p w a"], "misheard": ["next pee double u ay"], "notes": ""}
+{"term": "nprogress", "category": "js-package", "spoken": ["n progress"], "misheard": ["en progress"], "notes": ""}
+{"term": "nanostores", "category": "js-package", "spoken": ["nano stores"], "misheard": ["nano stoor's"], "notes": ""}
+{"term": "preact-signals", "category": "js-package", "spoken": ["preact signals"], "misheard": ["pre act signals"], "notes": ""}
+{"term": "tiny-invariant", "category": "js-package", "spoken": ["tiny invariant"], "misheard": ["tiny in variant"], "notes": ""}
+{"term": "type-fest", "category": "js-package", "spoken": ["type fest"], "misheard": ["tape fest"], "notes": ""}
+{"term": "ts-pattern", "category": "js-package", "spoken": ["t s pattern"], "misheard": [], "notes": ""}
+{"term": "ts-reset", "category": "js-package", "spoken": ["t s reset"], "misheard": ["t s re set"], "notes": ""}
+{"term": "ts-essentials", "category": "js-package", "spoken": ["t s essentials"], "misheard": [], "notes": ""}
+{"term": "just-validate", "category": "js-package", "spoken": ["just validate"], "misheard": ["jest validate"], "notes": ""}
+{"term": "isomorphic-dompurify", "category": "js-package", "spoken": ["isomorphic dom purify"], "misheard": ["iso morphic dom pure if eye"], "notes": ""}

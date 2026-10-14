@@ -1,0 +1,167 @@
+# AI tooling and 2025-2026 model/product names, speech stack and dev slang.
+Anthropic Console	ai-tool	anthropic console	an throppic console
+Claude Desktop	ai-tool	claude desktop	cloud desk top
+Claude Projects	ai-tool	claude projects	cloud projects
+Claude Agent SDK	ai-tool	claude agent s d k	cloud a gent ess dee kay
+Model Context Protocol	ai-protocol	model context protocol	modal con text protocol
+MCP server	ai-protocol	m c p server	em cee pee saver
+MCP tool	ai-protocol	m c p tool	em cee pee tule
+MCP resource	ai-protocol	m c p resource	em cee pee ree source
+MCP prompt	ai-protocol	m c p prompt	em cee pee prom
+stdio transport	ai-protocol	standard io transport	standard eye oh transport
+streamable http	ai-protocol	streamable h t t p	stream able aitch tee tee pee
+agent skills	ai-concept	agent skills	a gent skills
+subagents	ai-concept	subagents	sub a gents
+tool use	ai-concept	tool use	tule use
+computer use	ai-concept	computer use	com pewter use
+prompt caching	ai-concept	prompt caching	prom cashing
+context compaction	ai-concept	context compaction	con text com paction
+context window	ai-concept	context window	con text window
+system instructions	ai-concept	system instructions	system in structions
+thinking budget	ai-concept	thinking budget	think ing budget
+extended thinking	ai-concept	extended thinking	ex tended think ing
+interleaved thinking	ai-concept	interleaved thinking	inter leafed thinking
+reasoning effort	ai-concept	reasoning effort	reason ing effort
+structured outputs	ai-concept	structured outputs	structured out puts
+json mode	ai-concept	jason mode	jason mood
+function calling	ai-concept	function calling	function coal ing
+parallel tool calls	ai-concept	parallel tool calls	parallel tule coals
+agent loop	ai-concept	agent loop	a gent loupe
+orchestrator worker	ai-concept	orchestrator worker	orchestra tor work er
+human in the loop	ai-concept	human in the loop	human in the loupe
+eval harness	ai-concept	eval harness	e val harness
+gold labels	ai-concept	gold labels	gold label's
+silver labels	ai-concept	silver labels	silver label's
+term accuracy	ai-concept	term accuracy	term ax you racy
+word error rate	ai-concept	word error rate	word air or rate
+false alarm	ai-concept	false alarm	fals alarm
+precision recall	ai-concept	precision recall	pre cision re call
+mean reciprocal rank	ai-concept	mean reciprocal rank	mean re ciprocal rank
+normalized edit distance	ai-concept	normalized edit distance	normal eyesd edit distance
+Levenshtein	ai-concept	levenshtein	leven shtein
+phoneme	ai-concept	phoneme	foe neem
+phonetic	ai-concept	phonetic	foe netic
+grapheme	ai-concept	grapheme	graph eem
+G2P	ai-concept	g two p	gee two pee
+text to speech	ai-concept	text to speech	tex to speech
+speech to text	ai-concept	speech to text	speech to tex
+voice activity detection	ai-concept	voice activity detection	voice ax tivity detection
+wake word	ai-concept	wake word	wake word
+beam search	ai-concept	beam search	beem search
+greedy search	ai-concept	greedy search	greedy search
+temperature zero	ai-concept	temperature zero	temper ature zero
+top k sampling	ai-concept	top k sampling	top kay sampling
+repetition penalty	ai-concept	repetition penalty	rep a tition penalty
+logit bias	ai-concept	logit bias	lodge it bias
+trie	ai-concept	trie	tree
+word boosting	ai-concept	word boosting	word boosting
+keyterms	ai-concept	keyterms	key terms
+phrase list	ai-concept	phrase list	frays list
+diarization	ai-concept	diarization	diary zation
+speaker diarization	ai-concept	speaker diarization	speaker diary zation
+word timestamps	ai-concept	word timestamps	word time stamps
+confidence score	ai-concept	confidence score	con fidence score
+calibration	ai-concept	calibration	cali bration
+false positive	ai-concept	false positive	fals positive
+false negative	ai-concept	false negative	fals negative
+ground truth	ai-concept	ground truth	ground trooth
+silver reference	ai-concept	silver reference	silver refer ence
+held out split	ai-concept	held out split	held out split
+Gemini Three	ai-model	gemini three	gemini tree
+Gemini 3 Pro	ai-model	gemini three pro	gemini three prow
+Claude Opus Five	ai-model	claude opus five	cloud opus fife
+Claude Sonnet Five	ai-model	claude sonnet five	cloud son it five
+Claude Haiku Five	ai-model	claude haiku five	cloud high coo five
+Claude Fable Five	ai-model	claude fable five	cloud fable five
+GPT Six	ai-model	g p t six	g p t sex
+GPT Six One	ai-model	g p t six one	g p t six won
+Sol model	ai-model	sol	sole
+Grok Five	ai-model	grok five	grock five
+Qwen Three	ai-model	qwen three	queen three
+DeepSeek V Four	ai-model	deep seek v four	deep sick vee four
+Kimi K Two	ai-model	kimi k two	kimmy kay two
+GLM Five	ai-model	g l m five	gee el em five
+MiniMax	ai-model	mini max	minnie max
+MiniMax M Two	ai-model	mini max m two	minnie max em two
+Llama Four	ai-model	llama four	lama four
+Mistral Medium	ai-model	mistral medium	miss troll medium
+Nemotron	ai-model	nemotron	nemo tron
+Phi Four	ai-model	phi four	fee four
+Command A	ai-model	command a	command ay
+Watson X	ai-model	watson x	watson ex
+Falcon	ai-model	falcon	fal con
+Stable LM	ai-model	stable l m	stable el em
+Zephyr model	ai-model	zephyr	zeffer
+Tulu	ai-model	tulu	two loo
+Vicuna	ai-model	vicuna	vy coona
+Alpaca	ai-model	alpaca	al pack a
+Wizard	ai-model	wizard	wizzard
+Starling	ai-model	starling	star ling
+Dolphin	ai-model	dolphin	dolfin
+Nous	ai-model	nous	noose
+Hermes	ai-model	hermes	her mees
+Solar	ai-model	solar	so lar
+Kanana	ai-model	kanana	ka na na
+EXAONE	ai-model	exaone	ex a one
+Persimmon	ai-model	persimmon	per simmon
+Sea Lion	ai-model	sea lion	see lion
+Nova	ai-model	nova	no va
+Amazon Nova	ai-model	amazon nova	amazon no va
+Titan	ai-model	titan	tie tan
+Azure OpenAI	ai-provider	azure open a i	as you're open eye
+Bedrock Claude	ai-provider	bedrock claude	bed rock cloud
+Vertex Gemini	ai-provider	vertex gemini	vertex gem in eye
+Groq	ai-provider	groq	grock
+Cerebras	ai-provider	cerebras	sir ebras
+Together AI	ai-provider	together a i	to gether eye
+Fireworks AI	ai-provider	fireworks a i	fire works eye
+DeepInfra	ai-provider	deep infra	deep in fra
+Replicate	ai-provider	replicate	replick ate
+Modal	ai-provider	modal	modal
+Baseten	ai-provider	baseten	base ten
+Portkey	ai-provider	portkey	port key
+Helicone	ai-provider	helicone	hell ee cone
+LangSmith	ai-tool	lang smith	lang smith
+Weights and Biases	ai-tool	weights and biases	weights and biases
+Comet ML	ai-tool	comet	comet
+vLLM server	ai-tool	v l l m server	vee l l m saver
+TGI server	ai-tool	t g i server	tee gee eye saver
+Ollama model	ai-tool	ollama	oh llama
+LM Studio	ai-tool	l m studio	el em studio
+Jan	ai-tool	jan	jan
+GPT4All	ai-tool	g p t for all	g p t four all
+text-generation-webui	ai-tool	text generation web u i	text gen eration web you eye
+ComfyUI	ai-tool	comfy u i	comfy you eye
+Automatic1111	ai-tool	automatic eleven eleven	automatic one one one one
+InvokeAI	ai-tool	invoke a i	in voke eye
+Fooocus	ai-tool	fooocus	focus
+WhisperX	ai-tool	whisper x	wisp er ex
+WhisperKit	ai-tool	whisper kit	wisp er kid
+whisper.cpp	ai-tool	whisper c p p	wisp er c p p
+Parakeet TDT	asr-model	parakeet t d t	para keet tee dee tee
+NeMo toolkit	ai-tool	nemo toolkit	neemo tule kit
+Speechmatics	asr-provider	speechmatics	speech matics
+Rev AI	asr-provider	rev a i	rev eye
+Soniox	asr-provider	soniox	so niox
+Gladia	asr-provider	gladia	glad ee a
+Happy Scribe	asr-provider	happy scribe	happy skribe
+Voiceflow	ai-tool	voice flow	voice flow
+Vapi	ai-tool	vapi	vap ee
+Retell	ai-tool	retell	re tell
+Bland	ai-tool	bland	blanned
+Pipecat	ai-tool	pipecat	pipe cat
+LiveKit	ai-tool	live kit	live kid
+Daily.co	ai-tool	daily	day lee
+Deepgram Nova	asr-model	deep gram nova	deep gram no va
+ElevenLabs Turbo	asr-model	eleven labs turbo	eleven labs turbo
+Speech to text API	asr-model	speech to text a p i	speech to tex appy
+p50 latency	metric	p fifty latency	pee fifty latency
+p95 latency	metric	p ninety five latency	pee ninety five latency
+p99 latency	metric	p ninety nine latency	pee ninety nine latency
+wall clock	metric	wall clock	wall lock
+real time factor	metric	real time factor	real thyme factor
+tokens per second	metric	tokens per second	toe cans per second
+time to first token	metric	time to first token	time to first toe can
+cost per million	metric	cost per million	cost per mill ion
+spend ledger	metric	spend ledger	spend ledger
+budget guard	metric	budget guard	budget gard
