@@ -64,6 +64,8 @@ class PipelineOptions:
     asr: str = "whisper"
     asr_model: str | None = None
     asr_language: str = "auto"
+    asr_tag: str = "app-asr"
+    asr_budget_usd: float = 2.0
     phonetic: str = "none"
     fusion: str = "auto"
     decoder: str = "none"
@@ -86,6 +88,10 @@ class PipelineOptions:
     incremental_asr: bool = False
 
     def validate(self) -> None:
+        if not isinstance(self.asr_tag, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", self.asr_tag):
+            raise ConfigurationError("Invalid ASR spend tag")
+        if type(self.asr_budget_usd) not in (int, float) or not math.isfinite(self.asr_budget_usd) or not 0 < self.asr_budget_usd <= 2:
+            raise ConfigurationError("ASR tag budget must be in (0,2]")
         if self.asr_language not in {"auto", "en", "nl"}:
             raise ConfigurationError("asr_language must be auto, en, or nl")
         if not isinstance(self.incremental_asr, bool):
@@ -402,7 +408,7 @@ class _LazyEngine:
     def __init__(
         self, targets: list[str], device: str, *, allow_cloud=False, cloud=False, model=None,
         needs_context_for_routing=False, owns_gpu_lock=False, acoustic_verify=False,
-        language="auto"
+        language="auto", tag="app-asr", budget_usd=2.0
     ) -> None:
         self.targets = targets
         self.device = device
@@ -414,6 +420,7 @@ class _LazyEngine:
         self.owns_gpu_lock = owns_gpu_lock
         self.acoustic_verify = acoustic_verify
         self.language = language
+        self.tag, self.budget_usd = tag, budget_usd
 
     def _get(self) -> Any:
         if self.instance is None:
@@ -431,8 +438,8 @@ class _LazyEngine:
                 values["allow_cloud"] = self.allow_cloud
                 if self.targets[0] in {"contextvoice.asr.openrouter_transcribe:OpenRouterTranscribeEngine",
                                        "contextvoice.asr.cloud_chunks:CloudChunkEngine"}:
-                    values["tag"] = "s3-product"
-                    values["budget_usd"] = 1.0
+                    values["tag"] = self.tag
+                    values["budget_usd"] = self.budget_usd
                 if self.model is not None:
                     values["model"] = self.model
             self.instance = _invoke(constructor, values)
@@ -1330,6 +1337,8 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
             owns_gpu_lock=options.asr == "hybrid",
             acoustic_verify=options.acoustic_verify,
             language=options.asr_language,
+            tag=options.asr_tag,
+            budget_usd=options.asr_budget_usd,
         ),
         phonetic=phonetic,
         fusion=fusion,
