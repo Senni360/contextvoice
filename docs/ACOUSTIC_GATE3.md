@@ -178,3 +178,35 @@ Latest owned suite **46 passed**, 1.09 seconds, lint clean; warm session excepti
 release is covered. Shared gold-rescore smoke succeeded on blank reviews:
 **0 completed gold answers, 75 arms, 45 saved files**, memory skipped for the smoke.
 Default future command ingests explicit reviews; no sent-message learning.
+
+## Final warm DEV diagnostic
+
+Coordinated exclusive GPU slot after V-stream/V-fast, released **19:02:07 CEST**.
+Same five changed English Scribe-vs-app-raw contextual clips; 20 proposed spans.
+The latest reviewed S gate/source hashes are frozen in this run's protocol.
+
+- **10 acoustic pairs measured** in four batches: 1 supported, 9 vetoed. Eight
+  insertion/deletion proposals abstained and 2 exact case-only edits skipped
+  unnecessary teacher forcing. Phonetic accepted 5 spans; acoustic gate accepted
+  3 spans, including case/format. Two outputs differ; correctness is unknown.
+- Measured acoustic component **p50/p95 461/695 ms**, forced score **460/693 ms**.
+  Startup **5,081 ms**, entire five-clip cohort **7,680 ms**. Warm ownership kept
+  model startup outside per-clip scoring; every job ran serially. This is a real
+  audio/text compatibility component measurement, **not Stop -> editable**.
+- Independent U exact silver, snapshot **392 source records**, excludes
+  ElevenLabs/app/Whisper: **3/5 clips scoreable**, both gates **0/100 word errors**,
+  **0 agreed targets**. TermAcc and genuine wrong changes are unmeasured. Two
+  clips lack independent exact agreement. No acoustic accuracy benefit established.
+- Only English received teacher forcing. The separately reported Dutch clips
+  had zero acoustic measurements; mixed/undetermined strata abstain. No
+  English-forced Dutch term misses are counted. Held-out TEST scoring is pending
+  frozen source outputs; engineering thresholds were unchanged for these replays.
+
+Private warm outputs are in `D:/contextvoice-data/runs/s3-acoustic/scribe-warm-en-dev-v1/`.
+`process.json` confirms the owned model session closed; product received the next
+slot immediately. Reference/input snapshots remain under D: and no private text
+was committed. Latest owned validation **47 passed**, 1.20 seconds; lint clean.
+No dependencies, shared-file edits, cloud calls or spend. The product must
+forward both clip language and batched spans to this optional callback; all
+rejected proposals remain available to its agent annotation path. No default
+promotion or user-gold safety claim.
