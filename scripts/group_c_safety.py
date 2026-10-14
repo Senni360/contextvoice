@@ -166,6 +166,30 @@ def export_public(dataset, split):
     return inputs, refs
 
 
+def family_excluded_overlay(overlays, uid, family):
+    exclusions = set(family.split("+"))
+    candidates = []
+    for row in overlays:
+        if row.get("id") != uid or row.get("label_tier") != "silver":
+            continue
+        provenance = row.get("provenance", {})
+        if set(provenance.get("excluded_families", [])) != exclusions:
+            continue
+        if (provenance.get("app_text_used_as_label") is not False
+                or provenance.get("t3_sent_text_used_as_label") is not False
+                or provenance.get("agreement_families", 0) < 2
+                or not provenance.get("source_engines")):
+            raise ValueError("unverified_family_overlay")
+        candidates.append(row)
+    if not candidates:
+        return None
+    signatures = {(r["text"], tuple(r["target_terms"])) for r in candidates}
+    if len(signatures) != 1:
+        raise ValueError("conflicting_family_overlays")
+    chosen = candidates[0]
+    return {k: chosen[k] for k in ("id", "label_tier", "text", "target_terms", "provenance")}
+
+
 def export_private(families=("google", "openai", "google+openai")):
     from contextvoice.eval.user_bakeoff import MEDOID_POLICY, silver_reference
 
@@ -173,6 +197,8 @@ def export_private(families=("google", "openai", "google+openai")):
     sources = read(corpus / "manifest.jsonl")
     subset = set(unique(read(U / "items.jsonl")))
     votes = read(U / "silver-source-records.jsonl")
+    overlay_path = U / "silver-by-arm.jsonl"
+    overlays = read(overlay_path) if overlay_path.exists() else []
     inputs, labels = [], []
     for item in sources:
         if not context_check(item):
@@ -194,7 +220,17 @@ def export_private(families=("google", "openai", "google+openai")):
         for family in families:
             voting_item = {**item, "context_terms": [t["text"] for t in context.get("terms", [])]}
             silver = silver_reference(voting_item, votes, exclude_families=set(family.split("+")), policy=MEDOID_POLICY)
-            labels.append({**silver, "family": family, "inventory": voting_item["context_terms"]})
+            reference_source = "rebuilt_from_independent_source_votes"
+            # The fixed-source DEV cohort supports the immutable selection
+            # rationale. Broader later overlays may fill TEST only, never
+            # retroactively change that DEV comparison cohort.
+            if item["split"] == "test" and silver["label_tier"] != "silver":
+                overlay = family_excluded_overlay(overlays, item["id"], family)
+                if overlay:
+                    silver = overlay
+                    reference_source = "canonical_exact_family_excluded_overlay"
+            labels.append({**silver, "family": family, "inventory": voting_item["context_terms"],
+                           "adapter_reference_source": reference_source})
     return inputs, labels
 
 
@@ -223,6 +259,8 @@ def prepare():
                              "gold": 0, "context_association": "timestamp_inferred_provisional"}
     summary["source_hashes"] = {"private_manifest": sha(DATA / "user-dictation-s3/manifest.jsonl"),
                                 "silver_source_records": sha(U / "silver-source-records.jsonl")}
+    if (U / "silver-by-arm.jsonl").exists():
+        summary["source_hashes"]["silver_by_arm"] = sha(U / "silver-by-arm.jsonl")
     write(ROOT / "safety/manifests/summary.json", summary)
     return summary
 
@@ -530,6 +568,7 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
                   "self_report_confidences": [s["confidence"] for s in response["uncertain_spans"]] if response else [],
                   "client_latency_ms": row.get("client_latency_ms", row.get("timings_ms", {}).get("stop_to_parsed", row.get("latency_ms"))),
                   "request_latency_ms": row.get("request_latency_ms", row.get("metadata", {}).get("request_latency_ms")),
+                  "synchronous_return_ms": row.get("synchronous_return_ms"),
                   "metrics": {}}
         if response and row.get("rendered"):
             for mode in ("plain", "corrected"):
@@ -611,6 +650,7 @@ def aggregate(rows, pairs=()):
                            "request_latency": distribution([r["request_latency_ms"] for r in selected]),
                            "successful_client_latency": distribution([r["client_latency_ms"] for r in selected if r["status"] in SUCCESS]),
                            "successful_request_latency": distribution([r["request_latency_ms"] for r in selected if r["status"] in SUCCESS]),
+                           "synchronous_return_latency": distribution([r.get("synchronous_return_ms") for r in selected]),
                            "paired_corrected_vs_heard": {
                                "target_gains": sum(r.get("target_gains_vs_heard", 0) for r in labeled),
                                "target_losses": sum(r.get("target_losses_vs_heard", 0) for r in labeled),
@@ -644,6 +684,13 @@ def audit_saved_models():
             continue
         policy = json.loads(policy_path.read_text(encoding="utf-8-sig"))
         dataset, split = policy["dataset"], policy["split"]
+        freeze_validation = None
+        if split == "test":
+            freeze_path = ROOT / "models/freeze.json"
+            frozen = json.loads(freeze_path.read_text(encoding="utf-8-sig"))
+            validate_model_freeze(policy, frozen)
+            freeze_validation = {"freeze_sha256": sha(freeze_path), "params_match": True,
+                                 "inference_source_hashes_match": True, "frozen_utc": frozen["frozen_utc"]}
         model = policy["params"]["model"]
         family = model.split("/", 1)[0]
         if family not in {"google", "openai"}:
@@ -699,6 +746,7 @@ def audit_saved_models():
                        offline_parser_change=policy.get("offline_parser_change"),
                        latency_provenance=policy.get("latency_scope", "original_stop_to_parsed; composer_excluded"),
                        fresh_latency_available=not bool(policy.get("offline_parser_change")),
+                       freeze_validation=freeze_validation,
                        input_hashes={"policy": sha(policy_path), "outputs": sha(output_path),
                                      "references": sha(reference_path), "manifest": sha(manifest_path)},
                        scorer_source_sha256=sha(__file__))
@@ -718,6 +766,13 @@ def audit_saved_models():
         "strict_controls": "632 textual controls; identity/mutation is scorer validation, not audio safety",
         "silver_test": "Absent until independent family votes or family-excluded canonical overlays exist"})
     return overview
+
+
+def validate_model_freeze(policy, frozen):
+    if (frozen.get("split") != "dev" or frozen.get("frozen_before_test") is not True
+            or frozen.get("params") != policy.get("params")
+            or frozen.get("source_hashes") != policy.get("source_hashes")):
+        raise ValueError("model_freeze_mismatch")
 
 
 def audit_saved_speed():
@@ -755,6 +810,57 @@ def audit_saved_speed():
         write(dest / "summary.json", summary)
         overview[folder.name] = {k: summary[k] for k in ("params", "completion", "expected_clips", "recorded_clips", "strata", "reliability")}
     write(ROOT / "safety/audits/speed-summary.json", overview)
+    return overview
+
+
+def audit_speed_recovery():
+    overview = {}
+    root = ROOT / "speed-recovery"
+    if not root.exists():
+        return overview
+    for folder in sorted(root.iterdir()):
+        policy_path, output = folder / "policy.json", folder / "records.jsonl"
+        if not folder.is_dir() or not policy_path.exists() or not output.exists():
+            continue
+        split, dataset, _ = folder.name.split("-", 2)
+        if split not in {"dev", "test"} or dataset not in {"balanced", "fresh", "private"}:
+            raise ValueError("unknown_speed_dataset")
+        policy = json.loads(policy_path.read_text(encoding="utf-8-sig"))
+        family = "+".join(sorted({m.split("/", 1)[0] for m in policy["params"]["models"]}))
+        if not set(family.split("+")).issubset({"google", "openai"}):
+            raise ValueError("unsupported_scoring_family")
+        freeze_validation = None
+        if split == "test":
+            frozen_path = root / "freeze.json"
+            frozen = json.loads(frozen_path.read_text(encoding="utf-8-sig"))
+            if frozen.get("profile") != policy.get("profile") or frozen.get("source") != policy.get("source"):
+                raise ValueError("speed_freeze_mismatch")
+            freeze_validation = {"freeze_sha256": sha(frozen_path), "profile_and_source_match": True,
+                                 "frozen_utc": frozen["frozen_utc"]}
+        name = dataset + "-" + split + ("-u" if dataset == "private" else "")
+        manifest = ROOT / "safety/manifests" / (name + ".jsonl")
+        references = ROOT / "safety/references" / (name + ".jsonl")
+        ids = set(policy["ids"])
+        selected = [r for r in read(manifest) if r["id"] in ids]
+        if len(selected) != len(policy["ids"]):
+            raise ValueError("unknown_speed_policy_id")
+        outputs = read(output)
+        rows, summary = evaluate(selected, read(references), outputs, family=family)
+        summary.update(run=folder.name, profile=policy["profile"], params=policy["params"],
+                       family_exclusions=family.split("+"), dataset=dataset, split=split,
+                       expected_clips=len(selected), recorded_clips=len(outputs),
+                       completion="complete" if len(selected) == len(outputs) else "in_progress_snapshot",
+                       freeze_validation=freeze_validation,
+                       timing_scope="client_latency is validated winner publication; synchronous return separately includes paid loser drain; composer delivery unmeasured",
+                       inference_source_hashes=policy["source"],
+                       input_hashes={"policy": sha(policy_path), "outputs": sha(output),
+                                     "references": sha(references), "manifest": sha(manifest)},
+                       scorer_source_sha256=sha(__file__))
+        dest = ROOT / "safety/audits/speed-recovery" / folder.name
+        write(dest / "rows.jsonl", rows, jsonl=True)
+        write(dest / "summary.json", summary)
+        overview[folder.name] = {k: summary[k] for k in ("profile", "params", "completion", "expected_clips", "recorded_clips", "strata", "reliability", "timing_scope")}
+    write(ROOT / "safety/audits/speed-recovery-summary.json", overview)
     return overview
 
 
@@ -829,6 +935,7 @@ def main():
     sub.add_parser("prepare")
     sub.add_parser("audit-models")
     sub.add_parser("audit-speed")
+    sub.add_parser("audit-speed-recovery")
     compare = sub.add_parser("compare-private-dev")
     compare.add_argument("--replay", action="store_true")
     audit = sub.add_parser("controls")
@@ -848,6 +955,8 @@ def main():
         summary = audit_saved_models()
     elif args.command == "audit-speed":
         summary = audit_saved_speed()
+    elif args.command == "audit-speed-recovery":
+        summary = audit_speed_recovery()
     elif args.command == "compare-private-dev":
         summary = compare_private_dev(args.replay)
     elif args.command == "controls":

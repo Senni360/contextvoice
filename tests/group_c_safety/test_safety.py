@@ -332,3 +332,35 @@ def test_heard_anchors_not_invented_as_final_proxy_offsets():
     diagnostic = safety.chosen_alignment_proxy("Rust on the bike", parsed)
     assert diagnostic["eligible_spans"] == 0
     assert diagnostic["ineligible_spans"] == 1
+
+
+def test_test_policy_must_match_dev_freeze_sources_and_params():
+    policy = {"params": {"model": "fixture", "variant": "terms"}, "source_hashes": {"parser": "hash"}}
+    frozen = {**policy, "split": "dev", "frozen_before_test": True}
+    safety.validate_model_freeze(policy, frozen)
+    for key, value in (("params", {"model": "fixture", "variant": "messages"}),
+                       ("source_hashes", {"parser": "different"}), ("frozen_before_test", False)):
+        with pytest.raises(ValueError, match="freeze_mismatch"):
+            safety.validate_model_freeze(policy, {**frozen, key: value})
+
+
+def test_missing_replay_comparison_cannot_select_policy(tmp_path, monkeypatch):
+    monkeypatch.setattr(safety, "ROOT", tmp_path)
+    comparison = safety.compare_private_dev(replay=True)
+    assert comparison["complete_for_selection"] is False
+    assert comparison["condition"] == "offline_exact_candidate_dedup_replay"
+    assert all(r["completion"] == "not_available" for r in comparison["runs"].values())
+
+
+def test_canonical_overlay_requires_exact_family_exclusion_and_consistency():
+    overlay = {**reference(), "label_tier": "silver", "provenance": {
+        "excluded_families": ["openai"], "app_text_used_as_label": False,
+        "t3_sent_text_used_as_label": False, "agreement_families": 3,
+        "source_engines": ["fixture-independent-asr"]}}
+    assert safety.family_excluded_overlay([overlay], "fixture", "google") is None
+    assert safety.family_excluded_overlay([overlay], "fixture", "openai")["text"] == "rust on the bike"
+    with pytest.raises(ValueError, match="conflicting_family"):
+        safety.family_excluded_overlay([overlay, {**overlay, "text": "different"}], "fixture", "openai")
+    overlay["provenance"]["t3_sent_text_used_as_label"] = True
+    with pytest.raises(ValueError, match="unverified_family"):
+        safety.family_excluded_overlay([overlay], "fixture", "openai")
