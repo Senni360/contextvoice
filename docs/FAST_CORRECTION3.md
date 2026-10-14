@@ -95,3 +95,18 @@ Artificial word-count chunk boundaries benchmark the correction component;
 they do not simulate ASR stability, microphone timing or composer delivery.
 Names split across already committed chunks may be unrecoverable. Keep the
 streaming holdback enabled and evaluate the actual stream separately.
+
+`scripts/latency_fast_stream.py --allow-cloud --output <new D: directory>`
+replays four real dev clips at recording pace through unhinted auto-language
+Whisper and this correction adapter. Whisper owns the GPU lock on its worker
+thread. The script waits for each worker to drain before closing its warm client
+or starting another engine. Cancellation/timeouts retain failures. It reports
+Stop to returned text, excluding composer delivery and physical microphone.
+Pre-recording disk read/resampling is reported separately. Acquire the agreed
+exclusive GPU slot before running; never stop installed applications.
+
+`scripts/latency_fast_cache.py --output <new D: directory>` probes caching using
+a long public fixture; `prior_text_bytes=3500` makes the bounded prior prefix
+large enough to exercise provider minimums while retaining the 7,000-byte cap.
+This is separate from the default 1,200-byte prior-text policy. Actual returned
+cached-token metadata is saved; no causal speedup claim follows from this probe.

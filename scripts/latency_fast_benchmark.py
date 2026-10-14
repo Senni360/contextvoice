@@ -79,7 +79,7 @@ def synthetic_cases():
     return [{"id": f"public-fixture-{i:02}", "raw": raw, "reference": ref, "target_terms": terms,
              "label_tier": "synthetic_fixture", "split": "dev", "ctx": ctx, "reference_provenance": {},
              "language": "mixed" if i == 6 else "nl" if i == 7 else "en", "context_group": "prior_context",
-             "input_family": "synthetic_fixture"}
+             "input_family": "synthetic_fixture", "input_arm": "public-fixture"}
             for i, (raw, ref, terms) in enumerate(fixtures)]
 
 
@@ -127,10 +127,11 @@ def load_cases(args):
                        "language": item.get("language", "undetermined"),
                        "context_group": "prior_context" if has_context else "no_prior_context",
                        "input_family": saved[item["id"]].get("engine_family", "unknown") if args.asr_records else "app",
+                       "input_arm": args.input_arm if args.asr_records else "app-" + args.baseline,
                        "input_exclusions": saved[item["id"]].get("reference_exclude_families", []) if args.asr_records else []})
     if args.ids_file:
         selection = json.loads(private_path(args.ids_file).read_text(encoding="utf-8-sig"))
-        ids = selection if isinstance(selection, list) else selection.get("ids", selection.get(args.split + "_ids", []))
+        ids = selection if isinstance(selection, list) else selection.get("ids", selection.get("selection_ids", selection.get(args.split + "_ids", [])))
         result = [case for case in result if case["id"] in set(ids)]
     # Deterministic round-robin strata: do not accidentally evaluate only English
     # or only clips with context because of manifest/id ordering.
@@ -154,7 +155,9 @@ def boundaries(text, chunk_words):
 
 
 def model_family(model):
-    return "gemini" if model.startswith("google/gemini") else "openai" if model.startswith("openai/") else "anthropic" if model.startswith("anthropic/") else model.split("/")[0]
+    # Match U-eval's conservative provider-family vocabulary (Google Chirp and
+    # Gemini both google); a new alias must not evade source-family exclusion.
+    return model.split("/")[0]
 
 
 def run_case(case, config, mode, chunk_words, http_client=None):
@@ -183,7 +186,7 @@ def run_case(case, config, mode, chunk_words, http_client=None):
     errors, denominator = word_errors(case["reference"], final.text) if scoreable else (None, None)
     terms = case["target_terms"] if scoreable else []
     suffix = (":" + config.provider if config.provider else "") + (":cache" if config.cache_prefix else "")
-    return {"id": case["id"], "arm": f"fast:{config.model}{suffix}:{mode}", "split": case["split"],
+    return {"id": case["id"], "arm": f"fast:{config.model}{suffix}:{mode}:{case.get('input_arm', 'unknown')}", "split": case["split"],
             "engine_family": family, "reference_exclude_families": exclusions,
             "reference_vote": False, "derived": True, "hints": bool(case["ctx"].terms or case["ctx"].snippets),
             "language": case.get("language", "undetermined"), "context_group": case.get("context_group", "unknown"),
