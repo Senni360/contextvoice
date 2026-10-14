@@ -137,8 +137,6 @@ try {
             & git apply $patch
             Assert-Exit 'Apply mic patch'
         }
-        & D:\contextvoice-data\venv\Scripts\python.exe (Join-Path $PSScriptRoot 'product_t3_modes.py') --fork $fork
-        Assert-Exit 'Apply isolated sprint modes'
         if (!$SkipInstall) {
             # The upstream lockfile is pnpm 11; install only web/server and their dependencies.
             & corepack pnpm install --frozen-lockfile --filter '@t3tools/monorepo' --filter '@t3tools/web...' --filter 't3...' --filter '@t3tools/oxlint-plugin-t3code...' --filter '@t3tools/scripts...' --store-dir "$runtime\pnpm-store"
@@ -146,8 +144,6 @@ try {
         }
         return
     }
-    & D:\contextvoice-data\venv\Scripts\python.exe (Join-Path $PSScriptRoot 'product_t3_modes.py') --fork $fork
-    Assert-Exit 'Apply isolated sprint modes'
     $vp = Join-Path $fork 'node_modules\.bin\vp.cmd'
     if (!(Test-Path -LiteralPath $vp)) { throw 'Dependencies are missing. Run -Action Setup.' }
     $env:PATH = "$fork\node_modules\.bin;$env:PATH"

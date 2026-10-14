@@ -14,6 +14,8 @@ def _engines(parser: argparse.ArgumentParser) -> None:
         help="whisper, parakeet, hybrid, gemini-audio, gemini-lite, openrouter, cloud-chunks (overlapping OpenRouter batch chunks), or module:EngineClass",
     )
     parser.add_argument("--asr-model", help="OpenRouter audio model id; separate from correction --model")
+    parser.add_argument("--asr-spend-tag", dest="asr_tag", default="app-asr", help="Shared-ledger tag for opted-in audio")
+    parser.add_argument("--asr-budget-usd", type=float, default=2.0, help="Audio tag cap within shared global guard (maximum2)")
     parser.add_argument("--asr-language", choices=["auto", "en", "nl"], default="auto",
                         help="Preserve spoken language; auto omits forced English/Dutch ASR hints")
     parser.add_argument("--incremental-asr", action="store_true", help="Local chunked Whisper while recording; session owns GPU until Stop/cancel")
