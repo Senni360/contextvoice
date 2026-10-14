@@ -451,13 +451,13 @@ def main():
                        priority=str(args.priority), chunk_seconds=args.chunk_seconds, stop_at=args.stop_at)
             job_path = args.output/"chunk-job.json"
             write_json(job_path,job)
-            # Own-child watchdog, including import/loading/unloading. Never touches other processes.
-            child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "_chunk", "--job", str(job_path)])
+            # One Python process across Group B: no resident controller/child pair.
+            # The bounded chunk owns loading, inference and unloading under gpu_lock.
             try:
-                child.wait(timeout=570)
-            except subprocess.TimeoutExpired:
-                child.terminate(); child.wait(timeout=20)
-                write_json(job_path.with_suffix(".status.json"), dict(state="own_child_watchdog_stop"))
+                status = run_chunk(job)
+            except Exception as error:
+                status = {"state": "chunk_error", "error_type": type(error).__name__}
+            write_json(job_path.with_suffix(".status.json"), status)
         print(json.dumps(dict(pending_before=len(pending))))
     report = aggregate(items,read_jsonl(results))
     write_json(args.output/"aggregate.json",report)
