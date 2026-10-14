@@ -164,9 +164,7 @@ def install_stream_routes(app, manager, *, worker, sessions, reviews, prepared, 
                 samples = normalize_audio(audio, rate)
             snapshot = current["session"].push(samples)
             current["next_sequence"] += 1
-            return {"status": snapshot.state, "received_s": snapshot.received_s,
-                    "committed_s": snapshot.committed_s, "next_sequence": current["next_sequence"],
-                    "metrics": snapshot.metrics}
+            return _partial_payload(current["id"], snapshot, next_sequence=current["next_sequence"])
         except LookupError:
             raise HTTPException(409, "Stream unavailable") from None
         except Exception:
@@ -207,8 +205,33 @@ def install_stream_routes(app, manager, *, worker, sessions, reviews, prepared, 
         except LookupError:
             raise HTTPException(409, "Stream unavailable") from None
 
+    def partial(stream_id: str):
+        try:
+            current = manager.selected(stream_id)
+            return _partial_payload(stream_id, current["session"].snapshot())
+        except LookupError:
+            raise HTTPException(409, "Stream unavailable") from None
+
+    def _partial_payload(stream_id, snapshot, *, next_sequence=None):
+        payload = {
+            "stream_id": stream_id,
+            "partial_text": snapshot.text,
+            "stable_text": snapshot.stable_text,
+            "provisional_text": snapshot.provisional_text,
+            "final": snapshot.state != "recording",
+            "status": snapshot.state,
+            "received_s": snapshot.received_s,
+            "committed_s": snapshot.committed_s,
+            "metrics": snapshot.metrics,
+        }
+        if next_sequence is not None:
+            payload["next_sequence"] = next_sequence
+        return payload
+
     start.__annotations__["request"] = push.__annotations__["request"] = Request
-    app.post("/stream/start")(start)
-    app.post("/stream/{stream_id}/audio")(push)
-    app.post("/stream/{stream_id}/stop")(stop)
-    app.post("/stream/{stream_id}/cancel")(cancel)
+    for prefix in ("/stream", "/v1/stream"):
+        app.post(f"{prefix}/start")(start)
+        app.post(f"{prefix}/{{stream_id}}/audio")(push)
+        app.post(f"{prefix}/{{stream_id}}/stop")(stop)
+        app.post(f"{prefix}/{{stream_id}}/cancel")(cancel)
+        app.get(f"{prefix}/{{stream_id}}/partial")(partial)
