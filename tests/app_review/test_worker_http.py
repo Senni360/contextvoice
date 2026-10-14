@@ -210,14 +210,14 @@ def test_repeated_cancel_cannot_release_native_admission_early(app_under_review,
         task = asyncio.create_task(transcribe(request))
         try:
             assert await asyncio.to_thread(started.wait, 2)
-            assert health()["busy"] is True
+            assert (await health())["busy"] is True
             task.cancel()
             await asyncio.sleep(0)
-            assert not task.done() and health()["busy"] is True
+            assert not task.done() and (await health())["busy"] is True
             task.cancel()
             await asyncio.sleep(0)
             await asyncio.sleep(0)
-            assert health()["busy"] is True, (
+            assert (await health())["busy"] is True, (
                 "HTTP gate released while native inference remained blocked"
             )
         finally:

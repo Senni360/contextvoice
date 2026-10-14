@@ -330,21 +330,21 @@ def test_http_repeat_cancel_holds_admission_through_native_and_destructor(
             for _ in range(12):
                 task.cancel()
                 await asyncio.sleep(0)
-                assert health()["busy"] and not task.done()
+                assert (await health())["busy"] and not task.done()
             rig.finish_inference.set()
             assert await asyncio.to_thread(rig.release_started.wait, 2)
             for _ in range(12):
                 task.cancel()
                 await asyncio.sleep(0)
-                assert health()["busy"] and not task.done()
+                assert (await health())["busy"] and not task.done()
             with pytest.raises(HTTPException) as rejected:
                 await refresh(repo="other")
             assert rejected.value.status_code == 409 and not rig.available()
             rig.finish_release.set()
             with pytest.raises(asyncio.CancelledError):
                 await asyncio.wait_for(task, 2)
-            assert not health()["busy"] and rig.available()
-            assert health()["asr_residency"]["state"] == "idle"
+            assert not (await health())["busy"] and rig.available()
+            assert (await health())["asr_residency"]["state"] == "idle"
             assert all(model() is None for model in rig.models)
             assert rig.destruction == [True]
         finally:

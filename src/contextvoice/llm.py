@@ -318,7 +318,8 @@ def chat(
     tag: short label for the ledger, e.g. "synth-data" or "decoder-exp3".
     response_schema: raw JSON Schema, sent as strict json_schema (takes precedence
     over json_mode). Callers must still validate output locally. Inline input_audio
-    supports validated PCM WAV on Gemini models only. No input or response text
+    supports validated PCM WAV on Gemini and explicitly priced OpenAI audio models.
+    No input or response text
     is written to the spend ledger. reasoning is an optional OpenRouter preference.
     endpoint="audio/transcriptions" selects dedicated STT with one PCM WAV.
     transcription_options supplies language/format/provider-specific hints; text
