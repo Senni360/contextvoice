@@ -1,6 +1,5 @@
 """Synthetic review fixtures only: no app data, audio, cloud or GPU."""
 
-import copy
 import json
 import os
 import subprocess
@@ -196,6 +195,20 @@ def test_replacements_are_bounded_and_insertions_not_learned():
     assert correction_pairs("one", "one more") == []
     assert correction_pairs("one more", "one") == []
     assert correction_pairs("old " * 9, "new " * 9) == []
+
+
+def test_dutch_mixed_review_is_preserved_without_translation(memory):
+    pairs = correction_pairs("wijzig you state in het component", "wijzig useState in het component")
+    assert pairs == [("you state", "useState")]
+    memory.ingest([action(heard="coöperatie", intended="CoöperatieService")])
+    match, = memory.lookup("COÖPERATIE")
+    assert match.intended == "CoöperatieService"
+
+
+def test_clear_requires_original_review_slot(memory):
+    with pytest.raises(ValueError, match="original review id"):
+        memory.ingest([action(action="clear")])
+    assert memory.stats()["events"] == 0
 
 
 def test_private_fields_not_in_repr_or_cli_errors(tmp_path):

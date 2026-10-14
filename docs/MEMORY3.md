@@ -47,6 +47,8 @@ revokes that review slot. Independent accept/reject counts are per active review
 slot, not per click. One active reject suppresses even several accepts. Clearing
 or revising that rejecting slot removes its veto. Case/whitespace normalization
 applies to heard lookup, while intended spelling is preserved exactly.
+Clears require the original `review_id`; omitting it fails rather than silently
+leaving the old acceptance active. Database connections close after each operation.
 
 The source whitelist is `review_panel|review_pack`; other sources fail closed.
 This is a trusted local ingestion API: callers must only construct ReviewAction
@@ -109,6 +111,10 @@ stay under `D:/contextvoice-data` on Windows. No private text belongs in git.
 Gold is pending user review. TermAcc, genuine wrong changes, learning benefit,
 user-voice coverage, and end-to-end latency are **not measured**. Existing sprint
 2 T3 sent-text comparisons are not training labels for this memory.
+Lead steer 3 is applied: X remains explicit-review-only. This component does not
+run ASR, force English, score language strata, merge Handy raw/post baselines, or
+label engine outputs. Dutch/mixed heard forms and user-confirmed spelling are
+preserved; synthetic coverage includes Unicode and mixed Dutch/code wording.
 
 When labels exist, freeze an earlier-review snapshot, learn only those explicit
 reviews, and score a later-review cohort using saved outputs/proposals. Keep
@@ -127,7 +133,7 @@ initial export only reconstructs its active state, not every earlier draft;
 freeze snapshots prospectively for the primary earlier/later experiment. Private
 SQLite history supports replay of snapshots that have actually been ingested.
 
-Validation: **24 passed** synthetic offline tests (first run, 11.32 seconds),
+Validation: **26 passed** synthetic offline tests (final run, 17.87 seconds),
 including concurrent idempotency, transactional failure, event ID collisions,
 scope isolation, strict timestamp cutoff, rejection/clear/reaccept, pack draft
 revocation, deduplication, gold supersession, and sanitized CLI errors.

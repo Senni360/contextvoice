@@ -8,10 +8,11 @@ import os
 import re
 import sqlite3
 import unicodedata
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, Mapping
+from typing import Iterable, Iterator, Mapping
 
 from contextvoice.types import Term
 
@@ -71,6 +72,8 @@ class ReviewAction:
     def record(self, namespace: str = "panel") -> tuple:
         if self.source not in _SOURCES or self.action not in _ACTIONS:
             raise ValueError("only explicit review actions are accepted")
+        if self.action == "clear" and self.review_id is None:
+            raise ValueError("clearing a review requires its original review id")
         event_id = _text(self.event_id, maximum=2048)
         return (
             namespace, event_id, _text(self.review_id or event_id, maximum=2048),
@@ -123,8 +126,14 @@ class PersonalMemory:
                 );
             """)
 
-    def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.path, timeout=15)
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        db = sqlite3.connect(self.path, timeout=15)
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @staticmethod
     def _insert(db: sqlite3.Connection, records: list[tuple]) -> int:
