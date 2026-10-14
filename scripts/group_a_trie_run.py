@@ -8,6 +8,7 @@ prior-context copies, never populated from target/reference text.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import gc
 import hashlib
 import importlib.metadata
@@ -69,11 +70,14 @@ def status(phase, **extra):
     commit = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
     ).stdout.strip()
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.strip()
     write(
         RUN / "status.json",
         {
             "track": "trie",
-            "branch": "w/s3-ga-trie",
+            "branch": branch,
             "branch_sha": commit,
             "updated_at": datetime.now(UTC).isoformat(),
             "phase": phase,
@@ -119,8 +123,26 @@ def guarded_priority(seconds, now=None):
         start, end = datetime.fromisoformat(left), datetime.fromisoformat(right)
         if now < end and now + timedelta(seconds=seconds) >= start:
             raise TimeoutError("posted GPU priority window")
-    if now.hour > 22 or (now.hour == 22 and now.minute >= 45):
+    if now + timedelta(seconds=seconds) >= now.replace(hour=22, minute=45, second=0, microsecond=0):
         raise TimeoutError("build deadline")
+
+
+def memory_admission():
+    """Check Windows commit headroom before heavy imports, under the GPU lease."""
+    class MemoryStatus(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_uint32), ("load", ctypes.c_uint32)] + [
+            (name, ctypes.c_uint64)
+            for name in ("total_phys", "available_phys", "total_commit", "available_commit",
+                         "total_virtual", "available_virtual", "available_extended_virtual")
+        ]
+
+    value = MemoryStatus()
+    value.length = ctypes.sizeof(value)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(value)):
+        raise OSError("memory admission unavailable")
+    if value.available_commit < 8 * 1024**3 or value.available_phys < 4 * 1024**3:
+        raise MemoryError("insufficient model admission headroom")
+    return {"commit_free_bytes": value.available_commit, "physical_free_bytes": value.available_phys}
 
 
 def sources():
@@ -479,6 +501,7 @@ def run(stage, protocol, seconds, max_rows):
     with FileLock(str(RUN / "runner.lock"), timeout=0):  # noqa: SIM117 -- admission checks separate leases
         with gpu_lock(timeout=8):
             guarded_priority(seconds)
+            memory_before_import = memory_admission()
             deadline = time.monotonic() + seconds
             model = decoder = features = None
             import torch
@@ -489,7 +512,8 @@ def run(stage, protocol, seconds, max_rows):
 
             torch.set_num_threads(2)
             torch.manual_seed(20261014)
-            batch = {"stage": stage, "start": datetime.now(UTC).isoformat(), "rows": 0}
+            batch = {"stage": stage, "start": datetime.now(UTC).isoformat(), "rows": 0,
+                     "memory_before_import": memory_before_import}
             try:
                 emit({"phase": "loading", "stage": stage})
                 load_start = time.perf_counter()
