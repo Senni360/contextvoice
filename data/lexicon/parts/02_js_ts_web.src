@@ -1,0 +1,331 @@
+# JavaScript / TypeScript language APIs, Node APIs and the npm ecosystem.
+console.log	js-api	console log	consul log|console lock
+console.error	js-api	console error	console air or
+console.warn	js-api	console warn	console worn
+console.debug	js-api	console debug	console the bug
+console.table	js-api	console table	console table
+console.time	js-api	console time	console thyme
+JSON.stringify	js-api	jason string ify	jason string a fy
+JSON.parse	js-api	jason parse	jason pars
+Object.keys	js-api	object keys	object quays
+Object.values	js-api	object values	object val yous
+Object.entries	js-api	object entries	object entries
+Object.assign	js-api	object assign	object a sign
+Object.freeze	js-api	object freeze	object frees
+Object.create	js-api	object create	object crate
+Array.from	js-api	array from	a ray from
+Array.isArray	js-api	array is array	a ray is a ray
+Array.prototype.map	js-api	array map	a ray map
+Array.prototype.filter	js-api	array filter	a ray filtre
+Array.prototype.reduce	js-api	array reduce	a ray re doose
+Array.prototype.forEach	js-api	array for each	a ray for each
+Array.prototype.find	js-api	array find	a ray fined
+Array.prototype.findIndex	js-api	array find index	a ray fined in dex
+Array.prototype.includes	js-api	array includes	a ray in cludes
+Array.prototype.some	js-api	array some	a ray sum
+Array.prototype.every	js-api	array every	a ray every
+Array.prototype.flat	js-api	array flat	a ray flatt
+Array.prototype.sort	js-api	array sort	a ray short
+Array.prototype.slice	js-api	array slice	a ray slise
+Array.prototype.splice	js-api	array splice	a ray splise
+String.prototype.trim	js-api	string trim	sting trim
+String.prototype.split	js-api	string split	sting split
+String.prototype.replace	js-api	string replace	sting re place
+String.prototype.padStart	js-api	string pad start	sting pad stat
+String.prototype.padEnd	js-api	string pad end	sting pad and
+String.prototype.startsWith	js-api	string starts with	sting stats with
+String.prototype.endsWith	js-api	string ends with	sting ends with
+String.prototype.charAt	js-api	string char at	sting char at
+String.prototype.includes	js-api	string includes	sting in cludes
+String.prototype.match	js-api	string match	sting match
+String.prototype.matchAll	js-api	string match all	sting match all
+String.prototype.search	js-api	string search	sting search
+String.prototype.localeCompare	js-api	string locale compare	sting low cale compare
+Number.parseInt	js-api	number parse int	number pars int
+Number.parseFloat	js-api	number parse float	number pars float
+Number.isNaN	js-api	number is nan	number is n a n
+Math.random	js-api	math random	math random
+Math.floor	js-api	math floor	math flaw
+Math.ceil	js-api	math ceil	math seal
+Math.round	js-api	math round	math wound
+Math.max	js-api	math max	math maxx
+Math.min	js-api	math min	math min
+Math.abs	js-api	math abs	math apps
+Math.pow	js-api	math pow	math pow
+Math.sqrt	js-api	math square root	math square root
+Math.trunc	js-api	math trunc	math trunk
+Date.now	js-api	date now	date nao
+Date.toISOString	js-api	date to i s o string	date to iso string
+new Date	js-api	new date	new date
+Intl.DateTimeFormat	js-api	intl date time format	intel date time for mat
+Intl.NumberFormat	js-api	intl number format	intel number for mat
+Intl.RelativeTimeFormat	js-api	intl relative time format	intel relative time for mat
+Promise	js-api	promise	promiss
+Promise.all	js-api	promise all	promiss all
+Promise.allSettled	js-api	promise all settled	promiss all settled
+Promise.race	js-api	promise race	promiss race
+Promise.any	js-api	promise any	promiss any
+Promise.resolve	js-api	promise resolve	promiss re solve
+Promise.reject	js-api	promise reject	promiss re ject
+async function	js-api	async function	a sink function
+async await	js-api	async await	a sink a weight
+await	js-api	await	a wait|a weight
+then	js-api	then	den
+catch	js-api	catch	catsh
+finally	js-api	finally	fine ally
+try catch	js-api	try catch	try catsh
+throw	js-api	throw	through
+new Error	js-api	new error	new air or
+Error.captureStackTrace	js-api	error capture stack trace	air or capture stack trace
+TypeError	js-api	type error	tape error|type air or
+ReferenceError	js-api	reference error	refer ence air or
+SyntaxError	js-api	syntax error	sin tax error
+RangeError	js-api	range error	rain j error
+AggregateError	js-api	aggregate error	aggregate air or
+setTimeout	js-api	set timeout	set time out
+setInterval	js-api	set interval	set inter val
+clearTimeout	js-api	clear timeout	clear time out
+requestAnimationFrame	js-api	request animation frame	re quest animation frame
+queueMicrotask	js-api	queue microtask	cue micro task
+structuredClone	js-api	structured clone	structured clown
+AbortController	js-api	abort controller	a bort control er
+AbortSignal	js-api	abort signal	a bort signal
+EventTarget	js-api	event target	event target
+CustomEvent	js-api	custom event	custom event
+dispatchEvent	js-api	dispatch event	dispatch er event
+addEventListener	js-api	add event listener	add event listener
+removeEventListener	js-api	remove event listener	remove event listener
+Symbol.iterator	js-api	symbol iterator	symbol it erator
+Symbol.asyncIterator	js-api	symbol async iterator	symbol a sink iterator
+Proxy	js-api	proxy	proxies
+Reflect	js-api	reflect	re flect
+WeakMap	js-api	weak map	week map
+WeakSet	js-api	weak set	week set
+Map	js-api	map	map
+Set	js-api	set	said
+globalThis	js-api	global this	global dis
+typeof	js-api	type of	tape of
+instanceof	js-api	instance of	in stance of
+interface	js-api	interface	inter face
+enum	js-api	enum	e num
+namespace	js-api	namespace	name space
+declare	js-api	declare	de clare
+implements	js-api	implements	implements
+extends	js-api	extends	ex tends
+abstract	js-api	abstract	abs tract
+readonly	js-api	read only	read ownly
+keyof	js-api	key of	quay of
+infer	js-api	infer	in fur
+satisfies	js-api	satisfies	satisfy's
+Partial	js-api	partial	par shal
+Required	js-api	required	re quired
+Readonly	js-api	read only	read ownly
+Pick	js-api	pick	pick
+Omit	js-api	omit	oh mit
+Record	js-api	record	re cord
+Exclude	js-api	exclude	ex clude
+Extract	js-api	extract	ex tract
+NonNullable	js-api	non nullable	non null able
+ReturnType	js-api	return type	re turn tape
+Parameters	js-api	parameters	par ameters
+Awaited	js-api	awaited	a waited
+InstanceType	js-api	instance type	in stance tape
+Awaited type	js-api	awaited type	a waited tape
+enum member	js-api	enum member	e num member
+tsconfig.json	config	t s config jason	t s config jason|tsconfig jason
+tsconfig	config	t s config	ts config
+jsconfig.json	config	j s config jason	j s config jason
+package.json	config	package jason	pack age jason|package j s o n
+package-lock.json	config	package lock jason	pack age lock jason
+npm scripts	config	n p m scripts	n p m scripts
+engines field	config	engines field	engines filled
+dependencies	config	dependencies	de pendencies
+devDependencies	config	dev dependencies	death dependencies
+peerDependencies	config	peer dependencies	peer de pendencies
+optionalDependencies	config	optional dependencies	op shun al de pendencies
+workspaces	config	workspaces	work spaces
+exports map	config	exports map	ex ports map
+type module	config	type module	tape module
+ESM	js-module	e s m	ee ess em
+CommonJS	js-module	common j s	common j s
+CJS	js-module	c j s	see jay ess
+AMD	js-module	a m d	ay em dee
+UMD	js-module	u m d	you em dee
+import	js-api	import	im port
+export	js-api	export	ex port
+export default	js-api	export default	ex port default
+import type	js-api	import type	im port tape
+dynamic import	js-api	dynamic import	die namic im port
+tree shaking	js-api	tree shaking	tree shay king
+bundler	js-api	bundler	bundle er
+minify	js-api	minify	min if eye
+source map	js-api	source map	sauce map
+hot module replacement	js-api	hot module replacement	hot modular replacement
+HMR	js-api	h m r	aitch em are
+polyfill	js-api	polyfill	polly fill
+transpile	js-api	transpile	trans pile
+fetch	js-api	fetch	fitch
+fetch API	js-api	fetch a p i	fitch appy
+XMLHttpRequest	js-api	x m l http request	ex em el h t t p re quest
+WebSocket	web	web socket	web sock it
+WebRTC	web	web r t c	web are tee see
+WebGL	web	web g l	web gee el
+WebGPU	web	web g p u	web gee pee you
+WebAudio	web	web audio	web aw dee oh
+WebWorker	web	web worker	web work er
+ServiceWorker	web	service worker	servus work er
+localStorage	web	local storage	local storridge
+sessionStorage	web	session storage	session storridge
+indexedDB	web	indexed d b	in dexd dee bee
+CacheAPI	web	cache a p i	cash appy
+cookie	web	cookie	kooky
+navigator.clipboard	web	navigator clipboard	navi gator clipboard
+clipboard API	web	clipboard a p i	clip board appy
+IntersectionObserver	web	intersection observer	intersection observer
+MutationObserver	web	mutation observer	mu tation observer
+ResizeObserver	web	resize observer	re size observer
+matchMedia	web	match media	match media
+requestIdleCallback	web	request idle callback	re quest idle callback
+document.querySelector	web	document query selector	document quarry select er
+document.querySelectorAll	web	document query selector all	document quarry select er all
+getElementById	web	get element by id	git element by id
+createElement	web	create element	create elements
+appendChild	web	append child	a pend child
+innerHTML	web	inner h t m l	inner aitch tee em el
+textContent	web	text content	text con tent
+setAttribute	web	set attribute	set a tribute
+classList	web	class list	clash list
+dataset	web	data set	data set
+DOM	web	d o m	dee oh em|dom
+VirtualDOM	web	virtual dom	virt you al dom
+ShadowDOM	web	shadow dom	shadow dom
+event loop	web	event loop	event loupe
+microtask	web	microtask	micro task
+macrotask	web	macrotask	macro task
+callback queue	web	callback queue	call back cue
+call stack	web	call stack	coal stack
+hoisting	web	hoisting	hoysting
+closure	web	closure	closer
+prototype	web	prototype	proto type
+prototype chain	web	prototype chain	proto type chain
+this binding	web	this binding	dis binding
+strict mode	web	strict mode	strict mood
+decorator	web	decorator	deco rator
+generator function	web	generator function	gen erator function
+spread operator	web	spread operator	spread opperator
+rest parameter	web	rest parameter	wrest parameter
+destructuring	web	destructuring	de struct uring
+optional chaining	web	optional chaining	op shun al chaining
+nullish coalescing	web	nullish coalescing	null ish coalescing
+template literal	web	template literal	template lit eral
+tagged template	web	tagged template	tagged template
+IIFE	web	i i f e	iffy|eye eye eff ee
+currying	web	currying	curry ing
+memoization	web	memoization	memo eye zation
+throttle	web	throttle	throttel
+debounce	web	debounce	de bounce
+event delegation	web	event delegation	event del a gation
+event bubbling	web	event bubbling	event bubbling
+bundle size	web	bundle size	bundle size
+npm package	js-package	n p m package	n p m pack age
+react	js-package	react	react
+react-dom	js-package	react dom	react dumb
+preact	js-package	preact	pre act
+solid-js	js-package	solid j s	solid j s
+qwik	js-package	qwik	quick
+astro	js-package	astro	ass tro
+eleventy	js-package	eleventy	eleven tee
+gatsby	js-package	gatsby	gats bee
+remix	js-package	remix	re mix
+blitz	js-package	blitz	blits
+t3	js-package	t three	tea three
+tRPC	js-package	t r p c	tea are pee see|t r p c
+trpc	js-package	t r p c	tea are pee see
+zod	js-package	zod	zod
+yup	js-package	yup	yup
+joi	js-package	joi	joy
+valibot	js-package	valibot	valley bot
+axios	js-package	axios	axe ee os
+ky	js-package	ky	kay why
+superagent	js-package	super agent	super a gent
+got	js-package	got	got
+node-fetch	js-package	node fetch	node fitch
+undici	js-package	undici	un dee chee
+form-data	js-package	form data	form data
+multer	js-package	multer	muller
+busboy	js-package	busboy	bus boy
+express	js-package	express	ex press
+fastify	js-package	fastify	fast if eye
+koa	js-package	koa	koh a
+hapi	js-package	hapi	happy
+nest	js-package	nest	nest
+nestjs	js-package	nest js	nest jazz
+adonis	js-package	adonis	a donis
+sails	js-package	sails	sales
+meteor	js-package	meteor	meaty or
+strapi	js-package	strapi	strap ee
+socket.io	js-package	socket io	sock it io
+ws	js-package	w s	double u ess
+engine.io	js-package	engine io	en gin io
+passport	js-package	passport	pass port
+jsonwebtoken	js-package	jason web token	jason web toe can
+bcrypt	js-package	b crypt	be crypt
+argon2	js-package	argon two	are gon two
+helmet	js-package	helmet	hell met
+cors middleware	js-package	cors middleware	cores middle ware
+rate-limiter	js-package	rate limiter	rate limmiter
+ioredis	js-package	io redis	io rediss
+pg	js-package	p g	pee gee
+mysql2	js-package	my sequel two	my s q l two
+better-sqlite3	js-package	better sequelite three	better sequel light three
+knex	js-package	knex	kuh next
+kysely	js-package	kysely	kiss lee
+drizzle-orm	js-package	drizzle o r m	drizz el o r m
+typeorm	js-package	type o r m	tape o r m
+mongoose	js-package	mongoose	mungoose
+mongodb	js-package	mongo d b	mango dee bee
+puppeteer	js-package	puppeteer	puppet eer
+playwright	js-package	playwright	play right
+cheerio	js-package	cheerio	cheery oh
+jsdom	js-package	j s dom	j s dom
+turbo	js-package	turbo	turbo
+nx	js-package	n x	en ex
+lerna	js-package	lerna	lurn a
+changesets	js-package	changesets	change sets
+husky	js-package	husky	huskee
+lint-staged	js-package	lint staged	lent staged
+commitizen	js-package	commitizen	commit eyes en
+semantic-release	js-package	semantic release	se mantic re lease
+tsup	js-package	t sup	tea sup
+swc	js-package	s w c	ess double u see
+esbuild	js-package	e s build	ees build
+rollup	js-package	rollup	roll up
+parcel	js-package	parcel	par sell
+vite	js-package	vite	veet
+webpack	js-package	webpack	web pack
+rspack	js-package	rspack	are ess pack
+turbopack	js-package	turbopack	turbo pack
+babel	js-package	babel	babble
+swr	js-package	s w r	ess double u are
+react-query	js-package	react query	react quarry
+tanstack-query	js-package	tan stack query	tan stack quarry
+apollo	js-package	apollo	a pollo
+urql	js-package	urql	erkel
+graphql-codegen	js-package	graph q l codegen	graph cool code gen
+next-auth	js-package	next auth	next oath
+clerk	js-package	clerk	clark
+auth0	js-package	auth zero	oth zero|auth oh
+okta	js-package	okta	oct a
+supabase	js-package	supabase	super base
+firebase	js-package	firebase	fire base
+pocketbase	js-package	pocket base	pock it base
+payload	js-package	payload	pay load
+sanity	js-package	sanity	san ity
+contentful	js-package	contentful	con tent full
+sentry	js-package	sentry	sen tree
+posthog	js-package	posthog	post hog
+mixpanel	js-package	mixpanel	mix panel
+amplitude	js-package	amplitude	amp li tude
+segment	js-package	segment	seg mint
+plausible	js-package	plausible	plausable
+umami	js-package	umami	you mami

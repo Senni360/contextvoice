@@ -912,6 +912,8 @@ def build(parts_dir: Path = PARTS_DIR) -> tuple[list[dict], Counter]:
             misheard = _clean_forms(candidates, term)[:4]
             if misheard:
                 derived["derived_misheard"] += 1
+        spoken_folded = {form.casefold() for form in spoken}
+        misheard = [form for form in misheard if form.casefold() not in spoken_folded][:4]
         if not spoken:
             derived["skipped_no_spoken"] += 1
             continue
