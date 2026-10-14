@@ -201,8 +201,9 @@ def reference_terms(row, *, gold_reviews=None, extra_exclude_families=()):
     reference = row.get("reference", {})
     provenance = reference.get("provenance", {})
     families = set(provenance.get("agreeing_families", []))
+    source_families = set(provenance.get("available_families", families)) | families
     if (reference.get("label_tier") != "silver" or len(families) < 2
-            or families & (set(row.get("reference_exclude_families", [])) | set(extra_exclude_families))
+            or source_families & (set(row.get("reference_exclude_families", [])) | set(extra_exclude_families))
             or provenance.get("app_text_used_as_label") is not False
             or provenance.get("t3_sent_text_used_as_label") is not False):
         return None

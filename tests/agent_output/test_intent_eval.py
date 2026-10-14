@@ -135,6 +135,12 @@ def test_scored_agent_family_is_also_excluded_for_common_matched_cohort():
     assert all(r["scored_n"] == 0 for r in result["results"])
 
 
+def test_disagreeing_excluded_family_must_not_participate_in_silver_either():
+    row = item()
+    row["reference"]["provenance"]["available_families"] = ["openai", "elevenlabs", "microsoft"]
+    assert reference_terms(row) is None
+
+
 def test_missing_and_failed_calls_stay_in_denominator_even_controls():
     row = item()
     control = copy.deepcopy(row)

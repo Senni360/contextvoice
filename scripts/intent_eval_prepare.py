@@ -142,6 +142,18 @@ def main():
     summary.update(correction_success_n=sum(r["correction_status"] == "ok" for r in rows),
                    corrections_changed_n=sum(r["proposed"] != r["raw"] for r in rows),
                    rejected_span_n=sum(sum(not d["accepted"] for d in r["gate_result"]["decisions"]) for r in rows))
+    # Review/scoring consumes actual transcript variants, not the identifier-list
+    # predictions. Annotation bodies remain reconstructable from saved evidence.
+    write_jsonl(output / "transcript-variants.jsonl", [
+        {"id": r["id"], "split": r["split"], "arm": "w:gated:" + args.correction_model,
+         "engine_family": args.correction_model.split("/", 1)[0],
+         "reference_exclude_families": r["reference_exclude_families"],
+         "reference_vote": False, "derived": True, "text": r["corrected"],
+         "status": "ok" if r["correction_status"] == "ok" else "failed",
+         "fallback": r["correction_status"] != "ok", "output_kind": "transcript",
+         "language": r.get("language", "unknown"), "language_mode": "preserve_original",
+         "client_latency_ms": r["correction_latency_ms"], "latency_kind": "text_correction_client_wall"}
+        for r in rows])
     write_json(output / "selection-summary.json", summary)
     print(__import__("json").dumps(summary))
 

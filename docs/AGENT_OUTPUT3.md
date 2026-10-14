@@ -40,7 +40,7 @@ utterance. Agent mode never derives alternatives from an ungated corrected strin
 
 ## Validation and measurements
 
-Offline format/evaluator tests: **48 passed**, including raw-offset reconstruction,
+Offline format/evaluator tests: **49 passed**, including raw-offset reconstruction,
 mixed accepted/rejected spans, Unicode/quotes/protocol literals, insert/delete,
 malformed evidence, payload-free errors, label-blind prompts, timestamp checks,
 family exclusions, language handling, retained failure denominators and later
@@ -95,7 +95,8 @@ has its own count and measures text-agent client wall time, not Stop to editable
 Silver must have at least two agreeing source families and explicit provenance.
 The common matched reference excludes **all** scored agent families, the
 correction model family and upstream raw sources. Labels from an overlapping
-family are unscored. Predictions can still be saved while silver is pending so
+family are unscored, including their participation as disagreeing votes.
+Predictions can still be saved while silver is pending so
 future user review can score them. No winner is declared without held-out labels.
 
 ## Saved-output rescore (one command, no network)
@@ -134,5 +135,42 @@ selection to U's frozen real-ASR items: DEV6 (English3/Dutch3), TEST8
 (English4/unknown4). All 14 guarded correction calls succeeded, generating six
 changed proposals and three rejected spans. There are no Dutch/mixed contextual
 TEST clips in this corpus; held-out Dutch intent accuracy is **not measured**.
-Live agent accuracy and gold are pending; genuine wrong counts remain
-**not measured**. No mode wins without independent held-out labels.
+All **84/84** agent calls succeeded on the shared cohort (DEV36/TEST48).
+Text-agent TEST latency, client wall clock including JSON construction/shared
+guard/network/HTTP/return, with eight successful calls per row:
+
+| Model | Mode | p50 s | p95 s |
+|---|---|---:|---:|
+| Sol | raw | 3.397 | 4.363 |
+| Sol | corrected | 2.380 | 4.785 |
+| Sol | agent | 2.495 | 3.985 |
+| Sonnet 5.5 | raw | 2.288 | 2.373 |
+| Sonnet 5.5 | corrected | 2.027 | 2.955 |
+| Sonnet 5.5 | agent | 1.933 | 2.510 |
+
+These are text reasoning component measurements, **not Stop to editable**.
+Only one timed clip ran concurrently. Three TEST modes differed on just three
+of eight inputs: two had accepted corrections and one retained a rejected
+proposal; this is a small pilot, not an annotation stress test.
+
+The current in-flight U exact-agreement overlay covers only **3/6 DEV clips**,
+all with zero identifier targets. Provisional identifier-set agreement:
+Sol raw1/3, corrected1/3, agent0/3; Sonnet raw/corrected/agent each2/3. These are
+agreement with incomplete silver zero-target lists, not wrong-change counts.
+No target-recovery denominator exists; no held-out silver labels have arrived.
+Report mode winner and held-out intent accuracy as **not measured**, pending
+source-engine completion and an independent reference overlay. The policy froze
+before TEST, and every saved prediction remains available for later scoring.
+
+The actual one-command gold rescore was exercised against the blank review file:
+zero reviewed items, `pending_user_gold`, all gold agreements null. Seven of
+the fourteen pilot clips are in the current review pack (pack may refresh).
+Gold accuracy and genuine wrong counts remain **not measured**. Review consumers
+can load `real-u-v1/transcript-variants.jsonl` for fourteen gated transcripts;
+identifier predictions are not transcription variants. No app default changes.
+
+Recorded worker spend **$0.27389**, 132 settled calls (24 correction calls,
+24 initial diagnostic agent calls, 84 shared-cohort agent calls), no outstanding
+reservations and no estimated costs. Largest observed request total **1,922
+tokens**. No new dependencies, shared-file edits or GPU use. Reviewed main
+dependencies are consumed only by merging main under the explicit authorization.

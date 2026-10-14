@@ -23,7 +23,8 @@ def main():
     excluded = {m.split("/", 1)[0] for m in args.models} | {"app"}
     references = []
     for row in rows:
-        reference = silver_reference({"id": row["id"], "context_terms": row["term_inventory"]}, sources,
+        reference = silver_reference({"id": row["id"], "context_terms": row["term_inventory"],
+                                      "language": row.get("language", "unknown"), "original_text": row["raw"]}, sources,
                                      exclude_families=excluded | set(row["reference_exclude_families"]))
         reference.update(split=row["split"], language_group=row["language_group"])
         references.append(reference)
