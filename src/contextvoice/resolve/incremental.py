@@ -245,9 +245,9 @@ class IncrementalResolver:
                                 raise ValueError("invalid gate output")
                             corrected = leading + gated.strip() + trailing
                             status = "ok:gated"
-                        except Exception:
+                        except Exception:  # noqa: BLE001 - callbacks may echo private text
                             corrected, status = tail, "fallback:gate_error"
-                except Exception:
+                except Exception:  # noqa: BLE001 - provider messages may contain private input
                     corrected, status = tail, "fallback:provider_error"
         elif tail:
             status = "skipped:whitespace"

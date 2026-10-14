@@ -6,19 +6,20 @@ returned final text, NOT editable-composer latency or a physical microphone.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
 import time
 from dataclasses import asdict
 
 import httpx
 import soundfile as sf
+from latency_fast_benchmark import percentile, private_path, read_jsonl
 
 from contextvoice.app.streaming import StreamingConfig, StreamingSession
 from contextvoice.asr.whisper import WhisperEngine
 from contextvoice.resolve.incremental import IncrementalConfig, StreamingCorrector
 from contextvoice.types import ContextBundle, Term, as_mono16k
-
-from latency_fast_benchmark import private_path, read_jsonl, percentile
 
 
 class UnhintedEngine:
@@ -28,7 +29,8 @@ class UnhintedEngine:
 
     def session(self):
         # Whisper's session owns contextvoice.util.gpu_lock on its worker thread.
-        return self.engine.session()
+        session = getattr(self.engine, "session", None)
+        return session() if callable(session) else contextlib.nullcontext()
 
     def transcribe(self, audio, ctx=None):
         return self.engine.transcribe(audio, None)
@@ -43,7 +45,7 @@ def select(items, limit, max_duration):
         groups.setdefault(key, []).append(item)
     selected = []
     while groups and len(selected) < limit:
-        for key in sorted(list(groups)):
+        for key in sorted(groups):
             selected.append(groups[key].pop(0))
             if not groups[key]:
                 del groups[key]
@@ -64,10 +66,12 @@ def main():
     parser.add_argument("--allow-cloud", action="store_true")
     parser.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
     parser.add_argument("--stop-timeout", type=float, default=30)
+    parser.add_argument("--cold-model", action="store_true", help="Include per-clip cold model startup; default warms one bounded cohort owner")
+    parser.add_argument("--max-wall", type=float, default=120, help="Bounded GPU cohort wall budget, including startup")
     args = parser.parse_args()
     if not args.allow_cloud:
         parser.error("explicit --allow-cloud required")
-    if args.limit < 1 or args.max_duration < 5:
+    if args.limit < 1 or args.max_duration < 5 or args.max_wall <= 0:
         parser.error("invalid clip selection limits")
     output = private_path(args.output)
     output.mkdir(parents=True, exist_ok=True)
@@ -80,10 +84,31 @@ def main():
     config = IncrementalConfig(model=args.model, provider=args.provider, cache_prefix=args.cache_prefix)
     policy = {"ids": [r["id"] for r in selected], "config": asdict(config), "asr_language": "auto",
               "asr_hints": False, "paced_replay": True, "physical_mic": False, "composer_delivery": False}
+    policy["cold_model"] = args.cold_model
     (output / "selection.json").write_text(json.dumps(policy, indent=2), encoding="utf-8")
     records = []
-    with httpx.Client() as client:
+    cohort_started = time.perf_counter()
+    startup_ms = None
+    (output / "process.json").write_text(json.dumps({"pid": os.getpid(), "state": "starting",
+                                                    "gpu_session_requested": args.device == "cuda"}), encoding="utf-8")
+    with httpx.Client() as client, contextlib.ExitStack() as resources:
+        warm_engine = None
+        if not args.cold_model:
+            try:
+                from contextvoice.app.streaming import StreamingModelWorker
+            except ImportError:
+                raise SystemExit("Requires reviewed StreamingModelWorker on main; merge authorized main first") from None
+            owner = resources.enter_context(StreamingModelWorker(WhisperEngine(
+                device=args.device, language=None, local_files_only=True, lock_timeout=15)))
+            (output / "process.json").write_text(json.dumps({"pid": os.getpid(), "state": "warming_model",
+                                                            "gpu_session_requested": args.device == "cuda"}), encoding="utf-8")
+            startup_ms = owner.warmup(timeout_s=90)["startup_ms"]
+            warm_engine = UnhintedEngine(owner)
+            (output / "process.json").write_text(json.dumps({"pid": os.getpid(), "state": "paced_replay",
+                                                            "startup_ms": startup_ms}), encoding="utf-8")
         for item in selected:
+            if time.perf_counter() - cohort_started >= args.max_wall:
+                break
             started = time.perf_counter()
             samples, sr = sf.read(private_path(manifest.parent / item["audio"]), dtype="float32")
             audio = as_mono16k(samples, sr)
@@ -93,11 +118,11 @@ def main():
             ctx = (ContextBundle(summary=context.get("summary", ""), snippets=context.get("snippets", []),
                                  terms=[Term(**{k: v for k, v in t.items() if k in Term.__dataclass_fields__}) for t in context.get("terms", [])])
                    if has_context else ContextBundle())
-            engine = UnhintedEngine(WhisperEngine(device=args.device, language=None,
-                                                  local_files_only=True, lock_timeout=30))
+            engine = warm_engine or UnhintedEngine(WhisperEngine(device=args.device, language=None,
+                                                                local_files_only=True, lock_timeout=15))
             calls = []
             with StreamingCorrector(ctx, allow_cloud=True, config=config, http_client=client) as corrector:
-                def correct(transcript, callback_ctx, prefix, final):
+                def correct(transcript, callback_ctx, prefix, final, *, calls=calls):
                     text = corrector(transcript, callback_ctx, prefix, final)
                     result = corrector.last_result
                     calls.append({"final": final, "input_chars": len(transcript.text),
@@ -134,6 +159,7 @@ def main():
                    "text": result.text, "raw_text": result.raw_text,
                    "language": item.get("language", "undetermined"), "has_prior_context": has_context,
                    "duration_s": len(audio) / 16000, "audio_read_resample_ms": read_ms,
+                   "startup_ms": startup_ms, "cold_model": args.cold_model,
                    "client_latency_ms": stop_wall, "stop_to_returned_text_ms": stop_wall,
                    "stream_stop_latency_ms": result.stop_latency_ms,
                    "latency_kind": "paced_real_audio_Stop_to_returned_text_not_composer",
@@ -162,10 +188,12 @@ def main():
                        "accuracy": "not measured; no gold; silver needs leave-whisper-and-correction-family-out"}
             (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
             print(json.dumps(summary), flush=True)
+    (output / "process.json").write_text(json.dumps({"pid": os.getpid(), "state": "closed",
+                                                    "retained_gpu_sessions": 0}), encoding="utf-8")
 
 
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception:  # noqa: BLE001 - prevent private provider/native errors escaping
         raise SystemExit("paced replay failed; inspect aggregate artifacts only") from None

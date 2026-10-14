@@ -3,11 +3,10 @@ import argparse
 import json
 
 import httpx
+from latency_fast_benchmark import private_path
 
 from contextvoice.resolve.incremental import IncrementalConfig, IncrementalResolver
 from contextvoice.types import ContextBundle, Term
-
-from latency_fast_benchmark import private_path
 
 
 def main():
@@ -55,5 +54,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception:  # noqa: BLE001 - shared provider errors are never printed
         raise SystemExit("cache probe failed; no private error text emitted") from None
