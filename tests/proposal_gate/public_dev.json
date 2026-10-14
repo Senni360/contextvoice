@@ -1,0 +1,25 @@
+{
+  "provenance": "Authored public synthetic text fixtures; no user recordings, sent messages, saved private reviews or gold labels used to set thresholds.",
+  "cases": [
+    {"heard": "rename use state", "proposed": "rename useState", "expected": "rename useState"},
+    {"heard": "edit auth provider", "proposed": "edit AuthProvider", "expected": "edit AuthProvider"},
+    {"heard": "you state", "proposed": "useState", "terms": [{"text":"useState", "spoken_forms":["use state"]}], "expected": "useState"},
+    {"heard": "jason parser", "proposed": "JSONParser", "terms": [{"text":"JSONParser", "spoken_forms":["jason parser"]}], "expected": "JSONParser"},
+    {"heard": "pie test", "proposed": "pytest", "terms": [{"text":"pytest", "spoken_forms":["pie test"]}], "expected": "pytest"},
+    {"heard": "whisper", "proposed": "Whisper", "expected": "Whisper"},
+    {"heard": "user_name", "proposed": "userName", "expected": "userName"},
+    {"heard": "good morning", "proposed": "Good morning.", "expected": "Good morning."},
+    {"heard": "bring groceries", "proposed": "bring Kubernetes", "expected": "bring groceries"},
+    {"heard": "go outside", "proposed": "go OpenAI", "expected": "go outside"},
+    {"heard": "keep the sentence", "proposed": "keep the sentence with a new claim", "expected": "keep the sentence"},
+    {"heard": "keep this word", "proposed": "keep word", "expected": "keep this word"},
+    {"heard": "a-b", "proposed": "ab", "expected": "a-b"},
+    {"heard": "a+b", "proposed": "ab", "expected": "a+b"},
+    {"heard": "1.2", "proposed": "12", "expected": "1.2"},
+    {"heard": "foo/bar", "proposed": "foobar", "expected": "foo/bar"},
+    {"heard": "can't", "proposed": "cant", "expected": "can't"},
+    {"heard": "no changes today", "proposed": "no changes today", "expected": "no changes today"},
+    {"heard": "the cloud is white", "proposed": "the Claude is white", "expected": "the cloud is white", "limitation": "Sound-alike alone cannot distinguish a semantic homophone."},
+    {"heard": "solar panels", "proposed": "Sol panels", "expected": "solar panels"}
+  ]
+}

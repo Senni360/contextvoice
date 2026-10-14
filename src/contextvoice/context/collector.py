@@ -421,17 +421,23 @@ class CollectOptions:
     ignore: tuple[str, ...] = ()
     include_generated: bool = False
     enrich_pronunciations: bool = False
+    include_dependencies: bool = False
 
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
-            if name not in {"ignore", "include_generated", "enrich_pronunciations"} and (
-                isinstance(value, bool) or not isinstance(value, int) or value < 0
-            ):
+            if name not in {
+                "ignore",
+                "include_generated",
+                "enrich_pronunciations",
+                "include_dependencies",
+            } and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
                 raise ValueError(f"{name} must be a nonnegative integer")
         if not isinstance(self.include_generated, bool):
             raise TypeError("include_generated must be a boolean")
         if not isinstance(self.enrich_pronunciations, bool):
             raise TypeError("enrich_pronunciations must be a boolean")
+        if not isinstance(self.include_dependencies, bool):
+            raise TypeError("include_dependencies must be a boolean")
 
 
 def spoken_forms(text: str) -> list[str]:
@@ -982,7 +988,18 @@ def _repo(collector: _Collector, root: Path) -> None:
             files += 1
             source = "repo:" + relative
             relevance = (1.6, 0.5, 0.45)[category]
+            if options.include_dependencies:
+                from .project_lexicon import _add_dependencies
+
+                _add_dependencies(collector, path.name, content, source)
             collector.add(path.name, source, "file", 1, relevance, strength=0.45)
+            if options.include_dependencies and (
+                path.name in {"package.json", "pyproject.toml", "Cargo.toml"}
+                or path.name.startswith("requirements")
+                and path.name.endswith(".txt")
+            ):
+                # Structured manifests contribute names, never scripts/URLs/values.
+                continue
             collector.document(
                 content,
                 source,
