@@ -24,7 +24,7 @@ class GateConfig:
     known_max_distance: float = 0.22
     unknown_max_distance: float = 0.12
     acoustic_max_distance: float = 0.40
-    language: str = "en-us"
+    language: str = "en-us"  # "auto" supports English/Dutch; mixed/unknown abstains
     max_span_tokens: int = 12
 
     def __post_init__(self):
@@ -125,7 +125,32 @@ def _structural_change(heard: str, proposed: str) -> bool:
     # G2P discards punctuation, so it cannot support semantic changes to paths,
     # operators, apostrophes or decimal points. Preserve those for user review.
     marks = re.compile(r"[^\w\s.!?,]|[.!?,](?=\w)")
+    if re.findall(r"\d+", heard) != re.findall(r"\d+", proposed):
+        return True
     return marks.findall(heard) != marks.findall(proposed)
+
+
+def detect_clip_language(text: str) -> str:
+    """Small transparent function-word heuristic, NOT human language labels.
+
+    Inspect the heard text only, never a model proposal/reference. Code identifiers
+    without language evidence are unknown. Real-corpus callers should preserve
+    their data worker's detector/provenance when available.
+    """
+    words = set(re.findall(r"[^\W\d_]+", text.casefold()))
+    english = words & {"the", "this", "that", "with", "please", "want", "have",
+                       "and", "from", "your", "should", "would", "could", "rename",
+                       "change", "keep", "use", "make", "is", "not", "we", "to"}
+    dutch = words & {"het", "een", "dat", "dit", "voor", "niet", "maar", "zijn",
+                     "met", "ik", "je", "jij", "wil", "heb", "als", "ook", "naar",
+                     "moet", "kunnen", "wordt", "deze", "graag", "en"}
+    if english and dutch:
+        return "mixed"
+    if dutch:
+        return "nl"
+    if english:
+        return "en"
+    return "unknown"
 
 
 def proposal_spans(raw: str, proposed: str) -> list[ProposalSpan]:
@@ -248,17 +273,27 @@ def gate(
     if not isinstance(heard, str) or not isinstance(proposed, str):
         raise TypeError("raw and proposed must be strings or raw Transcript")
     cfg, context = config or GateConfig(), _bundle(ctx)
+    language = cfg.language
+    if language == "auto":
+        language = {"en": "en-us", "nl": "nl"}.get(detect_clip_language(heard), "und")
     result = GateResult(heard, heard, proposed, config=cfg)
     for span in proposal_spans(heard, proposed):
         known, forms = _support(span, context)
         distance, evidence, acoustic_status = None, None, "not_requested"
         accepted, reason = False, "low_phonetic_support"
-        if _format_only(span.heard, span.proposed):
+        formatting = _format_only(span.heard, span.proposed)
+        if not _compact(span.heard) and not _compact(span.proposed):
+            # Token diffs isolate punctuation from its enclosing expression.
+            # A comma/period deletion inside a call is not sentence formatting.
+            formatting = formatting and span.end == len(heard) and span.proposed_end == len(proposed)
+        if formatting:
             accepted, reason = True, "safe_case_format"
         else:
             evidence, acoustic_status = _acoustic(acoustic, span)
             measured = evidence is not None and evidence.measured and evidence.accepted is True
-            if _structural_change(span.heard, span.proposed):
+            if not _compact(span.heard) and not _compact(span.proposed):
+                reason = "structural_change_abstain"
+            elif _structural_change(span.heard, span.proposed):
                 reason = "structural_change_abstain"
             elif max(len(_TOKENS.findall(span.heard)), len(_TOKENS.findall(span.proposed))) > cfg.max_span_tokens:
                 reason = "span_too_long"
@@ -266,8 +301,10 @@ def gate(
                 reason = "acoustic_veto" if evidence and evidence.measured and evidence.accepted is False else "acoustic_abstain"
             elif not span.heard.strip() or not span.proposed.strip():
                 accepted, reason = measured, "acoustic_supported" if measured else "no_heard_support"
+            elif language in {"und", "mixed", "unknown"}:
+                reason = "language_abstain"
             else:
-                distance = _distance(span.heard, forms, cfg.language)
+                distance = _distance(span.heard, forms, language)
                 limit = cfg.acoustic_max_distance if measured else (
                     cfg.known_max_distance if known else cfg.unknown_max_distance
                 )
