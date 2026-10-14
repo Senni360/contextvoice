@@ -135,6 +135,10 @@ rescoring and silver-to-gold agreement; R-review owns the ~40-clip review page
 and X owns explicit-review-only memory. No sent-message labels or learning.
 
 No new dependencies or shared-file changes are needed. `soundfile` and pytest
-already exist in the shared environment. Remaining limitations: heuristic
+already exist in the shared environment. Ten offline synthetic-fixture tests
+pass, including copy-before-inspection, source preservation, strict prior/current/
+future/edit exclusion, date freeze conflicts, empty reference enforcement and
+language strata. The actual 716-clip corpus passed `validate --verify-audio`.
+Remaining limitations: heuristic
 language/control flags, inferred focus, unknown start/end timestamp semantics,
 two unreadable clips, empty baselines for some retained audio, and gold pending.

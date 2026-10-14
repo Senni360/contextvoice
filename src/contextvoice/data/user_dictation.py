@@ -9,6 +9,7 @@ import re
 import shutil
 from bisect import bisect_left
 from collections import Counter
+from contextlib import closing
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -76,7 +77,7 @@ def snapshot_t3(source: Path, root: Path) -> dict:
         else:
             copied_wal.unlink(missing_ok=True)
         if before == signature(source) and wal_before == signature(wal):
-            with sqlite3.connect(temporary.as_uri() + "?mode=ro", uri=True) as db:
+            with closing(sqlite3.connect(temporary.as_uri() + "?mode=ro", uri=True)) as db:
                 ok = db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
             if ok:
                 result = {"status": "snapshot_ready", "bytes": temporary.stat().st_size,
@@ -100,7 +101,7 @@ def inventory(copies: Path) -> dict:
     private_path(copies)
     result = {}
     for name, filename in [("handy", "history.db"), ("wispr", "flow.sqlite")]:
-        with copied_db(copies / name / filename) as db:
+        with closing(copied_db(copies / name / filename)) as db:
             tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
             result[name] = {}
             for table in tables:
@@ -240,7 +241,7 @@ def parse_time(value) -> float | None:
 
 def read_sources(copies: Path) -> tuple[list[dict], dict]:
     sources, used = [], set()
-    with copied_db(copies / "handy/history.db") as db:
+    with closing(copied_db(copies / "handy/history.db")) as db:
         handy_rows = list(db.execute("SELECT id,file_name,timestamp,transcription_text,post_processed_text FROM transcription_history"))
     for row in handy_rows:
         path = (copies / "handy/recordings" / row["file_name"]).resolve()
@@ -277,7 +278,7 @@ def read_sources(copies: Path) -> tuple[list[dict], dict]:
             "original_text": _sanitize(success.get("transcription_text")),
             "app_output_text": _sanitize(success.get("ai_result_text"))})
     wispr = {}
-    with copied_db(copies / "wispr/flow.sqlite") as db:
+    with closing(copied_db(copies / "wispr/flow.sqlite")) as db:
         for table in ("History", "Transcripts", "Polish"):
             if db.execute("SELECT 1 FROM sqlite_master WHERE name=?", (table,)).fetchone():
                 wispr[table] = db.execute('SELECT count(*) FROM "' + table + '"').fetchone()[0]
