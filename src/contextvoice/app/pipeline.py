@@ -311,6 +311,24 @@ def plain_rich(transcript: Transcript, phones: PhoneSeq | None = None) -> RichTr
     return RichTranscript(spans=spans, base=transcript, phones=phones)
 
 
+def apply_review_veto(gated, memory, scope):
+    """An applicable explicit rejection vetoes a proposal, including in streams."""
+    if memory is None:
+        return gated
+    decisions = []
+    for decision in gated.decisions:
+        matches = memory.lookup(decision.span.heard, context=scope, include_suppressed=True)
+        rejected = any(m.intended == decision.span.proposed and m.suppressed for m in matches)
+        decisions.append(replace(decision, accepted=False, reason="explicit_user_reject") if rejected else decision)
+    gated.decisions = decisions
+    gated.text = gated.heard
+    for decision in reversed(decisions):
+        if decision.accepted:
+            span = decision.span
+            gated.text = gated.text[:span.start] + span.proposed + gated.text[span.end:]
+    return gated
+
+
 def _symbol(targets: list[str]) -> Any:
     for target in targets:
         module_name, name = target.split(":", 1)
@@ -411,6 +429,10 @@ class _LazyEngine:
                 if self.allow_cloud is not True:
                     raise CloudNotAllowed("Cloud ASR requires explicit allow_cloud=true.")
                 values["allow_cloud"] = self.allow_cloud
+                if self.targets[0] in {"contextvoice.asr.openrouter_transcribe:OpenRouterTranscribeEngine",
+                                       "contextvoice.asr.cloud_chunks:CloudChunkEngine"}:
+                    values["tag"] = "s3-product"
+                    values["budget_usd"] = 1.0
                 if self.model is not None:
                     values["model"] = self.model
             self.instance = _invoke(constructor, values)
@@ -1036,17 +1058,7 @@ class Pipeline:
                 if not isinstance(gated.text, str):
                     raise PipelineError("Proposal gate must return text")
                 if memory is not None:
-                    vetoed = []
-                    for decision in gated.decisions:
-                        matches = memory.lookup(decision.span.heard, context=memory_scope, include_suppressed=True)
-                        rejected = any(m.intended == decision.span.proposed and m.suppressed for m in matches)
-                        vetoed.append(replace(decision, accepted=False, reason="explicit_user_reject") if rejected else decision)
-                    gated.decisions = vetoed
-                    gated.text = raw_transcript.text
-                    for decision in reversed(vetoed):
-                        if decision.accepted:
-                            span = decision.span
-                            gated.text = gated.text[:span.start] + span.proposed + gated.text[span.end:]
+                    apply_review_veto(gated, memory, memory_scope)
                 proposals = gated.to_dict()["decisions"]
                 resolved = gated.text
                 stage_status["proposal_gate"] = "ok"

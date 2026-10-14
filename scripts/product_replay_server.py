@@ -55,7 +55,8 @@ def build(args):
             eligible = sorted((row for row in pool if row["split"] == args.split and row.get("language") == language
                                and 3 <= row.get("duration_s", 0) <= 20), key=lambda row: row["id"])
             rows.extend(eligible[:args.per_language])
-        options = PipelineOptions(device=args.device, asr_language="auto", fusion="none", incremental_asr=args.streaming,
+        options = PipelineOptions(asr=args.asr, asr_model=args.asr_model, allow_cloud=args.allow_cloud,
+                                  device=args.device, asr_language="auto", fusion="none", incremental_asr=args.streaming,
                                   keep_model_loaded=args.warm_model)
         pipeline = create_pipeline(options)
         # Whisper owns its bounded internal gpu_lock; no caller-thread lease.
@@ -122,8 +123,8 @@ def build(args):
         for result in payload["rows"]:
             row = rows[result["index"]]
             records.append({**result, "id": row["id"], "language": row.get("language", "undetermined"),
-                            "engine_family": "synthetic" if args.fixture else "whisper",
-                            "arm": "product_stream" if args.streaming else "product_batch",
+                            "engine_family": "synthetic" if args.fixture else "elevenlabs" if args.asr == "cloud-chunks" else "whisper",
+                            "arm": "product_cloud_chunks" if args.asr == "cloud-chunks" else "product_stream" if args.streaming else "product_batch",
                             "label_tier": "unscored", "device": args.device,
                             "physical_mic": False, "boundary": "saved audio Stop/encoding to editable DOM and painted frame"})
         (output / "records.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records), encoding="utf-8")
@@ -152,6 +153,9 @@ def main():
     parser.add_argument("--out", default="D:/contextvoice-data/runs/s3-product/replay")
     parser.add_argument("--fixture", action="store_true")
     parser.add_argument("--streaming", action="store_true")
+    parser.add_argument("--asr", choices=["whisper", "cloud-chunks"], default="whisper")
+    parser.add_argument("--asr-model", help="Explicit OpenRouter chunk model id")
+    parser.add_argument("--allow-cloud", action="store_true")
     parser.add_argument("--warm-model", action="store_true")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     parser.add_argument("--port", type=int, default=18765)

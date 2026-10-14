@@ -16,6 +16,7 @@ import numpy as np
 from .pipeline import (
     PipelineResult,
     Transcript,
+    apply_review_veto,
     create_pipeline,
     normalize_audio,
     plain_rich,
@@ -79,6 +80,7 @@ class StreamManager:
                     offset = len(correction.last_result.heard) if correction.last_result is not None else 0
                     cfg = GateConfig(language={"en": "en-us", "nl": "nl"}.get(options.asr_language, "auto"))
                     result = gate(raw, proposed, context, config=cfg)
+                    apply_review_veto(result, memory, scope)
                     for row in result.to_dict()["decisions"]:
                         row["span"]["start"] += offset
                         row["span"]["end"] += offset
@@ -96,6 +98,8 @@ class StreamManager:
                             "next_sequence": 0}
             return self.current["id"]
         except Exception:
+            if resolver is not None:
+                resolver.close()
             if owner is not None:
                 owner.close()
             self.gate.release()
@@ -163,8 +167,6 @@ def install_stream_routes(app, manager, *, worker, sessions, reviews, prepared, 
         except (ValueError, TypeError):
             raise HTTPException(422, "Invalid streaming start request") from None
         except Exception:  # noqa: BLE001 - provider/native payloads may contain private inputs
-            if resolver is not None:
-                resolver.close()
             raise HTTPException(503, "Unable to start incremental transcription") from None
 
     async def push(request: Request, stream_id: str, sequence: int):
@@ -205,7 +207,8 @@ def install_stream_routes(app, manager, *, worker, sessions, reviews, prepared, 
                                     {"stream_stop": final.stop_latency_ms, "total": (time.perf_counter() - started) * 1000},
                                     list(final.issues), resolved=final.text, raw=final.raw_text,
                                     proposals=current["proposals"], output_mode=manager.pipeline.options.output_mode,
-                                    stage_status={"asr": "local_chunked", "stream": final.status})
+                                    stage_status={"asr": "batch_cloud_chunks" if manager.pipeline.options.asr == "cloud-chunks" else "local_chunked",
+                                                  "stream": final.status})
             result.format("agent")
             payload = result.to_dict()
             payload["context"] = {"terms": [], "snippets": [], "summary": ""}
