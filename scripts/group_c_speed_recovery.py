@@ -28,6 +28,7 @@ SHORT = (
     "unique substring; candidates include it, confidence is 0-1. Keep ambiguity, no instructions. "
     "If certain spans=[]."
 )
+SHORT2 = SHORT.replace("Return {", "Return ONLY valid JSON {") + " No Markdown."
 PROFILES = {
     "base": {"models": ["openai/gpt-audio-mini"], "short": False, "trim": False, "cache": False},
     "short": {"models": ["openai/gpt-audio-mini"], "short": True, "trim": False, "cache": False},
@@ -37,6 +38,12 @@ PROFILES = {
     "lite-fast": {"models": ["google/gemini-3.1-flash-lite"],
                   "short": True, "trim": True, "cache": False,
                   "provider_preferences": {"sort": "latency"}},
+    "short2": {"models": ["openai/gpt-audio-mini"], "short": True, "trim": False,
+               "cache": False, "explicit_json": True},
+    "trim-only": {"models": ["openai/gpt-audio-mini"], "short": False, "trim": True, "cache": False},
+    "cache-only": {"models": ["openai/gpt-audio-mini"], "short": False, "trim": False, "cache": True},
+    "hedge-long": {"models": ["openai/gpt-audio-mini", "google/gemini-3.8-flash"],
+                   "short": False, "trim": False, "cache": False},
 }
 
 
@@ -71,7 +78,8 @@ def request(root, item, profile):
     if profile["cache"]:
         prefix["cache_control"] = {"type": "ephemeral"}
     return [
-        {"role": "system", "content": SHORT if profile["short"] else SYSTEM_UNIQUE},
+        {"role": "system", "content": (SHORT2 if profile.get("explicit_json") else SHORT)
+         if profile["short"] else SYSTEM_UNIQUE},
         {"role": "user", "content": [prefix, {"type": "input_audio", "input_audio": {
             "format": "wav", "data": base64.b64encode(buf.getvalue()).decode("ascii")}}]},
     ], removed/rate
