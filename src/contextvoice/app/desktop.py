@@ -321,7 +321,8 @@ class PushToTalk:
                     from contextvoice.resolve.agent_output import AGENT_INSTRUCTION as note
                 else:
                     from contextvoice.resolve import RICH_SYSTEM_NOTE as note
-                text = note.rstrip() + "\n\n" + text
+                if not text.startswith(note.rstrip()):
+                    text = note.rstrip() + "\n\n" + text
             with self._lock:
                 if self._closing.is_set() or self._closed:
                     return

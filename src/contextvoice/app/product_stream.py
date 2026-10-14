@@ -24,8 +24,9 @@ from .pipeline import (
 
 
 class StreamManager:
-    def __init__(self, pipeline, gate, max_seconds):
+    def __init__(self, pipeline, gate, max_seconds, worker):
         self.pipeline, self.gate, self.max_seconds = pipeline, gate, max_seconds
+        self.worker = worker
         self.current = None
 
     @property
@@ -34,7 +35,10 @@ class StreamManager:
 
     async def reap(self):
         if self.current is not None and self.current["session"].wait_closed(0):
-            self.current["owner"].close()
+            if self.current["correction"] is not None:
+                self.current["correction"].resolver.close()
+            if self.current["owner"] is not None:
+                self.current["owner"].close()
             self.current = None
             if self.gate.locked():
                 self.gate.release()
@@ -48,10 +52,19 @@ class StreamManager:
             raise LookupError("Transcription busy")
         await self.gate.acquire()
         owner = None
+        resolver = None
         try:
             options = self.pipeline.options
-            owner = create_pipeline(replace(options, resolver="none", proposal_gate="none", fusion="none",
-                                            output_mode="plain", incremental_asr=False, keep_model_loaded=False))
+            if options.keep_model_loaded:
+                worker = self.worker
+                class WarmASR:
+                    def transcribe(self, audio, ctx=None):
+                        return worker.call("stream_raw", audio, ctx)
+                engine = WarmASR()
+            else:
+                owner = create_pipeline(replace(options, resolver="none", proposal_gate="none", fusion="none",
+                                                output_mode="plain", incremental_asr=False, keep_model_loaded=False))
+                engine = owner.asr
             memory = self.pipeline.personal_memory()
             if memory is not None:
                 from contextvoice.types import ContextBundle
@@ -64,7 +77,7 @@ class StreamManager:
 
                 def verify(raw, proposed, context):
                     offset = len(correction.last_result.heard) if correction.last_result is not None else 0
-                    cfg = GateConfig(language={"en": "en-us", "nl": "nl"}.get(options.asr_language, "und"))
+                    cfg = GateConfig(language={"en": "en-us", "nl": "nl"}.get(options.asr_language, "auto"))
                     result = gate(raw, proposed, context, config=cfg)
                     for row in result.to_dict()["decisions"]:
                         row["span"]["start"] += offset
@@ -76,7 +89,7 @@ class StreamManager:
                                                config=IncrementalConfig(model=options.model, tag="app-incremental", budget_usd=2),
                                                gate_fn=verify if options.proposal_gate != "none" else None)
                 correction = IncrementalCorrectionAdapter(resolver)
-            session = StreamingSession(owner.asr, ctx if options.asr_hints else None, correction,
+            session = StreamingSession(engine, ctx if options.asr_hints else None, correction,
                                        StreamingConfig(max_audio_s=self.max_seconds, idle_timeout_s=30))
             self.current = {"id": secrets.token_urlsafe(24), "session": session, "owner": owner,
                             "context": ctx, "scope": scope, "correction": correction, "proposals": proposals,
@@ -150,6 +163,8 @@ def install_stream_routes(app, manager, *, worker, sessions, reviews, prepared, 
         except (ValueError, TypeError):
             raise HTTPException(422, "Invalid streaming start request") from None
         except Exception:  # noqa: BLE001 - provider/native payloads may contain private inputs
+            if resolver is not None:
+                resolver.close()
             raise HTTPException(503, "Unable to start incremental transcription") from None
 
     async def push(request: Request, stream_id: str, sequence: int):

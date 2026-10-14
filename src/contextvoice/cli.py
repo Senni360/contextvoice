@@ -11,7 +11,7 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--asr",
         default="whisper",
-        help="whisper, parakeet, hybrid, gemini-audio, gemini-lite, openrouter, or module:EngineClass",
+        help="whisper, parakeet, hybrid, gemini-audio, gemini-lite, openrouter, cloud-chunks (overlapping OpenRouter batch chunks), or module:EngineClass",
     )
     parser.add_argument("--asr-model", help="OpenRouter audio model id; separate from correction --model")
     parser.add_argument("--asr-language", choices=["auto", "en", "nl"], default="auto",

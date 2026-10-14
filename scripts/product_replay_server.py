@@ -55,11 +55,24 @@ def build(args):
             eligible = sorted((row for row in pool if row["split"] == args.split and row.get("language") == language
                                and 3 <= row.get("duration_s", 0) <= 20), key=lambda row: row["id"])
             rows.extend(eligible[:args.per_language])
-        options = PipelineOptions(device=args.device, asr_language="auto", fusion="none", incremental_asr=args.streaming)
+        options = PipelineOptions(device=args.device, asr_language="auto", fusion="none", incremental_asr=args.streaming,
+                                  keep_model_loaded=args.warm_model)
         pipeline = create_pipeline(options)
         # Whisper owns its bounded internal gpu_lock; no caller-thread lease.
         pipeline.use_gpu_lock = False
     app = create_app(pipeline, max_duration_seconds=30)
+
+    @app.post("/replay/warm")
+    async def warm():
+        report = await app.state.worker.acall("warmup")
+        return {"startup_ms": report["timings_ms"]["total"], "retained": report["retained"]}
+
+    @app.post("/replay/release")
+    async def release():
+        import asyncio
+        await app.state.stream_manager.close()
+        await asyncio.to_thread(app.state.worker.release_model)
+        return {"released": True}
     if args.fixture:
         import contextvoice.app.product_stream as stream_module
         original = stream_module.create_pipeline
@@ -139,6 +152,7 @@ def main():
     parser.add_argument("--out", default="D:/contextvoice-data/runs/s3-product/replay")
     parser.add_argument("--fixture", action="store_true")
     parser.add_argument("--streaming", action="store_true")
+    parser.add_argument("--warm-model", action="store_true")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     parser.add_argument("--port", type=int, default=18765)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")

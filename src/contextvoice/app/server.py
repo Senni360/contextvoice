@@ -538,7 +538,7 @@ def _cloud_asr(options, engine=None):
     name = options.asr.lower()
     return (
         bool(getattr(engine, "requires_cloud", False) or getattr(engine, "is_cloud", False))
-        or name in {"cloud", "gemini", "gemini-audio", "gemini-lite", "hybrid", "openai", "openai-transcribe", "openrouter"}
+        or name in {"cloud", "gemini", "gemini-audio", "gemini-lite", "hybrid", "openai", "openai-transcribe", "openrouter", "cloud-chunks"}
         or name.startswith("contextvoice.asr.cloud:")
     )
 
@@ -716,7 +716,7 @@ def create_app(
     app.state.review_tickets = reviews
     from .product_stream import StreamManager, install_stream_routes
 
-    streams = StreamManager(pipeline, gate, max_duration_seconds)
+    streams = StreamManager(pipeline, gate, max_duration_seconds, worker)
     install_stream_routes(app, streams, worker=worker, sessions=context_session_store,
                           reviews=reviews, prepared=prepared, max_bytes=max_audio_bytes)
     app.state.stream_manager = streams
