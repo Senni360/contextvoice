@@ -44,13 +44,22 @@ def context():
 def recorded(monkeypatch):
     calls = []
 
-    def guarded(messages, model, *, endpoint="chat/completions", transcription_options=None, **kw):
+    def guarded(
+        messages,
+        model,
+        *,
+        endpoint="chat/completions",
+        transcription_options=None,
+        http_client=None,
+        **kw,
+    ):
         calls.append(
             dict(
                 messages=messages,
                 model=model,
                 endpoint=endpoint,
                 transcription_options=transcription_options,
+                http_client=http_client,
                 **kw,
             )
         )
@@ -139,6 +148,39 @@ def test_hints_false_removes_all_context(audio, context, recorded):
     assert "Prior task" not in json.dumps(recorded)
 
 
+def test_mai_phrase_list_has_documented_nested_shape(audio, context, recorded):
+    adapter = OpenRouterTranscribeEngine(
+        model="microsoft/mai-transcribe-2",
+        allow_cloud=True,
+        hint_policy=HintPolicy(
+            "azure", "phraseList.phrases", "https://openrouter.ai/microsoft/mai-transcribe-2"
+        ),
+        max_keyterms=2,
+    )
+    result = adapter.transcribe(audio, context)
+    assert recorded[0]["transcription_options"]["provider"] == {
+        "options": {"azure": {"phraseList": {"phrases": ["useState", "AuthProvider"]}}}
+    }
+    assert result.metadata["hint_kind"] == "phraseList.phrases"
+    assert not result.metadata["hint_effectiveness_measured"]
+
+
+@pytest.mark.parametrize(
+    "message,kind,match",
+    [
+        ("OpenRouter transcription rejected (HTTP 429)", CloudASRError, "HTTP 429"),
+        ("OpenRouter transcription timed out; reservation retained", CloudASRTimeout, "timed out"),
+    ],
+)
+def test_shared_stt_safe_status_vocabulary_preserved(audio, monkeypatch, message, kind, match):
+    def guarded(messages, model, *, endpoint=None, **kwargs):
+        raise RuntimeError(message)
+
+    monkeypatch.setattr(llm, "chat", guarded)
+    with pytest.raises(kind, match=match):
+        engine().transcribe(audio)
+
+
 def test_missing_shared_extension_fails_before_dispatch(audio, monkeypatch):
     def old_chat(messages, model, *, tag):
         pytest.fail("unguarded dispatch")
@@ -211,6 +253,10 @@ def test_request_size_refuses_large_audio_not_base64_token_count(recorded):
 
 
 def test_catalog_auto_endpoint_and_model_validation():
+    assert (
+        OpenRouterTranscribeEngine(model="google/gemini-3.5-transcribe", allow_cloud=True).endpoint
+        == "audio/transcriptions"
+    )
     row = {
         "id": "google/example-stt",
         "architecture": {"input_modalities": ["audio"], "output_modalities": ["transcription"]},
@@ -262,3 +308,22 @@ def test_state_reset_after_failure(audio, recorded):
     with pytest.raises(ValueError):
         adapter.transcribe(np.array([np.nan]))
     assert adapter.last_cost_usd is None and adapter.last_metadata == {}
+
+
+def test_autodetect_omits_language_and_timings_include_encoding(audio, recorded):
+    result = engine(language=None).transcribe(audio)
+    assert "language" not in recorded[0]["transcription_options"]
+    assert result.metadata["language_hint"] is None
+    assert result.metadata["encoding_ms"] >= 0
+    assert result.latency_ms == result.metadata["client_wall_ms"]
+    assert result.latency_ms >= result.metadata["local_preparation_ms"]
+    assert result.metadata["local_preparation_ms"] >= result.metadata["encoding_ms"]
+    assert result.metadata["shared_call_wall_ms"] >= 0
+
+
+def test_caller_owned_warm_client_forwarded_without_closing(audio, recorded):
+    with httpx.Client() as client:
+        result = engine(http_client=client).transcribe(audio)
+        assert recorded[0]["http_client"] is client
+        assert result.metadata["warm_client_requested"]
+        assert not client.is_closed

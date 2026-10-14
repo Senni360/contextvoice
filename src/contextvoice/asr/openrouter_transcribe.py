@@ -55,8 +55,8 @@ class HintPolicy:
     def __post_init__(self):
         if not re.fullmatch(r"[a-z0-9_-]{1,80}", self.provider_tag):
             raise ValueError("invalid hint provider tag")
-        if self.field not in {"prompt", "keyterms"}:
-            raise ValueError("hint field must be prompt or keyterms")
+        if self.field not in {"prompt", "keyterms", "phraseList.phrases"}:
+            raise ValueError("unsupported documented hint field")
         if not isinstance(self.source_url, str) or not self.source_url.startswith("https://"):
             raise ValueError("hint policy requires a public HTTPS documentation source")
         if type(self.max_terms) is not int or not 1 <= self.max_terms <= 64:
@@ -145,6 +145,7 @@ class OpenRouterTranscribeEngine:
         hints: bool = True,
         hint_policy: HintPolicy | None = None,
         catalog_entry: dict | None = None,
+        http_client: httpx.Client | None = None,
     ):
         _require_opt_in(allow_cloud)
         if not isinstance(model, str) or not _MODEL.fullmatch(model):
@@ -169,7 +170,7 @@ class OpenRouterTranscribeEngine:
             else:
                 endpoint = (
                     "chat/completions"
-                    if model.startswith("google/gemini-")
+                    if model.startswith("google/gemini-") and "-transcribe" not in model
                     else "audio/transcriptions"
                 )
         if language is not None and (
@@ -201,6 +202,7 @@ class OpenRouterTranscribeEngine:
         self.max_keyterms, self.max_context_chars = max_keyterms, max_context_chars
         self.max_audio_seconds, self.max_tokens = max_audio_seconds, max_tokens
         self.tag, self.budget_usd, self.timeout_s = tag, budget_usd, timeout_s
+        self.http_client = http_client  # Caller owns lifetime and closes it.
         self.name = "openrouter/" + model
         self.supports_context = endpoint == "chat/completions" or hint_policy is not None
         self._reset()
@@ -259,7 +261,12 @@ class OpenRouterTranscribeEngine:
                 prompt += ". Prior context: " + summary
             if policy and (terms or (summary and policy.field == "prompt")):
                 value = prompt if policy.field == "prompt" else terms
-                options["provider"] = {"options": {policy.provider_tag: {policy.field: value}}}
+                fields = (
+                    {"phraseList": {"phrases": terms}}
+                    if policy.field == "phraseList.phrases"
+                    else {policy.field: value}
+                )
+                options["provider"] = {"options": {policy.provider_tag: fields}}
                 hinted = bool(value)
             prompt_bytes = len(json.dumps(options, ensure_ascii=False).encode("utf-8"))
         # Conservative size policy, not a measured tokenizer count. Base64 WAV is
@@ -269,6 +276,7 @@ class OpenRouterTranscribeEngine:
             raise ValueError(
                 "request exceeds conservative 8500 token-size policy; split audio/context"
             )
+        encoding_started = time.perf_counter()
         content.append(
             {
                 "type": "input_audio",
@@ -278,6 +286,7 @@ class OpenRouterTranscribeEngine:
                 },
             }
         )
+        encoding_ms = (time.perf_counter() - encoding_started) * 1000
         messages.append({"role": "user", "content": content})
         kwargs = {
             "tag": self.tag,
@@ -292,6 +301,14 @@ class OpenRouterTranscribeEngine:
                     "shared llm.chat lacks guarded audio/transcriptions support"
                 )
             kwargs.update(endpoint=self.endpoint, transcription_options=options)
+        if self.http_client is not None:
+            if "http_client" not in inspect.signature(llm.chat).parameters:
+                raise OpenRouterUnavailable(
+                    "shared llm.chat lacks caller-owned warm client support"
+                )
+            kwargs["http_client"] = self.http_client
+        preparation_ms = (time.perf_counter() - started) * 1000
+        shared_started = time.perf_counter()
         try:
             result = llm.chat(messages, self.model, **kwargs)
         except llm.BudgetExceeded:
@@ -304,6 +321,19 @@ class OpenRouterTranscribeEngine:
             ) from None
         except httpx.TimeoutException:
             raise CloudASRTimeout("OpenRouter ASR timed out; request may still be billed") from None
+        except RuntimeError as exc:
+            # Shared STT uses fixed safe messages. Preserve only this exact
+            # vocabulary, never arbitrary provider exception text.
+            status = re.fullmatch(
+                r"OpenRouter transcription rejected \(HTTP ([1-5][0-9]{2})\)", str(exc)
+            )
+            if status:
+                raise CloudASRError(f"OpenRouter ASR rejected (HTTP {status[1]})") from None
+            if str(exc) == "OpenRouter transcription timed out; reservation retained":
+                raise CloudASRTimeout(
+                    "OpenRouter ASR timed out; request may still be billed"
+                ) from None
+            raise CloudASRError("OpenRouter ASR transport or response failed") from None
         except Exception:  # noqa: BLE001 -- provider failures can echo private inputs.
             raise CloudASRError("OpenRouter ASR transport or response failed") from None
         if not isinstance(getattr(result, "text", None), str) or getattr(
@@ -323,6 +353,8 @@ class OpenRouterTranscribeEngine:
         )
         self.last_provider = _safe_label(getattr(result, "provider", None))
         self.last_service_tier = _safe_label(getattr(result, "service_tier", None))
+        shared_call_ms = (time.perf_counter() - shared_started) * 1000
+        wall_ms = (time.perf_counter() - started) * 1000
         self.last_metadata = {
             "endpoint": self.endpoint,
             "mode": "batch",
@@ -345,10 +377,17 @@ class OpenRouterTranscribeEngine:
             "usage": self.last_usage,
             "request_latency_ms": self.last_request_latency_ms,
             "provider": self.last_provider,
+            "language_hint": self.language,
+            "encoding_ms": encoding_ms,
+            "local_preparation_ms": preparation_ms,
+            "shared_call_wall_ms": shared_call_ms,
+            "client_wall_ms": wall_ms,
+            "latency_kind": "batch_validation_encoding_guard_upload_http_return",
+            "warm_client_requested": self.http_client is not None,
         }
         return OpenRouterTranscript(
             text=result.text.strip(),
             engine=self.name,
-            latency_ms=(time.perf_counter() - started) * 1000,
+            latency_ms=wall_ms,
             metadata=dict(self.last_metadata),
         )
