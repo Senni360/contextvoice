@@ -31,6 +31,8 @@ Before integration, `--transport-worktree C:\Users\senni\contextvoice-wt\s3-u-di
 allows a read-only import of U-direct's module; it does not copy/merge/edit that
 branch. Shared `llm.chat` must support guarded STT for dedicated model probes.
 The cumulative probe tag is `s3-u-azure`, capped at $1 in the shared ledger.
+Each probe checkpoints the catalog on D:. `--resume --probe --audio <fixture>`
+reuses that public snapshot and skips every previously attempted model.
 No raw exceptions, transcripts or response strings enter the catalog or console.
 Probes have hints disabled: reachability does not establish vocabulary-boost
 effectiveness, accuracy, streaming audio input or Stop-to-editable latency.
@@ -53,6 +55,9 @@ feature. Catalog context limits are model metadata; our requests cap text at
 - ElevenLabs Scribe: OpenRouter's STT allowlist omits keyterms; unlisted fields
   are ignored. Native Scribe keyterms must not be reported as supported here.
 - Deepgram Nova3: documented forwarding allowlist excludes keyterm/keywords.
+- AssemblyAI Universal3.5: its official OpenRouter integration documents
+  `provider.options.assemblyai.keyterms_prompt`, `prompt`, and
+  `conversation_context`; use `keyterms_prompt`, not speculative `keyterms`.
 - Other STT hints remain unverified until their OpenRouter forwarding is checked.
 - Top-level transcription `prompt` is ignored. A successful response proves
   neither forwarding nor effectiveness.
@@ -66,6 +71,18 @@ Catalog prices are not measured spend; settlement must use `usage.cost`.
 No OpenRouter streaming-audio-input contract was established. Streaming model
 names/native capabilities or streamed chat output do not establish that feature.
 Scribe's native realtime WebSocket is outside this sprint's OpenRouter interface.
+
+Language metadata records optional ISO-639-1 STT hints and the documented
+autodetection interface when `language` is omitted. Only MAI2 code-switching is
+explicitly verified here from its OpenRouter page. Dutch support/accuracy and
+mixed-language accuracy remain unverified/unmeasured, separately from this
+interface contract. Probes pass `language=None`. Downstream evaluation must
+separate English, Dutch, mixed and uncertain clips, retaining both Handy raw and
+post-processed baselines; English-forced Dutch errors cannot become term misses.
+AssemblyAI is an exception: its official OpenRouter announcement says English
+by default, conflicting with generic OpenRouter autodetection documentation.
+The catalog records this conflict. Explicit language forwarding must be verified
+before including its Dutch/mixed clips in accuracy scoring.
 
 ## Measurements
 
@@ -85,6 +102,8 @@ its hint policy needs nested `phraseList.phrases` for MAI2.
 - [MAI1.5 hourly pricing](https://openrouter.ai/microsoft/mai-transcribe-1.5)
 - [GPT Transcribe duration pricing](https://openrouter.ai/openai/gpt-transcribe)
 - [GPT-4o Transcribe token pricing](https://openrouter.ai/openai/gpt-4o-transcribe)
+- [AssemblyAI OpenRouter hint contract and language default](https://www.assemblyai.com/blog/aai-on-openrouter)
+- [OpenRouter STT collection with duration/token price units](https://openrouter.ai/collections/speech-to-text-models)
 
 Labels remain silver multi-engine agreement until user review supplies gold.
 T3 sent text supplies neither labels nor gold, and only strictly prior context

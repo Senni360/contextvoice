@@ -34,6 +34,7 @@ class HintPolicy:
     provider_tags: tuple[str, ...]
     reason: str
     source: str
+    additional_mechanisms: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,10 @@ class AudioModel:
     request_audio_limit_seconds: int = 60
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        result = asdict(self)
+        result["architecture"] = {"input_modalities": list(self.input_modalities),
+                                  "output_modalities": list(self.output_modalities)}
+        return result
 
 
 def select_hint_policy(model_id: str, provider_tags=(), *, endpoint=None) -> HintPolicy:
@@ -79,6 +83,11 @@ def select_hint_policy(model_id: str, provider_tags=(), *, endpoint=None) -> Hin
         return HintPolicy("documented", "provider.options.azure.phraseList.phrases", ("azure",),
                           "MAI2 OpenRouter model page documents phrase-list forwarding.",
                           "https://openrouter.ai/microsoft/mai-transcribe-2")
+    if model_id == "assemblyai/universal-3-5-pro" and "assemblyai" in tags:
+        return HintPolicy("documented", "provider.options.assemblyai.keyterms_prompt", ("assemblyai",),
+                          "Official OpenRouter integration announcement documents up to100 keyterms and prior context.",
+                          "https://www.assemblyai.com/blog/aai-on-openrouter",
+                          ("provider.options.assemblyai.prompt", "provider.options.assemblyai.conversation_context"))
     if model_id.startswith("openai/whisper-large-v3") and "groq" in tags:
         return HintPolicy("conditional", "provider.options.groq.prompt", ("groq",),
                           "Only Groq receives this prompt; STT provider routing cannot be pinned.", STT_DOCS)
@@ -119,7 +128,7 @@ def language_support(model_id: str, endpoint: str) -> dict:
     """
     stt = endpoint == "audio/transcriptions"
     mai2 = model_id == "microsoft/mai-transcribe-2"
-    return {
+    result = {
         "language_parameter": "optional ISO-639-1; omit for autodetection" if stt else "text instruction only",
         "autodetect": "documented_interface" if stt else "not_verified",
         "autodetect_source": STT_DOCS if stt else AUDIO_DOCS,
@@ -129,6 +138,14 @@ def language_support(model_id: str, endpoint: str) -> dict:
         "dutch_support": "not_verified", "mixed_accuracy": "not_measured",
         "evaluation_policy": "language=None; separate en/nl/mixed/unknown strata; no English-forced Dutch term misses",
     }
+    if model_id == "assemblyai/universal-3-5-pro":
+        result.update(
+            autodetect="conflicting_documentation",
+            autodetect_source="https://www.assemblyai.com/blog/aai-on-openrouter",
+            provider_default="English per official AssemblyAI OpenRouter announcement; generic OpenRouter docs say autodetect",
+            evaluation_policy="Explicit clip language for Dutch; exclude unsupported/mixed until language forwarding verified",
+        )
+    return result
 
 
 def _rows(data):

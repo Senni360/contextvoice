@@ -46,6 +46,15 @@ def test_hint_effectiveness_never_inferred_from_provider_feature():
     assert policy.status == "conditional"
     assert policy.provider_tags == ("groq",)
     assert select_hint_policy("microsoft/mai-transcribe-2").status == "unverified"
+    assembly = select_hint_policy("assemblyai/universal-3-5-pro", ["assemblyai"])
+    assert assembly.mechanism == "provider.options.assemblyai.keyterms_prompt"
+    assert len(assembly.additional_mechanisms) == 2
+
+
+def test_assembly_english_default_conflict_is_explicit():
+    row = build_catalog([], [model("assemblyai/universal-3-5-pro", outputs=("transcription",))])[0]
+    assert row.language_support["autodetect"] == "conflicting_documentation"
+    assert "English" in row.language_support["provider_default"]
 
 
 def test_microsoft_hourly_and_openai_token_units():
@@ -123,3 +132,6 @@ def test_probe_sanitizes_failures_and_drops_response_text():
     assert rows[0]["status"] == "reachable"
     assert rows[0]["cost_usd"] == 0.1
     assert "PRIVATE" not in str(rows)
+    def should_not_repeat(**kwargs):
+        pytest.fail("resumed probe repeated paid request")
+    assert script.probe_models(catalog, [0], engine_class=should_not_repeat, prior_results=rows) == rows

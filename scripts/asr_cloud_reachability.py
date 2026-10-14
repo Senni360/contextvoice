@@ -38,7 +38,7 @@ def transport_class(worktree: Path | None = None):
     return module.OpenRouterTranscribeEngine
 
 
-def probe_models(catalog: dict, audio, *, engine_class, model_ids=None) -> list[dict]:
+def probe_models(catalog: dict, audio, *, engine_class, model_ids=None, prior_results=(), on_result=None) -> list[dict]:
     """One bounded request per selected model; no retries or transcript storage."""
     rows = catalog["models"]
     if model_ids is not None:
@@ -47,8 +47,11 @@ def probe_models(catalog: dict, audio, *, engine_class, model_ids=None) -> list[
         if wanted - found:
             raise ValueError("Selected model absent from current audio catalog")
         rows = [row for row in rows if row["id"] in wanted]
-    results = []
+    results = list(prior_results)
+    attempted = {row["id"] for row in results}
     for row in rows:
+        if row["id"] in attempted:
+            continue
         start = time.perf_counter()
         result = {"id": row["id"], "endpoint": row["endpoint"], "hints_requested": False}
         try:
@@ -59,13 +62,16 @@ def probe_models(catalog: dict, audio, *, engine_class, model_ids=None) -> list[
             )
             transcript = engine.transcribe(audio)
             result["status"] = "reachable" if transcript.text.strip() else "empty_output"
+            import math
+            engine_ms = getattr(transcript, "latency_ms", None)
+            if type(engine_ms) in (int, float) and math.isfinite(engine_ms) and engine_ms >= 0:
+                result["engine_latency_ms"] = engine_ms
             # Response/metadata can contain arbitrary upstream material. Only
             # numeric measurements are copied; even metadata strings are dropped.
             metadata = getattr(transcript, "metadata", {})
             for key in ("cost_usd", "request_latency_ms", "client_latency_ms"):
                 value = metadata.get(key)
                 if type(value) in (int, float):
-                    import math
                     if math.isfinite(value) and value >= 0:
                         result[key] = value
         except Exception as exc:
@@ -81,6 +87,8 @@ def probe_models(catalog: dict, audio, *, engine_class, model_ids=None) -> list[
                 result["http_status"] = status
         result["wall_latency_ms"] = round((time.perf_counter() - start) * 1000, 3)
         results.append(result)
+        if on_result is not None:
+            on_result(results)
     return results
 
 
@@ -89,13 +97,15 @@ def main() -> int:
     parser.add_argument("--output", type=d_path,
                         default=Path(r"D:\contextvoice-data\runs\s3-u-azure\audio-catalog.json"))
     parser.add_argument("--no-endpoints", action="store_true")
+    parser.add_argument("--resume", action="store_true", help="Reuse saved catalog and skip previously attempted probes")
     parser.add_argument("--probe", action="store_true", help="Authorize bounded OpenRouter fixture probes")
     parser.add_argument("--audio", type=d_path, help="Public/synthetic PCM WAV; never installed-app data")
     parser.add_argument("--models", nargs="+", help="Probe subset; default all catalog audio models")
     parser.add_argument("--transport-worktree", type=Path)
     args = parser.parse_args()
     try:
-        catalog = fetch_catalog(include_endpoints=not args.no_endpoints)
+        catalog = (json.loads(args.output.read_text(encoding="utf-8")) if args.resume
+                   else fetch_catalog(include_endpoints=not args.no_endpoints))
         save_catalog(catalog, args.output)
         if args.probe:
             if args.audio is None:
@@ -105,8 +115,14 @@ def main() -> int:
             audio, rate = sf.read(args.audio, dtype="float32")
             if rate != 16000 or audio.ndim != 1 or not 0 < len(audio) <= 60 * rate or not np.isfinite(audio).all():
                 raise ValueError("Fixture must be finite mono16k and at most60seconds")
+            def checkpoint(results):
+                catalog["probes"] = results
+                catalog["reachability"] = {"status": "in_progress", "attempted": len(results),
+                                           "reachable": sum(row["status"] == "reachable" for row in results)}
+                save_catalog(catalog, args.output)
             rows = probe_models(catalog, audio, engine_class=transport_class(args.transport_worktree),
-                                model_ids=args.models)
+                                model_ids=args.models, prior_results=catalog.get("probes", []) if args.resume else (),
+                                on_result=checkpoint)
             catalog["probes"] = rows
             catalog["reachability"] = {
                 "fixture_kind": "caller_supplied_public_or_synthetic", "fixture_seconds": len(audio) / rate,
