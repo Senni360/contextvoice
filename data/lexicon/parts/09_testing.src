@@ -1,0 +1,118 @@
+# Testing: frameworks, runners, assertions, mocks and quality gates.
+pytest	testing	pie test	pie text
+pytest-asyncio	testing	pytest async io	pie test a sink io
+pytest-xdist	testing	pytest x dist	pie test ex dist
+pytest-benchmark	testing	pytest benchmark	pie test bench mark
+unittest	testing	unit test	you knit text
+unittest.mock	testing	unit test mock	you knit text muck
+MagicMock	testing	magic mock	majik muck
+patch decorator	testing	patch decorator	patch deco rator
+assertEqual	testing	assert equal	a sert equal
+assertRaises	testing	assert raises	a sert raises
+nosetests	testing	nose tests	knows texts
+robot framework	testing	robot framework	robot frame work
+behave	testing	behave	bee have
+lettuce	testing	lettuce	lettuce
+jest	testing	jest	just
+vitest	testing	vite test	veet text|vee test
+mocha	testing	mocha	mock a
+chai	testing	chai	chai
+sinon	testing	sinon	sigh non
+jasmine	testing	jasmine	jazz min
+ava	testing	a v a	ay vee ay
+tape testing	testing	tape	tape
+qunit	testing	q unit	cue unit
+karma	testing	karma	car ma
+protractor	testing	protractor	pro tractor
+cypress	testing	cypress	sip press
+playwright test	testing	playwright test	play right text
+puppeteer	testing	puppeteer	puppet eer
+selenium	testing	selenium	sa lenium
+webdriver	testing	web driver	web drive er
+webdriverio	testing	web driver io	web drive er io
+detox	testing	detox	dee tox
+appium	testing	appium	app ee um
+robotium	testing	robotium	robo tee um
+espresso	testing	espresso	ex presso
+xctest	testing	x c test	ex see text
+junit	testing	jay unit	j unit
+testng	testing	test n g	text en gee
+mockito	testing	mockito	mock ee toe
+spock	testing	spock	spoke
+kotest	testing	ko test	koh text
+rspec	testing	r spec	are spec
+minitest	testing	mini test	minnie text
+capybara	testing	capybara	cap ee bara
+cucumber	testing	cucumber	kyoo cumber
+gherkin	testing	gherkin	gurkin
+jbehave	testing	j behave	jay bee have
+gatling	testing	gatling	gat ling
+k6	testing	k six	kay six
+locust	testing	locust	low cust
+jmeter	testing	j meter	jay meter
+vegeta	testing	vegeta	veh jee ta
+wrk	testing	w r k	double u are kay
+ab testing	testing	a b	ay bee
+hey load	testing	hey	hay
+autocannon	testing	autocannon	auto cannon
+artillery	testing	artillery	ar tillery
+testcontainers	testing	test containers	text containers
+testcontainers	testing	test containers	text con tainers
+wiremock	testing	wire mock	wire muck
+msw	testing	m s w	em ess double u
+nock	testing	nock	knock
+responses	testing	responses	re sponses
+factory boy	testing	factory boy	factory boy
+faker	testing	faker	fake er
+hypothesis	testing	hypothesis	high poth esis
+quickcheck	testing	quick check	quick cheque
+proptest	testing	proptest	prop text
+fast-check	testing	fast check	fast cheque
+snapshot test	testing	snapshot test	snap shot text
+golden file	testing	golden file	golden file
+test fixture	testing	test fixture	text fix ture
+test double	testing	test double	text dubble
+stub	testing	stub	stub
+spy	testing	spy	spy
+mock server	testing	mock server	muck saver
+coverage report	testing	coverage report	cover age report
+code coverage	testing	code coverage	code cover age
+line coverage	testing	line coverage	line cover age
+branch coverage	testing	branch coverage	brunch cover age
+mutation testing	testing	mutation testing	mu tation texting
+flaky test	testing	flaky test	flak ey text
+test suite	testing	test suite	text suite
+test runner	testing	test runner	text run er
+test case	testing	test case	text case
+test plan	testing	test plan	text plan
+integration test	testing	integration test	integration text
+unit test	testing	unit test	you knit text
+e2e test	testing	e two e test	e to e text
+smoke test	testing	smoke test	smoke text
+regression test	testing	regression test	re gression text
+contract test	testing	contract test	contract text
+load test	testing	load test	lode text
+stress test	testing	stress test	stress text
+acceptance test	testing	acceptance test	ax ceptance text
+TDD	testing	t d d	tee dee dee
+BDD	testing	b d d	bee dee dee
+AAA pattern	testing	a a a pattern	triple a pattern
+arrange act assert	testing	arrange act assert	a range act a sert
+given when then	testing	given when then	givven when then
+red green refactor	testing	red green refactor	red green re factor
+sonarqube	testing	sonar cube	sonar cube
+codecov	testing	code cov	code kov
+coveralls	testing	coveralls	cover alls
+codeclimate	testing	code climate	code climb ate
+mutation score	testing	mutation score	mu tation score
+a11y testing	testing	a eleven y testing	accessibility testing
+axe accessibility	testing	axe	axe
+lighthouse	testing	lighthouse	light house
+pa11y	testing	p a eleven y	pee ay eleven why
+visual regression	testing	visual regression	viz you al re gression
+percy	testing	percy	purr see
+chromatic	testing	chromatic	chrome at ic
+storybook test	testing	storybook test	story book text
+jest snapshot	testing	jest snapshot	just snap shot
+test id	testing	test id	text id
+data-testid	testing	data test id	data text id

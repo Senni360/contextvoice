@@ -1,0 +1,359 @@
+# Python: stdlib, ecosystem packages, Django/Flask/FastAPI APIs and data-science terms.
+os.path.join	python-stdlib	os path join	o s path join
+os.environ	python-stdlib	os environ	o s environ
+os.getcwd	python-stdlib	os get c w d	o s get see double u dee
+os.listdir	python-stdlib	os list dir	o s list dir
+os.makedirs	python-stdlib	os make dirs	o s make dirs
+os.path.exists	python-stdlib	os path exists	o s path eggsists
+sys.argv	python-stdlib	sys arg v	sis arg v
+sys.path	python-stdlib	sys path	sis path
+sys.exit	python-stdlib	sys exit	sis ex it
+sys.stdout	python-stdlib	sys standard out	sis standard out
+sys.stderr	python-stdlib	sys standard error	sis standard air or
+sys.version_info	python-stdlib	sys version info	sis version info
+json.dumps	python-stdlib	jason dumps	jason dumps
+json.loads	python-stdlib	jason loads	jason loads
+json.load	python-stdlib	jason load	jason load
+json.dump	python-stdlib	jason dump	jason dump
+json.JSONDecodeError	python-stdlib	jason decode error	jason de code air or
+collections.Counter	python-stdlib	collections counter	collections counter
+collections.defaultdict	python-stdlib	collections default dict	collections default dickt
+collections.OrderedDict	python-stdlib	collections ordered dict	collections ordered dickt
+collections.deque	python-stdlib	collections deck	collections deck
+collections.namedtuple	python-stdlib	collections named tuple	collections named two pole
+itertools.chain	python-stdlib	itertools chain	it er tools chain
+itertools.groupby	python-stdlib	itertools group by	it er tools group by
+itertools.product	python-stdlib	itertools product	it er tools product
+itertools.permutations	python-stdlib	itertools permutations	it er tools perm you tations
+itertools.combinations	python-stdlib	itertools combinations	it er tools combinations
+functools.lru_cache	python-stdlib	functools l r u cache	func tools l r u cash
+functools.wraps	python-stdlib	functools wraps	func tools wraps
+functools.partial	python-stdlib	functools partial	func tools par shal
+functools.reduce	python-stdlib	functools reduce	func tools re doose
+dataclasses.dataclass	python-stdlib	data classes data class	data classes data class
+dataclasses.field	python-stdlib	data classes field	data classes filled
+dataclasses.asdict	python-stdlib	data classes as dict	data classes as dickt
+pathlib.Path	python-stdlib	path lib path	path lib path
+pathlib.Path.read_text	python-stdlib	path lib read text	path lib red text
+pathlib.Path.write_text	python-stdlib	path lib write text	path lib right text
+pathlib.Path.glob	python-stdlib	path lib glob	path lib globe
+pathlib.Path.mkdir	python-stdlib	path lib make directory	path lib make dir
+pathlib.Path.exists	python-stdlib	path lib exists	path lib eggsists
+pathlib.Path.resolve	python-stdlib	path lib resolve	path lib re solve
+pathlib.Path.parent	python-stdlib	path lib parent	path lib parent
+pathlib.Path.suffix	python-stdlib	path lib suffix	path lib suff ix
+typing.Optional	python-stdlib	typing optional	tape ing optional
+typing.Union	python-stdlib	typing union	tape ing onion
+typing.TypeVar	python-stdlib	typing type var	tape ing tape var
+typing.Protocol	python-stdlib	typing protocol	tape ing protocol
+typing.Iterator	python-stdlib	typing iterator	tape ing it erator
+typing.Callable	python-stdlib	typing callable	tape ing call able
+typing.Sequence	python-stdlib	typing sequence	tape ing sequence
+typing.Literal	python-stdlib	typing literal	tape ing literal
+typing.Annotated	python-stdlib	typing annotated	tape ing annotated
+typing.final	python-stdlib	typing final	tape ing final
+typing.overload	python-stdlib	typing overload	tape ing over load
+typing.cast	python-stdlib	typing cast	tape ing cast
+typing.get_type_hints	python-stdlib	typing get type hints	tape ing get tape hints
+contextlib.contextmanager	python-stdlib	context lib context manager	con text lib con text manager
+contextlib.suppress	python-stdlib	context lib suppress	con text lib suppress
+contextlib.ExitStack	python-stdlib	context lib exit stack	con text lib ex it stack
+subprocess.run	python-stdlib	subprocess run	sub pro cess run
+subprocess.Popen	python-stdlib	subprocess open	sub pro cess open
+subprocess.check_output	python-stdlib	subprocess check output	sub pro cess check output
+subprocess.PIPE	python-stdlib	subprocess pipe	sub pro cess pipe
+threading.Thread	python-stdlib	threading thread	thread ing tread
+threading.Lock	python-stdlib	threading lock	thread ing lock
+multiprocessing.Pool	python-stdlib	multiprocessing pool	multi processing pool
+concurrent.futures	python-stdlib	concurrent futures	con current futures
+ThreadPoolExecutor	python-stdlib	thread pool executor	thread pool ex ecutor
+ProcessPoolExecutor	python-stdlib	process pool executor	pro cess pool ex ecutor
+asyncio.run	python-stdlib	asyncio run	a sink io run
+asyncio.gather	python-stdlib	asyncio gather	a sink io gather
+asyncio.create_task	python-stdlib	asyncio create task	a sink io create task
+asyncio.sleep	python-stdlib	asyncio sleep	a sink io sleep
+asyncio.Queue	python-stdlib	asyncio queue	a sink io cue
+asyncio.Event	python-stdlib	asyncio event	a sink io event
+asyncio.Semaphore	python-stdlib	asyncio semaphore	a sink io sema fore
+asyncio.to_thread	python-stdlib	asyncio to thread	a sink io to tread
+asyncio.get_event_loop	python-stdlib	asyncio get event loop	a sink io get event loupe
+asyncio.TaskGroup	python-stdlib	asyncio task group	a sink io task group
+__init__.py	python-stdlib	init py	in it pie
+__main__.py	python-stdlib	main py	mane pie
+pyproject.toml	config	py project tom el	pie project tom el
+setup.py	config	setup py	set up pie
+setup.cfg	config	setup config	set up config
+requirements.txt	config	requirements txt	requirements text
+uv.lock	config	u v lock	you vee lock
+poetry.lock	config	poetry lock	poe tree lock
+pip.conf	config	pip config	pip con fig
+site-packages	config	site packages	site pack ages
+venv	python	virtual environment	vee env
+virtual environment	python	virtual environment	virt you al in vironment
+interpreter	python	interpreter	in terpreter
+GIL	python	g i l	gee eye el|gil
+global interpreter lock	python	global interpreter lock	global in terpreter lock
+bytecode	python	bytecode	bite code
+dunder method	python	dunder method	dunder method
+__dunder__	python	dunder	done der
+decorator	python	decorator	deco rator
+generator	python	generator	gen erator
+iterator	python	iterator	it erator
+comprehension	python	comprehension	compre hension
+list comprehension	python	list comprehension	least comprehension
+dict comprehension	python	dict comprehension	dickt comprehension
+walrus operator	python	walrus operator	wall russ operator
+f-string	python	f string	eff string
+docstring	python	doc string	dock string
+type hint	python	type hint	tape hint
+annotation	python	annotation	an o tation
+keyword argument	python	keyword argument	key word argument
+positional argument	python	positional argument	po sitional argument
+lambda	python	lambda	lamb duh
+kwargs	python	kwargs	kay wargs
+args	python	args	args
+self	python	self	shelf
+dunder init	python	dunder init	done der in it
+magic method	python	magic method	majik method
+pickle	python	pickle	pickel
+shelve	python	shelve	shelf
+sqlite3	python-stdlib	sqlite three	sequel lite three
+urllib	python-stdlib	u r l lib	you are el lib
+urllib.parse	python-stdlib	u r l lib parse	you are el lib pars
+http.client	python-stdlib	http client	h t t p clint
+socket	python-stdlib	socket	sock it
+ssl	python-stdlib	s s l	ess ess el
+hashlib	python-stdlib	hash lib	hash lib
+hmac	python-stdlib	h mac	aitch mack
+secrets	python-stdlib	secrets	secretes
+base64	python-stdlib	base sixty four	base six four
+uuid	python-stdlib	u u i d	you you eye dee
+datetime	python-stdlib	date time	date thyme
+datetime.datetime.now	python-stdlib	datetime now	date time now
+timedelta	python-stdlib	time delta	time delter
+timezone	python-stdlib	timezone	time zone
+strftime	python-stdlib	string format time	str f time
+strptime	python-stdlib	string parse time	str p time
+zoneinfo	python-stdlib	zone info	zone info
+random.seed	python-stdlib	random seed	random seed
+random.shuffle	python-stdlib	random shuffle	random shuffel
+random.choice	python-stdlib	random choice	random choyce
+random.sample	python-stdlib	random sample	random sampl
+uuid4	python-stdlib	uuid four	you you eye dee four
+tempfile	python-stdlib	temp file	temp file
+tempfile.TemporaryDirectory	python-stdlib	tempfile temporary directory	temp file temporary dir
+shutil	python-stdlib	shut il	shuttle
+shutil.copy	python-stdlib	shutil copy	shuttle copy
+shutil.rmtree	python-stdlib	shutil remove tree	shuttle remove tree
+glob.glob	python-stdlib	glob glob	globe globe
+fnmatch	python-stdlib	f n match	eff en match
+re.compile	python-stdlib	regex compile	redgex compile
+re.match	python-stdlib	regex match	redgex match
+re.search	python-stdlib	regex search	redgex search
+re.findall	python-stdlib	regex find all	redgex fined all
+re.sub	python-stdlib	regex sub	redgex sub
+re.split	python-stdlib	regex split	redgex split
+argparse	python-stdlib	arg parse	arg pars
+argparse.ArgumentParser	python-stdlib	argparse argument parser	arg pars argument parc er
+logging.getLogger	python-stdlib	logging get logger	locking get logger
+logging.basicConfig	python-stdlib	logging basic config	locking basic config
+logging.StreamHandler	python-stdlib	logging stream handler	locking stream hand ler
+warnings.warn	python-stdlib	warnings warn	warnings worn
+traceback.format_exc	python-stdlib	traceback format exception	trace back for mat ex ception
+inspect.signature	python-stdlib	inspect signature	in spect signature
+importlib	python-stdlib	import lib	im port lib
+importlib.reload	python-stdlib	importlib reload	im port lib re load
+abc.ABC	python-stdlib	a b c	ay bee see
+dataclass	python-stdlib	data class	data class
+enum.Enum	python-stdlib	enum	e num
+pydantic	Python	pydantic	pie dantic
+pydantic.BaseModel	python	pydantic base model	pie dantic base modal
+pydantic.Field	python	pydantic field	pie dantic filled
+pydantic validator	python	pydantic validator	pie dantic validator
+pydantic v2	python	pydantic v two	pie dantic vee two
+django	python	django	jango
+django.db.models	python	django db models	django dee bee modals
+django.views	python	django views	django views
+django.urls	python	django urls	django earls
+django.forms	python	django forms	django forms
+django settings	python	django settings	jango settings
+django-admin	python	django admin	jango admin
+manage.py	python	manage py	man edge pie
+runserver	python	run server	run saver
+makemigrations	python	make migrations	make my grations
+migrate python	python	migrate	my grate
+django ORM	python	django o r m	jango o r m
+queryset	python	queryset	quarry set
+select_related	python	select related	select re lated
+prefetch_related	python	prefetch related	pre fetch re lated
+aget	python	async get	a sink get
+django.contrib	python	django contrib	jango contrib
+WSGI	python	w s g i	weasy gee eye
+ASGI	python	a s g i	as gee eye
+flask	python	flask	flask
+Flask app	python	flask app	flask ep
+flask.route	python	flask route	flask root
+flask.jsonify	python	flask jsonify	flask jason ify
+flask.request	python	flask request	flask re quest
+flask.session	python	flask session	flask sessions
+flask.render_template	python	flask render template	flask renter template
+blueprint	python	blueprint	blue print
+fastapi	python	fast a p i	fast appy
+fastapi.FastAPI	python	fastapi	fast appy
+fastapi.APIRouter	python	fastapi api router	fast appy appy rooter
+fastapi.Depends	python	fastapi depends	fast appy de pends
+fastapi.HTTPException	python	fastapi http exception	fast appy h t t p ex ception
+uvicorn	python	u v corn	you vee corn
+uvicorn.run	python	uvicorn run	you vee corn run
+gunicorn	python	gun i corn	gunny corn
+starlette	python	starlette	star let
+starlette.middleware	python	starlette middleware	star let middle ware
+pytest	python	pie test	pie text
+pytest.fixture	python	pytest fixture	pie test fix ture
+pytest.mark.parametrize	python	pytest mark parametrize	pie test mark pa ram a trize
+pytest.raises	python	pytest raises	pie test raises
+pytest.ini	config	pytest ini	pie test ini
+conftest.py	python	conftest py	con test pie
+conftest	python	conftest	con test
+monkeypatch	python	monkey patch	monkey patch
+capsys	python	cap sis	capsis
+unittest	python	unit test	you knit text
+nose2	python	nose two	knows two
+tox	python	tox	tocks
+nox	python	nox	knocks
+hypothesis	python	hypothesis	high poth esis
+faker	python	faker	fake er
+freezegun	python	freezegun	freeze gun
+responses	python	responses	re sponses
+vcrpy	python	v c r py	vee see are pie
+requests	python	requests	re quests
+requests.get	python	requests get	re quests git
+requests.Session	python	requests session	re quests sessions
+httpx	python	h t t p x	aitch tee tee pee ex|h t t p x
+aiohttp	python	aio http	a io h t t p
+urllib3	python-stdlib	u r l lib three	you are el lib three
+httpcore	python	http core	h t t p core
+websockets	python	websockets	web sock its
+paramiko	python	paramiko	para meeko
+boto3	python	boto three	boh toe three
+botocore	python	boto core	boh toe core
+aioboto3	python	aio boto three	a io boh toe three
+s3fs	python	s three f s	s three eff ess
+pandas	python	pandas	pan das
+polars	python	polars	po lars
+pandas.DataFrame	python	pandas data frame	pandas data frame
+pandas.Series	python	pandas series	pandas serious
+read_csv	python	read c s v	red c s v
+groupby	python	group by	group bye
+merge	python	merge	marge
+concat	python	concat	con cat
+apply python	python	apply	a ply
+iloc	python	i loc	eye lock
+loc	python	loc	lock
+numpy	python	numpy	num pie
+numpy.ndarray	python	numpy n d array	num pie n d a ray
+numpy.zeros	python	numpy zeros	num pie zeros
+numpy.arange	python	numpy arrange	num pie a range
+numpy.linspace	python	numpy linspace	num pie lin space
+numpy.dot	python	numpy dot	num pie dot
+numpy.reshape	python	numpy reshape	num pie re shape
+numpy.transpose	python	numpy transpose	num pie transpose
+numpy.concatenate	python	numpy concatenate	num pie con catenate
+scipy	python	scipy	sci pie
+scipy.optimize	python	scipy optimize	sci pie optimize
+scipy.stats	python	scipy stats	sci pie stats
+scikit-learn	python	scikit learn	sci kit learn
+sklearn	python	sklearn	s k learn
+matplotlib	python	matplotlib	mat plot lib
+matplotlib.pyplot	python	matplotlib pyplot	mat plot lib pie plot
+seaborn	python	seaborn	sea born
+plotly	python	plotly	plot lee
+pytorch	python	py torch	pie torch
+torch.nn	python	torch n n	torch en en
+torch.Tensor	python	torch tensor	torch tensor
+torch.autograd	python	torch autograd	torch auto grad
+torch.optim	python	torch optim	torch optim
+torch.cuda	python	torch cuda	torch kuda
+torch.no_grad	python	torch no grad	torch no grad
+DataLoader	python	data loader	data load er
+Dataset python	python	dataset	data set
+tensorflow	python	tensorflow	tensor flow
+tensorflow.keras	python	tensorflow keras	tensor flow care as
+keras	python	keras	care as
+jax	python	jax	jacks
+jax.numpy	python	jax numpy	jacks num pie
+flax	python	flax	flaks
+huggingface	ai-lib	hugging face	hugging face
+transformers library	ai-lib	transformers	trans formers
+datasets library	ai-lib	datasets	data sets
+tokenizers	ai-lib	tokenizers	toe can risers
+accelerate	ai-lib	accelerate	ax elerate
+peft	ai-lib	peft	peft
+bitsandbytes	ai-lib	bits and bytes	bits and bites
+safetensors	ai-lib	safe tensors	safe tensors
+sentence-transformers	ai-lib	sentence transformers	sentence trans formers
+streamlit	python	streamlit	stream lit
+gradio	python	gradio	grad ee oh
+dash python	python	dash	dash
+panel	python	panel	pan el
+jupyter	python	jupyter	jupiter
+ipykernel	python	i py kernel	eye pie kernel
+nbconvert	python	n b convert	en bee convert
+papermill	python	papermill	paper mill
+dask	python	dask	dask
+pyspark	python	py spark	pie spark
+airflow	python	airflow	air flow
+prefect	python	prefect	pre fact
+dagster	python	dagster	dag ster
+luigi	python	luigi	loo ee gee
+celery	python	celery	seller ee
+celery.task	python	celery task	seller ee task
+rq python	python	r q	are cue
+kombu	python	kombu	comb you
+redis-py	python	redis py	rediss pie
+alembic	python	alembic	al em bic
+sqlalchemy	python	sql alchemy	sequel alchemy
+sqlalchemy.orm	python	sqlalchemy orm	sequel alchemy o r m
+tortoise-orm	python	tortoise o r m	tortoise o r m
+peewee	python	peewee	pee wee
+asyncpg	python	async p g	a sink pee gee
+psycopg2	python	psycho p g two	syco pee gee two
+asyncmy	python	async my	a sink my
+click	python	click	clique
+typer	python	typer	type er
+rich	python	rich	rich
+textual	python	textual	tex chew al
+tqdm	python	t q d m	tee cue dee em
+loguru	python	loguru	low goo roo
+structlog	python	struct log	structured lock
+black	python	black	black
+ruff	python	ruff	rough
+flake8	python	flake eight	flake ate
+isort	python	i sort	eye sort
+mypy	python	my py	my pie
+pyright	python	py right	pie right
+pylint	python	py lint	pie lent
+bandit	python	bandit	band it
+pre-commit	python	pre commit	pre come it
+uv pip install	cli	u v pip install	you vee pip in stall
+poetry add	cli	poetry add	poe tree ad
+pipx install	cli	pipx install	pip ex in stall
+hatch	python	hatch	hatch
+pdm	python	p d m	pee dee em
+rye	python	rye	wry
+pytest-cov	python	pytest cov	pie test cov
+coverage.py	python	coverage py	cover age pie
+maturin	python	maturin	matcher in
+pybind11	python	py bind eleven	pie bind eleven
+cython	python	cython	sigh thon
+numba	python	numba	num ba
+cupy	python	cupy	see you pie
+onnxruntime	python	on x runtime	on ex run time
+faster-whisper	python	faster whisper	faster wisp er
+whisper.cpp	ai-tool	whisper c p p	wisp er c p p
+wav2vec	python	wav two vec	wav two vek
+speechbrain	python	speech brain	speech brain
+librosa	python	librosa	lib rosa
+soundfile	python	sound file	sound file
+pydub	python	py dub	pie dub
+ffmpeg-python	python	f f mpeg python	eff eff em peg pie thon

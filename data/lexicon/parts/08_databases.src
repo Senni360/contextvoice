@@ -1,0 +1,156 @@
+# Databases, storage engines, SQL, ORMs and messaging.
+PostgreSQL	database	post gress|post gress q l	post grass|post crest
+Postgres	database	post gress	post grass|post crest
+psql	database	p s q l	pee ess cue el|p sequel
+pgAdmin	database	p g admin	pee gee admin
+pg_dump	database	p g dump	pee gee dump
+pg_stat_statements	database	p g stat statements	pee gee stat statements
+MySQL	database	my sequel	my s q l|my seek well
+MariaDB	database	maria d b	maria dee bee
+Microsoft SQL Server	database	microsoft sequel server	microsoft s q l saver
+SQL Server	database	sequel server	s q l saver
+T-SQL	database	t sequel	tea sequel
+PL/pgSQL	database	p l p g sequel	p l pee gee sequel
+SQLite	database	sequelite	sequel light|s q l lite
+sqlite3	database	sequelite three	sequel lite three
+Oracle	database	oracle	or a cle
+Oracle Database	database	oracle database	or a cle database
+MongoDB	database	mongo d b	mango dee bee
+mongosh	database	mongo shell	mango shell
+mongoose	database	mongoose	mungoose
+Redis	database	redis	rediss|red is
+Redis Sentinel	database	redis sentinel	rediss sentinel
+Redis Cluster	database	redis cluster	rediss cluster
+Memcached	database	mem cached	mem cashed
+Elasticsearch	database	elastic search	elastic search
+OpenSearch	database	open search	open search
+Cassandra	database	cassandra	cass andra
+ScyllaDB	database	scylla d b	sill a dee bee
+DynamoDB	database	dynamo d b	dynamo dee bee
+Firestore	database	firestore	fire stoor
+CouchDB	database	couch d b	couch dee bee
+Couchbase	database	couch base	couch base
+Neo4j	database	neo four j	neo for jay|nee oh four j
+ArangoDB	database	arango d b	a rango dee bee
+InfluxDB	database	influx d b	in flux dee bee
+TimescaleDB	database	time scale d b	time scale dee bee
+ClickHouse	database	click house	click house|clique house
+DuckDB	database	duck d b	duck dee bee
+Snowflake	database	snowflake	snow flake
+BigQuery	database	big query	big quarry
+Redshift	database	red shift	red shift
+Databricks	database	databricks	data bricks
+Delta Lake	database	delta lake	delta lake
+Iceberg	database	iceberg	ice burg
+Trino	database	trino	treeno
+Presto	database	presto	presto
+Supabase	database	supabase	super base
+PlanetScale	database	planet scale	planet scale
+Neon	database	neon	nee on
+Turso	database	turso	tur so
+libSQL	database	lib sequel	lib s q l
+Fauna	database	fauna	fawn a
+Upstash	database	up stash	up stash
+Prisma	database	prisma	prizma
+Drizzle	database	drizzle	drizz el
+Kysely	database	kysely	kiss lee
+TypeORM	database	type o r m	tape o r m
+Sequelize	database	sequelize	sequel eyes
+MikroORM	database	mikro o r m	micro o r m
+SQLAlchemy	database	sequel alchemy	s q l alchemy
+Alembic	database	alembic	al em bic
+Tortoise ORM	database	tortoise o r m	tortoise o r m
+Django ORM	database	django o r m	jango o r m
+Hibernate	database	hibernate	high bernate
+JPA	database	j p a	jay pee ay
+MyBatis	database	my batis	my bay tis
+Entity Framework	database	entity framework	entity frame work
+Dapper	database	dapper	dap er
+GORM	database	gorm	gorm
+Ent	database	ent	ent
+xorm	database	x orm	ex o r m
+sqlc	database	sql c	sequel see
+sqlx	database	sql x	sequel ex
+Atlas database	database	atlas	at lass
+Flyway	database	flyway	fly way
+Liquibase	database	liquibase	liqui base
+dbmate	database	d b mate	dee bee mate
+migrate	database	migrate	my grate
+migration	database	migration	my gration
+schema	database	schema	skee ma
+schema migration	database	schema migration	skee ma my gration
+seed data	database	seed data	seed data
+foreign key	database	foreign key	for in key
+primary key	database	primary key	prime ary quay
+composite key	database	composite key	composite quay
+index scan	database	index scan	in dex scan
+full table scan	database	full table scan	full table scan
+query plan	database	query plan	quarry plan
+EXPLAIN ANALYZE	database	explain analyze	ex plain analyze
+VACUUM	database	vacuum	vac youm
+ANALYZE	database	analyze	an a lyze
+transaction	database	transaction	tran saction
+ACID	database	acid	a sid
+isolation level	database	isolation level	iso lation level
+deadlock	database	deadlock	dead lock
+row lock	database	row lock	roe lock
+connection pool	database	connection pool	con nection pool
+prepared statement	database	prepared statement	pre paired statement
+stored procedure	database	stored procedure	stored pro cedure
+trigger	database	trigger	trigger
+view database	database	view	view
+materialized view	database	materialized view	mat erialized view
+CTE	database	c t e	see tee ee
+common table expression	database	common table expression	common table expression
+JOIN	database	join	joyn
+INNER JOIN	database	inner join	inner joyn
+LEFT JOIN	database	left join	left joyn
+RIGHT JOIN	database	right join	right joyn
+CROSS JOIN	database	cross join	cross joyn
+UNION	database	union	onion
+GROUP BY	database	group by	group bye
+ORDER BY	database	order by	order bye
+HAVING	database	having	hay ving
+LIMIT	database	limit	limmet
+OFFSET	database	offset	off set
+UPSERT	database	upsert	up sert
+INSERT	database	insert	in sert
+UPDATE	database	update	up date
+DELETE	database	delete	the leet|D leet
+TRUNCATE	database	truncate	trunk ate
+SELECT	database	select	se lect
+WHERE clause	database	where clause	ware clause
+subquery	database	subquery	sub quarry
+normalization	database	normalization	normal eye zation
+denormalization	database	denormalization	de normal eye zation
+sharding	database	sharding	shard ing
+replication	database	replication	replick ation
+failover	database	failover	fail over
+read replica	database	read replica	red replica
+write-ahead log	database	write ahead log	right ahead lock
+WAL	database	w a l	double u ay el
+checkpoint	database	checkpoint	check point
+vacuum full	database	vacuum full	vac youm full
+Kafka	queue	kafka	kaf ka|kafka
+Kafka topic	queue	kafka topic	kaf ka topic
+consumer group	queue	consumer group	consum er group
+offset lag	queue	offset lag	off set lag
+RabbitMQ	queue	rabbit m q	rabbit em cue
+NATS	queue	nats	nats
+ZeroMQ	queue	zero m q	zero em cue
+Redis Streams	queue	redis streams	rediss streems
+BullMQ	queue	bull m q	bull em cue
+Sidekiq	queue	sidekiq	side kick
+Celery	queue	celery	seller ee
+SQS	queue	s q s	ess cue ess
+SNS	queue	s n s	ess en ess
+EventBridge	queue	event bridge	event bridge
+PubSub	queue	pub sub	pub sup
+MQTT	queue	m q t t	em cue tee tee
+AMQP	queue	a m q p	ay em cue pee
+message broker	queue	message broker	message brok er
+dead letter	queue	dead letter	dead letter
+idempotency key	queue	idempotency key	idem potency quay
+backpressure	queue	back pressure	back presha
+at least once	queue	at least once	at least ones
+exactly once	queue	exactly once	exactly ones

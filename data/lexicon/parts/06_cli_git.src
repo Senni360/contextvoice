@@ -1,0 +1,286 @@
+# CLI tools, shell, git and package managers.
+git	cli-git	git	get
+GitHub	cli-git	git hub	git hub|get hub
+GitLab	cli-git	git lab	git lab|get lab
+Bitbucket	cli-git	bit bucket	bit bucket
+git init	cli-git	git init	git in it|get in it
+git clone	cli-git	git clone	git clown|get clone
+git add	cli-git	git add	git ad|get add
+git commit	cli-git	git commit	git come it|get commit
+git commit -m	cli-git	git commit dash m	git commit minus m|git come it dash m
+git commit --amend	cli-git	git commit amend	git commit a mend
+git push	cli-git	git push	git push|get push
+git push --force	cli-git	git push force	git bush force
+git pull	cli-git	git pull	git pool|get pull
+git fetch	cli-git	git fetch	git fitch
+git merge	cli-git	git merge	git marge
+git merge --no-ff	cli-git	git merge no fast forward	git marge no fast forward
+git rebase	cli-git	git rebase	git re base|get rebase
+git rebase -i	cli-git	git rebase interactive	git re base interactive
+git rebase --interactive	cli-git	git rebase interactive	git re base interactive
+git cherry-pick	cli-git	git cherry pick	git cherry pick|cherry pick
+git stash	cli-git	git stash	git stash|git stache
+git stash pop	cli-git	git stash pop	git stache pop
+git status	cli-git	git status	git staydus
+git log	cli-git	git log	git lock
+git log --oneline	cli-git	git log oneline	git lock one line
+git diff	cli-git	git diff	git diff|git deaf
+git restore	cli-git	git restore	git re store
+git reset --hard	cli-git	git reset hard	git re set hard
+git reset --soft	cli-git	git reset soft	git re set soft
+git checkout	cli-git	git checkout	git check out|checkout
+git switch	cli-git	git switch	git switch|get switch
+git branch	cli-git	git branch	git brunch
+git branch -d	cli-git	git branch dash d	git brunch dash dee
+git tag	cli-git	git tag	git tag|get tag
+git remote	cli-git	git remote	git re mote
+git remote -v	cli-git	git remote dash v	git re mote dash vee
+git blame	cli-git	git blame	git blame|get blame
+git bisect	cli-git	git bisect	git by sect
+git reflog	cli-git	git reflog	git re flog|git ref log
+git worktree	cli-git	git worktree	git work tree
+git submodule	cli-git	git submodule	git sub module
+git config	cli-git	git config	git con fig
+git hooks	cli-git	git hooks	git hucks
+git flow	cli-git	git flow	git flow|get flow
+git lfs	cli-git	git l f s	git el eff ess
+git apply	cli-git	git apply	git a ply
+git am	cli-git	git am	git a m
+git clean -fd	cli-git	git clean dash f d	git clean dash eff dee
+git rm --cached	cli-git	git remove cached	git remove cashed
+git revert	cli-git	git revert	git re vert
+git shortlog	cli-git	git shortlog	git short log
+git describe	cli-git	git describe	git de scribe
+git archive	cli-git	git archive	git archive
+gh	cli-git	g h	gee aitch
+gh pr create	cli-git	g h p r create	gee aitch pee are create
+gh pr checkout	cli-git	g h p r checkout	gee aitch pee are check out
+gh pr merge	cli-git	g h p r merge	gee aitch pee are marge
+gh issue create	cli-git	g h issue create	gee aitch issue create
+gh repo clone	cli-git	g h repo clone	gee aitch reppo clown
+gh run watch	cli-git	g h run watch	gee aitch run watch
+GitHub Actions	cli-git	git hub actions	git hub actions|github actions
+GitHub CLI	cli-git	git hub c l i	git hub c l i|gee aitch
+pull request	cli-git	pull request	pool request|pull re quest
+merge request	cli-git	merge request	marge request
+PR	cli-git	p r	pee are|p r
+commit message	cli-git	commit message	come it message
+commit hash	cli-git	commit hash	come it hash
+diff hunk	cli-git	diff hunk	diff hunk
+conflict	cli-git	conflict	con flict
+merge conflict	cli-git	merge conflict	marge con flict
+fast forward	cli-git	fast forward	fast for word
+detached head	cli-git	detached head	de tached head
+upstream	cli-git	upstream	up stream
+origin	cli-git	origin	or again
+origin main	cli-git	origin main	or again mane
+main branch	cli-git	main branch	mane brunch
+feature branch	cli-git	feature branch	feature brunch
+release branch	cli-git	release branch	re lease brunch
+git log graph	cli-git	git log graph	git lock graph
+gitignore	config	git ignore	git ignore|get ignore
+.gitignore	config	git ignore	git ignore|dot git ignore
+pre-commit hook	cli-git	pre commit hook	pre come it huck
+pre-commit	cli-git	pre commit	pre come it
+commit-msg	cli-git	commit message	come it message
+bash	cli	bash	bash
+zsh	cli	z shell	z shell|zee shell
+fish	cli	fish	fish
+PowerShell	cli	power shell	power shell|powers hell
+pwsh	cli	p w s h	p w s h|power shell
+cmd	cli	command	command
+Windows Terminal	cli	windows terminal	windows terminal
+WSL	cli	w s l	double u ess el
+tmux	cli	t mux	tea mux|t mucks
+screen	cli	screen	scream
+nano	cli	nano	nah no
+vim	cli	vim	vim|veem
+Neovim	cli	neovim	neo vim|nee oh vim
+emacs	cli	emacs	ee max|e max
+curl	cli	curl	kurl
+wget	cli	w get|wget	double u get
+httpie	cli	http ie	h t t p ie
+jq	cli	j q	jay cue|j q
+yq	cli	y q	why cue
+ripgrep	cli	rip grep	rip grip
+rg	cli	r g	are gee
+fd	cli	f d	eff dee
+fzf	cli	f z f	eff zed eff
+bat	cli	bat	bad
+exa	cli	exa	ex a
+ls	cli	list|l s	l s
+ll	cli	l l	double l
+cd	cli	change directory|see d	see dee
+mkdir	cli	make directory	make dir
+rmdir	cli	remove directory	remove dir
+rm -rf	cli	remove recursive force	remove dash r f|r m dash r f
+cp	cli	copy	copy
+mv	cli	move	move
+touch	cli	touch	touch
+cat	cli	cat	cat
+less	cli	less	less
+head	cli	head	head
+tail	cli	tail	tale
+tail -f	cli	tail dash f	tale dash eff
+wc	cli	w c	double u see
+sort	cli	sort	sorted
+uniq	cli	unique	you neek
+cut	cli	cut	cut
+tr	cli	t r	tea are
+sed	cli	s e d	sed|said
+awk	cli	awk	orc|awk
+grep	cli	grep	gripp
+grep -r	cli	grep recursive	grep re cursive
+find	cli	find	fined
+xargs	cli	x args	ex args
+ps	cli	process status	p s|processes
+ps aux	cli	p s aux	p s a u x
+top	cli	top	top
+htop	cli	h top	aitch top
+kill -9	cli	kill dash nine	kill minus nine
+killall	cli	kill all	kill all
+lsof	cli	l s o f	el ess oh eff
+netstat	cli	net stat	net stat
+ss	cli	s s	ess ess
+ping	cli	ping	ping
+traceroute	cli	trace route	trace root
+tracert	cli	trace route	trace root
+dig	cli	dig	dig
+nslookup	cli	n s lookup	n s look up
+ipconfig	cli	ip config	i p config
+ifconfig	cli	i f config	if config
+ping -c	cli	ping dash c	ping dash see
+scp	cli	s c p	secure copy|s c p
+rsync	cli	r sync	are sink
+sftp	cli	s f t p	s f t p
+ftp	cli	f t p	f t p
+openssl	cli	open s s l	open s s l
+ssh-keygen	cli	s s h keygen	s s h key gen
+ssh-add	cli	s s h add	s s h ad
+known_hosts	config	known hosts	known hosts
+sudo	cli	sudo	pseudo
+chmod	cli	change mode	ch mod|ch mod
+chmod +x	cli	change mode plus x	ch mod plus x
+chown	cli	change owner	ch own
+tar -xzvf	cli	tar extract	extract tar
+unzip	cli	unzip	un zip
+zip	cli	zip	zip
+make	cli	make	make
+cmake	cli	c make	see make
+ninja	cli	ninja	ninja
+bazel	cli	bazel	basil
+meson	cli	meson	meh son
+gradle	cli	gradle	gradel
+gradlew	cli	gradle wrapper	gradel wrapper
+maven	cli	maven	may ven
+msbuild	cli	m s build	m s build
+dotnet	cli	dot net	dot net
+nuget	cli	new get	nu get
+npm	cli	n p m	n p m|en pee em
+npm install	cli	n p m install	n p m in stall
+npm run dev	cli	n p m run dev	n p m run death
+npm ci	cli	n p m c i	n p m see eye
+npx	cli	n p x	n p x|en pee ex
+yarn	cli	yarn	yearn
+pnpm	cli	p n p m	p n p m|pee en pee em
+bun	cli	bun	bun
+pip	cli	pip	pip
+pip install	cli	pip install	pip in stall
+pipx	cli	pip x	pip ex|pip ex
+uv	cli	u v	you vee|u v
+poetry	cli	poetry	poe tree
+conda	cli	conda	con duh
+mamba	cli	mamba	mom ba
+virtualenv	cli	virtual env	virt you al env
+pyenv	cli	py env	pie env
+pyproject	config	py project	pie project
+requirements.txt	config	requirements text	requirements dot text
+Pipfile	config	pip file	pip file
+Go modules	cli	go modules	go mod jewels
+go mod tidy	cli	go mod tidy	go mod tie dee
+go build	cli	go build	go billed
+go run main.go	cli	go run main go	go run mane go
+go test ./...	cli	go test all	go text all
+go get	cli	go get	go git
+gofmt	cli	go format	go format
+go vet	cli	go vet	go vet
+cargo build	cli	cargo build	car go billed
+cargo run	cli	cargo run	car go run
+cargo test	cli	cargo test	car go text
+cargo clippy	cli	cargo clippy	car go clip ee
+cargo fmt	cli	cargo format	car go for mat
+cargo add	cli	cargo add	car go ad
+rustup	cli	rust up	rest up
+rustc	cli	rust c	rest see
+crates.io	cli	crates io	crate's io|krates io
+npmjs	cli	n p m j s	n p m j s
+corepack	cli	core pack	core pack
+volta	cli	volta	volt a
+nvm	cli	n v m	n v m|en vee em
+fnm	cli	f n m	f n m
+asdf	cli	a s d f	as deaf
+devbox	cli	dev box	death box
+devenv	cli	dev env	death env
+just	cli	just	jest
+makefile	config	make file	make file
+Makefile	config	make file	make file
+justfile	config	just file	jest file
+taskfile	config	task file	task file
+dotfiles	cli	dot files	dot files
+chezmoi	cli	chez moi	shay mwah
+stow	cli	stow	stow
+brew	cli	home brew	homebrew
+homebrew	cli	home brew	home brew
+apt	cli	apt	app t
+apt-get	cli	apt get	app t get
+apt install	cli	apt install	app t in stall
+dnf	cli	d n f	dee en eff
+yum	cli	yum	yum
+pacman	cli	pac man	pac man
+snap	cli	snap	snap
+flatpak	cli	flat pak	flat pack
+portage	cli	portage	port age
+nix	cli	nix	nix
+nix-shell	cli	nix shell	nix shell
+systemctl	cli	system control	system c t l
+systemd	cli	system d	system dee
+journalctl	cli	journal control	journal c t l
+service	cli	service	servus
+crontab	cli	cron tab	krone tab
+cron	cli	cron	krone
+at	cli	at	at
+watch	cli	watch	wotch
+time	cli	time	thyme
+env	cli	env	en v
+export	cli	export	ex port
+alias	cli	alias	a lee as
+echo	cli	echo	echo
+printf	cli	print f	print eff
+read	cli	read	red
+source	cli	source	sauce
+source ~/.bashrc	cli	source bash r c	sauce bash are see
+bashrc	config	bash r c	bash are see
+zshrc	config	z shell r c	z shell are see
+profile	config	profile	pro file
+PATH	cli	path	path
+LD_LIBRARY_PATH	cli	l d library path	l d library path
+stdout	cli	standard out	standard out
+stderr	cli	standard error	standard air or
+stdin	cli	standard in	standard in
+exit code	cli	exit code	ex it code
+pipe	cli	pipe	pipe
+redirect	cli	redirect	re direct
+heredoc	cli	here doc	hear doc
+herestring	cli	here string	hear string
+shebang	cli	shebang	she bang
+env var	cli	environment variable	in vironment variable
+symlink	cli	sym link	sym link
+hardlink	cli	hard link	hard link
+inode	cli	i node	in ode
+daemon	cli	daemon	demon
+init	cli	init	in it
+boot	cli	boot	boot
+shutdown	cli	shut down	shut down
+reboot	cli	reboot	re boot
+uptime	cli	up time	up thyme
+load average	cli	load average	lode average

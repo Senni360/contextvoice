@@ -1,0 +1,189 @@
+# Rust crates/APIs and Go packages/stdlib.
+cargo	rust	cargo	car go
+rustup	rust	rust up	rest up
+rustc	rust	rust c	rest see
+crates.io	rust	crates io	crate's io
+Cargo.toml	rust	cargo tom el	car go tom el
+Cargo.lock	rust	cargo lock	car go lock
+cargo clippy	rust	cargo clippy	car go clip ee
+cargo fmt	rust	cargo format	car go for mat
+cargo test	rust	cargo test	car go text
+cargo build --release	rust	cargo build release	car go billed release
+cargo tree	rust	cargo tree	car go tree
+cargo doc	rust	cargo doc	car go dock
+cargo rustc	rust	cargo rust c	car go rest see
+rust-analyzer	rust	rust analyzer	rest analyzer
+rustfmt	rust	rust format	rest for mat
+clippy	rust	clippy	clip ee
+miri	rust	miri	meery
+miri interpreter	rust	miri interpreter	meery in terpreter
+Tokio	rust	tokio	toe key oh
+async-std	rust	async standard	a sink standard
+smol	rust	smol	small
+rayon	rust	rayon	ray on
+serde	rust	serde	sir duh
+serde_json	rust	serde jason	sir duh jason
+serde_derive	rust	serde derive	sir duh de rive
+hyper	rust	hyper	hyper
+axum	rust	axum	axe um
+actix	rust	actix	ack tix
+rocket	rust	rocket	rock it
+warp	rust	warp	warp
+tide	rust	tide	tide
+reqwest	rust	req west	reck west
+ureq	rust	u req	you reck
+tonic	rust	tonic	tonic
+prost	rust	prost	prosed
+tower	rust	tower	tow er
+clap	rust	clap	clap
+structopt	rust	struct opt	structured opt
+anyhow	rust	anyhow	any how
+thiserror	rust	this error	dis error
+eyre	rust	eyre	air
+color-eyre	rust	color eyre	color air
+log crate	rust	log	lock
+tracing	rust	tracing	tray cing
+env_logger	rust	env logger	en v logger
+rand crate	rust	rand	random
+diesel	rust	diesel	dee zel
+sqlx	rust	sql x	sequel ex
+sea-orm	rust	sea o r m	see o r m
+rusqlite	rust	rus sqlite	rus sequelite
+redis-rs	rust	r e d i s rs	rediss are ess
+lapin	rust	lapin	lap in
+tokio-tungstenite	rust	tokio tungstenite	toe key oh tungsten night
+yew	rust	yew	you
+leptos	rust	leptos	lep tose
+dioxus	rust	dioxus	die ox us
+iced	rust	iced	iced
+egui	rust	egui	e gooey
+bevy	rust	bevy	bev ee
+wgpu	rust	w g p u	double u gee pee you
+winit	rust	winit	win it
+winit window	rust	winit window	win it window
+nom parser	rust	nom	nom
+pest	rust	pest	pest
+chumsky	rust	chumsky	chum sky
+lalrpop	rust	lalrpop	la la are pop
+logos	rust	logos	low gos
+criterion	rust	criterion	cry teerion
+proptest	rust	proptest	prop text
+quickcheck	rust	quick check	quick cheque
+mockall	rust	mockall	mock all
+wiremock	rust	wire mock	wire muck
+nix crate	rust	nix	nix
+libc	rust	lib c	lib see
+winapi	rust	win api	win appy
+wasm-bindgen	rust	wasm bindgen	wazum bind gen
+wasm-pack	rust	wasm pack	wazum pack
+wasmtime	rust	wasmtime	wazum time
+wasmer	rust	wasmer	wazum er
+pyo3	rust	py o three	pie oh three
+maturin	rust	maturin	matcher in
+cxx	rust	c plus plus	see plus plus
+bindgen	rust	bindgen	bind gen
+cc crate	rust	c c	see see
+criterion benchmark	rust	criterion benchmark	cry teerion bench mark
+rustdoc	rust	rust doc	rest dock
+Rustonomicon	rust	rust onomicon	rest o nom icon
+unsafe block	rust	unsafe block	un safe block
+lifetime	rust	lifetime	life time
+borrow checker	rust	borrow checker	borrough checker
+trait object	rust	trait object	tray object
+trait bound	rust	trait bound	tray bound
+impl block	rust	impl block	imp el block
+derive macro	rust	derive macro	de rive macro
+proc macro	rust	procedural macro	pro cedural macro
+match arm	rust	match arm	match arm
+pattern matching	rust	pattern matching	pattern match ing
+ownership	rust	ownership	owner ship
+move semantics	rust	move semantics	move se mantics
+zero cost abstraction	rust	zero cost abstraction	zero cost abs traction
+enum variant	rust	enum variant	e num variant
+Option type	rust	option type	op shun tape
+Result type	rust	result	re zult tape
+unwrap	rust	unwrap	un wrap
+expect	rust	expect	ex pect
+panic	rust	panic	pannec
+assert_eq	rust	assert equal	a sert eek
+vec	rust	vec	vek
+HashMap	rust	hash map	hash map
+BTreeMap	rust	b tree map	bee tree map
+Arc	rust	arc	ark
+Mutex	rust	mutex	mute ex
+RwLock	rust	r w lock	are double u lock
+Cell	rust	cell	sel
+RefCell	rust	ref cell	rough sel
+PhantomData	rust	phantom data	fantom data
+#[derive]	rust	derive	de rive
+go	Go	go	go
+Golang	Go	go lang	go long
+go.mod	Go	go mod	go mod
+go.sum	Go	go sum	go some
+go mod tidy	Go	go mod tidy	go mod tie dee
+go get	Go	go get	go git
+go vet	Go	go vet	go vet
+go build	Go	go build	go billed
+go run	Go	go run	go won
+go test	Go	go test	go text
+go generate	Go	go generate	go gen erate
+GOPATH	Go	go path	go path
+GOROOT	Go	go root	go route
+GOOS	Go	go o s	go o s
+GOARCH	Go	go arch	go ark
+GOMAXPROCS	Go	go max procs	go max procks
+goroutine	Go	go routine	go rootine
+channel	Go	channel	chon nel
+select statement	Go	select statement	select statement
+defer	Go	defer	defur
+panic recover	Go	panic recover	pannec recover
+interface Go	Go	interface	inter face
+struct	Go	struct	structured
+slice Go	Go	slice	slise
+map Go	Go	map	map
+sync.WaitGroup	Go	sync wait group	sink wait group
+sync.Mutex	Go	sync mutex	sink mute ex
+context.Context	Go	context	con text
+encoding/json	Go	encoding jason	in coding jason
+net/http	Go	net http	net h t t p
+fmt.Println	Go	fmt print line	format print line
+fmt.Sprintf	Go	fmt string print	format string print
+os.Exit	Go	os exit	o s ex it
+os.Getenv	Go	os get env	o s get en v
+io.Reader	Go	i o reader	eye oh reader
+io.Writer	Go	i o writer	eye oh righter
+io.Copy	Go	i o copy	eye oh copy
+errors.Is	Go	errors is	air ors is
+errors.As	Go	errors as	air ors as
+errors.Wrap	Go	errors wrap	air ors wrap
+log.Fatal	Go	log fatal	lock fatal
+time.After	Go	time after	thyme after
+time.Sleep	Go	time sleep	thyme sleep
+strconv.Atoi	Go	string convert a to i	str con v a toy
+strings.Split	Go	strings split	stings split
+strings.Builder	Go	strings builder	stings builder
+sort.Slice	Go	sort slice	short slise
+encoding/json.Marshal	Go	json marshal	jason marshall
+encoding/json.Unmarshal	Go	json unmarshal	jason un marshall
+gin	Go	gin	jin
+echo framework	Go	echo	echo
+fiber	Go	fiber	fy ber
+chi router	Go	chi	chee
+gorilla mux	Go	gorilla mucks	go rilla mucks
+gRPC Go	Go	g r p c	gee are pee see
+protobuf Go	Go	protocol buffer	protocol buff
+gorm	Go	gorm	gorm
+sqlc Go	Go	sql c	sequel see
+cobra	Go	cobra	co bra
+viper	Go	viper	vyper
+zap logger	Go	zap	zap
+logrus	Go	logrus	log rus
+testify	Go	testify	text if eye
+ginkgo	Go	ginkgo	ging ko
+gomega	Go	gomega	gee omega
+go-sqlmock	Go	go sql mock	go sequel muck
+pprof	Go	p prof	pee prof
+delve	Go	delve	delv
+go vet shadow	Go	vet shadow	vet shadow
+staticcheck	Go	static check	static cheque
+golangci-lint	Go	golang c i lint	go lang see eye lent

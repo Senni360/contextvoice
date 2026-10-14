@@ -1,0 +1,163 @@
+# File names, config files and repository conventions as spoken forms.
+package.json	filename	package jason	pack age jason|package j s o n
+package-lock.json	filename	package lock jason	pack age lock jason
+yarn.lock	filename	yarn lock	yearn lock
+pnpm-lock.yaml	filename	p n p m lock yaml	p n p m lock yam el
+Gemfile	filename	gem file	gem file
+Gemfile.lock	filename	gem file lock	gem file lock
+requirements.txt	filename	requirements text	requirements dot text
+requirements-dev.txt	filename	requirements dev text	requirements death text
+pyproject.toml	filename	py project tom el	pie project tom el
+setup.py	filename	setup py	set up pie
+setup.cfg	filename	setup config	set up config
+Pipfile	filename	pip file	pip file
+poetry.lock	filename	poetry lock	poe tree lock
+uv.lock	filename	u v lock	you vee lock
+environment.yml	filename	environment yaml	in vironment yam el
+conda.yml	filename	conda yaml	con duh yam el
+Dockerfile	filename	docker file	docker file
+docker-compose.yml	filename	docker compose yaml	docker compoze yam el
+compose.yaml	filename	compose yaml	compoze yam el
+.dockerignore	filename	dot docker ignore	dot docker ignore
+Containerfile	filename	container file	con tainer file
+docker-entrypoint.sh	filename	docker entrypoint shell	docker entry point shell
+Makefile	filename	make file	make file
+CMakeLists.txt	filename	c make lists text	see make lists text
+Justfile	filename	just file	jest file
+Taskfile.yml	filename	task file yaml	task file yam el
+Procfile	filename	proc file	prock file
+Vagrantfile	filename	vagrant file	vay grant file
+Jenkinsfile	filename	jenkins file	jen kins file
+Chart.yaml	filename	chart yaml	chart yam el
+values.yaml	filename	values yaml	val yous yam el
+kustomization.yaml	filename	kustomization yaml	kustom eye zation yam el
+main.tf	filename	main t f	mane tee eff
+variables.tf	filename	variables t f	variable's tee eff
+terraform.tfvars	filename	terraform t f vars	terra form tee eff vars
+terraform.tfstate	filename	terraform t f state	terra form tee eff stayed
+ansible.cfg	filename	ansible config	ansi bull config
+playbook.yml	filename	playbook yaml	play book yam el
+inventory.ini	filename	inventory ini	in vent ory ini
+nginx.conf	filename	engine x config	n gin x config
+httpd.conf	filename	http d config	h t t p dee config
+apache2.conf	filename	apache two config	a patchy two config
+crontab	filename	cron tab	krone tab
+systemd.service	filename	system d service	system dee servus
+.bashrc	filename	dot bash r c	dot bash are see
+.zshrc	filename	dot z shell r c	dot zee shell are see
+.profile	filename	dot profile	dot pro file
+.bash_profile	filename	dot bash profile	dot bash pro file
+fish_config.fish	filename	fish config	fish config
+.zsh_aliases	filename	dot z shell aliases	dot zee shell a lee ases
+tmux.conf	filename	t mux config	tea mux config
+.vimrc	filename	dot vim r c	dot veem are see
+init.lua	filename	init loo a	in it lou a
+init.vim	filename	init vim	in it veem
+.emacs	filename	dot emacs	dot ee max
+.gitconfig	filename	git config	git con fig
+.gitignore	filename	git ignore	git ignore|get ignore
+.gitattributes	filename	git attributes	git a tributes
+.gitmodules	filename	git modules	git mod jewels
+.gitkeep	filename	git keep	git keep
+.editorconfig	filename	editor config	editor con fig
+.prettierrc	filename	prettier r c	pretty er are see
+.eslintrc	filename	eslint r c	is lint are see
+.eslintrc.json	filename	eslint r c jason	is lint are see jason
+.stylelintrc	filename	stylelint r c	style lint are see
+.babelrc	filename	babel r c	babble are see
+.npmrc	filename	n p m r c	n p m are see
+.nvmrc	filename	n v m r c	en vee em are see
+.npmignore	filename	n p m ignore	n p m ignore
+.yarnrc.yml	filename	yarn r c yaml	yearn are see yam el
+tsconfig.json	filename	t s config jason	t s config jason
+tsconfig.build.json	filename	t s config build jason	t s config billed jason
+jsconfig.json	filename	j s config jason	j s config jason
+vite.config.ts	filename	vite config t s	veet config t s
+webpack.config.js	filename	webpack config j s	web pack config j s
+rollup.config.mjs	filename	rollup config m j s	roll up config em jay ess
+next.config.js	filename	next config j s	next config j s
+nuxt.config.ts	filename	nuxt config t s	nuxt config t s
+svelte.config.js	filename	svelte config j s	svelt config j s
+astro.config.mjs	filename	astro config m j s	ass tro config em jay ess
+tailwind.config.js	filename	tailwind config j s	tail wind config j s
+postcss.config.js	filename	post css config j s	post see ess ess config j s
+jest.config.js	filename	jest config j s	just config j s
+vitest.config.ts	filename	vitest config t s	vee test config t s
+playwright.config.ts	filename	playwright config t s	play right config t s
+cypress.config.ts	filename	cypress config t s	sip press config t s
+eslint.config.js	filename	eslint config j s	is lint config j s
+biome.json	filename	biome jason	by ohm jason
+ormconfig.json	filename	o r m config jason	o r m config jason
+knexfile.js	filename	knex file j s	kuh next file j s
+prisma.schema	filename	prisma schema	prizma skee ma
+schema.prisma	filename	schema prisma	skee ma prizma
+drizzle.config.ts	filename	drizzle config t s	drizz el config t s
+.env	filename	dot env	dot envy|dot N V
+.env.local	filename	dot env local	dot envy local
+.env.example	filename	dot env example	dot envy example
+.env.production	filename	dot env production	dot envy production
+.env.development	filename	dot env development	dot envy development
+.env.test	filename	dot env test	dot envy text
+environment variables	filename	environment variables	in vironment variables
+secrets.env	filename	secrets env	secretes envy
+config.yaml	filename	config yaml	con fig yam el
+config.json	filename	config jason	con fig jason
+config.toml	filename	config tom el	con fig tom el
+settings.py	filename	settings py	settings pie
+local_settings.py	filename	local settings py	local settings pie
+constants.ts	filename	constants t s	con stants t s
+types.ts	filename	types t s	tapes t s
+types.d.ts	filename	types d t s	tapes dee t s
+index.ts	filename	index t s	in dex t s
+index.js	filename	index j s	in dex j s
+main.ts	filename	main t s	mane t s
+main.py	filename	main py	mane pie
+main.go	filename	main go	mane go
+app.py	filename	app py	ep pie
+server.js	filename	server j s	saver j s
+README.md	filename	readme	read me|reed me
+readme.md	filename	read me	red me
+CHANGELOG.md	filename	change log	chain j log
+CONTRIBUTING.md	filename	contributing	con tributing
+CODE_OF_CONDUCT.md	filename	code of conduct	code of con duct
+LICENSE	filename	license	licence
+SECURITY.md	filename	security	security
+docs folder	filename	docs	docs
+src folder	filename	src	source
+dist folder	filename	dist	disk
+build folder	filename	build	billed
+node_modules	filename	node modules	note mod jewels
+vendor folder	filename	vendor	vend er
+public folder	filename	public	public
+assets folder	filename	assets	a sets
+static folder	filename	static	static
+templates folder	filename	templates	tem plates
+migrations folder	filename	migrations	my grations
+__pycache__	filename	py cache	pie cash
+egg-info	filename	egg info	egg info
+.venv	filename	dot v env	dot vee env
+site-packages	filename	site packages	site pack ages
+AuthProvider.tsx	filename	auth provider t s x	oth provider t s x|auth provid er t s x
+useAuth.ts	filename	use auth t s	you auth t s|use oath t s
+apiClient.ts	filename	a p i client t s	appy clint t s
+api.ts	filename	a p i t s	appy t s
+router.ts	filename	router t s	rooter t s
+routes.ts	filename	routes t s	roots t s
+store.ts	filename	store t s	stoor t s
+types.d.ts	filename	types d t s	tapes dee t s
+utils.ts	filename	utils t s	you tils t s
+helpers.ts	filename	helpers t s	help ers t s
+constants.ts	filename	constants t s	con stants t s
+globals.css	filename	globals c s s	globals see ess ess
+layout.tsx	filename	layout t s x	lay out t s x
+page.tsx	filename	page t s x	padge t s x
+index.html	filename	index h t m l	in dex aitch tee em el
+favicon.ico	filename	favicon	fa vicon|fav icon
+robots.txt	filename	robots text	row bots text
+sitemap.xml	filename	sitemap x m l	site map ex em el
+manifest.json	filename	manifest jason	man i fest jason
+service-worker.js	filename	service worker j s	servus work er j s
+sw.js	filename	s w j s	ess double u jay ess
+index.css	filename	index c s s	in dex see ess ess
+main.css	filename	main c s s	mane see ess ess
+app.scss	filename	app s c s s	ep ess see ess ess

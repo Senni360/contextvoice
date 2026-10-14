@@ -1,0 +1,155 @@
+# HTTP, the web platform, protocols, formats and network fundamentals.
+HTTP	http	h t t p	aitch tee tee pee
+HTTPS	http	h t t p s	aitch tee tee pee ess
+HTTP/2	http	h t t p two	aitch tee tee pee two
+HTTP/3	http	h t t p three	aitch tee tee pee three
+Request	http	request	re quest
+Response	http	response	re sponse
+GET request	http	get request	git re quest
+POST request	http	post request	post re quest
+PUT request	http	put request	put re quest
+PATCH request	http	patch request	patch re quest
+DELETE request	http	delete request	the leet re quest
+OPTIONS request	http	options request	op shuns re quest
+HEAD request	http	head request	head re quest
+status code	http	status code	staydus code
+200 OK	http	two hundred o k	two hundred okay
+201 Created	http	two oh one created	two zero one created
+204 No Content	http	two oh four no content	two zero four no content
+301 Moved Permanently	http	three oh one moved permanently	three zero one moved permanently
+302 Found	http	three oh two found	three zero two found
+304 Not Modified	http	three oh four not modified	three zero four not modified
+400 Bad Request	http	four hundred bad request	four hundred bad re quest
+401 Unauthorized	http	four oh one unauthorized	four zero one un authorized
+403 Forbidden	http	four hundred three forbidden	four hundred three forbidden
+404 Not Found	http	four oh four not found	four zero four not found
+405 Method Not Allowed	http	four oh five method not allowed	four zero five method not allowed
+409 Conflict	http	four oh nine conflict	four zero nine con flict
+422 Unprocessable Entity	http	four twenty two unprocessable entity	four twenty two un pro cess able entity
+429 Too Many Requests	http	four twenty nine too many requests	four twenty nine too many re quests
+500 Internal Server Error	http	five hundred internal server error	five hundred internal saver air or
+502 Bad Gateway	http	five oh two bad gateway	five zero two bad gate way
+503 Service Unavailable	http	five oh three service unavailable	five zero three servus unavailable
+504 Gateway Timeout	http	five oh four gateway timeout	five zero four gate way time out
+header	http	header	head er
+Content-Type	http	content type	con tent tape
+Content-Length	http	content length	con tent length
+Authorization	http	authorization	author eye zation
+Bearer token	http	bearer token	bear er toe can
+User-Agent	http	user agent	you sir a gent
+Accept-Encoding	http	accept encoding	ax cept in coding
+Cache-Control	http	cache control	cash control
+ETag	http	e tag	ee tag
+CORS	http	cors	cores
+CSRF	http	c s r f	see ess are eff
+CSP	http	c s p	see ess pee
+XSS	http	x s s	ex ess ess
+SQL injection	http	sequel injection	s q l injection
+clickjacking	http	clickjacking	click jacking
+rate limit	http	rate limit	rate limmet
+pagination	http	pagination	page in ation
+cursor pagination	http	cursor pagination	curser page in ation
+idempotent	http	idempotent	idem potent
+REST	http	rest	wrest
+RESTful	http	restful	wrest full
+RPC	http	r p c	are pee see
+GraphQL	http	graph q l	graph cool
+WebSocket	http	web socket	web sock it
+SSE	http	s s e	ess ess ee
+server-sent events	http	server sent events	saver sent events
+long polling	http	long polling	long pole ing
+webhook	http	web hook	web huck
+OAuth	http	o auth	oh auth|oath
+OAuth2	http	o auth two	oh auth two
+OIDC	http	o i d c	oh eye dee see
+SAML	http	saml	sam el
+JWT	http	j w t	jay double u tee
+JSON Web Token	http	jason web token	jason web toe can
+session cookie	http	session cookie	sessions kooky
+HTTP cookie	http	h t t p cookie	aitch tee tee pee kooky
+same-site	http	same site	same sight
+httpOnly	http	http only	h t t p only
+secure flag	http	secure flag	secure flak
+access token	http	access token	axis token
+refresh token	http	refresh token	re fresh toe can
+api key	http	a p i key	appy key
+rate limiting	http	rate limiting	rate limmiting
+throttling	http	throttling	thrott ling
+reverse proxy	http	reverse proxy	re verse proxies
+forward proxy	http	forward proxy	for word proxies
+CDN caching	http	c d n caching	see dee en cashing
+edge function	http	edge function	edge function
+middleware	http	middleware	middle ware
+endpoint	http	endpoint	end point
+payload	http	payload	pay load
+multipart form data	http	multipart form data	multi part form data
+urlencoded	http	url encoded	you are ell in coded
+query string	http	query string	quarry string
+query parameter	http	query parameter	quarry parameter
+path parameter	http	path parameter	path parameter
+URL	http	u r l	you are el
+URI	http	u r i	you are eye
+slug	http	slug	slugg
+DNS	http	d n s	see en ess
+CNAME	http	c name	see name
+A record	http	a record	ay record
+MX record	http	m x record	em ex record
+TTL	http	t t l	tee tee el
+subdomain	http	sub domain	sub the main
+LDAP	http	l d a p	el dee ay pee
+SMTP	http	s m t p	ess em tee pee
+IMAP	http	i m a p	eye em ay pee
+POP3	http	pop three	pop three
+FTP	http	f t p	eff tee pee
+SFTP	http	s f t p	ess eff tee pee
+TCP	http	t c p	tee see pee
+UDP	http	u d p	you dee pee
+IP address	http	i p address	eye pee address
+IPv4	http	i p v four	eye pee vee four
+IPv6	http	i p v six	eye pee vee six
+port 8080	http	port eight thousand eighty	port eighty eighty
+localhost	http	local host	local hoast
+127.0.0.1	http	one two seven dot oh dot oh dot one	one twenty seven dot zero dot zero dot one
+firewall	http	firewall	fire wall
+VPN	http	v p n	vee pee en
+DNS record	http	d n s record	see en ess record
+certificate	http	certificate	sir tificate
+TLS handshake	http	t l s handshake	tee el ess handshake
+SSL	http	s s l	ess ess el
+Let's Encrypt	http	let's encrypt	lets in crypt
+certbot	http	cert bot	sert bot
+mTLS	http	m t l s	em tee el ess
+mime type	http	mime type	mime tape
+application/json	http	application jason	application jason
+text/html	http	text h t m l	text aitch tee em el
+image/png	http	image p n g	im a ge pee en gee
+octet-stream	http	octet stream	octet streem
+base64	http	base sixty four	base six four
+base64url	http	base sixty four u r l	base sixty four you are el
+gzip	http	g zip	gee zip
+brotli	http	brotli	brot lee
+deflate	http	deflate	de flate
+chunked	http	chunked	chonked
+keep-alive	http	keep alive	keep a live
+connection pool	http	connection pool	con nection pool
+timeout	http	timeout	time out
+retry	http	retry	re try
+backoff	http	backoff	back off
+exponential backoff	http	exponential backoff	expo nential back off
+circuit breaker	http	circuit breaker	circuit break er
+webhook signature	http	webhook signature	web huck signature
+hmac	http	h mac	aitch mack
+nonce	http	nonce	nons
+timestamp	http	timestamp	time stamp
+epoch	http	epoch	epic
+ISO 8601	http	i s o eight six oh one	i so eighty six oh one
+RFC	http	r f c	are eff see
+RFC 7231	http	r f c seven two three one	are eff see seventy two thirty one
+spec	http	spec	speck
+W3C	http	w three c	double u three see
+WHATWG	http	what w g	wot double u gee
+MDN	http	m d n	em dee en
+Web Platform	http	web platform	web plat form
+progressive web app	http	progressive web app	pro gressive web ep
+service worker	http	service worker	servus work er
+manifest.webmanifest	http	manifest web manifest	man i fest web man i fest
