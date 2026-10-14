@@ -355,8 +355,8 @@ class PushToTalk:
 
 
 def _validate_output(output: str, include_system_note: bool = False) -> None:
-    if output not in {"plain", "annotated"}:
-        raise PipelineError("Desktop output must be plain or annotated")
+    if output not in {"plain", "annotated", "raw", "corrected", "agent"}:
+        raise PipelineError("Desktop output must be plain, annotated, raw, corrected, or agent")
     if include_system_note and output != "annotated":
         raise PipelineError("--include-system-note requires --output annotated")
 
@@ -456,7 +456,7 @@ class RemoteTranscriber:
                 text = (
                     payload.get("text", payload.get("plain"))
                     if self.output == "plain"
-                    else payload.get("annotated")
+                    else payload.get(self.output)
                 )
             except (ValueError, AttributeError) as exc:
                 raise PipelineError("Transcription server returned invalid JSON") from exc

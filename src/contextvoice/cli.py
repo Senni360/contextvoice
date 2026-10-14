@@ -11,8 +11,15 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--asr",
         default="whisper",
-        help="whisper, parakeet, hybrid, gemini-audio, gemini-lite (opt-in speed tradeoff), openai-transcribe, or module:EngineClass",
+        help="whisper, parakeet, hybrid, gemini-audio, gemini-lite, openrouter, or module:EngineClass",
     )
+    parser.add_argument("--asr-model", help="OpenRouter audio model id; separate from correction --model")
+    parser.add_argument("--output-mode", choices=["plain", "raw", "corrected", "agent"], default="plain",
+                        help="Default delivery mode; current conservative plain mode remains the default")
+    parser.add_argument("--proposal-gate", choices=["none", "phonetic", "acoustic"], default="none",
+                        help="Treat resolver edits as proposals; rejected edits keep heard wording")
+    parser.add_argument("--project-lexicon", action="store_true", help="Collect project symbols and spoken forms")
+    parser.add_argument("--personal-memory", help="Explicit user-review memory SQLite file under D: data root")
     parser.add_argument(
         "--asr-hints",
         action=argparse.BooleanOptionalAction,
@@ -143,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
     _t3_context(transcribe)
     _engines(transcribe)
     transcribe.add_argument(
-        "--output", "--format", choices=["plain", "annotated", "json"], default="plain"
+        "--output", "--format", choices=["plain", "annotated", "json", "raw", "corrected", "agent"], default="plain"
     )
     transcribe.add_argument("--output-file", help="Write UTF-8 result instead of stdout")
     transcribe.add_argument(
@@ -174,7 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
     _context(desktop)
     _t3_context(desktop)
     desktop.add_argument("--hotkey", default="<ctrl>+<alt>+<space>")
-    desktop.add_argument("--output", "--format", choices=["plain", "annotated"], default="plain")
+    desktop.add_argument("--output", "--format", choices=["plain", "annotated", "raw", "corrected", "agent"], default="plain")
     desktop.add_argument(
         "--include-system-note",
         action="store_true",

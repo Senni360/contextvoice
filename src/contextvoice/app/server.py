@@ -538,7 +538,7 @@ def _cloud_asr(options, engine=None):
     name = options.asr.lower()
     return (
         bool(getattr(engine, "requires_cloud", False) or getattr(engine, "is_cloud", False))
-        or name in {"cloud", "gemini", "gemini-audio", "openai", "openai-transcribe"}
+        or name in {"cloud", "gemini", "gemini-audio", "gemini-lite", "hybrid", "openai", "openai-transcribe", "openrouter"}
         or name.startswith("contextvoice.asr.cloud:")
     )
 
@@ -801,8 +801,8 @@ def create_app(
         context_top_k: int | None = None,
         context_session: str | None = None,
     ):
-        if output not in {"plain", "annotated", "json"}:
-            raise HTTPException(422, "output must be plain, annotated, or json")
+        if output not in {"plain", "annotated", "json", "raw", "corrected", "agent"}:
+            raise HTTPException(422, "output must be plain, annotated, json, raw, corrected, or agent")
         if request.headers.get("content-type", "").split(";", 1)[0].lower() not in {
             "audio/wav",
             "audio/x-wav",
@@ -925,7 +925,10 @@ def create_app(
             if metadata:
                 # No raw IDs in headers: collectors may use arbitrary Unicode thread IDs.
                 headers["X-ContextVoice-T3-Selection"] = metadata["selection"]
-            return PlainTextResponse(result.format(output), headers=headers)
+            try:
+                return PlainTextResponse(result.format(output), headers=headers)
+            except ComponentUnavailable as exc:
+                raise HTTPException(503, str(exc)) from None
 
     app.post("/transcribe")(transcribe)
 
