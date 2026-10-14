@@ -9,6 +9,9 @@ the s3-u-azure ledger tag, including unresolved reservations.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from datetime import datetime, timezone
+import hashlib
 import importlib
 import json
 from pathlib import Path
@@ -38,6 +41,24 @@ def transport_class(worktree: Path | None = None):
     return module.OpenRouterTranscribeEngine
 
 
+def ledger_totals() -> tuple[float, float]:
+    """Aggregate this tag's cumulative net spend and outstanding reservations."""
+    from contextvoice import llm
+    with llm._LEDGER_LOCK:
+        net = llm._spent_unlocked("s3-u-azure")
+        pending = {}
+        if llm.LEDGER.exists():
+            for line in llm.LEDGER.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                if row.get("tag") != "s3-u-azure" or not row.get("request_id"):
+                    continue
+                if row.get("status") == "reserved":
+                    pending[row["request_id"]] = float(row["cost_usd"])
+                elif row.get("status") in {"settled", "rejected"}:
+                    pending.pop(row["request_id"], None)
+    return net, sum(pending.values())
+
+
 def probe_models(catalog: dict, audio, *, engine_class, model_ids=None, prior_results=(), on_result=None) -> list[dict]:
     """One bounded request per selected model; no retries or transcript storage."""
     rows = catalog["models"]
@@ -47,6 +68,8 @@ def probe_models(catalog: dict, audio, *, engine_class, model_ids=None, prior_re
         if wanted - found:
             raise ValueError("Selected model absent from current audio catalog")
         rows = [row for row in rows if row["id"] in wanted]
+    # Deliver dedicated ASR reachability before large conversational variants.
+    rows = sorted(rows, key=lambda row: (row["endpoint"] != "audio/transcriptions", ":batch" in row["id"], row["id"]))
     results = list(prior_results)
     attempted = {row["id"] for row in results}
     for row in rows:
@@ -83,6 +106,17 @@ def probe_models(catalog: dict, audio, *, engine_class, model_ids=None, prior_re
                           "CloudASRError", "ValueError", "HTTPStatusError"}
             name = type(exc).__name__
             result["failure_kind"] = name if name in safe_types else "transport_failure"
+            # Wrapper errors intentionally suppress text but retain typed
+            # exception context. Read only numeric HTTP status, never messages.
+            cause = exc
+            for _ in range(5):
+                code = getattr(getattr(cause, "response", None), "status_code", None)
+                if type(code) is int:
+                    status = code
+                    break
+                cause = getattr(cause, "__cause__", None) or getattr(cause, "__context__", None)
+                if cause is None:
+                    break
             if type(status) is int:
                 result["http_status"] = status
         result["wall_latency_ms"] = round((time.perf_counter() - start) * 1000, 3)
@@ -112,24 +146,44 @@ def main() -> int:
                 parser.error("--probe requires --audio public/synthetic fixture on D:")
             import soundfile as sf
             import numpy as np
+            info = sf.info(args.audio)
+            if info.samplerate != 16000 or info.channels != 1 or not 0 < info.frames <= 60 * info.samplerate:
+                raise ValueError("Fixture must be mono16k and at most60seconds")
+            fixture_hash = hashlib.sha256(args.audio.read_bytes()).hexdigest()
+            previous_hash = catalog.get("reachability", {}).get("fixture_sha256") if isinstance(catalog.get("reachability"), dict) else None
+            if args.resume and previous_hash is not None and previous_hash != fixture_hash:
+                raise ValueError("Resume requires the same fixture")
             audio, rate = sf.read(args.audio, dtype="float32")
             if rate != 16000 or audio.ndim != 1 or not 0 < len(audio) <= 60 * rate or not np.isfinite(audio).all():
                 raise ValueError("Fixture must be finite mono16k and at most60seconds")
             def checkpoint(results):
                 catalog["probes"] = results
                 catalog["reachability"] = {"status": "in_progress", "attempted": len(results),
-                                           "reachable": sum(row["status"] == "reachable" for row in results)}
+                                           "reachable": sum(row["status"] == "reachable" for row in results),
+                                           "fixture_sha256": fixture_hash}
                 save_catalog(catalog, args.output)
             rows = probe_models(catalog, audio, engine_class=transport_class(args.transport_worktree),
                                 model_ids=args.models, prior_results=catalog.get("probes", []) if args.resume else (),
                                 on_result=checkpoint)
             catalog["probes"] = rows
+            ledger_spend, pending_reserves = ledger_totals()
+            settled_cost = sum(row.get("cost_usd", 0) for row in rows)
             catalog["reachability"] = {
                 "fixture_kind": "caller_supplied_public_or_synthetic", "fixture_seconds": len(audio) / rate,
                 "attempted": len(rows), "reachable": sum(row["status"] == "reachable" for row in rows),
                 "empty_output": sum(row["status"] == "empty_output" for row in rows),
                 "failed": sum(row["status"] == "failed" for row in rows),
                 "accuracy": "not_measured", "streaming_audio_input": "not_measured",
+                "guard_refused": sum(row.get("failure_kind") == "BudgetExceeded" for row in rows),
+                "timing_boundary": "engine construction + validation + encoding + guard + upload/HTTP + returned text; excludes composer",
+                "timed_concurrency": 1,
+                "failure_counts": dict(Counter(row.get("failure_kind") for row in rows if row["status"] == "failed")),
+                "dedicated_reachable": sum(row["status"] == "reachable" and row["endpoint"] == "audio/transcriptions" for row in rows),
+                "chat_reachable": sum(row["status"] == "reachable" and row["endpoint"] == "chat/completions" for row in rows),
+                "fixture_sha256": fixture_hash, "finished_at": datetime.now(timezone.utc).isoformat(),
+                "settled_cost_usd": settled_cost, "ledger_net_spend_usd": ledger_spend,
+                "unresolved_reservations_usd": pending_reserves,
+                "failure_interpretation": "Guard/validation refusal is not provider unreachability; no retries; single-fixture observations only",
             }
             save_catalog(catalog, args.output)
         summary = {"counts": catalog["counts"], "metadata_errors": len(catalog["metadata_errors"]),
