@@ -10,8 +10,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import time
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -67,6 +69,32 @@ def latency_stats(values):
     }
 
 
+@contextmanager
+def replay_session(engine, output, *, warm=False):
+    """Optional bounded cohort borrower; own process metadata contains no text."""
+    state = {
+        "worker": "s3-acoustic",
+        "pid": os.getpid(),
+        "status": "running",
+        "retained_session": warm,
+        "startup_ms": None,
+    }
+    write_json(output / "process.json", state)
+    try:
+        if warm:
+            tick = time.perf_counter()
+            # WhisperEngine.session() uses the mandatory shared gpu_lock().
+            with engine.session():
+                state["startup_ms"] = (time.perf_counter() - tick) * 1000
+                write_json(output / "process.json", state)
+                yield state
+        else:
+            yield state
+    finally:
+        state.update(status="closed", retained_session=False)
+        write_json(output / "process.json", state)
+
+
 def run(args):
     from contextvoice.asr.whisper import WhisperEngine
     from contextvoice.eval.runner import load_audio
@@ -116,7 +144,7 @@ def run(args):
         ]
     manifest = selected[: args.limit]
     cfg = ProposalAcousticConfig(lock_timeout=args.lock_timeout)
-    engine = WhisperEngine(local_files_only=True)
+    engine = WhisperEngine(local_files_only=True, language=None, lock_timeout=args.lock_timeout)
     counts, statuses, latencies = Counter(), Counter(), []
     measured_latencies, scoring_latencies = [], []
     strata = {}
@@ -133,10 +161,24 @@ def run(args):
             "selection_used_labels": False,
             "cloud_calls": 0,
             "timing_concurrency": 1,
+            "source_sha256": {
+                relative: hashlib.sha256(
+                    (Path(__file__).resolve().parents[1] / relative).read_bytes()
+                ).hexdigest()
+                for relative in (
+                    "scripts/acoustic_proposal_replay.py",
+                    "src/contextvoice/acoustic_verify/proposal_bridge.py",
+                    "src/contextvoice/resolve/proposal_gate.py",
+                )
+            },
         },
     )
     # A fresh run directory is required so duplicate arms never silently append.
-    with (output / "records.jsonl").open("x", encoding="utf-8") as saved:
+    cohort_tick = time.perf_counter()
+    with (
+        replay_session(engine, output, warm=args.warm_session) as session,
+        (output / "records.jsonl").open("x", encoding="utf-8") as saved,
+    ):
         for item in manifest:
             source = proposals[item["id"]]
             heard_record = raw_index.get(item["id"])
@@ -172,6 +214,8 @@ def run(args):
             }
             tick = time.perf_counter()
             try:
+                if time.perf_counter() - cohort_tick > args.max_wall_seconds:
+                    raise ValueError("bounded cohort wall budget exhausted")
                 if source.get("status") != "ok" or (
                     heard_record and heard_record.get("status") != "ok"
                 ):
@@ -276,6 +320,7 @@ def run(args):
                             ),
                             "neither_app_baseline_is_label": True,
                             "policy_id": POLICY_ID,
+                            "gate_config": asdict(gate_config),
                             "decisions": result.to_dict()["decisions"],
                             "acoustic": summary if mode == "acoustic" else None,
                         },
@@ -331,6 +376,10 @@ def run(args):
             "excluded_no_prior_context": len(with_proposals) - len(with_context),
         },
         "timing_concurrency": 1,
+        "warm_session": args.warm_session,
+        "session_startup_ms": session["startup_ms"],
+        "cohort_wall_ms": (time.perf_counter() - cohort_tick) * 1000,
+        "cohort_wall_budget_seconds": args.max_wall_seconds,
         "selection": {
             "policy": "manifest_order_date_split_prior_context_then_language_changed_filters",
             "changed_only": args.changed_only,
@@ -366,6 +415,12 @@ def main():
     parser.add_argument("--limit", type=int, default=12)
     parser.add_argument("--lock-timeout", type=float, default=0)
     parser.add_argument(
+        "--warm-session",
+        action="store_true",
+        help="Retain only this cohort's locked model; startup timed separately",
+    )
+    parser.add_argument("--max-wall-seconds", type=float, default=300)
+    parser.add_argument(
         "--output", required=True, help="Fresh directory under D:/contextvoice-data"
     )
     args = parser.parse_args()
@@ -375,6 +430,8 @@ def main():
         parser.error("provide --records or --app-baselines")
     if not 1 <= args.limit <= 200:
         parser.error("limit must be in [1,200]")
+    if not 1 <= args.max_wall_seconds <= 1800:
+        parser.error("max wall seconds must be in [1,1800]")
     try:
         return run(args)
     except Exception:  # noqa: BLE001 -- keep private paths/text out of terminal errors.

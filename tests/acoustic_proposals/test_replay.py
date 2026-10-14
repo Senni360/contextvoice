@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from argparse import Namespace
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -56,6 +57,8 @@ def prepare(replay, tmp_path, rows):
         changed_only=True,
         limit=12,
         lock_timeout=0,
+        warm_session=False,
+        max_wall_seconds=300,
     )
 
 
@@ -134,3 +137,25 @@ def test_failed_records_keep_acoustic_engine_exclusion_and_sanitize(replay, tmp_
     assert all(r["status"] == "failed" for r in saved)
     assert "whisper" in saved[1]["reference_exclude_families"]
     assert "private-failure-sentinel" not in json.dumps(saved)
+
+
+def test_warm_session_releases_model_on_exception_and_publishes_closed_pid(replay, tmp_path):
+    class Engine:
+        active = False
+
+        @contextmanager
+        def session(self):
+            self.active = True
+            try:
+                yield self
+            finally:
+                self.active = False
+
+    engine = Engine()
+    with pytest.raises(RuntimeError), replay.replay_session(engine, tmp_path, warm=True) as state:
+        assert engine.active and state["startup_ms"] >= 0
+        raise RuntimeError("public synthetic failure")
+    assert not engine.active
+    saved = json.loads((tmp_path / "process.json").read_text())
+    assert saved["status"] == "closed" and saved["retained_session"] is False
+    assert saved["pid"] > 0

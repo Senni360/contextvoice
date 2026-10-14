@@ -56,6 +56,7 @@ $env:CONTEXTVOICE_ENV='C:\Users\senni\contextvoice\.env'
 & D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/acoustic_proposals -q --basetemp D:\contextvoice-data\tmp\s3-acoustic-check
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --records D:/contextvoice-data/runs/s3-u-eval/records.jsonl --arm <saved-arm> --raw-arm <saved-raw-arm> --output D:/contextvoice-data/runs/s3-acoustic/dev-v1
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --app-baselines --changed-only --language en --limit 12 --output D:/contextvoice-data/runs/s3-acoustic/app-baselines-en-dev-v2
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --records D:/contextvoice-data/runs/s3-u-eval/records.jsonl --arm elevenlabs/scribe-v2 --raw-arm app-original --changed-only --language en --limit 8 --warm-session --max-wall-seconds 300 --output D:/contextvoice-data/runs/s3-acoustic/scribe-warm-en-dev-v1
 ```
 
 Replay requires S's `proposal_gate.py`, now reviewed on main. Inputs, audio and
@@ -111,6 +112,14 @@ audio loader's `(audio, duration)` return, language abstention/strata, distinct
 raw/processed fields, prior-context exclusion and sanitized failed-record
 dependency exclusions.
 
+`--warm-session` times startup separately and retains only this cohort's engine
+under `gpu_lock()`. It releases on completion or exceptions and publishes its own
+PID/status to `process.json`; no installed app is stopped. The wall budget is
+checked between jobs; a native model call cannot be interrupted by that check.
+Use only the coordinated acoustic GPU slot, then hand the slot to product.
+`protocol.json` freezes selected ids, manifest/source digests and thresholds before
+inference; records include the exact gate configuration.
+
 First real Dutch diagnostic: four changed DEV clips with genuine prior context,
 11 proposal spans; phonetic accepted 5, acoustic gate accepted 2 case/format
 spans, **zero acoustic measurements**. Three outputs differ between gates.
@@ -154,12 +163,18 @@ timings separate session setup/release from forced scoring; no borrowed backend
 is retained between utterances. Saved derived gate arms explicitly cannot vote
 as independent silver engines.
 
-Initial independent strict-silver rescore on the partial cloud sweep: **1/5
+Latest independent strict-silver rescore on the partial cloud sweep: **3/5
 Scribe contextual DEV clips** supplies an independent reference after excluding
-ElevenLabs/app/Whisper. Both gate outputs have **0/64 word errors** on that one
-clip; **0 agreed prior-context targets**, so TermAcc is unmeasured. Four clips
+ElevenLabs/app/Whisper. Both gate outputs have **0/100 word errors** on those
+three clips; **0 agreed prior-context targets**, so TermAcc is unmeasured. Two clips
 are excluded for insufficient independent agreement. This tiny agreement proxy
 does not establish accuracy, safety or an acoustic benefit (its acoustic pairs
 were unavailable). User-gold and held-out accuracy remain pending. The standalone
 reference helper has **5 tests passed**, including family independence,
 non-voting hinted/derived paths, conflict abstention and failed-output denominators.
+Standalone policy (204 source records) and reviewed U exact policy (226 records)
+agree on these results. Their private source snapshots are retained for replay.
+Latest owned suite **46 passed**, 1.09 seconds, lint clean; warm session exception
+release is covered. Shared gold-rescore smoke succeeded on blank reviews:
+**0 completed gold answers, 75 arms, 45 saved files**, memory skipped for the smoke.
+Default future command ingests explicit reviews; no sent-message learning.
