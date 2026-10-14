@@ -683,6 +683,154 @@ WORD_CONF = {
     "batch inference": ["batch in ference"],
 }
 
+# Extra tokens that recur across package/library names.
+WORD_CONF.update(
+    {
+        "kit": ["kid"],
+        "cli": ["cly", "see el eye"],
+        "ui": ["you eye", "we"],
+        "db": ["dee bee"],
+        "app": ["ep"],
+        "core": ["corps", "coal"],
+        "utils": ["you tils", "you till's"],
+        "tools": ["tules"],
+        "docs": ["docks"],
+        "ops": ["opps"],
+        "sdk": ["ess dee kay"],
+        "sso": ["ess ess oh"],
+        "api's": ["appy's"],
+        "scheduler": ["skeduler"],
+        "sdk's": ["ess dee kay's"],
+        "gen": ["jen"],
+        "init": ["in it"],
+        "lib": ["lib"],
+        "pkg": ["package"],
+        "repo's": ["reppo's"],
+        "schema's": ["skee ma's"],
+        "staging": ["staid ging"],
+        "prod": ["prodd"],
+        "helmet": ["hell met"],
+        "express": ["ex press"],
+        "router": ["rooter"],
+        "rooter": ["router"],
+        "oss": ["oh ess ess"],
+        "foss": ["foss"],
+        "vec": ["vek"],
+        "mat": ["matt"],
+        "net": ["nett"],
+        "zip": ["zep"],
+        "ssl": ["ess ess el"],
+        "tls": ["tee el ess"],
+        "kv": ["kay vee"],
+        "py": ["pie"],
+        "js": ["j s"],
+        "ts": ["t s"],
+        "go": ["go"],
+        "rs": ["are ess"],
+        "php": ["pee aitch pee"],
+        "yml": ["yam el"],
+        "toml": ["tom el"],
+        "ini": ["iny"],
+        "cfg": ["config"],
+        "dir": ["dear"],
+        "tmp": ["temp"],
+        "pkg": ["pack age"],
+        "req": ["wreck"],
+        "res": ["rez"],
+        "src": ["source"],
+        "bin": ["been"],
+        "cmd": ["command"],
+        "exe": ["ex ee"],
+        "dll": ["dee el el"],
+        "jar": ["jar"],
+        "bat": ["bad"],
+        "ps1": ["p s one"],
+        "sh": ["shell"],
+        "bash": ["bash"],
+        "zsh": ["z shell"],
+        "md": ["em dee"],
+        "rst": ["rest"],
+        "pdf": ["pee dee eff"],
+        "png": ["ping"],
+        "jpg": ["jay peg"],
+        "gif": ["jif"],
+        "svg": ["s v g"],
+        "ico": ["eye co"],
+        "woff": ["woff"],
+        "ttf": ["tee tee eff"],
+        "wav": ["wave"],
+        "mp3": ["em pee three"],
+        "mp4": ["em pee four"],
+        "csv": ["see ess vee"],
+        "parquet": ["par kay"],
+        "arrow": ["a row"],
+        "orc": ["orc"],
+        "grpc": ["gee are pee see"],
+        "aws": ["awes"],
+        "gcp": ["gee see pee"],
+        "ecs": ["each see ess"],
+        "sdk": ["ess dee kay"],
+        "cli tool": ["cly tool"],
+        "chart": ["chard"],
+        "spark": ["sparc"],
+        "flink": ["f link"],
+        "beam": ["beem"],
+        "hive": ["high v"],
+        "hbase": ["aitch base"],
+        "impala": ["im pala"],
+        "presto": ["presto"],
+        "trino": ["treeno"],
+        "kylin": ["ky lin"],
+        "superset": ["super set"],
+        "metabase": ["meta base"],
+        "looker": ["look er"],
+        "tableau": ["tab low"],
+        "power bi": ["power bye"],
+        "qlik": ["click"],
+        "dbt": ["dee bee tee"],
+        "dagster": ["dag ster"],
+        "airbyte": ["air bite"],
+        "fivetran": ["five tran"],
+        "segment": ["seg mint"],
+        "snowplow": ["snow plow"],
+        "rudderstack": ["rudder stack"],
+        "singer": ["sing er"],
+        "mlflow": ["m l flow"],
+        "kubeflow": ["kube flow"],
+        "airflow": ["air flow"],
+        "ray": ["ray"],
+        "spark job": ["sparc job"],
+        "notebooks": ["note books"],
+        "features": ["feature's"],
+        "labels": ["label's"],
+        "training set": ["training set"],
+        "validation set": ["validation set"],
+        "test set": ["text set"],
+        "holdout": ["hold out"],
+        "cross validation": ["cross validation"],
+        "overfitting": ["over fitting"],
+        "underfitting": ["under fitting"],
+        "regularization": ["regular eye zation"],
+        "gradient": ["gray dee ent"],
+        "learning rate": ["learning rate"],
+        "epochs": ["e pocks"],
+        "batch size": ["batch size"],
+        "loss function": ["loss function"],
+        "accuracy": ["ax you racy"],
+        "precision": ["pre cision"],
+        "recall": ["re call"],
+        "f1 score": ["f one score"],
+        "confusion matrix": ["con fusion matrix"],
+        "roc auc": ["rock aw c"],
+        "silhouette": ["sil you ette"],
+        "perplexity": ["per plexity"],
+        "bleu": ["blue"],
+        "rouge": ["rooge"],
+        "wer": ["word error rate"],
+        "cer": ["see ee are"],
+    }
+)
+
 # Whole spoken phrases that confuse in a way word substitution cannot express.
 PHRASE_CONF = {
     "use state": ["you state", "use stayed", "used state"],
@@ -841,6 +989,30 @@ def _misheard_from_spoken(spoken: str, limit: int = 4) -> list[str]:
             add(" ".join(tokens[:index] + [replacement] + tokens[index + 1 :]))
         if len(found) >= limit:
             break
+
+    # Productive reduction rules that ASR really does produce on unfamiliar words.
+    if len(found) < limit:
+        if tokens[-1].endswith("ing") and len(tokens[-1]) > 5:
+            add(" ".join(tokens[:-1] + [tokens[-1][:-3] + "in"]))
+        if tokens[-1].endswith("tion") and len(tokens[-1]) > 6:
+            add(" ".join(tokens[:-1] + [tokens[-1][:-4] + "shun"]))
+        if tokens[-1].endswith("ies") and len(found) < limit:
+            add(" ".join(tokens[:-1] + [tokens[-1][:-3] + "ees"]))
+        # A joined spelling of a split name is a normal ASR segmentation choice.
+        if len(tokens) > 1 and "".join(tokens) not in tokens:
+            add("".join(tokens))
+    # Last resort for out-of-vocabulary names: a same-sound respelling of the longest token.
+    if not found:
+        longest = max(tokens, key=len)
+        respelled = (
+            longest.replace("ck", "k")
+            .replace("ph", "f")
+            .replace("qu", "kw")
+            .replace("c", "k")
+            .replace("x", "ks")
+        )
+        if respelled != longest and len(longest) >= 5:
+            add(" ".join(tokens[: tokens.index(longest)] + [respelled] + tokens[tokens.index(longest) + 1 :]))
 
     if len(tokens) >= 2 and not found:
         # Adjacent-word split of the first token, e.g. "grafana" style names.
