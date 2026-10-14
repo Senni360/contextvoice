@@ -14,6 +14,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Protocol
@@ -82,6 +83,84 @@ def _join(*parts: str) -> str:
 
 def _key(text: str) -> str:
     return re.sub(r"[^\w']", "", text.casefold())
+
+
+class StreamingModelWorker:
+    """Explicit warm ASR owner for a bounded recording/replay cohort.
+
+    All model/session operations stay on one owner thread. Pass this proxy to
+    consecutive StreamingSessions ONLY after prior wait_closed() succeeds. Its
+    engine's session holds gpu_lock; close this worker to yield the GPU. This is
+    intended for a service's existing warm model or a short benchmark, not an
+    unattended retained sprint session. Warmup time is separate from Stop latency.
+    """
+
+    def __init__(self, engine):
+        if not callable(getattr(engine, "session", None)):
+            raise TypeError("warm model worker requires an engine.session()")
+        self.engine = engine
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stream-model")
+        self._admission = threading.Lock()
+        self._manager = None
+        self._closed = False
+        self._close_future = None
+
+    def _ensure(self):
+        if self._manager is None:
+            manager = self.engine.session()
+            manager.__enter__()
+            self._manager = manager
+
+    def _transcribe(self, audio, ctx):
+        self._ensure()
+        return self.engine.transcribe(audio, ctx)
+
+    def warmup(self, timeout_s=90.0):
+        if not math.isfinite(timeout_s) or timeout_s <= 0:
+            raise ValueError("warmup timeout must be finite and positive")
+        started = time.perf_counter()
+        with self._admission:
+            if self._closed:
+                raise RuntimeError("warm worker is closed")
+            future = self._executor.submit(self._ensure)
+        future.result(timeout_s)
+        return {"startup_ms": (time.perf_counter() - started) * 1000, "resident": True}
+
+    def transcribe(self, audio, ctx=None):
+        with self._admission:
+            if self._closed:
+                raise RuntimeError("warm worker is closed")
+            future = self._executor.submit(self._transcribe, audio, ctx)
+        return future.result()
+
+    def _release(self):
+        if self._manager is not None:
+            manager, self._manager = self._manager, None
+            manager.__exit__(None, None, None)
+
+    def close(self, timeout_s=90.0) -> bool:
+        if isinstance(timeout_s, bool) or not math.isfinite(timeout_s) or timeout_s < 0:
+            raise ValueError("close timeout must be finite and nonnegative")
+        with self._admission:
+            if not self._closed:
+                self._closed = True
+                self._close_future = self._executor.submit(self._release)
+            future = self._close_future
+        try:
+            future.result(timeout_s)
+        except TimeoutError:
+            self._executor.shutdown(wait=False)
+            return False
+        finally:
+            if future.done():
+                self._executor.shutdown(wait=True)
+        return True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
 
 
 class IncrementalCorrectionAdapter:

@@ -54,6 +54,56 @@ Engines without word timestamps stay entirely provisional until Stop. An engine
 losing timestamps after committing a prefix fails visibly rather than duplicating
 an overlapped full transcript. Empty audio never loads the model.
 
+## Warm model ownership and paced replay
+
+Cold startup can dominate short recordings. A public zero-audio diagnostic on
+this machine measured model construction 50.636 seconds and first silence
+inference 6.572 seconds. The first four cold real DEV attempts failed (two GPU
+acquisition failures and two Stop timeouts); no successful latency distribution
+exists for that configuration. All its records remain saved separately.
+
+`StreamingModelWorker` owns one warm engine on one thread across a bounded cohort:
+
+```python
+from contextvoice.app.streaming import StreamingModelWorker
+
+with StreamingModelWorker(engine) as owner:
+    startup = owner.warmup(timeout_s=90)  # separate startup measurement
+    stream = StreamingSession(owner, ctx=prior_context)
+    # push real capture chunks; then stop and wait_closed before another stream
+    # Leaving the owner context drains accepted work and releases its GPU lease.
+```
+
+Do not run an unattended retained cohort during the sprint. Only one active
+stream may use this owner; neither an external caller-thread GPU lock nor a
+second ASR session should be added. `owner.close(timeout_s)` reports false if
+native work has not drained; this does not establish GPU cleanup.
+
+The executable replay prewarms once, paces real copied audio in 100 ms chunks,
+then records actual Stop call wall time including any in-flight incremental job
+and final ASR. It has one concurrent clip, defaults to a 180-second wall budget
+including model startup, and retains explicit skips/failures. It performs no
+correction, cloud calls or accuracy scoring. Audio file decoding/resampling is
+preparation before capture playback, not included in this component boundary.
+There is no upload/HTTP stage in the local configuration.
+
+```powershell
+$env:PYTHONPATH="$PWD\src"
+$env:CONTEXTVOICE_ENV='C:\Users\senni\contextvoice\.env'
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/streaming_replay.py --split dev --per-language 2 --language auto --out D:\contextvoice-data\runs\s3-v-stream\dev-auto --wall-budget 180
+```
+
+`records.jsonl` is private and compatible with U-eval/review: id, arm,
+engine_family=whisper, reference_exclude_families=[whisper], text, status=ok|failed|
+skipped, client_latency_ms, latency_kind, and detailed component metrics. Gold
+rescoring can consume this file together with other saved arms. `summary.json`
+contains aggregates only. `process.json` publishes the owned PID and phase, so
+the next worker knows when the cohort released its GPU session. English,
+Dutch/mixed and uncertain groups use R's unchecked app-transcript language
+heuristic, with Whisper window-language evidence saved separately. No dialect or
+human language verification is claimed. Explicit English-only replay excludes
+all other groups.
+
 ## Incremental correction hook
 
 An optional `correct(transcript, ctx, stable_prefix, final) -> str` callback returns
