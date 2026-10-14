@@ -1,5 +1,17 @@
-# Sprint 2 FINAL — 2026-10-13 21:05 CEST
-All implementation/research merged on main, reports final before21:50; code2626 offline pass/3 skips/54 subtests plus51 main API/CLI checks, fork37 focused tests/typecheck/build. No active worker jobs or owned services.
-Balanced TEST55 replay Sol46/58 FA0; fresh219 Sol225/237 FA4 WER3.92%, validity: no crop/caption leakage found, no-context185/237 FA7, completion0/20 (training exposure not excluded).
-Private61 native messages/synthetic voices: raw30→pipeline37→Sol55/85; strictFA20→21→33. Production19 case/form artifacts+2 inherited wrong terms; Sol introduces10 genuine wrong events. Final main mic2/2 with actual rewrite highlights,8.82s Stop→editable; physical mic unverified.
-Hybrid fresh92/237 FA4, WER12.91%, controlsFA1; cold6E2E p50/p95 12.05/32.64s. Embedding/trained accepted-gain negative. Final ledger$6.954246; sprint$4.697749 includes$0.795112 unresolved reserves (46), settled$3.902636; private gen$0.341024.
+# Sprint 3 IN PROGRESS — 2026-10-14 19:08 CEST
+
+16 GPT-6.1 Sol workers staffed in isolated worktrees; lead reviews and merges.
+User corrections are in SPRINT3.md: all cloud ASR through OpenRouter; unchecked T3 sent text is context only, never gold.
+
+- Corpus copied read-only to D: 716 readable clips, 5.528 hours; frozen date splits 639 DEV/77 TEST.
+- 396 clips have inferred strictly prior T3 context, 320 do not. Timestamp-only thread associations remain provisional.
+- Language heuristic: 590 English, 62 Dutch, 64 undetermined. Handy raw and post-processed kept separately.
+- OpenRouter discovery: 72 audio model IDs; 38 synthetic canary successes including all 25 dedicated transcription models. Real recording sweep still running.
+- Gate offline replay: 45/55 retained Sol hits, 2/12 inherited diagnosed wrong events survive. Recall target missed; no default promotion.
+- Warm local ASR replay: 5/5 real DEV succeeded; Stop→local text p50/p95 0.643/1.132 seconds. Correction, composer and physical microphone excluded.
+- Raw/corrected/agent modes, explicit review memory, prior-context intent scorer and timestamped cloud chunks merged. Remaining product fixes and real latency checks underway.
+- 40-clip user review pack exists on D:, no completed gold. Final output refresh and offline gold rescore verification remain.
+- Main focused checks: 125 streaming/cloud/intent/bake-off tests and 300 app/product tests passed. Final integrated full suite pending.
+- API ledger at checkpoint: sprint net $0.803 including reservations; final settled/reserved split pending. No missing direct-provider keys are requested.
+
+Build stop 23:00 CEST; final REPORT3.md/STATUS.md and push by 23:20. This is a progress snapshot, not the final result.

@@ -210,12 +210,12 @@ def test_cloud_choices_require_optin_and_reject_warm_mode(choice):
     [
         ("gemini-audio", "ollama/qwen2.5:3b"),
         ("gemini-audio", "google/gemini-example"),
-        ("openai-transcribe", "ollama/qwen2.5:3b"),
+        ("openrouter", "ollama/qwen2.5:3b"),
     ],
 )
 def test_cloud_delayed_import_defaults_and_gpu_bypass(monkeypatch, choice, model):
     calls = []
-    module = ModuleType("contextvoice.asr.cloud")
+    module = ModuleType("contextvoice.asr.openrouter_transcribe" if choice == "openrouter" else "contextvoice.asr.cloud")
 
     class Cloud:
         is_cloud = True
@@ -228,16 +228,17 @@ def test_cloud_delayed_import_defaults_and_gpu_bypass(monkeypatch, choice, model
         def transcribe(self, audio, ctx=None):
             return Transcript("offline cloud")
 
-    module.GeminiAudioEngine = module.OpenAITranscribeEngine = Cloud
+    module.GeminiAudioEngine = module.OpenRouterTranscribeEngine = Cloud
     monkeypatch.setitem(sys.modules, module.__name__, module)
     from contextvoice import util
 
     monkeypatch.setattr(util, "gpu_lock", lambda **kw: pytest.fail("cloud-only GPU lock"))
-    pipeline = create_pipeline(PipelineOptions(asr=choice, model=model, allow_cloud=True))
+    asr_model = "openai/gpt-transcribe" if choice == "openrouter" else None
+    pipeline = create_pipeline(PipelineOptions(asr=choice, model=model, asr_model=asr_model, allow_cloud=True))
     assert not calls and not pipeline.use_gpu_lock
     assert pipeline.transcribe(np.zeros(1000, dtype=np.float32)).text == "offline cloud"
     assert calls == [
-        model if choice == "gemini-audio" and model.startswith("google/") else "default"
+        asr_model if choice == "openrouter" else model if model.startswith("google/") else "default"
     ]
     with pytest.raises(PipelineError, match="warmup"):
         pipeline.warmup()
@@ -275,6 +276,8 @@ def decision_module(monkeypatch):
     @dataclass
     class Thresholds:
         substitute_p: float = 0.98
+        auto_substitute: bool = True
+        show_uncalibrated: bool = False
 
     def factory(*args, **kwargs):
         calls.append((args, kwargs))
@@ -287,10 +290,13 @@ def decision_module(monkeypatch):
             [Span(rich.spans[0].heard, 0, 1, [Candidate(rich.spans[0].heard, 0.2)])], rich.base
         )
 
-    module.heard_first = module.trained = module.llm = module.JevBackend = module.Decider = factory
+    module.heard_first = module.trained = module.llm = module.Decider = factory
     module.Thresholds = Thresholds
     module.apply_decisions = apply
     monkeypatch.setitem(sys.modules, module.__name__, module)
+    typesafe = ModuleType("contextvoice.decision.typesafe")
+    typesafe.TypeSafeBackend = factory
+    monkeypatch.setitem(sys.modules, typesafe.__name__, typesafe)
     return calls
 
 
@@ -336,6 +342,9 @@ def test_decision_is_lazy_loaded_once_after_decoder_and_serializes_metadata(
         assert factories[0][1]["thresholds"].substitute_p == 0.98
     if mode == "llm":
         assert factories[0][0] == ("cloud/test",)
+    if mode == "jev":
+        assert factories[1][1]["thresholds"].auto_substitute is False
+        assert factories[1][1]["thresholds"].show_uncalibrated is True
     assert decision_module.index("decode") < decision_module.index("apply")
     pipeline.close()
     assert pipeline._decision.decider is None
