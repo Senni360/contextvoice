@@ -95,3 +95,69 @@ Artificial word-count chunk boundaries benchmark the correction component;
 they do not simulate ASR stability, microphone timing or composer delivery.
 Names split across already committed chunks may be unrecoverable. Keep the
 streaming holdback enabled and evaluate the actual stream separately.
+
+`scripts/latency_fast_stream.py --allow-cloud --output <new D: directory>`
+replays four real dev clips at recording pace through unhinted auto-language
+Whisper and this correction adapter. Whisper owns the GPU lock on its worker
+thread. The script waits for each worker to drain before closing its warm client
+or starting another engine. Cancellation/timeouts retain failures. It reports
+Stop to returned text, excluding composer delivery and physical microphone.
+Pre-recording disk read/resampling is reported separately. Acquire the agreed
+exclusive GPU slot before running; never stop installed applications.
+
+`scripts/latency_fast_cache.py --output <new D: directory>` probes caching using
+a long public fixture; `prior_text_bytes=3500` makes the bounded prior prefix
+large enough to exercise provider minimums while retaining the 7,000-byte cap.
+This is separate from the default 1,200-byte prior-text policy. Actual returned
+cached-token metadata is saved; no causal speedup claim follows from this probe.
+
+Measured dev results (2026-10-14; component timing, no composer):
+
+- Same 16 real-recording dev inputs from saved ElevenLabs Scribe v2: 10 English,
+  4 Dutch, 2 undetermined by R's unchecked-app language heuristic; 9 with prior
+  timestamp-associated context, 7 without. All models preserve language and see
+  only the same saved ASR text plus genuine prior context where available.
+- Flash Lite: batch p50/p95 **1.418/2.009 s**; final-tail **1.429/2.151 s**.
+- GPT-OSS120B on Groq: batch **0.648/0.976 s**; final-tail **0.587/0.854 s**.
+- GPT-OSS120B on Cerebras: batch **0.591/1.128 s**; final-tail **0.596/1.242 s**.
+- Each model: 16 batch and 16 incremental outputs, **0 correction fallbacks**.
+  Incremental means artificial 32-word boundaries: 25 requests per 16 clips;
+  timing is not Stop-to-editable or measured streaming ASR scheduling. Batch
+  changed 5/16, 4/16, 5/16 inputs respectively; incremental changed 6/16, 10/16,
+  7/16. Changes are disagreements, not genuine errors or recoveries.
+- Separate app-raw dev12 (4 English, 4 Dutch, 4 uncertain; 6 with prior context):
+  Lite final-tail 1.348/1.946 s with 0/24 correction fallbacks; Flash 3/24
+  fallbacks; Haiku 0/24. App text is an unchecked baseline, never a label.
+- Public synthetic probe8: batch term recovery Lite9/9, Groq7/9, Cerebras8/9;
+  incremental Lite9/9, Groq5/9, Cerebras7/9 (one Groq fallback). This small easy
+  fixture exposes a speed/accuracy tradeoff; it does not establish real accuracy.
+- Long public cache probe16 requests: 0 failures. Haiku/Azure returned 1,881
+  cached tokens on each of three explicit-cache follow-ups (5,643 read tokens).
+  Gemini reported 0 cached tokens. The short real prefixes had no Lite cache
+  hits; pinned GPT-OSS providers also returned some implicit-cache reads.
+- Earlier pinned Groq/Cerebras404s came from the shared catalog-price cap,
+  **resolved by lead commit cbe35ac**. Both providers were reached successfully
+  afterward with identical frozen public-dev request settings.
+- Four initial cold GPU replay attempts failed before ASR/model-ready; zero
+  ASR calls. All workers drained. Those failures are retained, with no successful
+  delivered-text latency claimed. Warm bounded replay is a separate cohort.
+
+Private outputs: `D:\contextvoice-data\runs\s3-v-fast\real-dev-01`,
+`real-dev-elevenlabs-01`, `real-dev-groq-01`, `real-dev-cerebras-01`.
+Each contains `records.jsonl`, aggregate `summary.json`, and saved policy/ids.
+The correction family's conservative U-eval name is `google`, `openai`, or
+`anthropic`; dependencies also exclude the upstream ASR family. Derived paths
+never vote in silver. `status=ok` means usable delivered text, including heard
+fallback; `fallback`/`correction_status` retain correction failures. Every call's
+latency stays in component distributions, including fallback calls.
+
+Offline independent rescoring (no new provider calls):
+
+```powershell
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/latency_fast_score.py --items D:\contextvoice-data\runs\s3-u-eval\items.jsonl --asr-records D:\contextvoice-data\runs\s3-u-eval\records.jsonl --corrections D:\contextvoice-data\runs\s3-v-fast\real-dev-elevenlabs-01\records.jsonl D:\contextvoice-data\runs\s3-v-fast\real-dev-groq-01\records.jsonl D:\contextvoice-data\runs\s3-v-fast\real-dev-cerebras-01\records.jsonl --output D:\contextvoice-data\runs\s3-v-fast\silver-dev
+```
+
+Uses the reviewed U-eval scorer, preserving source-family exclusion and scheduled
+cohorts. Strict silver coverage and held-out results will be reported after
+saved source outputs are available. Genuine wrong changes, user-gold accuracy,
+physical mic and composer delivery remain unmeasured. No default promotion.

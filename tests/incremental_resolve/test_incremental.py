@@ -1,10 +1,15 @@
 import json
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
-from contextvoice.resolve.incremental import IncrementalConfig, IncrementalResolver, StreamingCorrector
-from contextvoice.types import ContextBundle, Term, Transcript
+from contextvoice.resolve.incremental import (
+    IncrementalConfig,
+    IncrementalResolver,
+    StreamingCorrector,
+)
+from contextvoice.types import ContextBundle, Term, Transcript, WordHyp
 
 
 def reply(text):
@@ -164,6 +169,33 @@ def test_owned_warm_client_closed_once(monkeypatch):
     session.close()
     assert len(clients) == 1
     assert clients[0].closed == 1
+
+
+def test_actual_streaming_primitive_delivers_corrected_chunk_and_drains():
+    from contextvoice.app.streaming import StreamingConfig, StreamingSession
+
+    class Engine:
+        def transcribe(self, audio, ctx=None):
+            tokens = ["rename", "use", "state", "in", "off", "provider"]
+            return Transcript(" ".join(tokens), [WordHyp(word, i * .5, (i + 1) * .5, 1)
+                                                  for i, word in enumerate(tokens)])
+
+    def chat(messages, *args, **kwargs):
+        raw = json.loads(messages[-1]["content"])["tail"]
+        return reply(raw.replace("use state", "useState").replace("off provider", "AuthProvider"))
+
+    with StreamingCorrector(allow_cloud=True, chat_fn=chat) as callback:
+        stream = StreamingSession(Engine(), correct=callback, config=StreamingConfig(retain_model=False))
+        try:
+            stream.push(np.zeros(7 * 16000, dtype=np.float32))
+            result = stream.stop(timeout_s=2)
+        finally:
+            stream.cancel()
+            assert stream.wait_closed(2)
+        assert result.status == "complete"
+        assert result.text == "rename useState in AuthProvider"
+        assert result.metrics["correction_calls"] == 1
+        assert callback.last_result.final is True
 
 
 @pytest.mark.parametrize("kwargs", [{"timeout": 0}, {"budget_usd": -1}, {"output_tokens": 2000}, {"max_request_bytes": 9000}, {"left_context_chars": -1}])

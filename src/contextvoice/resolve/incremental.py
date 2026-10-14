@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from threading import Lock
 from time import perf_counter
 
@@ -45,6 +45,7 @@ class IncrementalConfig:
     left_context_chars: int = 240
     cache_prefix: bool = False
     provider: str | None = None
+    prior_text_bytes: int = 1200
 
     def __post_init__(self):
         if not isinstance(self.model, str) or not self.model.strip():
@@ -66,6 +67,8 @@ class IncrementalConfig:
         if self.provider is not None and (not isinstance(self.provider, str) or
                 not re.fullmatch(r"[A-Za-z0-9 ./_-]{1,128}", self.provider)):
             raise ValueError("invalid provider")
+        if type(self.prior_text_bytes) is not int or not 0 <= self.prior_text_bytes <= 3500:
+            raise ValueError("prior_text_bytes must be in [0,3500]")
 
 
 @dataclass(frozen=True)
@@ -91,7 +94,7 @@ def _bounded(text: str, byte_limit: int) -> str:
     return text.encode("utf-8")[:byte_limit].decode("utf-8", errors="ignore")
 
 
-def _freeze_context(ctx: ContextBundle | None) -> tuple[ContextBundle, str]:
+def _freeze_context(ctx: ContextBundle | None, prior_text_bytes: int = 1200) -> tuple[ContextBundle, str]:
     """Copy only allowlisted prior-context fields; never accept eval labels."""
     from contextvoice.types import Term
 
@@ -105,7 +108,7 @@ def _freeze_context(ctx: ContextBundle | None) -> tuple[ContextBundle, str]:
     frozen = ContextBundle(
         terms=terms,
         summary=_bounded(ctx.summary, 350),
-        snippets=[_bounded("\n".join(ctx.snippets)[-1200:], 1200)],
+        snippets=[_bounded("\n".join(ctx.snippets)[-prior_text_bytes:], prior_text_bytes) if prior_text_bytes else ""],
     )
     payload = json.dumps({
         "summary": frozen.summary,
@@ -131,7 +134,7 @@ class IncrementalResolver:
         if allow_cloud is not True:
             raise ValueError("incremental resolver requires allow_cloud=True")
         self.config = config or IncrementalConfig()
-        self._ctx, context_json = _freeze_context(ctx)
+        self._ctx, context_json = _freeze_context(ctx, self.config.prior_text_bytes)
         # Identical first message across calls permits provider prefix caching.
         self._system = SYSTEM + "\nFrozen prior context:\n" + context_json
         self._chat = chat_fn or llm.chat
@@ -242,9 +245,9 @@ class IncrementalResolver:
                                 raise ValueError("invalid gate output")
                             corrected = leading + gated.strip() + trailing
                             status = "ok:gated"
-                        except Exception:
+                        except Exception:  # noqa: BLE001 - callbacks may echo private text
                             corrected, status = tail, "fallback:gate_error"
-                except Exception:
+                except Exception:  # noqa: BLE001 - provider messages may contain private input
                     corrected, status = tail, "fallback:provider_error"
         elif tail:
             status = "skipped:whitespace"
@@ -299,5 +302,5 @@ class StreamingCorrector:
         # The stream, rather than this adapter, owns seam joining and raw-prefix
         # revision detection. Prefix is only used as bounded read-only context.
         session._stable_text = stable_prefix
-        self.last_result = session.update(transcript.text, final=True)
+        self.last_result = replace(session.update(transcript.text, final=True), final=final)
         return self.last_result.text[len(stable_prefix):]

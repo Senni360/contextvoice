@@ -8,19 +8,19 @@ measurements. Use the streaming/product worker for actual paced audio replay.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import re
 import statistics
-import contextlib
 from collections import defaultdict
 from dataclasses import asdict
 from pathlib import Path
 
 import httpx
 
-from contextvoice.resolve.incremental import IncrementalConfig, IncrementalResolver
 from contextvoice.eval.metrics import contains_term
+from contextvoice.resolve.incremental import IncrementalConfig, IncrementalResolver
 from contextvoice.types import ContextBundle, Term
 
 DEFAULT_MODELS = ["google/gemini-3.1-flash-lite", "google/gemini-3.8-flash",
@@ -79,7 +79,7 @@ def synthetic_cases():
     return [{"id": f"public-fixture-{i:02}", "raw": raw, "reference": ref, "target_terms": terms,
              "label_tier": "synthetic_fixture", "split": "dev", "ctx": ctx, "reference_provenance": {},
              "language": "mixed" if i == 6 else "nl" if i == 7 else "en", "context_group": "prior_context",
-             "input_family": "synthetic_fixture"}
+             "input_family": "synthetic_fixture", "input_arm": "public-fixture"}
             for i, (raw, ref, terms) in enumerate(fixtures)]
 
 
@@ -127,10 +127,11 @@ def load_cases(args):
                        "language": item.get("language", "undetermined"),
                        "context_group": "prior_context" if has_context else "no_prior_context",
                        "input_family": saved[item["id"]].get("engine_family", "unknown") if args.asr_records else "app",
+                       "input_arm": args.input_arm if args.asr_records else "app-" + args.baseline,
                        "input_exclusions": saved[item["id"]].get("reference_exclude_families", []) if args.asr_records else []})
     if args.ids_file:
         selection = json.loads(private_path(args.ids_file).read_text(encoding="utf-8-sig"))
-        ids = selection if isinstance(selection, list) else selection.get("ids", selection.get(args.split + "_ids", []))
+        ids = selection if isinstance(selection, list) else selection.get("ids", selection.get("selection_ids", selection.get(args.split + "_ids", [])))
         result = [case for case in result if case["id"] in set(ids)]
     # Deterministic round-robin strata: do not accidentally evaluate only English
     # or only clips with context because of manifest/id ordering.
@@ -139,7 +140,7 @@ def load_cases(args):
         groups[(case["language"], case["context_group"])].append(case)
     balanced = []
     while groups and len(balanced) < args.limit:
-        for key in sorted(list(groups)):
+        for key in sorted(groups):
             balanced.append(groups[key].pop(0))
             if not groups[key]:
                 del groups[key]
@@ -154,7 +155,9 @@ def boundaries(text, chunk_words):
 
 
 def model_family(model):
-    return "gemini" if model.startswith("google/gemini") else "openai" if model.startswith("openai/") else "anthropic" if model.startswith("anthropic/") else model.split("/")[0]
+    # Match U-eval's conservative provider-family vocabulary (Google Chirp and
+    # Gemini both google); a new alias must not evade source-family exclusion.
+    return model.split("/")[0]
 
 
 def run_case(case, config, mode, chunk_words, http_client=None):
@@ -183,12 +186,16 @@ def run_case(case, config, mode, chunk_words, http_client=None):
     errors, denominator = word_errors(case["reference"], final.text) if scoreable else (None, None)
     terms = case["target_terms"] if scoreable else []
     suffix = (":" + config.provider if config.provider else "") + (":cache" if config.cache_prefix else "")
-    return {"id": case["id"], "arm": f"fast:{config.model}{suffix}:{mode}", "split": case["split"],
+    return {"id": case["id"], "arm": f"fast:{config.model}{suffix}:{mode}:{case.get('input_arm', 'unknown')}", "split": case["split"],
             "engine_family": family, "reference_exclude_families": exclusions,
             "reference_vote": False, "derived": True, "hints": bool(case["ctx"].terms or case["ctx"].snippets),
             "language": case.get("language", "undetermined"), "context_group": case.get("context_group", "unknown"),
             "label_tier": case["label_tier"], "text": final.text,
-            "status": "failed" if any(c.status.startswith("fallback:") for c in calls) else "ok",
+            # The delivered text remains usable on a correction failure. Export
+            # it as a successful delivery so gold rescore evaluates the actual
+            # heard-text fallback rather than an invented empty output.
+            "status": "ok" if final.text.strip() else "failed",
+            "correction_status": "fallback" if any(c.status.startswith("fallback:") for c in calls) else "ok",
             "fallback": any(c.status.startswith("fallback:") for c in calls),
             "client_latency_ms": sum(c.latency_ms for c in calls),
             "latency_kind": "text_correction_component_artificial_chunks",
@@ -232,7 +239,8 @@ def summarize(records, *, strata=True):
                         "cache_metadata_n": sum(r["cache_metadata_available"] for r in rows),
                         "providers": sorted({p for r in rows for p in r["providers"]})}
     result = {"arms": summary, "latency_scope": "text-correction component; artificial chunk boundaries; NOT Stop-editable E2E",
-              "genuine_wrong": "not measured; user gold pending", "cache_hit_claim": "returned cached_tokens only"}
+              "genuine_wrong": "not measured; user gold pending", "cache_hit_claim": "returned cached_tokens only",
+              "failure_semantics": "failures count correction fallbacks; record status=ok means usable delivered text, including heard fallback"}
     if strata:
         result["language_strata"] = {language: summarize([r for r in records if r.get("language") == language], strata=False)["arms"]
                                      for language in sorted({r.get("language", "undetermined") for r in records})}
@@ -281,8 +289,11 @@ def main():
               "baseline": args.baseline, "require_context": args.require_context}
     if args.policy:
         frozen = json.loads(private_path(args.policy).read_text(encoding="utf-8-sig"))
-        for key in policy:
-            if frozen[key] != policy[key]:
+        # This newly exposed knob has exactly the previous hardcoded default;
+        # normalizing it preserves identical earlier dev probe requests.
+        frozen["config"].setdefault("prior_text_bytes", 1200)
+        for key, value in policy.items():
+            if frozen[key] != value:
                 parser.error("arguments differ from frozen dev policy")
     (output / "policy.json").write_text(json.dumps(policy, indent=2), encoding="utf-8")
     cases = load_cases(args)
@@ -315,7 +326,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception:  # noqa: BLE001 - never echo private provider/filesystem error text
         # Provider and filesystem exceptions can echo private content. Never
         # print exception messages/tracebacks. Saved aggregate state survives.
         raise SystemExit("benchmark failed; inspect aggregate saved status and input contracts") from None
