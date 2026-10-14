@@ -34,6 +34,9 @@ PROFILES = {
     "trim-cache": {"models": ["openai/gpt-audio-mini"], "short": True, "trim": True, "cache": True},
     "hedge": {"models": ["openai/gpt-audio-mini", "google/gemini-3.8-flash"],
               "short": True, "trim": True, "cache": True},
+    "lite-fast": {"models": ["google/gemini-3.1-flash-lite"],
+                  "short": True, "trim": True, "cache": False,
+                  "provider_preferences": {"sort": "latency"}},
 }
 
 
@@ -74,14 +77,14 @@ def request(root, item, profile):
     ], removed/rate
 
 
-def call(model, payload, client):
+def call(model, payload, client, preferences=None):
     started = time.perf_counter()
     out = {"model": model, "status": "failure", "cost_usd": 0}
     try:
         result = llm.chat(payload, model, tag="s3-gc-speed", budget_usd=2,
                           temperature=0, max_tokens=1024, timeout=35,
                           reasoning={"effort": "low", "exclude": True} if model.startswith("google/") else None,
-                          http_client=client)
+                          http_client=client, provider_preferences=preferences)
         out.update(cost_usd=result.cost_usd, provider=result.provider, usage=result.usage,
                    request_latency_ms=result.request_latency_ms, raw_response=result.text)
         parsed = parse_response(result.text, "unique")
@@ -148,7 +151,8 @@ def run(args):
                 payload, removed = request(root, item, profile)
                 winner = None
                 with ThreadPoolExecutor(max_workers=len(profile["models"])) as executor:
-                    futures = [executor.submit(call, model, payload, client) for model in profile["models"]]
+                    futures = [executor.submit(call, model, payload, client,
+                               profile.get("provider_preferences")) for model in profile["models"]]
                     for future in as_completed(futures):
                         result = future.result()
                         record["calls"].append(result)

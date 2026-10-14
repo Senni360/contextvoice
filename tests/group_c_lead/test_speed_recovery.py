@@ -29,8 +29,9 @@ def test_guard_cap_and_validated_unique_response(monkeypatch):
         return SimpleNamespace(cost_usd=.001, provider="fixture", usage={}, request_latency_ms=5,
                                text='{"text":"rename useState","spans":[]}')
     monkeypatch.setattr(speed.llm, "chat", fake)
-    result = speed.call("openai/gpt-audio-mini", [], None)
+    result = speed.call("openai/gpt-audio-mini", [], None, {"sort": "latency"})
     assert seen["tag"] == "s3-gc-speed" and seen["budget_usd"] == 2
+    assert seen["provider_preferences"] == {"sort": "latency"}
     assert result["status"] == "ok" and result["text"] == "rename useState"
 
 
