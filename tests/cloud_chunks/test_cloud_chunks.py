@@ -98,9 +98,8 @@ def test_sanitized_failure_and_owned_session_cleanup(monkeypatch, audio):
     monkeypatch.setattr(httpx, "Client", make_client)
     monkeypatch.setattr(llm, "chat", chat)
     engine = CloudChunkEngine(allow_cloud=True)
-    with pytest.raises(CloudASRError) as caught:
-        with engine.session():
-            engine.transcribe(audio)
+    with pytest.raises(CloudASRError) as caught, engine.session():
+        engine.transcribe(audio)
     assert str(caught.value) == "Cloud chunk guarded transcription failed"
     assert caught.value.__suppress_context__
     assert len(clients) == 1 and clients[0].is_closed
@@ -154,6 +153,44 @@ def test_streaming_session_real_protocol_and_cleanup(monkeypatch):
     assert final.status == "complete" and final.text == "hello world"
     assert stream.wait_closed(3)
     assert engine._session_client is None
+
+
+def test_cancel_during_http_keeps_client_until_worker_drains(monkeypatch):
+    entered, release = threading.Event(), threading.Event()
+    clients = []
+    def chat(*args, **kwargs):
+        clients.append(kwargs["http_client"])
+        entered.set()
+        assert release.wait(3)
+        return result()
+    monkeypatch.setattr(llm, "chat", chat)
+    engine = CloudChunkEngine(allow_cloud=True)
+    stream = StreamingSession(engine, config=StreamingConfig(chunk_s=.5))
+    try:
+        stream.push(np.zeros(16000, dtype=np.float32))
+        assert entered.wait(3)
+        stream.cancel()
+        assert stream.snapshot().state == "cancelled"
+        assert not clients[0].is_closed
+        assert not stream.wait_closed(.01)
+    finally:
+        release.set()
+        assert stream.wait_closed(3)
+    assert clients[0].is_closed and not stream.snapshot().text
+
+
+@pytest.mark.parametrize("audio", [np.empty(0, dtype=np.float32),
+                                  np.zeros((2, 8), dtype=np.float32),
+                                  np.array([float("nan")], dtype=np.float32),
+                                  np.zeros(91*16000, dtype=np.float32)])
+def test_invalid_or_empty_audio_never_sends(monkeypatch, audio):
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: pytest.fail("sent audio"))
+    engine = CloudChunkEngine(allow_cloud=True)
+    if not audio.size:
+        assert engine.transcribe(audio).text == ""
+    else:
+        with pytest.raises(ValueError):
+            engine.transcribe(audio)
 
 
 @pytest.mark.parametrize("kwargs", [
