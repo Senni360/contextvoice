@@ -231,7 +231,9 @@ def _audio_endpoint_prices(model: str, structured: bool) -> tuple[dict, list[str
         cache.write_text(json.dumps(data), encoding="utf-8")
     accepted = []
     for endpoint in data.get("endpoints", []):
-        if endpoint.get("provider_name") not in {"Google", "Google AI Studio"}:
+        providers = ({"OpenAI"} if model in {"openai/gpt-audio", "openai/gpt-audio-mini"}
+                     else {"Google", "Google AI Studio"})
+        if endpoint.get("provider_name") not in providers:
             continue
         if structured and "response_format" not in endpoint.get("supported_parameters", []):
             continue
@@ -365,17 +367,21 @@ def chat(
         audio_providers = []
         if audio_seconds:
             metadata = _model_metadata(model)
-            if (not model.startswith("google/gemini-") or "audio" not in prices
+            google_audio = model.startswith("google/gemini-")
+            openai_audio = model in {"openai/gpt-audio", "openai/gpt-audio-mini"}
+            if (not (google_audio or openai_audio) or "audio" not in prices
                     or "audio" not in metadata.get("architecture", {}).get("input_modalities", [])):
                 raise BudgetExceeded("No supported, known audio pricing/token bound for model")
             endpoint_prices, audio_providers = _audio_endpoint_prices(model, "response_format" in body)
             prices = {k: max(v, endpoint_prices.get(k, 0)) for k, v in prices.items()}
-            # Google documents 32 audio tokens/sec. Double this plus per-part
-            # framing; the outer reservation multiplier adds another 2x margin.
+            # Google documents 32 audio tokens/sec. OpenAI audio uses a larger
+            # conservative bound. Per-part framing and outer multiplier add margin.
             audio_parts = sum(isinstance(m["content"], list) and
                               sum(p["type"] == "input_audio" for p in m["content"])
                               for m in accounting)
-            audio_bound = math.ceil(audio_seconds * 64) + 1024 * audio_parts
+            audio_bound = math.ceil(audio_seconds * (128 if openai_audio else 64)) + 1024 * audio_parts
+            if openai_audio:
+                body["modalities"] = ["text"]  # No unbounded audio-output billing.
         # UTF-8 bytes give a conservative text-token bound, plus framing overhead.
         framing = {k: v for k, v in body.items() if k != "messages"}
         input_bound = len(json.dumps([accounting, framing, provider_preferences], ensure_ascii=False).encode("utf-8")) + 1024
