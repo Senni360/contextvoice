@@ -7,12 +7,19 @@ from contextlib import contextmanager
 import numpy as np
 import pytest
 
-from contextvoice.app.streaming import IncrementalCorrectionAdapter, StreamingConfig, StreamingSession
+from contextvoice.app.streaming import (
+    IncrementalCorrectionAdapter,
+    StreamingConfig,
+    StreamingSession,
+)
 from contextvoice.types import SAMPLE_RATE, ContextBundle, Transcript, WordHyp
 
 
 def audio(start, end):
-    return np.arange(round(start * SAMPLE_RATE), round(end * SAMPLE_RATE), dtype=np.float32) / SAMPLE_RATE
+    return (
+        np.arange(round(start * SAMPLE_RATE), round(end * SAMPLE_RATE), dtype=np.float32)
+        / SAMPLE_RATE
+    )
 
 
 def wait_for(session, key, count):
@@ -45,8 +52,11 @@ class Engine:
         end = start + len(samples) / SAMPLE_RATE
         self.windows.append((start, end))
         self.threads.append(threading.get_ident())
-        words = [WordHyp(f"word{i}", i - 0.7 - start, i - start, 0.9)
-                 for i in range(1, 20) if i - 0.7 >= start and i <= end + 0.0001]
+        words = [
+            WordHyp(f"word{i}", i - 0.7 - start, i - start, 0.9)
+            for i in range(1, 20)
+            if i - 0.7 >= start and i <= end + 0.0001
+        ]
         return Transcript(" ".join(w.text for w in words), words, "fixture")
 
 
@@ -88,8 +98,10 @@ def test_correction_is_chunk_only_with_stable_prefix_and_final_flag():
         wait_for(session, "correction_calls", 1)
         session.push(audio(6, 6.5))
         result = session.stop()
-    assert calls == [("word1 word2 word3", "", False),
-                     ("word4 word5 word6", "WORD1 WORD2 WORD3", True)]
+    assert calls == [
+        ("word1 word2 word3", "", False),
+        ("word4 word5 word6", "WORD1 WORD2 WORD3", True),
+    ]
     assert result.text == "WORD1 WORD2 WORD3 WORD4 WORD5 WORD6"
     assert result.raw_text == "word1 word2 word3 word4 word5 word6"
 
@@ -126,17 +138,16 @@ def test_timestamp_free_engine_stays_provisional_until_stop():
 
 @pytest.mark.parametrize("timeout", [False, -1, float("nan"), float("inf")])
 def test_stop_validates_timeout(timeout):
-    with StreamingSession(Engine()) as session:
-        with pytest.raises(ValueError):
-            session.stop(timeout)
+    with StreamingSession(Engine()) as session, pytest.raises(ValueError):
+        session.stop(timeout)
 
 
-@pytest.mark.parametrize("samples", [np.zeros((2, 2)), np.zeros(2, dtype=np.int16),
-                                    np.array([float("nan")])])
+@pytest.mark.parametrize(
+    "samples", [np.zeros((2, 2)), np.zeros(2, dtype=np.int16), np.array([float("nan")])]
+)
 def test_push_validates_audio(samples):
-    with StreamingSession(Engine()) as session:
-        with pytest.raises(ValueError):
-            session.push(samples)
+    with StreamingSession(Engine()) as session, pytest.raises(ValueError):
+        session.push(samples)
 
 
 def test_empty_stop_never_loads_model_and_repeated_stop_is_idempotent():
@@ -247,8 +258,10 @@ def test_adapter_uses_cumulative_raw_without_recorrecting_prefix():
     adapter = IncrementalCorrectionAdapter(Resolver())
     assert adapter(Transcript("first"), None, "", False) == "FIRST"
     assert adapter(Transcript("second"), None, "FIRST", True) == "SECOND"
-    assert calls == [("first", {"stable_until": 5, "final": False}),
-                     ("first second", {"stable_until": 12, "final": True})]
+    assert calls == [
+        ("first", {"stable_until": 5, "final": False}),
+        ("first second", {"stable_until": 12, "final": True}),
+    ]
 
 
 def test_timestamp_drift_at_overlap_does_not_duplicate_committed_word():
@@ -257,8 +270,11 @@ def test_timestamp_drift_at_overlap_does_not_duplicate_committed_word():
             start = float(samples[0])
             end = start + len(samples) / SAMPLE_RATE
             self.windows.append((start, end))
-            words = [WordHyp(f"word{i}", max(0, i - 0.7 - start), i - start + 0.1, 0.9)
-                     for i in range(1, 10) if i >= start and i <= end]
+            words = [
+                WordHyp(f"word{i}", max(0, i - 0.7 - start), i - start + 0.1, 0.9)
+                for i in range(1, 10)
+                if i >= start and i <= end
+            ]
             return Transcript(" ".join(w.text for w in words), words)
 
     with StreamingSession(Drift()) as session:
@@ -281,9 +297,16 @@ def test_idle_timeout_releases_model_and_audio_limit_is_atomic():
     assert engine.released
 
 
-@pytest.mark.parametrize("kw", [{"chunk_s": 0}, {"overlap_s": float("nan")},
-                               {"holdback_s": -1}, {"retain_model": 1},
-                               {"chunk_s": 5, "max_audio_s": 3}])
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"chunk_s": 0},
+        {"overlap_s": float("nan")},
+        {"holdback_s": -1},
+        {"retain_model": 1},
+        {"chunk_s": 5, "max_audio_s": 3},
+    ],
+)
 def test_config_validation(kw):
     with pytest.raises(ValueError):
         StreamingConfig(**kw)
