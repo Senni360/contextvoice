@@ -8,7 +8,10 @@ from pathlib import Path
 import pytest
 
 from contextvoice.data.user_review import (
-    ReviewStore, RevisionConflict, build_pack, make_server,
+    ReviewStore,
+    RevisionConflict,
+    build_pack,
+    make_server,
 )
 
 
@@ -119,6 +122,7 @@ def test_language_raw_post_and_five_provisional_controls(tmp_path, corpus):
             raw = "ik wil dit niet maar het moet met Python"
         rows.append({**template, "id": f"item-{i:02}", "audio": audio.name, "app_text": "ignored",
                      "transcription_text": raw, "post_processed_text": "Current app output",
+                     "duration_s": 10,
                      "label_kind": "silver" if i % 2 else "pending_silver"})
     write_jsonl(corpus[0], rows)
     result = build_pack(corpus[0], output_dir=tmp_path / "forty", count=40)
@@ -130,6 +134,46 @@ def test_language_raw_post_and_five_provisional_controls(tmp_path, corpus):
     assert dutch["original_text"] == rows[0]["transcription_text"]
     assert dutch["variants"][-1]["id"] == "v-app-post"
     assert sum("easy_control_provisional" in clip["selection_reasons"] for clip in pack["clips"]) == 5
+
+
+def test_memory_context_only_explicit_known_scope(tmp_path, corpus):
+    rows = [json.loads(line) for line in corpus[0].read_text().splitlines()]
+    rows[0]["memory_context"] = {"project": "project-a", "thread": "thread-a", "untrusted": "ignore"}
+    rows[1]["repo"] = "D:/synthetic/repo"
+    write_jsonl(corpus[0], rows)
+    build_pack(corpus[0], output_dir=tmp_path / "scoped", count=4)
+    clips = {clip["id"]: clip for clip in ReviewStore(tmp_path / "scoped").pack["clips"]}
+    assert clips["c0"]["metadata"]["memory_context"] == {"project": "project-a", "thread": "thread-a"}
+    assert clips["c1"]["metadata"]["memory_context"] == {"repo": "D:/synthetic/repo"}
+    assert clips["c2"]["metadata"]["memory_context"] == {}
+    assert clips["c2"]["metadata"]["memory_scope"] == "global"
+
+
+def test_app_records_do_not_count_as_engine_disagreement(tmp_path, corpus):
+    rows = [json.loads(line) for line in corpus[1].read_text().splitlines()]
+    rows.extend([{"id": "c0", "arm": "app-original", "engine_family": "app", "text": "raw app"},
+                 {"id": "c0", "arm": "app-post-processed", "engine_family": "app", "text": "changed app"}])
+    write_jsonl(corpus[1], rows)
+    result = build_pack(corpus[0], outputs=[corpus[1]], output_dir=tmp_path / "app-records", count=4)
+    assert result["disagreement_clips"] == 1
+    c0 = next(c for c in ReviewStore(tmp_path / "app-records").pack["clips"] if c["id"] == "c0")
+    assert c0["metadata"]["engine_output_count"] == 0
+    assert len(c0["variants"]) == 1
+
+
+def test_selection_independent_of_silver_confidence(tmp_path, corpus):
+    before = build_pack(corpus[0], outputs=[corpus[1]], output_dir=tmp_path / "before", count=4)
+    rows = [json.loads(line) for line in corpus[0].read_text().splitlines()]
+    for i, row in enumerate(rows):
+        row.update({"silver_confidence": 1 if i % 2 else 0, "label_tier": "silver", "reference_text": "do not use"})
+    write_jsonl(corpus[0], rows)
+    after = build_pack(corpus[0], outputs=[corpus[1]], output_dir=tmp_path / "after", count=4)
+    assert before["pack_id"] == after["pack_id"]
+
+
+def test_builder_refused_while_pack_is_served(server, pack, corpus):
+    with pytest.raises(ValueError, match="already owns"):
+        build_pack(corpus[0], output_dir=pack, count=4)
 
 
 @pytest.mark.parametrize("changes", [

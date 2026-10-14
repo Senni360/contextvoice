@@ -26,7 +26,7 @@ def main() -> int:
         else:
             serve_pack(args.output_dir, port=args.port)
         return 0
-    except Exception:
+    except Exception:  # noqa: BLE001 - never echo private parser/provider errors
         # Dataset paths/provider errors may carry private data; never echo them.
         print("Local review operation failed. Check private paths, corpus/output contracts, and reviewed-pack freeze.")
         return 1

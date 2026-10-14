@@ -49,6 +49,8 @@ are provisional easy controls; the remaining slots prioritize independent
 engine disagreement, changes from the raw app transcript, and heuristic
 identifier/technical-term density. Selection never consults silver confidence
 or references. Neither easy controls nor technical words are human labels yet.
+When available, four Dutch/mixed recordings retain minority-language coverage;
+control slots prefer clips with saved engine outputs.
 Language comes from the corpus heuristic, or a fallback functionword heuristic,
 and is recorded as en/nl/mixed/unknown with its provenance. These flags are not
 language gold. No transcription or English-forcing happens in this worker.
@@ -103,10 +105,12 @@ U-eval owns saved-output gold rescoring, including silver-to-gold agreement,
 separate language strata, all saved arms/failures, and X memory ingestion:
 
 ```powershell
-& D:\contextvoice-data\venv\Scripts\python.exe scripts/eval_user_bakeoff_gold.py --pack D:\contextvoice-data\user-review\pack.json --reviews D:\contextvoice-data\user-review\reviews.json --records D:\contextvoice-data\runs\s3-u-eval\records.jsonl --output D:\contextvoice-data\runs\s3-u-eval\gold
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/eval_user_bakeoff_gold.py --pack D:\contextvoice-data\user-review\pack.json --reviews D:\contextvoice-data\user-review\reviews.json --output D:\contextvoice-data\runs\s3-u-eval\gold
 ```
 
 This command requires U's integration; review answers are future user gold.
+It discovers saved worker outputs under D:\contextvoice-data\runs. U's optional
+`--records <one or more saved-jsonl>` overrides discovery if an exact list is needed.
 Score the frozen outputs first, then ingest the reviewed pack into X memory;
 never learn test answers before evaluating those saved outputs.
 Accuracy, genuine wrong changes, and silver-to-gold agreement are **not measured**

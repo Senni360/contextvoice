@@ -12,7 +12,7 @@ import re
 import shutil
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -24,7 +24,7 @@ SCHEMA_VERSION = 1
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _private_path(path: str | Path) -> Path:
@@ -142,6 +142,8 @@ def _build_pack(manifest: str | Path, *, outputs: list[str | Path] | None = None
     for output in outputs or []:
         output_path = _private_path(output)
         for record in _rows(output_path):
+            if record.get("engine_family") == "app" or record.get("arm") in ("app-original", "app-post-processed"):
+                continue  # Corpus already supplies both distinct unchecked app baselines.
             item_id = str(record.get("id", ""))
             text = record.get("text", record.get("output"))
             if not item_id or not isinstance(text, str) or not text.strip():
@@ -187,6 +189,9 @@ def _build_pack(manifest: str | Path, *, outputs: list[str | Path] | None = None
         for key in ("project", "repo", "thread"):
             if key not in memory_context and isinstance(row.get(key), str) and row[key].strip():
                 memory_context[key] = row[key]
+        context_provenance = row.get("context_provenance", {})
+        has_context = bool(row.get("context_id") and isinstance(context_provenance, dict)
+                           and context_provenance.get("message_count", 0))
         engine_count = len(choices)
         app_source = str(row.get("source", "unknown"))
         choices.append({"id": "v-app-raw", "label": "Original app · raw", "text": baseline,
@@ -211,18 +216,40 @@ def _build_pack(manifest: str | Path, *, outputs: list[str | Path] | None = None
                          "label_kind": "app_baseline_unreviewed", "duration_s": duration,
                          "language": language, "language_source": language_source,
                          "memory_context": memory_context, "memory_scope": "scoped" if memory_context else "global",
+                         "has_prior_context": has_context,
                          "term_density_provisional": density, "engine_output_count": engine_count,
                          "control_candidate": bool(row.get("control_candidate")) or density == 0},
         }))
     candidates.sort(key=lambda candidate: (-candidate[0], candidate[1]))
     control_count = min(5, count // 8)
     controls = sorted((candidate for candidate in candidates if candidate[3]["metadata"]["control_candidate"]
-                       and not candidate[3]["metadata"]["term_density_provisional"]),
-                      key=lambda candidate: ("engine_disagreement" in candidate[3]["selection_reasons"],
+                       and not candidate[3]["metadata"]["term_density_provisional"]
+                       and len(candidate[3]["original_text"].split()) >= 3
+                       and candidate[3]["metadata"]["duration_s"] >= 2),
+                      key=lambda candidate: (not bool(candidate[3]["metadata"]["engine_output_count"]),
+                                             "engine_disagreement" in candidate[3]["selection_reasons"],
                                              "changed_from_app" in candidate[3]["selection_reasons"],
                                              candidate[3]["metadata"]["duration_s"], candidate[1]))[:control_count]
     control_ids = {candidate[1] for candidate in controls}
     selected = [candidate for candidate in candidates if candidate[1] not in control_ids][:count - len(controls)]
+    # Keep minority-language review coverage without consulting silver confidence.
+    dutch_pool = [candidate for candidate in candidates if candidate[1] not in control_ids
+                  and candidate[3]["metadata"]["language"] in ("nl", "mixed")]
+    minimum_dutch = min(4, len(dutch_pool), max(0, (count - len(controls)) // 8))
+    selected_ids = {candidate[1] for candidate in selected}
+    for candidate in dutch_pool:
+        if sum(value[3]["metadata"]["language"] in ("nl", "mixed") for value in selected) >= minimum_dutch:
+            break
+        if candidate[1] in selected_ids:
+            continue
+        replace = next((i for i in range(len(selected) - 1, -1, -1)
+                        if selected[i][3]["metadata"]["language"] not in ("nl", "mixed")), None)
+        if replace is None:
+            break
+        selected_ids.discard(selected[replace][1])
+        candidate[3]["selection_reasons"].append("language_coverage_provisional")
+        selected[replace] = candidate
+        selected_ids.add(candidate[1])
     for candidate in controls:
         candidate[3]["selection_reasons"].append("easy_control_provisional")
     selected += controls
@@ -252,7 +279,13 @@ def _build_pack(manifest: str | Path, *, outputs: list[str | Path] | None = None
             "changed_clips": sum("changed_from_app" in clip["selection_reasons"] for clip in clips),
             "unavailable_rows": unavailable, "pack_id": pack_id, "output_dir": str(output_dir),
             "gold_answers": 0, "language_strata": languages, "easy_controls_provisional": len(controls),
-            "clips_with_post_processed_baseline": sum(bool(clip.get("post_processed_text")) for clip in clips)}
+            "clips_with_post_processed_baseline": sum(bool(clip.get("post_processed_text")) for clip in clips),
+            "clips_with_prior_context": sum(clip["metadata"]["has_prior_context"] for clip in clips),
+            "duration_s_total": round(sum(clip["metadata"]["duration_s"] for clip in clips), 3),
+            "split_counts": {split: sum(clip["metadata"]["split"] == split for clip in clips)
+                             for split in sorted({clip["metadata"]["split"] for clip in clips})},
+            "source_counts": {source: sum(clip["metadata"]["source"] == source for clip in clips)
+                              for source in sorted({clip["metadata"]["source"] for clip in clips})}}
 
 
 def empty_reviews(pack_id: str) -> dict[str, Any]:
@@ -284,7 +317,7 @@ class ReviewStore:
 
     def update(self, payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(payload, dict):
-            raise ValueError("Expected a review object")
+            raise TypeError("Expected a review object")
         if set(payload) - {"base_revision", "clip_id", "actual_said", "completed", "notes", "variant_id", "decision"}:
             raise ValueError("Unknown review fields")
         clip_id = payload.get("clip_id")
@@ -503,7 +536,7 @@ header{max-width:1280px;margin:auto;padding:32px 36px 25px;display:flex;gap:24px
 </style></head><body>
 <header><div><div class="brand">ContextVoice / Your voice, your reference</div><h1>A listening review</h1><p>Listen, compare, and write what you actually said. App transcripts and engine outputs are unreviewed suggestions. Only your explicit answers and choices become review evidence.</p></div><div class="progress"><strong id="progress-text">Loading…</strong><progress id="progress" value="0" max="40" aria-label="Reviewed answers"></progress><span class="small">Answers saved on this computer</span></div></header>
 <main><aside><label class="small" for="filter">Show clips</label><select id="filter"><option value="all">All clips</option><option value="pending">Needs an answer</option><option value="done">Reviewed answers</option><option value="disagreement">Engine disagreements</option></select><nav id="clip-nav" aria-label="Review clips"></nav><p class="small">You can leave a clip unfinished. Nothing is prefilled or sent to the cloud.</p><a href="/api/export" download="reviews.json">Download saved JSON</a></aside>
-<article id="review" hidden><div class="cliphead"><h2 id="clip-title"></h2><span class="pill" id="review-state">Awaiting your review</span></div><div class="reasons" id="reasons"></div><audio id="audio" controls preload="metadata"></audio><div class="columns"><section class="baseline"><div class="label">Original app transcript · unreviewed</div><p class="transcript" id="original"></p></section><section><div class="label">Saved engine / correction outputs</div><div id="variants"></div></section></div>
+<article id="review" hidden><div class="cliphead"><h2 id="clip-title"></h2><span class="pill" id="review-state">Awaiting your review</span></div><div class="reasons" id="reasons"></div><audio id="audio" controls preload="metadata"></audio><div class="columns"><section class="baseline"><div class="label">Original app transcript · unreviewed</div><p class="transcript" id="original"></p></section><section><div class="label">Saved outputs / app baselines</div><div id="variants"></div></section></div>
 <section class="answer"><label for="actual-said">What I actually said</label><p class="small">Enter the words you hear, including the intended spelling of identifiers. Save a reviewed answer only after listening. A draft stays outside gold scoring.</p><textarea id="actual-said" autocomplete="off" spellcheck="false" aria-describedby="answer-help"></textarea><span id="answer-help" class="small">This field starts blank. Accept/reject choices are stored separately from your answer.</span><details><summary>Optional review notes</summary><textarea id="notes" aria-label="Review notes"></textarea></details><div class="savebar"><button class="primary" id="save-answer">Save reviewed answer</button><button id="save-draft">Save draft</button><span class="small" id="dirty"></span></div></section><footer><button id="previous">← Previous clip</button><button id="next">Next clip →</button></footer></article>
 </main><div id="status" class="status" role="status" aria-live="polite" style="max-width:1208px;margin:12px auto;padding:0 24px">Starting local review…</div>
 <script>
@@ -516,8 +549,25 @@ function status(message,error=false){$('status').textContent=message;$('status')
 function setDirty(value){dirty=value;$('dirty').textContent=value?'Unsaved changes':''}
 function selected(clip){const f=$('filter').value;return f==='all'||f==='pending'&&!reviewed(clip.id)||f==='done'&&reviewed(clip.id)||f==='disagreement'&&clip.selection_reasons.includes('engine_disagreement')}
 function navigation(){const total=pack.clips.filter(c=>reviewed(c.id)).length;$('progress-text').textContent=`${total} / ${pack.clips.length} reviewed`;$('progress').max=pack.clips.length;$('progress').value=total;const nav=$('clip-nav');nav.replaceChildren();pack.clips.forEach((clip,i)=>{if(!selected(clip))return;const b=document.createElement('button');b.textContent=String(i+1).padStart(2,'0');b.className=(i===index?'current ':'')+(reviewed(clip.id)?'done':'');b.setAttribute('aria-label',`Clip ${i+1}${reviewed(clip.id)?', reviewed':''}`);if(i===index)b.setAttribute('aria-current','step');b.onclick=()=>go(i);nav.append(b)});$('previous').disabled=index===0||busy;$('next').disabled=index===pack.clips.length-1||busy}
-function render(){const clip=current(),r=state.reviews[clip.id]||{};$('review').hidden=false;$('clip-title').textContent=`Clip ${String(index+1).padStart(2,'0')}`;$('review-state').textContent=reviewed(clip.id)?'Answer reviewed':'Awaiting your review';$('reasons').textContent=[clip.metadata.source,clip.metadata.split,...clip.selection_reasons.map(s=>s.replaceAll('_',' '))].join(' · ');$('audio').src='/'+clip.audio;$('original').textContent=clip.original_text;$('actual-said').value=r.actual_said||'';$('notes').value=r.notes||'';renderVariants();setDirty(false);navigation()}
-function renderVariants(){const clip=current(),r=state.reviews[clip.id]||{},container=$('variants');container.replaceChildren();if(!clip.variants.length){const p=document.createElement('p');p.className='small';p.textContent='No saved engine output is available for this clip yet.';container.append(p)}for(const v of clip.variants){const section=document.createElement('section');section.className='variant';const h=document.createElement('h3');h.textContent=v.label;const p=document.createElement('p');p.className='transcript';p.textContent=v.text;const actions=document.createElement('div');actions.className='actions';for(const [decision,label] of [['accept','Accept this output'],['reject','Reject this output'],['clear','Clear choice']]){const b=document.createElement('button');b.textContent=label;b.className=decision;b.disabled=busy;b.setAttribute('aria-label',`${label}: ${v.label}`);if(decision!=='clear')b.setAttribute('aria-pressed',String(r.decisions?.[v.id]===decision));b.onclick=()=>choose(v.id,decision);actions.append(b)}section.append(h,p,actions);container.append(section)}}
+function render(){const clip=current(),r=state.reviews[clip.id]||{};$('review').hidden=false;$('clip-title').textContent=`Clip ${String(index+1).padStart(2,'0')}`;$('review-state').textContent=reviewed(clip.id)?'Answer reviewed':'Awaiting your review';$('reasons').textContent=[clip.metadata.source,clip.metadata.split,`${clip.metadata.language} (heuristic)`,...clip.selection_reasons.map(s=>s.replaceAll('_',' '))].join(' · ');$('audio').src='/'+clip.audio;$('original').textContent=clip.original_text;$('actual-said').value=r.actual_said||'';$('notes').value=r.notes||'';renderVariants();setDirty(false);navigation()}
+function renderVariants(){
+ const clip=current(),r=state.reviews[clip.id]||{},container=$('variants');
+ const expanded=container.querySelector('details')?.open||false;container.replaceChildren();
+ const engines=clip.variants.filter(v=>v.kind!=='app_baseline'),apps=clip.variants.filter(v=>v.kind==='app_baseline');
+ if(!engines.length){const p=document.createElement('p');p.className='small';p.textContent='No saved engine output is available for this clip yet.';container.append(p)}
+ function variant(v,target){
+  const section=document.createElement('section');section.className='variant';const h=document.createElement('h3');h.textContent=v.label;
+  const p=document.createElement('p');p.className='transcript';p.textContent=v.text;const actions=document.createElement('div');actions.className='actions';
+  for(const [decision,label] of [['accept','Accept this output'],['reject','Reject this output'],['clear','Clear choice']]){
+   const b=document.createElement('button');b.textContent=label;b.className=decision;b.disabled=busy;b.setAttribute('aria-label',`${label}: ${v.label}`);
+   if(decision!=='clear')b.setAttribute('aria-pressed',String(r.decisions?.[v.id]===decision));b.onclick=()=>choose(v.id,decision);actions.append(b)
+  }
+  section.append(h,p,actions);target.append(section)
+ }
+ for(const v of engines.slice(0,3))variant(v,container);
+ if(engines.length>3){const more=document.createElement('details');more.open=expanded;const summary=document.createElement('summary');summary.textContent=`Show ${engines.length-3} more saved engine outputs`;more.append(summary);for(const v of engines.slice(3))variant(v,more);container.append(more)}
+ for(const v of apps)variant(v,container)
+}
 async function request(payload){const response=await fetch('/api/reviews',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':pack.csrf_token},body:JSON.stringify({base_revision:state.revision,clip_id:current().id,...payload})});if(!response.ok){if(response.status===409)throw Error('Another tab saved a newer review. Reload this page after copying your unsaved answer.');throw Error('Save failed. Your changes are still here; retry before leaving.')}state=await response.json();status('Saved to local reviews.json.');navigation();renderVariants();$('review-state').textContent=reviewed(current().id)?'Answer reviewed':'Awaiting your review'}
 async function perform(fn){if(busy)return false;busy=true;$('save-answer').disabled=true;$('save-draft').disabled=true;renderVariants();navigation();try{await fn();return true}catch(error){status(error.message,true);return false}finally{busy=false;$('save-answer').disabled=false;$('save-draft').disabled=false;renderVariants();navigation()}}
 async function save(completed){if(completed&&!$('actual-said').value.trim()){status('Listen and enter an answer before marking it reviewed.',true);$('actual-said').focus();return false}return perform(async()=>{await request({actual_said:$('actual-said').value,notes:$('notes').value,completed});setDirty(false)})}
