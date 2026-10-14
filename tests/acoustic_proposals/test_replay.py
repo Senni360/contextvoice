@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from argparse import Namespace
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -17,22 +18,48 @@ def replay():
 
 
 def item(language="en", context=True):
-    return {"id": "synthetic-public", "split": "dev", "context_id": "public",
-            "context_provenance": {"status": "inferred_prior_thread" if context else "no_prior_association",
-                                   "message_count": 1 if context else 0, "sent_text_as_reference": False},
-            "language": language, "audio": "audio/public.wav", "source": "handy",
-            "original_text": "rename cloud now", "transcription_text": "rename cloud now",
-            "post_processed_text": "rename Claude now"}
+    return {
+        "id": "synthetic-public",
+        "split": "dev",
+        "context_id": "public",
+        "context_provenance": {
+            "status": "inferred_prior_thread" if context else "no_prior_association",
+            "message_count": 1 if context else 0,
+            "sent_text_as_reference": False,
+        },
+        "language": language,
+        "audio": "audio/public.wav",
+        "source": "handy",
+        "original_text": "rename cloud now",
+        "transcription_text": "rename cloud now",
+        "post_processed_text": "rename Claude now",
+    }
 
 
 def prepare(replay, tmp_path, rows):
     corpus, output = tmp_path / "corpus", tmp_path / "out"
     (corpus / "contexts").mkdir(parents=True)
-    (corpus / "manifest.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    (corpus / "contexts/public.json").write_text(json.dumps({"terms": [{"text": "Claude"}]}), encoding="utf-8")
-    return Namespace(corpus=str(corpus), output=str(output), app_baselines=True, records=None,
-                     arm="app-post", raw_arm="app-raw", split="dev", language="all",
-                     changed_only=True, limit=12, lock_timeout=0)
+    (corpus / "manifest.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8"
+    )
+    (corpus / "contexts/public.json").write_text(
+        json.dumps({"terms": [{"text": "Claude"}]}), encoding="utf-8"
+    )
+    return Namespace(
+        corpus=str(corpus),
+        output=str(output),
+        app_baselines=True,
+        records=None,
+        arm="app-post",
+        raw_arm="app-raw",
+        split="dev",
+        language="all",
+        changed_only=True,
+        limit=12,
+        lock_timeout=0,
+        warm_session=False,
+        max_wall_seconds=300,
+    )
 
 
 def test_real_audio_loader_tuple_and_saved_raw_post_fields(replay, tmp_path, monkeypatch):
@@ -46,8 +73,12 @@ def test_real_audio_loader_tuple_and_saved_raw_post_fields(replay, tmp_path, mon
             return {"accepted": True, "measured": True, "audio_mean_delta": 1.0}
 
         def summary(self):
-            return {"statuses": {"supported": 1}, "measured": 1, "total_ms": 10.0,
-                    "scoring_ms": 3.0}
+            return {
+                "statuses": {"supported": 1},
+                "measured": 1,
+                "total_ms": 10.0,
+                "scoring_ms": 3.0,
+            }
 
     def make(audio, raw, engine, **kwargs):
         assert isinstance(audio, np.ndarray) and audio.dtype == np.float32
@@ -106,3 +137,25 @@ def test_failed_records_keep_acoustic_engine_exclusion_and_sanitize(replay, tmp_
     assert all(r["status"] == "failed" for r in saved)
     assert "whisper" in saved[1]["reference_exclude_families"]
     assert "private-failure-sentinel" not in json.dumps(saved)
+
+
+def test_warm_session_releases_model_on_exception_and_publishes_closed_pid(replay, tmp_path):
+    class Engine:
+        active = False
+
+        @contextmanager
+        def session(self):
+            self.active = True
+            try:
+                yield self
+            finally:
+                self.active = False
+
+    engine = Engine()
+    with pytest.raises(RuntimeError), replay.replay_session(engine, tmp_path, warm=True) as state:
+        assert engine.active and state["startup_ms"] >= 0
+        raise RuntimeError("public synthetic failure")
+    assert not engine.active
+    saved = json.loads((tmp_path / "process.json").read_text())
+    assert saved["status"] == "closed" and saved["retained_session"] is False
+    assert saved["pid"] > 0

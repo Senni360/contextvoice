@@ -56,6 +56,7 @@ $env:CONTEXTVOICE_ENV='C:\Users\senni\contextvoice\.env'
 & D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/acoustic_proposals -q --basetemp D:\contextvoice-data\tmp\s3-acoustic-check
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --records D:/contextvoice-data/runs/s3-u-eval/records.jsonl --arm <saved-arm> --raw-arm <saved-raw-arm> --output D:/contextvoice-data/runs/s3-acoustic/dev-v1
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --app-baselines --changed-only --language en --limit 12 --output D:/contextvoice-data/runs/s3-acoustic/app-baselines-en-dev-v2
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --records D:/contextvoice-data/runs/s3-u-eval/records.jsonl --arm elevenlabs/scribe-v2 --raw-arm app-original --changed-only --language en --limit 8 --warm-session --max-wall-seconds 300 --output D:/contextvoice-data/runs/s3-acoustic/scribe-warm-en-dev-v1
 ```
 
 Replay requires S's `proposal_gate.py`, now reviewed on main. Inputs, audio and
@@ -67,19 +68,22 @@ references or future explicit user gold; sent T3 text never supplies references.
 The saved records can be passed to U-eval's one-command gold rescorer when the
 user fills the forty-clip review pack.
 
-Independent silver scoring reuses U-eval's reference factory and recomputes
+Independent silver scoring recomputes strict normalized exact-agreement
 references after excluding the scored engine family and every upstream family:
 
 ```powershell
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_silver.py --records D:/contextvoice-data/runs/s3-acoustic/scribe-vs-app-raw-en-dev-v1/records.jsonl --output D:/contextvoice-data/runs/s3-acoustic/scribe-silver-dev-v1
-& D:\contextvoice-data\venv\Scripts\python.exe scripts/eval_user_bakeoff_gold.py --records D:/contextvoice-data/runs/s3-acoustic/scribe-vs-app-raw-en-dev-v1/records.jsonl --output D:/contextvoice-data/runs/s3-acoustic/gold
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/eval_user_bakeoff_gold.py --output D:/contextvoice-data/runs/s3-acoustic/gold
 ```
 
-These commands require U-eval's reviewed module/scripts after lead integration.
-The gold command uses the shared review pack and answers and reports agreement
-with silver; it cannot produce user-gold scores until answers exist. Silver's
-exact-agreement policy is the default; a separately named U medoid policy is an
-explicit diagnostic choice, never a gold substitute. Separate strata retain
+The silver command runs standalone with at least two independent context-free
+family votes, a strict majority, and within-family disagreement abstention.
+App/derived/hinted paths cannot vote; exact term spelling also needs two votes.
+The gold command requires U-eval's reviewed script after lead integration, uses
+the shared review pack and answers, and reports agreement with silver; it cannot
+produce user-gold scores until answers exist. Optional `--policy u-exact` and
+`--policy u-medoid` use U's reference factory once integrated; the medoid policy
+is an explicit diagnostic choice, never a gold substitute. Separate strata retain
 failures in scored denominators and exclude unsupported-language skips.
 
 Contextual replay includes only manifest clips with nonempty strictly preceding
@@ -108,14 +112,23 @@ audio loader's `(audio, duration)` return, language abstention/strata, distinct
 raw/processed fields, prior-context exclusion and sanitized failed-record
 dependency exclusions.
 
+`--warm-session` times startup separately and retains only this cohort's engine
+under `gpu_lock()`. It releases on completion or exceptions and publishes its own
+PID/status to `process.json`; no installed app is stopped. The wall budget is
+checked between jobs; a native model call cannot be interrupted by that check.
+Use only the coordinated acoustic GPU slot, then hand the slot to product.
+`protocol.json` freezes selected ids, manifest/source digests and thresholds before
+inference; records include the exact gate configuration.
+
 First real Dutch diagnostic: four changed DEV clips with genuine prior context,
 11 proposal spans; phonetic accepted 5, acoustic gate accepted 2 case/format
 spans, **zero acoustic measurements**. Three outputs differ between gates.
 English teacher forcing never ran on these Dutch clips. These are coverage
 counts on unchecked app outputs, not term misses, wrong-change counts or gold.
 
-Real recordings, silver TermAcc/WER, GPU latency and Stop -> editable text:
-**not measured yet**. Genuine wrong changes: **unmeasured without user gold**.
+Silver TermAcc/WER and Stop -> editable text: **not measured yet**. Real-clip
+coverage and initial GPU timings are reported below. Genuine wrong changes:
+**unmeasured without user gold**.
 Private61, if replayed, is a retrospective synthetic-voice diagnostic only.
 No dependencies added and no shared-file changes requested.
 
@@ -145,3 +158,55 @@ superseded by en-dev-v2. No failed run was silently rewritten.
 Validation after these additions: **110 combined bridge/replay, legacy acoustic,
 and S-gate tests passed**, 10.37 seconds; **3 independent-silver helper tests
 passed**, 0.08 seconds. No paid/cloud calls, new dependencies or shared edits.
+Latest complete owned suite: **43 passed**, 1.14 seconds. Callback aggregate
+timings separate session setup/release from forced scoring; no borrowed backend
+is retained between utterances. Saved derived gate arms explicitly cannot vote
+as independent silver engines.
+
+Latest independent strict-silver rescore on the partial cloud sweep: **3/5
+Scribe contextual DEV clips** supplies an independent reference after excluding
+ElevenLabs/app/Whisper. Both gate outputs have **0/100 word errors** on those
+three clips; **0 agreed prior-context targets**, so TermAcc is unmeasured. Two clips
+are excluded for insufficient independent agreement. This tiny agreement proxy
+does not establish accuracy, safety or an acoustic benefit (its acoustic pairs
+were unavailable). User-gold and held-out accuracy remain pending. The standalone
+reference helper has **5 tests passed**, including family independence,
+non-voting hinted/derived paths, conflict abstention and failed-output denominators.
+Standalone policy (204 source records) and reviewed U exact policy (226 records)
+agree on these results. Their private source snapshots are retained for replay.
+Latest owned suite **46 passed**, 1.09 seconds, lint clean; warm session exception
+release is covered. Shared gold-rescore smoke succeeded on blank reviews:
+**0 completed gold answers, 75 arms, 45 saved files**, memory skipped for the smoke.
+Default future command ingests explicit reviews; no sent-message learning.
+
+## Final warm DEV diagnostic
+
+Coordinated exclusive GPU slot after V-stream/V-fast, released **19:02:07 CEST**.
+Same five changed English Scribe-vs-app-raw contextual clips; 20 proposed spans.
+The latest reviewed S gate/source hashes are frozen in this run's protocol.
+
+- **10 acoustic pairs measured** in four batches: 1 supported, 9 vetoed. Eight
+  insertion/deletion proposals abstained and 2 exact case-only edits skipped
+  unnecessary teacher forcing. Phonetic accepted 5 spans; acoustic gate accepted
+  3 spans, including case/format. Two outputs differ; correctness is unknown.
+- Measured acoustic component **p50/p95 461/695 ms**, forced score **460/693 ms**.
+  Startup **5,081 ms**, entire five-clip cohort **7,680 ms**. Warm ownership kept
+  model startup outside per-clip scoring; every job ran serially. This is a real
+  audio/text compatibility component measurement, **not Stop -> editable**.
+- Independent U exact silver, snapshot **392 source records**, excludes
+  ElevenLabs/app/Whisper: **3/5 clips scoreable**, both gates **0/100 word errors**,
+  **0 agreed targets**. TermAcc and genuine wrong changes are unmeasured. Two
+  clips lack independent exact agreement. No acoustic accuracy benefit established.
+- Only English received teacher forcing. The separately reported Dutch clips
+  had zero acoustic measurements; mixed/undetermined strata abstain. No
+  English-forced Dutch term misses are counted. Held-out TEST scoring is pending
+  frozen source outputs; engineering thresholds were unchanged for these replays.
+
+Private warm outputs are in `D:/contextvoice-data/runs/s3-acoustic/scribe-warm-en-dev-v1/`.
+`process.json` confirms the owned model session closed; product received the next
+slot immediately. Reference/input snapshots remain under D: and no private text
+was committed. Latest owned validation **47 passed**, 1.20 seconds; lint clean.
+No dependencies, shared-file edits, cloud calls or spend. The product must
+forward both clip language and batched spans to this optional callback; all
+rejected proposals remain available to its agent annotation path. No default
+promotion or user-gold safety claim.
