@@ -231,6 +231,8 @@ def build_project_lexicon(
     Timestamped messages with missing/equal/future times are excluded.
     """
     opts = options or ProjectLexiconOptions()
+    if len(prior_messages) > opts.collect.max_paths:
+        raise ValueError("prior message input exceeds bounded collection limit")
     bundles = []
     if prior_context:
         bundles.append(prior_context)
@@ -248,9 +250,12 @@ def build_project_lexicon(
     merged: dict[str, Term] = {}
     snippets = []
     for bundle in bundles:
+        bounded_snippets = (
+            bundle.snippets[-opts.collect.max_snippets :] if opts.collect.max_snippets else []
+        )
         snippets.extend(
             _clean(value)[: opts.collect.snippet_chars]
-            for value in bundle.snippets
+            for value in bounded_snippets
             if isinstance(value, str)
         )
         for term in bundle.terms[: opts.collect.max_terms * 4]:
@@ -268,7 +273,7 @@ def build_project_lexicon(
                 if isinstance(form, str) and len(form) <= 256 and _clean(form) == form
             ]
             clean_term = replace(
-                term, spoken_forms=clean_forms, source=_clean(term.source)[:500], ipa=None
+                term, spoken_forms=clean_forms, source=_clean(term.source[:2000])[:500], ipa=None
             )
             previous = merged.get(term.text)
             if previous:
