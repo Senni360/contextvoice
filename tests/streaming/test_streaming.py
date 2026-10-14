@@ -10,6 +10,7 @@ import pytest
 from contextvoice.app.streaming import (
     IncrementalCorrectionAdapter,
     StreamingConfig,
+    StreamingModelWorker,
     StreamingSession,
 )
 from contextvoice.types import SAMPLE_RATE, ContextBundle, Transcript, WordHyp
@@ -310,3 +311,20 @@ def test_idle_timeout_releases_model_and_audio_limit_is_atomic():
 def test_config_validation(kw):
     with pytest.raises(ValueError):
         StreamingConfig(**kw)
+
+
+def test_warm_worker_reuses_one_owner_session_across_recordings():
+    engine = Engine()
+    with StreamingModelWorker(engine) as owner:
+        assert owner.warmup()["resident"]
+        for _ in range(2):
+            with StreamingSession(owner) as session:
+                session.push(audio(0, 1))
+                assert session.stop().text == "word1"
+                assert session.wait_closed()
+        assert not engine.released
+        assert set(engine.threads) == {engine.session_thread}
+    assert engine.released
+    assert owner.close()
+    with pytest.raises(RuntimeError, match="closed"):
+        owner.transcribe(audio(0, 1))
