@@ -4,10 +4,19 @@ param(
     [ValidateRange(1, 65535)][int]$ContextVoicePort = 8765,
     [string]$ContextVoiceRepo = 'C:\Users\senni\contextvoice',
     [switch]$AllowCloudCorrection,
+    [ValidateSet('plain','raw','corrected','agent')][string]$OutputMode='plain',
+    [ValidateSet('none','phonetic','acoustic')][string]$ProposalGate='none',
+    [ValidateSet('auto','en','nl')][string]$AsrLanguage='auto',
+    [ValidateSet('whisper','openrouter')][string]$Asr='whisper',
+    [string]$AsrModel,
+    [switch]$ProjectLexicon,
+    [string]$PersonalMemory,
     [string]$CloudProjectPath = 'D:\contextvoice-data\t3-mic-runtime\independent-auth-repo',
     [string]$CloudThreadId
 )
 $ErrorActionPreference = 'Stop'
+if ($ProposalGate -ne 'none' -and !$AllowCloudCorrection) { throw 'A proposal gate requires explicit -AllowCloudCorrection.' }
+if ($Asr -eq 'openrouter' -and (!$AsrModel -or !$AllowCloudCorrection)) { throw 'OpenRouter audio requires -AsrModel and -AllowCloudCorrection.' }
 $fork = 'D:\contextvoice-data\t3code-fork'
 $runtime = 'D:\contextvoice-data\t3-mic-runtime'
 $patch = Join-Path $PSScriptRoot '..\docs\patches\t3-mic.patch'
@@ -46,10 +55,14 @@ function Assert-MicServer([switch]$AllowAbsent) {
     $e = $health.engines
     $expectedLocal = !$AllowCloudCorrection
     $expectedResolver = if ($AllowCloudCorrection) { 'generative' } else { 'none' }
+    $expectedFusion = if ($ProjectLexicon) { 'lexicon' } else { 'code-suggestions' }
+    $expectedWarm = $Asr -eq 'whisper'
+    $expectedAcoustic = $expectedWarm -and $ProposalGate -eq 'none'
     if ($health.local_only -ne $expectedLocal -or $e.allow_cloud -ne [bool]$AllowCloudCorrection -or
-        $e.asr -ne 'whisper' -or $e.asr_hints -ne $true -or
-        $e.fusion -ne 'code-suggestions' -or $e.acoustic_verify -ne $true -or
-        $e.keep_model_loaded -ne $true -or $e.device -ne 'cuda' -or
+        $e.asr -ne $Asr -or $e.asr_hints -ne $true -or
+        $e.fusion -ne $expectedFusion -or $e.acoustic_verify -ne $expectedAcoustic -or
+        $e.keep_model_loaded -ne $expectedWarm -or $e.device -ne 'cuda' -or
+        $e.output_mode -ne $OutputMode -or $e.proposal_gate -ne $ProposalGate -or $e.asr_language -ne $AsrLanguage -or
         $e.decoder -ne 'none' -or $e.resolver -ne $expectedResolver -or $e.decision -ne 'none' -or
         ($AllowCloudCorrection -and $e.model -ne 'openai/gpt-6.1-sol') -or
         $health.context_sessions_available -ne $true) {
@@ -80,7 +93,12 @@ if ($Action -eq 'Server') {
             throw 'This source has no --acoustic-verify integration yet. Update main before starting the mic server.'
         }
         Write-Host "Starting owned local mic server on port $ContextVoicePort. Ctrl+C releases its GPU model."
-        $serverArgs = @('-m', 'contextvoice.cli', 'serve', '--host', '127.0.0.1', '--port', "$ContextVoicePort", '--asr', 'whisper', '--device', 'cuda', '--asr-hints', '--fusion', 'code-suggestions', '--acoustic-verify', '--warm-model', '--warmup', '--phonetic', 'none', '--decoder', 'none')
+        $fusion = if ($ProjectLexicon) { 'lexicon' } else { 'code-suggestions' }
+        $serverArgs = @('-m', 'contextvoice.cli', 'serve', '--host', '127.0.0.1', '--port', "$ContextVoicePort", '--asr', $Asr, '--asr-language', $AsrLanguage, '--output-mode', $OutputMode, '--proposal-gate', $ProposalGate, '--device', 'cuda', '--asr-hints', '--fusion', $fusion, '--phonetic', 'none', '--decoder', 'none')
+        if ($Asr -eq 'whisper') { $serverArgs += @('--warm-model', '--warmup'); if ($ProposalGate -eq 'none') { $serverArgs += '--acoustic-verify' } }
+        if ($AsrModel) { $serverArgs += @('--asr-model', $AsrModel) }
+        if ($ProjectLexicon) { $serverArgs += '--project-lexicon' }
+        if ($PersonalMemory) { $serverArgs += @('--personal-memory', $PersonalMemory) }
         if ($AllowCloudCorrection) {
             $serverArgs += @('--resolver', 'generative', '--model', 'openai/gpt-6.1-sol', '--allow-cloud')
         } else { $serverArgs += @('--resolver', 'none') }
@@ -113,13 +131,14 @@ try {
             & git switch -c contextvoice-sprint2 $base
             Assert-Exit 'Create fork branch'
         }
-        & git apply --reverse --check $patch 2>$null
-        if ($LASTEXITCODE -ne 0) {
+        if (!(Test-Path -LiteralPath "$fork\apps\web\src\components\chat\ContextVoiceMic.tsx")) {
             & git apply --check $patch
             Assert-Exit 'Check mic patch'
             & git apply $patch
             Assert-Exit 'Apply mic patch'
         }
+        & D:\contextvoice-data\venv\Scripts\python.exe (Join-Path $PSScriptRoot 'product_t3_modes.py') --fork $fork
+        Assert-Exit 'Apply isolated sprint modes'
         if (!$SkipInstall) {
             # The upstream lockfile is pnpm 11; install only web/server and their dependencies.
             & corepack pnpm install --frozen-lockfile --filter '@t3tools/monorepo' --filter '@t3tools/web...' --filter 't3...' --filter '@t3tools/oxlint-plugin-t3code...' --filter '@t3tools/scripts...' --store-dir "$runtime\pnpm-store"
@@ -127,6 +146,8 @@ try {
         }
         return
     }
+    & D:\contextvoice-data\venv\Scripts\python.exe (Join-Path $PSScriptRoot 'product_t3_modes.py') --fork $fork
+    Assert-Exit 'Apply isolated sprint modes'
     $vp = Join-Path $fork 'node_modules\.bin\vp.cmd'
     if (!(Test-Path -LiteralPath $vp)) { throw 'Dependencies are missing. Run -Action Setup.' }
     $env:PATH = "$fork\node_modules\.bin;$env:PATH"
@@ -146,6 +167,9 @@ try {
         throw 'Explicit cloud correction requires -CloudThreadId and an existing approved public -CloudProjectPath.'
     }
     $env:CONTEXTVOICE_MIC = '1'
+    $env:CONTEXTVOICE_PROPOSAL_GATE = $ProposalGate
+    $env:CONTEXTVOICE_ASR = $Asr
+    $env:CONTEXTVOICE_PROJECT_LEXICON = if ($ProjectLexicon) { '1' } else { '0' }
     $env:CONTEXTVOICE_PORT = "$ContextVoicePort"
     $env:CONTEXTVOICE_ALLOW_CLOUD_CORRECTION = if ($AllowCloudCorrection) { '1' } else { '0' }
     $env:CONTEXTVOICE_CLOUD_PROJECT_PATH = if ($AllowCloudCorrection) { (Resolve-Path -LiteralPath $CloudProjectPath).Path } else { $null }

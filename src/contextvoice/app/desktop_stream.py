@@ -59,7 +59,7 @@ class StreamingMicrophone:
                           content=chunk.astype('<f4', copy=False).tobytes(),
                           headers={"Content-Type": "application/x-contextvoice-f32"})
                 sequence += 1
-        except Exception:
+        except Exception:  # noqa: BLE001 - provider/native payloads may contain private inputs
             self.failure = "Incremental audio upload failed; nothing pasted"
 
     def stop(self):
@@ -87,5 +87,5 @@ class StreamingMicrophone:
                 pass
             try:
                 self.post(f"/stream/{identifier}/cancel")
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - cleanup never logs private provider inputs
                 pass

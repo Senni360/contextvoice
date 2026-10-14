@@ -1,6 +1,6 @@
 """Synthetic integration fixtures: no private text, network, audio models or GPU."""
-from types import SimpleNamespace
 import io
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -8,10 +8,16 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 from contextvoice.app import pipeline as module
-from contextvoice.app.pipeline import CloudNotAllowed, ConfigurationError, Pipeline, PipelineOptions, create_pipeline
+from contextvoice.app.pipeline import (
+    CloudNotAllowed,
+    ConfigurationError,
+    Pipeline,
+    PipelineOptions,
+    create_pipeline,
+)
 from contextvoice.app.server import create_app
 from contextvoice.cli import build_parser
-from contextvoice.types import ContextBundle, Transcript
+from contextvoice.types import Transcript
 
 
 class Engine:

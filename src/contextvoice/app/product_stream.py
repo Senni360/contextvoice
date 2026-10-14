@@ -13,7 +13,14 @@ from dataclasses import replace
 
 import numpy as np
 
-from .pipeline import PipelineResult, Transcript, create_pipeline, normalize_audio, plain_rich, read_audio
+from .pipeline import (
+    PipelineResult,
+    Transcript,
+    create_pipeline,
+    normalize_audio,
+    plain_rich,
+    read_audio,
+)
 
 
 class StreamManager:
@@ -142,7 +149,7 @@ def install_stream_routes(app, manager, *, worker, sessions, reviews, prepared, 
             raise HTTPException(409, "Transcription busy or context session expired") from None
         except (ValueError, TypeError):
             raise HTTPException(422, "Invalid streaming start request") from None
-        except Exception:
+        except Exception:  # noqa: BLE001 - provider/native payloads may contain private inputs
             raise HTTPException(503, "Unable to start incremental transcription") from None
 
     async def push(request: Request, stream_id: str, sequence: int):
@@ -169,7 +176,7 @@ def install_stream_routes(app, manager, *, worker, sessions, reviews, prepared, 
                     "metrics": snapshot.metrics}
         except LookupError:
             raise HTTPException(409, "Stream unavailable") from None
-        except Exception:
+        except Exception:  # noqa: BLE001 - provider/native payloads may contain private inputs
             raise HTTPException(422, "Invalid, out-of-order or excessive streaming audio") from None
 
     async def stop(stream_id: str):
@@ -193,7 +200,7 @@ def install_stream_routes(app, manager, *, worker, sessions, reviews, prepared, 
             return payload
         except LookupError:
             raise HTTPException(409, "Stream unavailable or failed; no text delivered") from None
-        except Exception:
+        except Exception:  # noqa: BLE001 - provider/native payloads may contain private inputs
             raise HTTPException(503, "Incremental transcription failed; no text delivered") from None
         finally:
             await manager.reap()
