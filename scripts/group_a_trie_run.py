@@ -343,6 +343,37 @@ def arm_key(arm):
     return f"c{arm[0]:g}-p{arm[1]:g}"
 
 
+def extend_review_evaluation(protocol):
+    """Evaluate labeled review-dev clips only AFTER public DEV policy selection.
+
+    They never enter tuning. Publish this cohort before freeze or test inference,
+    preserving the preceding protocol revision and its unchanged DEV cases.
+    """
+    if (RUN / "freeze.json").exists() or (RUN / "test.jsonl").exists():
+        raise ValueError("review evaluation cohort must be declared before freeze/test")
+    if protocol.get("review_evaluation_extension"):
+        raise ValueError("review evaluation cohort already declared")
+    silver_path = DATA / "runs/s3-u-eval/silver.jsonl"
+    if sha(silver_path) != protocol["user_provenance"]["silver_snapshot_sha256"]:
+        raise ValueError("silver changed; preserve original protocol snapshot")
+    users, _ = user_inputs(set())
+    review = review_ids()
+    extra = [r for r in users if r["split"] == "dev" and r["id"] in review]
+    for row in extra:
+        row["cohort"] = "user_dev_review_eval"
+    previous = sha(RUN / "protocol.json")
+    write(RUN / f"protocol-before-review-eval-{previous[:12]}.json", protocol)
+    protocol["test"] += extra
+    protocol["review_evaluation_extension"] = {
+        "declared_at": datetime.now(UTC).isoformat(), "previous_protocol_sha256": previous,
+        "added_clips": len(extra), "role": "evaluation_only_after_public_dev_freeze",
+        "dev_cases_unchanged": True, "references_never_decoder_inputs": True,
+    }
+    protocol["source_sha256"] = sources()
+    write(RUN / "protocol.json", protocol)
+    emit({"evaluation_only_user_dev_clips": len(extra), "planned_test_stage": len(protocol["test"])})
+
+
 def metrics(records, arm, expected):
     import numpy as np
 
@@ -640,7 +671,7 @@ def run(stage, protocol, seconds, max_rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["prepare", "run", "freeze", "summarize"])
+    parser.add_argument("action", choices=["prepare", "run", "freeze", "summarize", "extend-review-eval"])
     parser.add_argument("stage", nargs="?", choices=["dev", "test"])
     parser.add_argument("--seconds", type=int, default=180)
     parser.add_argument("--max-rows", type=int, default=12)
@@ -650,7 +681,9 @@ def main():
         prepare()
         return
     protocol = read(RUN / "protocol.json")
-    if args.action == "run":
+    if args.action == "extend-review-eval":
+        extend_review_evaluation(protocol)
+    elif args.action == "run":
         run(args.stage, protocol, args.seconds, args.max_rows)
     elif args.action == "freeze":
         freeze(protocol)
