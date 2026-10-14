@@ -1,0 +1,35 @@
+{
+  "schema": "contextvoice.bench.methods.v1",
+  "methods": [
+    {
+      "id": "predictions-jsonl",
+      "adapter": "predictions_jsonl",
+      "mode": "replay",
+      "description": "JSONL with id and output_text scored against a manifest eval set."
+    },
+    {
+      "id": "wildcard-rows",
+      "adapter": "wildcard_rows",
+      "mode": "replay",
+      "description": "Sprint 2 wildcard round2 rows.jsonl (text field) with fa-inventory FA scope."
+    },
+    {
+      "id": "sprint2-results",
+      "adapter": "sprint2_results",
+      "mode": "replay",
+      "description": "contextvoice.sprint2.result.v1 rows; optional filter by backend/context/decision."
+    },
+    {
+      "id": "dictation-controls",
+      "adapter": "dictation_controls",
+      "mode": "replay",
+      "description": "False-insertion controls via scripts/score_controls.py strict/lenient modes."
+    },
+    {
+      "id": "eval-runner-report",
+      "adapter": "eval_runner_report",
+      "mode": "replay",
+      "description": "Summarise an existing contextvoice eval JSON report (rows embedded or sidecar)."
+    }
+  ]
+}

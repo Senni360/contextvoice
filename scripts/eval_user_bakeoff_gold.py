@@ -18,6 +18,7 @@ from contextvoice.eval.user_bakeoff import (
     private_path,
     read_jsonl,
     silver_gold_agreement,
+    silver_reference,
     summarize,
     write_json,
     write_jsonl,
@@ -85,7 +86,14 @@ def load_saved_outputs(paths: list[Path], clip_ids: set[str]) -> list[dict]:
 
 
 def rescore_saved_intent(
-    paths: list[Path], reviews: dict, clip_ids: set[str], output: Path
+    paths: list[Path],
+    reviews: dict,
+    clip_ids: set[str],
+    output: Path,
+    *,
+    items: list[dict],
+    source_records: list[dict],
+    policy: str,
 ) -> dict:
     """Route W identifier predictions to W's offline metric, never transcript WER."""
     grouped = {}
@@ -120,6 +128,7 @@ def rescore_saved_intent(
             "groups": len(grouped),
         }
     results = []
+    by_id = {str(item["id"]): item for item in items}
     for prepared, records in sorted(grouped.items()):
         rows = [r for r in read_jsonl(private_path(prepared)) if str(r["id"]) in clip_ids]
         # Copy duplicates of the same file/row are harmless; different predictions
@@ -130,10 +139,23 @@ def rescore_saved_intent(
             if key in unique and unique[key] != record:
                 raise ValueError("conflicting intent predictions in one frozen cohort")
             unique[key] = record
+        models = sorted({r["model"] for r in records})
+        common_exclusions = {model.split("/", 1)[0] for model in models}
+        for row in rows:
+            exclusions = set(row.get("reference_exclude_families", [])) | common_exclusions
+            for record in records:
+                if str(record["id"]) == str(row["id"]):
+                    exclusions.update(record.get("reference_exclude_families", []))
+            row["reference"] = silver_reference(
+                by_id[str(row["id"])], source_records, exclude_families=exclusions, policy=policy
+            )
+            row["term_inventory"] = list(
+                dict.fromkeys([*row.get("term_inventory", []), *row["reference"]["target_terms"]])
+            )
         summary = score(
             rows,
             list(unique.values()),
-            models=sorted({r["model"] for r in records}),
+            models=models,
             gold_reviews=reviews,
         )
         target = (
@@ -143,11 +165,15 @@ def rescore_saved_intent(
             / "summary.json"
         )
         write_json(target, summary)
+        write_jsonl(target.parent / "silver-overlay.jsonl", [row["reference"] for row in rows])
         results.append(
             {
                 "prepared": str(prepared),
                 "summary": str(target),
                 "review_pack_cohort_items": len(rows),
+                "independent_silver_overlay_items": sum(
+                    row["reference"]["label_tier"] == "silver" for row in rows
+                ),
             }
         )
     return {
@@ -178,6 +204,10 @@ def main(argv=None) -> int:
     parser.add_argument("--silver", default=r"D:\contextvoice-data\runs\s3-u-eval\silver.jsonl")
     parser.add_argument(
         "--silver-by-arm", default=r"D:\contextvoice-data\runs\s3-u-eval\silver-by-arm.jsonl"
+    )
+    parser.add_argument(
+        "--silver-sources",
+        default=r"D:\contextvoice-data\runs\s3-u-eval\silver-source-records.jsonl",
     )
     args = parser.parse_args(argv)
     pack = json.loads(private_path(args.pack).read_text(encoding="utf-8-sig"))
@@ -214,7 +244,13 @@ def main(argv=None) -> int:
         for variant in variants:
             if variant.get("output_kind") == "agent_identifiers":
                 continue
-            arm = variant["id"]
+            variant_id = variant["id"]
+            if variant_id in {"v-app-raw", "app-original"}:
+                arm = "app-original"
+            elif variant_id in {"v-app-post", "app-post-processed"}:
+                arm = "app-post-processed"
+            else:
+                arm = variant.get("label") or variant.get("source") or variant_id
             key = (str(clip["id"]), arm)
             if key not in saved_keys:
                 records.append(
@@ -225,6 +261,9 @@ def main(argv=None) -> int:
                         "text": variant["text"],
                         "latency_kind": "not_measured",
                         "source_file": "review_pack_variant",
+                        "review_variant_id": variant_id,
+                        "review_variant_label": variant.get("label"),
+                        "review_variant_source": variant.get("source"),
                     }
                 )
                 saved_keys.add(key)
@@ -250,6 +289,10 @@ def main(argv=None) -> int:
     silver_path = private_path(args.silver)
     silver_rows = read_jsonl(silver_path) if silver_path.exists() else None
     refs = {str(r["id"]): r for r in silver_rows} if silver_rows is not None else None
+    if not freeze.exists() and silver_rows:
+        policies = {r.get("provenance", {}).get("policy") for r in silver_rows}
+        if len(policies) == 1 and None not in policies:
+            policy = policies.pop()
     summary["silver_to_gold_agreement"] = silver_gold_agreement(
         items, records, gold, policy=policy, saved_references=refs
     )
@@ -279,7 +322,15 @@ def main(argv=None) -> int:
     write_json(output / "summary.json", summary)
     write_jsonl(output / "scored.jsonl", scored)
     write_jsonl(output / "gold.jsonl", gold.values())
-    summary["intent_rescore"] = rescore_saved_intent(paths, reviews, clip_ids, output)
+    source_path = private_path(args.silver_sources)
+    sources = (
+        read_jsonl(source_path)
+        if source_path.exists()
+        else [r for r in records if r.get("reference_vote") is True]
+    )
+    summary["intent_rescore"] = rescore_saved_intent(
+        paths, reviews, clip_ids, output, items=items, source_records=sources, policy=policy
+    )
     memory_report = {"status": "skipped_by_request"}
     if not args.skip_memory:
         try:

@@ -1,0 +1,632 @@
+{"id": "dc-0001", "text": "the signal from the ship was very weak", "kind": "near-miss", "traps": [{"span": "signal", "must_stay": "signal", "tempting": "Signal"}], "terms": []}
+{"id": "dc-0002", "text": "just thinking out loud, can you shorten the title so it fits on one line, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0003", "text": "de state blijft hangen op de oude waarde na de update", "kind": "dutch-mixed", "traps": [{"span": "waarde", "must_stay": "waarde", "tempting": "value"}], "terms": []}
+{"id": "dc-0004", "text": "de Prisma migratie is nog niet toegepast op staging", "kind": "dutch-mixed", "traps": [{"span": "toegepast", "must_stay": "toegepast", "tempting": "applied"}], "terms": ["Prisma"]}
+{"id": "dc-0005", "text": "er is een race condition tussen de twee writes", "kind": "dutch-mixed", "traps": [], "terms": ["race condition"]}
+{"id": "dc-0006", "text": "right then, can you move that paragraph up so it reads better, actually, keep it simple, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0007", "text": "sorry to interrupt, can you write it as three short paragraphs, actually, do the other one first, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0008", "text": "hmm, can you move that paragraph up so it reads better, actually, keep it simple", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0009", "text": "actually, can you check that the dates are in order, hmm, no, the last one I mentioned, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0010", "text": "Cloudflare Workers handle the edge, the action of the film was slow though", "kind": "mixed", "traps": [{"span": "action", "must_stay": "action", "tempting": "Action"}], "terms": ["Cloudflare Workers"]}
+{"id": "dc-0011", "text": "the publisher of the book sent a note", "kind": "near-miss", "traps": [{"span": "publisher", "must_stay": "publisher", "tempting": "Publisher"}], "terms": []}
+{"id": "dc-0012", "text": "de ESLint regel staat uit in dit bestand, dat wil ik niet", "kind": "dutch-mixed", "traps": [{"span": "bestand", "must_stay": "bestand", "tempting": "file"}], "terms": ["ESLint"]}
+{"id": "dc-0013", "text": "Postgres is doing a sequential scan on that query", "kind": "correct-term", "traps": [], "terms": ["Postgres"]}
+{"id": "dc-0014", "text": "hmm, can you change the heading so it matches the others, no wait, the other paragraph", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0015", "text": "the badge on the coat is faded, when you get a moment", "kind": "near-miss", "traps": [{"span": "badge", "must_stay": "badge", "tempting": "Badge"}], "terms": []}
+{"id": "dc-0016", "text": "the replica lag is five seconds behind the primary", "kind": "correct-term", "traps": [], "terms": ["replica lag"]}
+{"id": "dc-0017", "text": "the cherry pick brought in an unrelated commit", "kind": "correct-term", "traps": [], "terms": ["cherry pick"]}
+{"id": "dc-0018", "text": "de klasse erft van de base, maar het object is nog niet klaar", "kind": "dutch-mixed", "traps": [{"span": "klasse", "must_stay": "klasse", "tempting": "class"}], "terms": []}
+{"id": "dc-0019", "text": "kun je de useState verplaatsen naar de parent component", "kind": "dutch-mixed", "traps": [], "terms": ["useState"]}
+{"id": "dc-0020", "text": "de JSONParser gooit een error bij een lege input", "kind": "dutch-mixed", "traps": [], "terms": ["JSONParser"]}
+{"id": "dc-0021", "text": "we moeten de component in de folder components zetten, niet in pages", "kind": "dutch-mixed", "traps": [], "terms": ["components"]}
+{"id": "dc-0022", "text": "what type of tea do you want, no rush on it", "kind": "near-miss", "traps": [{"span": "type", "must_stay": "type", "tempting": "Type"}], "terms": []}
+{"id": "dc-0023", "text": "the memory leak is fixed, the overflow of the sink was blocked", "kind": "mixed", "traps": [{"span": "overflow", "must_stay": "overflow", "tempting": "Overflow"}], "terms": ["memory leak"]}
+{"id": "dc-0024", "text": "add a retry with exponential backoff to the webhook", "kind": "correct-term", "traps": [], "terms": ["exponential backoff"]}
+{"id": "dc-0025", "text": "the export of wine increased sharply, and that should be enough", "kind": "near-miss", "traps": [{"span": "export", "must_stay": "export", "tempting": "Export"}], "terms": []}
+{"id": "dc-0026", "text": "de Playwright test is flaky op de checkout pagina", "kind": "dutch-mixed", "traps": [], "terms": ["Playwright"]}
+{"id": "dc-0027", "text": "um, yeah, can you pull the quote out into its own line, no wait, the other paragraph", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0028", "text": "tRPC gives us end to end types without a codegen step", "kind": "correct-term", "traps": [], "terms": ["tRPC"]}
+{"id": "dc-0029", "text": "right then, can you add a line about who is responsible, uh, actually, no, the other one", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0030", "text": "wrap the tRPC call in a retry, and trim the hedge later", "kind": "mixed", "traps": [{"span": "trim", "must_stay": "trim", "tempting": "Trim"}], "terms": ["tRPC"]}
+{"id": "dc-0031", "text": "we should index the foreign key on the join table", "kind": "correct-term", "traps": [], "terms": ["index"]}
+{"id": "dc-0032", "text": "the canvas of the tent is damp, and that is it for now", "kind": "near-miss", "traps": [{"span": "canvas", "must_stay": "canvas", "tempting": "Canvas"}], "terms": []}
+{"id": "dc-0033", "text": "switch the reducer to useReducer, there are too many transitions now", "kind": "correct-term", "traps": [], "terms": ["useReducer"]}
+{"id": "dc-0034", "text": "the TLS certificate expires in nine days, when you have a minute really", "kind": "correct-term", "traps": [], "terms": ["TLS certificate"]}
+{"id": "dc-0035", "text": "the stash is still sitting there from yesterday", "kind": "correct-term", "traps": [], "terms": ["stash"]}
+{"id": "dc-0036", "text": "the createContext call is empty, the loan default was paid early", "kind": "mixed", "traps": [{"span": "default", "must_stay": "default", "tempting": "Default"}], "terms": ["createContext"]}
+{"id": "dc-0037", "text": "the DNS record has not propagated yet, can you take a look when you have a second", "kind": "correct-term", "traps": [], "terms": ["DNS"]}
+{"id": "dc-0038", "text": "alright, can you delete the duplicate line near the top, uh, no, scratch that, let me know if that makes sense", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0039", "text": "the IAM role is missing permission on the bucket", "kind": "correct-term", "traps": [], "terms": ["IAM role"]}
+{"id": "dc-0040", "text": "Kafka is the right tool, but the value of the message is wrong", "kind": "mixed", "traps": [{"span": "value", "must_stay": "value", "tempting": "Value"}], "terms": ["Kafka"]}
+{"id": "dc-0041", "text": "pop the stash before you switch, the shell of the egg cracked", "kind": "mixed", "traps": [{"span": "shell", "must_stay": "shell", "tempting": "Shell"}], "terms": ["stash"]}
+{"id": "dc-0042", "text": "ok so, can you add a small note about the deadline, uh, actually, no, the other one, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0043", "text": "de MongoDB collectie groeit sneller dan verwacht, laat maar weten wat je vindt", "kind": "dutch-mixed", "traps": [], "terms": ["MongoDB"]}
+{"id": "dc-0044", "text": "before I forget, can you put the older entries at the bottom", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0045", "text": "the lockfile conflicts, the gate on the drive is rusty", "kind": "mixed", "traps": [{"span": "gate", "must_stay": "gate", "tempting": "Gate"}], "terms": ["lockfile"]}
+{"id": "dc-0046", "text": "the provider of the venue called this morning", "kind": "near-miss", "traps": [{"span": "provider", "must_stay": "provider", "tempting": "Provider"}], "terms": []}
+{"id": "dc-0047", "text": "the memory leak is in the event listener", "kind": "correct-term", "traps": [], "terms": ["memory leak"]}
+{"id": "dc-0048", "text": "actually, can you add a line about who is responsible, hmm, actually let me think for a second, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0049", "text": "de interface is te breed, ik wil alleen de id en de naam", "kind": "dutch-mixed", "traps": [{"span": "breed", "must_stay": "breed", "tempting": "wide"}, {"span": "naam", "must_stay": "naam", "tempting": "name"}], "terms": []}
+{"id": "dc-0050", "text": "de map op je bureau heet utils, dat is geen data structuur", "kind": "dutch-mixed", "traps": [{"span": "map", "must_stay": "map", "tempting": "Map"}], "terms": []}
+{"id": "dc-0051", "text": "can you make a quick swift fix for the button spacing", "kind": "near-miss", "traps": [{"span": "swift", "must_stay": "swift", "tempting": "Swift"}], "terms": []}
+{"id": "dc-0052", "text": "the Jest snapshot is stale, update it deliberately", "kind": "correct-term", "traps": [], "terms": ["Jest"]}
+{"id": "dc-0053", "text": "de monorepo tool cachet de build, dus het is snel", "kind": "dutch-mixed", "traps": [], "terms": ["monorepo"]}
+{"id": "dc-0054", "text": "the IAM role is scoped, the role of the agent is different", "kind": "mixed", "traps": [{"span": "agent", "must_stay": "agent", "tempting": "Agent"}], "terms": ["IAM role"]}
+{"id": "dc-0055", "text": "a heap of leaves sat by the gate", "kind": "near-miss", "traps": [{"span": "heap", "must_stay": "heap", "tempting": "Heap"}], "terms": []}
+{"id": "dc-0056", "text": "the deck of cards is incomplete, no rush on it", "kind": "near-miss", "traps": [{"span": "deck", "must_stay": "deck", "tempting": "Deck"}], "terms": []}
+{"id": "dc-0057", "text": "the factory in town closed last year, thanks in advance", "kind": "near-miss", "traps": [{"span": "factory", "must_stay": "factory", "tempting": "Factory"}], "terms": []}
+{"id": "dc-0058", "text": "hmm, can you take out the part about the old venue, actually, keep it simple, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0059", "text": "the transaction isolation level should be serialisable here", "kind": "correct-term", "traps": [], "terms": ["transaction isolation level"]}
+{"id": "dc-0060", "text": "the font of the sign is very small", "kind": "near-miss", "traps": [{"span": "font", "must_stay": "font", "tempting": "Font"}], "terms": []}
+{"id": "dc-0061", "text": "we booked a suite of rooms for the whole team", "kind": "near-miss", "traps": [{"span": "suite", "must_stay": "suite", "tempting": "Suite"}], "terms": []}
+{"id": "dc-0062", "text": "the dead letter queue is filling up, when you have a minute really", "kind": "correct-term", "traps": [], "terms": ["dead letter queue"]}
+{"id": "dc-0063", "text": "Elasticsearch needs more shards for that index size", "kind": "correct-term", "traps": [], "terms": ["Elasticsearch"]}
+{"id": "dc-0064", "text": "so, can you shorten the title so it fits on one line", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0065", "text": "the event loop is fine, the stream in the woods is not", "kind": "mixed", "traps": [{"span": "stream", "must_stay": "stream", "tempting": "Stream"}], "terms": ["event loop"]}
+{"id": "dc-0066", "text": "the notch in the wood is deliberate, cheers for that one", "kind": "near-miss", "traps": [{"span": "notch", "must_stay": "notch", "tempting": "Notch"}], "terms": []}
+{"id": "dc-0067", "text": "hmm ok, can you split that long sentence into two, no wait, the other paragraph, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0068", "text": "the event of the year was a real hit", "kind": "near-miss", "traps": [{"span": "event", "must_stay": "event", "tempting": "Event"}], "terms": []}
+{"id": "dc-0069", "text": "the load balancer drops idle connections too early", "kind": "correct-term", "traps": [], "terms": ["load balancer"]}
+{"id": "dc-0070", "text": "that is a classic race condition between the two writes", "kind": "correct-term", "traps": [], "terms": ["race condition"]}
+{"id": "dc-0071", "text": "the size of the shoe is wrong, when you get a moment", "kind": "near-miss", "traps": [{"span": "size", "must_stay": "size", "tempting": "Size"}], "terms": []}
+{"id": "dc-0072", "text": "just click the button and move on, have a quick look please", "kind": "near-miss", "traps": [{"span": "click", "must_stay": "click", "tempting": "Click"}], "terms": []}
+{"id": "dc-0073", "text": "the endpoint returns the payload, the target of the joke was me", "kind": "mixed", "traps": [{"span": "target", "must_stay": "target", "tempting": "Target"}], "terms": ["endpoint", "payload"]}
+{"id": "dc-0074", "text": "the S3 lifecycle rule deletes objects too soon", "kind": "correct-term", "traps": [], "terms": ["S3"]}
+{"id": "dc-0075", "text": "debounce the input, one request per keystroke is too many", "kind": "correct-term", "traps": [], "terms": ["debounce"]}
+{"id": "dc-0076", "text": "the shadow of the tree was long, that is all I needed", "kind": "near-miss", "traps": [{"span": "shadow", "must_stay": "shadow", "tempting": "Shadow"}], "terms": []}
+{"id": "dc-0077", "text": "so anyway, can you take out the part about the old venue, hmm, no, the last one I mentioned, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0078", "text": "Cloudflare Workers cannot use that node builtin, then we can ship it after review", "kind": "correct-term", "traps": [], "terms": ["Cloudflare Workers"]}
+{"id": "dc-0079", "text": "the cache invalidation is wrong after an edit", "kind": "correct-term", "traps": [], "terms": ["cache invalidation"]}
+{"id": "dc-0080", "text": "the argument at dinner was a bit silly", "kind": "near-miss", "traps": [{"span": "argument", "must_stay": "argument", "tempting": "Argument"}], "terms": []}
+{"id": "dc-0081", "text": "the title of the chapter is a bit odd", "kind": "near-miss", "traps": [{"span": "title", "must_stay": "title", "tempting": "Title"}], "terms": []}
+{"id": "dc-0082", "text": "hold on, can you move the table to the end, or, hold on, maybe the second option is better, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0083", "text": "de parser struikelt over een komma aan het eind", "kind": "dutch-mixed", "traps": [{"span": "komma", "must_stay": "komma", "tempting": "comma"}], "terms": []}
+{"id": "dc-0084", "text": "wait, can you add a footnote to that claim, wait, that is the wrong one, use the middle version, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0085", "text": "hang your coat on the hook by the door", "kind": "near-miss", "traps": [{"span": "hook", "must_stay": "hook", "tempting": "Hook"}], "terms": []}
+{"id": "dc-0086", "text": "the websocket reconnects, the tunnel under the road leaks", "kind": "mixed", "traps": [{"span": "tunnel", "must_stay": "tunnel", "tempting": "Tunnel"}], "terms": ["websocket"]}
+{"id": "dc-0087", "text": "the connection pool is exhausted under load, that is all for this one", "kind": "correct-term", "traps": [], "terms": ["connection pool"]}
+{"id": "dc-0088", "text": "uh, quick one, can you put the details in a separate section, or whatever you think is cleaner, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0089", "text": "a pattern on the dress caught my eye", "kind": "near-miss", "traps": [{"span": "pattern", "must_stay": "pattern", "tempting": "Pattern"}], "terms": []}
+{"id": "dc-0090", "text": "de tRPC router is nog niet geexporteerd, kun je dat doen", "kind": "dutch-mixed", "traps": [], "terms": ["tRPC"]}
+{"id": "dc-0091", "text": "the kernel of corn stuck in my tooth", "kind": "near-miss", "traps": [{"span": "kernel", "must_stay": "kernel", "tempting": "Kernel"}], "terms": []}
+{"id": "dc-0092", "text": "de fout zit in de regel waar we de sleutel lezen", "kind": "dutch-mixed", "traps": [{"span": "fout", "must_stay": "fout", "tempting": "error"}, {"span": "regel", "must_stay": "regel", "tempting": "line"}, {"span": "sleutel", "must_stay": "sleutel", "tempting": "key"}], "terms": []}
+{"id": "dc-0093", "text": "de build faalt in de CI, kun je de log lezen", "kind": "dutch-mixed", "traps": [], "terms": ["CI"]}
+{"id": "dc-0094", "text": "the bisect points at the config, the bridge over the river is closed", "kind": "mixed", "traps": [{"span": "bridge", "must_stay": "bridge", "tempting": "Bridge"}], "terms": ["bisect"]}
+{"id": "dc-0095", "text": "the state of the roads is terrible, just so you know", "kind": "near-miss", "traps": [{"span": "state", "must_stay": "state", "tempting": "State"}], "terms": []}
+{"id": "dc-0096", "text": "move the secrets to environment variables in the pipeline", "kind": "correct-term", "traps": [], "terms": ["environment variables"]}
+{"id": "dc-0097", "text": "the Auth0 redirect is correct, our server at the restaurant was rude", "kind": "mixed", "traps": [{"span": "server", "must_stay": "server", "tempting": "Server"}], "terms": ["Auth0"]}
+{"id": "dc-0098", "text": "de breakpoint wordt niet geraakt omdat de regel is verschoven", "kind": "dutch-mixed", "traps": [{"span": "regel", "must_stay": "regel", "tempting": "line"}], "terms": []}
+{"id": "dc-0099", "text": "squash the commits before you open the pull request", "kind": "correct-term", "traps": [], "terms": ["pull request"]}
+{"id": "dc-0100", "text": "the integration test hits the payment provider, the venue called to confirm", "kind": "mixed", "traps": [{"span": "venue", "must_stay": "venue", "tempting": "Venue"}], "terms": ["integration test"]}
+{"id": "dc-0101", "text": "hold on, can you reword the closing so it is clearer, no wait, the other paragraph, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0102", "text": "the block of flats is brand new, that is all I needed", "kind": "near-miss", "traps": [{"span": "block", "must_stay": "block", "tempting": "Block"}], "terms": []}
+{"id": "dc-0103", "text": "Vercel preview deployments are failing on the monorepo", "kind": "correct-term", "traps": [], "terms": ["Vercel"]}
+{"id": "dc-0104", "text": "FastAPI returns the wrong status code for a validation error", "kind": "correct-term", "traps": [], "terms": ["FastAPI"]}
+{"id": "dc-0105", "text": "the snapshot test is huge, the size of the shoe is wrong", "kind": "mixed", "traps": [{"span": "size", "must_stay": "size", "tempting": "Size"}], "terms": ["snapshot test"]}
+{"id": "dc-0106", "text": "the SSH key is not on the agent", "kind": "correct-term", "traps": [], "terms": ["SSH"]}
+{"id": "dc-0107", "text": "the source of the river is a small spring", "kind": "near-miss", "traps": [{"span": "source", "must_stay": "source", "tempting": "Source"}], "terms": []}
+{"id": "dc-0108", "text": "de cache is koud, de eerste call duurt lang", "kind": "dutch-mixed", "traps": [], "terms": []}
+{"id": "dc-0109", "text": "there was a long queue at the pharmacy today", "kind": "near-miss", "traps": [{"span": "queue", "must_stay": "queue", "tempting": "Queue"}], "terms": []}
+{"id": "dc-0110", "text": "debounce the search box, the input of the committee was ignored", "kind": "mixed", "traps": [{"span": "input", "must_stay": "input", "tempting": "Input"}], "terms": ["debounce"]}
+{"id": "dc-0111", "text": "quick question, can you move the summary to the front, hmm, actually let me think for a second, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0112", "text": "the JSONParser drops the trailing comma, can you check the tokeniser", "kind": "correct-term", "traps": [], "terms": ["JSONParser"]}
+{"id": "dc-0113", "text": "the trace shows the latency is in the database call", "kind": "correct-term", "traps": [], "terms": ["trace"]}
+{"id": "dc-0114", "text": "the compiler infers never, the mask on the shelf is old", "kind": "mixed", "traps": [{"span": "mask", "must_stay": "mask", "tempting": "Mask"}], "terms": ["compiler"]}
+{"id": "dc-0115", "text": "hmm, can you check that the totals still add up, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0116", "text": "MongoDB has no schema, but we should still validate on write", "kind": "correct-term", "traps": [], "terms": ["MongoDB"]}
+{"id": "dc-0117", "text": "zet de tabel even om naar een lijst, de kolom klopt niet", "kind": "dutch-mixed", "traps": [{"span": "tabel", "must_stay": "tabel", "tempting": "table"}, {"span": "lijst", "must_stay": "lijst", "tempting": "list"}, {"span": "kolom", "must_stay": "kolom", "tempting": "column"}], "terms": []}
+{"id": "dc-0118", "text": "one sec, can you move that paragraph up so it reads better, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0119", "text": "he has a slight lisp when he is tired", "kind": "near-miss", "traps": [{"span": "lisp", "must_stay": "lisp", "tempting": "Lisp"}], "terms": []}
+{"id": "dc-0120", "text": "gRPC is overkill, use the link in the ticket instead", "kind": "mixed", "traps": [{"span": "link", "must_stay": "link", "tempting": "Link"}], "terms": ["gRPC"]}
+{"id": "dc-0121", "text": "the sensor in the hall is faulty, no rush on it", "kind": "near-miss", "traps": [{"span": "sensor", "must_stay": "sensor", "tempting": "Sensor"}], "terms": []}
+{"id": "dc-0122", "text": "the store down the road is shut, if that makes sense", "kind": "near-miss", "traps": [{"span": "store", "must_stay": "store", "tempting": "Store"}], "terms": []}
+{"id": "dc-0123", "text": "so, can you make the list into full sentences, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0124", "text": "spark joy in the empty state, that is the goal", "kind": "near-miss", "traps": [{"span": "spark", "must_stay": "spark", "tempting": "Spark"}], "terms": []}
+{"id": "dc-0125", "text": "the fixture writes to disk, make it use a temp directory", "kind": "correct-term", "traps": [], "terms": ["fixture"]}
+{"id": "dc-0126", "text": "the mock returns the wrong shape for the list endpoint", "kind": "correct-term", "traps": [], "terms": ["mock"]}
+{"id": "dc-0127", "text": "just thinking out loud, can you swap that word for a simpler one, or, hold on, maybe the second option is better, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0128", "text": "hold on, can you move the summary to the front, actually, do the other one first, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0129", "text": "the goroutine count climbs until the process dies", "kind": "correct-term", "traps": [], "terms": ["goroutine"]}
+{"id": "dc-0130", "text": "de pytest fixture ruimt zichzelf niet op tussen tests", "kind": "dutch-mixed", "traps": [], "terms": ["pytest"]}
+{"id": "dc-0131", "text": "sorry, one more thing, can you swap the order of the two sections", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0132", "text": "listen, can you make the whole piece a bit shorter, uh, actually, no, the other one, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0133", "text": "Prisma migration is fine, ignore the rust on that old fixture", "kind": "mixed", "traps": [{"span": "rust", "must_stay": "rust", "tempting": "Rust"}], "terms": ["Prisma"]}
+{"id": "dc-0134", "text": "the release notes miss the breaking change, when you have a minute really", "kind": "correct-term", "traps": [], "terms": ["breaking change"]}
+{"id": "dc-0135", "text": "the garbage collector pauses are visible in the trace", "kind": "correct-term", "traps": [], "terms": ["garbage collector"]}
+{"id": "dc-0136", "text": "de functie geeft een verkeerde waarde terug, kun je die variabele checken", "kind": "dutch-mixed", "traps": [{"span": "functie", "must_stay": "functie", "tempting": "function"}, {"span": "waarde", "must_stay": "waarde", "tempting": "value"}, {"span": "variabele", "must_stay": "variabele", "tempting": "variable"}], "terms": []}
+{"id": "dc-0137", "text": "the session in parliament ran very late, whenever you have a second", "kind": "near-miss", "traps": [{"span": "session", "must_stay": "session", "tempting": "Session"}], "terms": []}
+{"id": "dc-0138", "text": "gRPC is worth it for the internal service but not for the browser", "kind": "correct-term", "traps": [], "terms": ["gRPC"]}
+{"id": "dc-0139", "text": "the interface of that machine is clunky, cheers for that one", "kind": "near-miss", "traps": [{"span": "interface", "must_stay": "interface", "tempting": "Interface"}], "terms": []}
+{"id": "dc-0140", "text": "the merge conflict is only in the generated file", "kind": "correct-term", "traps": [], "terms": ["merge conflict"]}
+{"id": "dc-0141", "text": "listen, can you make the first paragraph shorter, uh, no, scratch that, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0142", "text": "listen, can you add a couple of examples after that line, actually forget that, just leave it, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0143", "text": "the bisect points at the config change, that is all for this one", "kind": "correct-term", "traps": [], "terms": ["bisect"]}
+{"id": "dc-0144", "text": "just thinking out loud, can you make the whole piece a bit shorter, uh, no, scratch that, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0145", "text": "just thinking out loud, can you rewrite the last paragraph in plain words, actually, do the other one first, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0146", "text": "the JWT is too large because we stuff the roles in the claims", "kind": "correct-term", "traps": [], "terms": ["JWT"]}
+{"id": "dc-0147", "text": "so, can you move the summary to the front, or whatever you think is cleaner", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0148", "text": "hold on, can you make the whole piece a bit shorter, actually forget that, just leave it, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0149", "text": "yeah so, can you fix the broken sentence in the middle, or whatever you think is cleaner, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0150", "text": "the package on the doorstep is soaking wet", "kind": "near-miss", "traps": [{"span": "package", "must_stay": "package", "tempting": "Package"}], "terms": []}
+{"id": "dc-0151", "text": "the Elasticsearch query is slow, the letter from the reader was kind", "kind": "mixed", "traps": [{"span": "letter", "must_stay": "letter", "tempting": "Letter"}], "terms": ["Elasticsearch"]}
+{"id": "dc-0152", "text": "if TypeScript complains about the type, make a quick swift fix and move on", "kind": "mixed", "traps": [{"span": "swift", "must_stay": "swift", "tempting": "Swift"}], "terms": ["TypeScript"]}
+{"id": "dc-0153", "text": "just thinking out loud, can you take out the part about the old venue, hmm, actually let me think for a second", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0154", "text": "an array of lights hung above the stage", "kind": "near-miss", "traps": [{"span": "array", "must_stay": "array", "tempting": "Array"}], "terms": []}
+{"id": "dc-0155", "text": "there is a void in the middle of the room", "kind": "near-miss", "traps": [{"span": "void", "must_stay": "void", "tempting": "Void"}], "terms": []}
+{"id": "dc-0156", "text": "ESLint and Prettier disagree about the arrow function parentheses", "kind": "correct-term", "traps": [], "terms": ["ESLint"]}
+{"id": "dc-0157", "text": "the coverage report is thin, the grid of the city is confusing", "kind": "mixed", "traps": [{"span": "grid", "must_stay": "grid", "tempting": "Grid"}], "terms": ["coverage"]}
+{"id": "dc-0158", "text": "right then, can you tidy the formatting around the quote, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0159", "text": "the heap snapshot shows a leak, the pile of leaves was large", "kind": "mixed", "traps": [{"span": "pile", "must_stay": "pile", "tempting": "Pile"}], "terms": ["heap snapshot"]}
+{"id": "dc-0160", "text": "okay real quick, can you put the link in the body not the footer, actually, do the other one first, let me know if that makes sense", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0161", "text": "de Docker image is te groot, gebruik een kleinere base", "kind": "dutch-mixed", "traps": [], "terms": ["Docker"]}
+{"id": "dc-0162", "text": "oh and, can you make the whole piece a bit shorter, hmm, no, the last one I mentioned", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0163", "text": "the build of the athlete is impressive, and that should be enough", "kind": "near-miss", "traps": [{"span": "build", "must_stay": "build", "tempting": "Build"}], "terms": []}
+{"id": "dc-0164", "text": "the sharding key is wrong, that is why one shard is hot", "kind": "correct-term", "traps": [], "terms": ["sharding key"]}
+{"id": "dc-0165", "text": "the worker queue is backed up after the deploy", "kind": "correct-term", "traps": [], "terms": ["deploy"]}
+{"id": "dc-0166", "text": "before I forget, can you change the heading so it matches the others, uh, no, scratch that", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0167", "text": "the snapshot test covers the whole page, split it", "kind": "correct-term", "traps": [], "terms": ["snapshot test"]}
+{"id": "dc-0168", "text": "the dead letter queue is filling, the crowd at the market was huge", "kind": "mixed", "traps": [{"span": "crowd", "must_stay": "crowd", "tempting": "Crowd"}], "terms": ["dead letter queue"]}
+{"id": "dc-0169", "text": "Terraform wants to recreate the bucket, do not apply it yet", "kind": "correct-term", "traps": [], "terms": ["Terraform"]}
+{"id": "dc-0170", "text": "klik op die knop en kijk of het scherm groter wordt", "kind": "dutch-mixed", "traps": [{"span": "klik", "must_stay": "klik", "tempting": "click"}], "terms": []}
+{"id": "dc-0171", "text": "the endpoint needs pagination before it hits production", "kind": "correct-term", "traps": [], "terms": ["endpoint"]}
+{"id": "dc-0172", "text": "the mock returns the wrong shape, the model of the car is rare", "kind": "mixed", "traps": [{"span": "model", "must_stay": "model", "tempting": "Model"}], "terms": ["mock"]}
+{"id": "dc-0173", "text": "cache the session in Redis with a short expiry", "kind": "correct-term", "traps": [], "terms": ["Redis"]}
+{"id": "dc-0174", "text": "rebase onto main instead of merging it in", "kind": "correct-term", "traps": [], "terms": ["rebase"]}
+{"id": "dc-0175", "text": "the runtime does not support top level await yet", "kind": "correct-term", "traps": [], "terms": ["runtime"]}
+{"id": "dc-0176", "text": "seed the end to end test, the field of wheat was gold", "kind": "mixed", "traps": [{"span": "field", "must_stay": "field", "tempting": "Field"}], "terms": ["end to end test"]}
+{"id": "dc-0177", "text": "yeah so, can you check why the last page looks off, or, hold on, maybe the second option is better, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0178", "text": "OAuth refresh tokens should rotate on every use", "kind": "correct-term", "traps": [], "terms": ["OAuth"]}
+{"id": "dc-0179", "text": "the angle of the roof looks a bit off", "kind": "near-miss", "traps": [{"span": "angle", "must_stay": "angle", "tempting": "Angular"}], "terms": []}
+{"id": "dc-0180", "text": "the regression came from the bump, the release of the balloon was fun", "kind": "mixed", "traps": [{"span": "release", "must_stay": "release", "tempting": "Release"}], "terms": ["regression"]}
+{"id": "dc-0181", "text": "the dependency is pinned, the branch of the tree is dying", "kind": "mixed", "traps": [{"span": "branch", "must_stay": "branch", "tempting": "Branch"}], "terms": ["dependency"]}
+{"id": "dc-0182", "text": "the flutter of the curtains woke me up", "kind": "near-miss", "traps": [{"span": "flutter", "must_stay": "flutter", "tempting": "Flutter"}], "terms": []}
+{"id": "dc-0183", "text": "just thinking out loud, can you add the missing date to the header, wait, that is the wrong one, use the middle version, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0184", "text": "the optimistic update rolls back when the mutation fails", "kind": "correct-term", "traps": [], "terms": ["optimistic update"]}
+{"id": "dc-0185", "text": "the push of the crowd knocked him over", "kind": "near-miss", "traps": [{"span": "push", "must_stay": "push", "tempting": "Push"}], "terms": []}
+{"id": "dc-0186", "text": "the proxy at the wedding stood in for mum", "kind": "near-miss", "traps": [{"span": "proxy", "must_stay": "proxy", "tempting": "Proxy"}], "terms": []}
+{"id": "dc-0187", "text": "listen, can you make the list into full sentences, hmm, actually let me think for a second, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0188", "text": "add an idempotency key, the value of the house went up", "kind": "mixed", "traps": [{"span": "value", "must_stay": "value", "tempting": "Value"}], "terms": ["idempotency key"]}
+{"id": "dc-0189", "text": "Celery is not needed, the task is small enough", "kind": "mixed", "traps": [{"span": "task", "must_stay": "task", "tempting": "Task"}], "terms": ["Celery"]}
+{"id": "dc-0190", "text": "de Tailwind classes zijn te lang, kun je een component maken", "kind": "dutch-mixed", "traps": [], "terms": ["Tailwind"]}
+{"id": "dc-0191", "text": "the firewall blocks the outbound webhook, then we can ship it after review", "kind": "correct-term", "traps": [], "terms": ["firewall"]}
+{"id": "dc-0192", "text": "we booked a double room by mistake, nothing urgent on it", "kind": "near-miss", "traps": [{"span": "double", "must_stay": "double", "tempting": "Double"}], "terms": []}
+{"id": "dc-0193", "text": "de coverage is gezakt naar zestig procent, dat moet omhoog", "kind": "dutch-mixed", "traps": [], "terms": ["coverage"]}
+{"id": "dc-0194", "text": "hmm, can you fix the numbering in the middle section", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0195", "text": "the stash of cash was hidden in the loft", "kind": "near-miss", "traps": [{"span": "stash", "must_stay": "stash", "tempting": "Stash"}], "terms": []}
+{"id": "dc-0196", "text": "the websocket reconnects every thirty seconds, find out why", "kind": "correct-term", "traps": [], "terms": ["websocket"]}
+{"id": "dc-0197", "text": "so, can you take out the part about the old venue, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0198", "text": "de server draait op poort drie duizend, de client op vier duizend", "kind": "dutch-mixed", "traps": [{"span": "poort", "must_stay": "poort", "tempting": "port"}], "terms": []}
+{"id": "dc-0199", "text": "the throttle is too aggressive on the search box", "kind": "correct-term", "traps": [], "terms": ["throttle"]}
+{"id": "dc-0200", "text": "kun je de map even openen waar de config in staat", "kind": "dutch-mixed", "traps": [{"span": "map", "must_stay": "map", "tempting": "folder"}], "terms": []}
+{"id": "dc-0201", "text": "de Redis key verloopt te snel, zet de ttl hoger", "kind": "dutch-mixed", "traps": [], "terms": ["Redis", "ttl"]}
+{"id": "dc-0202", "text": "hmm ok, can you write a short summary at the top, wait, that is the wrong one, use the middle version", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0203", "text": "one sec, can you add the missing date to the header, actually forget that, just leave it, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0204", "text": "de Terraform state is uit sync met de echte infra", "kind": "dutch-mixed", "traps": [], "terms": ["Terraform"]}
+{"id": "dc-0205", "text": "wrap it in a try block in Postgres, and if it fails, go back to the previous version", "kind": "mixed", "traps": [{"span": "go back", "must_stay": "go back", "tempting": "GoBack"}], "terms": ["Postgres"]}
+{"id": "dc-0206", "text": "the ORM generates an N plus one, the handler of the dog was kind", "kind": "mixed", "traps": [{"span": "handler", "must_stay": "handler", "tempting": "Handler"}], "terms": ["ORM"]}
+{"id": "dc-0207", "text": "the position of the sign was odd, whenever you have a second", "kind": "near-miss", "traps": [{"span": "position", "must_stay": "position", "tempting": "Position"}], "terms": []}
+{"id": "dc-0208", "text": "generate the changelog, the entry in the diary was short", "kind": "mixed", "traps": [{"span": "entry", "must_stay": "entry", "tempting": "Entry"}], "terms": ["changelog"]}
+{"id": "dc-0209", "text": "just thinking out loud, can you make the heading smaller, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0210", "text": "de Kubernetes pod crasht, kijk naar de logs", "kind": "dutch-mixed", "traps": [], "terms": ["Kubernetes"]}
+{"id": "dc-0211", "text": "the AuthProvider wraps everything, the wrapper on the floor is mine", "kind": "mixed", "traps": [{"span": "wrapper", "must_stay": "wrapper", "tempting": "Wrapper"}], "terms": ["AuthProvider"]}
+{"id": "dc-0212", "text": "that race condition is real, the runner in the race was fast too", "kind": "mixed", "traps": [{"span": "runner", "must_stay": "runner", "tempting": "Runner"}], "terms": ["race condition"]}
+{"id": "dc-0213", "text": "the next door neighbour is mowing again, if that makes sense", "kind": "near-miss", "traps": [{"span": "next", "must_stay": "next", "tempting": "Next"}], "terms": []}
+{"id": "dc-0214", "text": "Prisma needs a migration for the new index on the email column", "kind": "correct-term", "traps": [], "terms": ["Prisma"]}
+{"id": "dc-0215", "text": "the idempotency key stops the duplicate charge, let me know what you find", "kind": "correct-term", "traps": [], "terms": ["idempotency key"]}
+{"id": "dc-0216", "text": "de FastAPI endpoint geeft een 422 terug bij een lege body", "kind": "dutch-mixed", "traps": [], "terms": ["FastAPI"]}
+{"id": "dc-0217", "text": "the unit test sleeps, the kettle boiled twice", "kind": "mixed", "traps": [{"span": "kettle", "must_stay": "kettle", "tempting": "Kettle"}], "terms": ["unit test"]}
+{"id": "dc-0218", "text": "the index is unused, the planner ignored it", "kind": "correct-term", "traps": [], "terms": ["planner"]}
+{"id": "dc-0219", "text": "so, can you check that the dates are in order", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0220", "text": "the heap snapshot shows a detached DOM node", "kind": "correct-term", "traps": [], "terms": ["heap snapshot"]}
+{"id": "dc-0221", "text": "de queue loopt vol, kun je de worker herstarten", "kind": "dutch-mixed", "traps": [], "terms": []}
+{"id": "dc-0222", "text": "wait, can you make the whole piece a bit shorter, uh, no, scratch that, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0223", "text": "it is a short story about a cat", "kind": "near-miss", "traps": [{"span": "short", "must_stay": "short", "tempting": "Short"}], "terms": []}
+{"id": "dc-0224", "text": "mypy is happier once the return type is explicit", "kind": "correct-term", "traps": [], "terms": ["mypy"]}
+{"id": "dc-0225", "text": "the socket file is left behind after a crash", "kind": "correct-term", "traps": [], "terms": ["socket file"]}
+{"id": "dc-0226", "text": "the monorepo tool caches the build output correctly", "kind": "correct-term", "traps": [], "terms": ["monorepo"]}
+{"id": "dc-0227", "text": "deploy the middleware change, and trim the response size", "kind": "mixed", "traps": [{"span": "trim", "must_stay": "trim", "tempting": "Trim"}], "terms": ["middleware"]}
+{"id": "dc-0228", "text": "one sec, can you add a full stop at the end of the list, wait, that is the wrong one, use the middle version, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0229", "text": "move the project from Webpack to Vite, the dev server is much faster", "kind": "correct-term", "traps": [], "terms": ["Vite"]}
+{"id": "dc-0230", "text": "the border of the page is bright red", "kind": "near-miss", "traps": [{"span": "border", "must_stay": "border", "tempting": "Border"}], "terms": []}
+{"id": "dc-0231", "text": "right, can you put a blank line between the sections, actually, keep it simple, let me know if that makes sense", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0232", "text": "FastAPI is ready, a flask of coffee and we are done", "kind": "mixed", "traps": [{"span": "flask", "must_stay": "flask", "tempting": "Flask"}], "terms": ["FastAPI"]}
+{"id": "dc-0233", "text": "listen, can you put the link in the body not the footer, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0234", "text": "before I forget, can you fix the broken sentence in the middle, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0235", "text": "the SQLAlchemy model is correct, she has real class in that review", "kind": "mixed", "traps": [{"span": "class", "must_stay": "class", "tempting": "Class"}], "terms": ["SQLAlchemy"]}
+{"id": "dc-0236", "text": "the service at the church was long, and that should be enough", "kind": "near-miss", "traps": [{"span": "service", "must_stay": "service", "tempting": "Service"}], "terms": []}
+{"id": "dc-0237", "text": "Vitest is fine, I promise the snapshot is current", "kind": "mixed", "traps": [{"span": "promise", "must_stay": "promise", "tempting": "Promise"}], "terms": ["Vitest"]}
+{"id": "dc-0238", "text": "Swagger UI is stale, regenerate it from the spec", "kind": "correct-term", "traps": [], "terms": ["Swagger"]}
+{"id": "dc-0239", "text": "the Docker image is fine, the cursor thing is just my mouse settings", "kind": "mixed", "traps": [{"span": "cursor", "must_stay": "cursor", "tempting": "Cursor"}], "terms": ["Docker"]}
+{"id": "dc-0240", "text": "GitHub Actions runs the tests twice on pull requests", "kind": "correct-term", "traps": [], "terms": ["GitHub Actions"]}
+{"id": "dc-0241", "text": "we left it in the cloud somewhere, I think", "kind": "near-miss", "traps": [{"span": "cloud", "must_stay": "cloud", "tempting": "Claude"}], "terms": []}
+{"id": "dc-0242", "text": "the spine of the book is cracked, just so you know", "kind": "near-miss", "traps": [{"span": "spine", "must_stay": "spine", "tempting": "Spine"}], "terms": []}
+{"id": "dc-0243", "text": "so anyway, can you reword the closing so it is clearer, no wait, the other paragraph", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0244", "text": "the response payload is nested three levels deep, flatten it", "kind": "correct-term", "traps": [], "terms": ["payload"]}
+{"id": "dc-0245", "text": "there is a fork in the road ahead", "kind": "near-miss", "traps": [{"span": "fork", "must_stay": "fork", "tempting": "Fork"}], "terms": []}
+{"id": "dc-0246", "text": "the table of contents is wrong in places", "kind": "near-miss", "traps": [{"span": "table", "must_stay": "table", "tempting": "Table"}], "terms": []}
+{"id": "dc-0247", "text": "the float in the parade was huge, have a quick look please", "kind": "near-miss", "traps": [{"span": "float", "must_stay": "float", "tempting": "Float"}], "terms": []}
+{"id": "dc-0248", "text": "store the RefreshToken in an http only cookie", "kind": "correct-term", "traps": [], "terms": ["RefreshToken"]}
+{"id": "dc-0249", "text": "the replica lag is fine, the stage of the play was empty", "kind": "mixed", "traps": [{"span": "stage", "must_stay": "stage", "tempting": "Stage"}], "terms": ["replica lag"]}
+{"id": "dc-0250", "text": "er zit roest op de fiets, dat heeft niks met programmeren te maken", "kind": "dutch-mixed", "traps": [{"span": "roest", "must_stay": "roest", "tempting": "Rust"}], "terms": []}
+{"id": "dc-0251", "text": "rebase onto main and then release the pressure", "kind": "mixed", "traps": [{"span": "release", "must_stay": "release", "tempting": "Release"}], "terms": ["rebase"]}
+{"id": "dc-0252", "text": "the stream in the woods is frozen solid", "kind": "near-miss", "traps": [{"span": "stream", "must_stay": "stream", "tempting": "Stream"}], "terms": []}
+{"id": "dc-0253", "text": "a field of wheat stretched away to the hills", "kind": "near-miss", "traps": [{"span": "field", "must_stay": "field", "tempting": "Field"}], "terms": []}
+{"id": "dc-0254", "text": "the status is pending, the state of the roads is fine", "kind": "mixed", "traps": [{"span": "state", "must_stay": "state", "tempting": "State"}], "terms": ["status"]}
+{"id": "dc-0255", "text": "the subscriber to the magazine called to cancel", "kind": "near-miss", "traps": [{"span": "subscriber", "must_stay": "subscriber", "tempting": "Subscriber"}], "terms": []}
+{"id": "dc-0256", "text": "we need structured logging, the plain text logs are useless", "kind": "correct-term", "traps": [], "terms": ["structured logging"]}
+{"id": "dc-0257", "text": "the lambda cold start is slow, the atomic clock is precise", "kind": "mixed", "traps": [{"span": "atomic", "must_stay": "atomic", "tempting": "Atomic"}], "terms": ["lambda"]}
+{"id": "dc-0258", "text": "Cypress keeps timing out on the checkout flow", "kind": "correct-term", "traps": [], "terms": ["Cypress"]}
+{"id": "dc-0259", "text": "wait, can you put the older entries at the bottom, actually, do the other one first, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0260", "text": "het component rendert twee keer, dat komt door de provider", "kind": "dutch-mixed", "traps": [{"span": "rendert", "must_stay": "rendert", "tempting": "renders"}], "terms": []}
+{"id": "dc-0261", "text": "right then, can you put a blank line between the sections, or, hold on, maybe the second option is better, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0262", "text": "sorry, one more thing, can you put the link in the body not the footer, actually, keep it simple, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0263", "text": "oh and, can you add a footnote to that claim, or whatever you think is cleaner, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0264", "text": "hmm, can you make the second list a bit shorter, or whatever you think is cleaner, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0265", "text": "the React Router outlet is missing, the lamp in the hall is dead", "kind": "mixed", "traps": [{"span": "lamp", "must_stay": "lamp", "tempting": "Lamp"}], "terms": ["React Router"]}
+{"id": "dc-0266", "text": "the JWT claim is too big, the port of the bay was busy", "kind": "mixed", "traps": [{"span": "port", "must_stay": "port", "tempting": "Port"}], "terms": ["JWT"]}
+{"id": "dc-0267", "text": "the agent at the desk helped me straight away", "kind": "near-miss", "traps": [{"span": "agent", "must_stay": "agent", "tempting": "Agent"}], "terms": []}
+{"id": "dc-0268", "text": "the weather is variable this week in the hills", "kind": "near-miss", "traps": [{"span": "variable", "must_stay": "variable", "tempting": "var"}], "terms": []}
+{"id": "dc-0269", "text": "de dependency is gepind op een oude versie", "kind": "dutch-mixed", "traps": [], "terms": ["dependency"]}
+{"id": "dc-0270", "text": "add exponential backoff to the webhook, the signal was weak", "kind": "mixed", "traps": [{"span": "signal", "must_stay": "signal", "tempting": "Signal"}], "terms": ["exponential backoff", "webhook"]}
+{"id": "dc-0271", "text": "de benchmark is trager dan vorige week, kijk mee", "kind": "dutch-mixed", "traps": [], "terms": ["benchmark"]}
+{"id": "dc-0272", "text": "the input of the committee was ignored, so yeah that is it", "kind": "near-miss", "traps": [{"span": "input", "must_stay": "input", "tempting": "Input"}], "terms": []}
+{"id": "dc-0273", "text": "the mutex protects the cache, the lock on the shed is broken", "kind": "mixed", "traps": [{"span": "lock", "must_stay": "lock", "tempting": "Lock"}], "terms": ["mutex"]}
+{"id": "dc-0274", "text": "the tag is missing, the label on the parcel fell off", "kind": "mixed", "traps": [{"span": "label", "must_stay": "label", "tempting": "Label"}], "terms": ["tag"]}
+{"id": "dc-0275", "text": "just thinking out loud, can you add a small note about the deadline, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0276", "text": "one sec, can you widen the margins a little, hmm, actually let me think for a second", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0277", "text": "the API key is safe, the tile on the roof slipped", "kind": "mixed", "traps": [{"span": "tile", "must_stay": "tile", "tempting": "Tile"}], "terms": ["API"]}
+{"id": "dc-0278", "text": "validate the payload with Zod before it reaches the handler", "kind": "correct-term", "traps": [], "terms": ["Zod"]}
+{"id": "dc-0279", "text": "the breakpoint moved, the border of the page is red", "kind": "mixed", "traps": [{"span": "border", "must_stay": "border", "tempting": "Border"}], "terms": ["breakpoint"]}
+{"id": "dc-0280", "text": "we took the express train to the coast", "kind": "near-miss", "traps": [{"span": "express", "must_stay": "express", "tempting": "Express"}], "terms": []}
+{"id": "dc-0281", "text": "ok so, can you move the summary to the front, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0282", "text": "the submodule is out of sync with the parent repo", "kind": "correct-term", "traps": [], "terms": ["submodule"]}
+{"id": "dc-0283", "text": "the profiler shows a slow render, the constant drizzle never stopped", "kind": "mixed", "traps": [{"span": "constant", "must_stay": "constant", "tempting": "const"}], "terms": ["profiler"]}
+{"id": "dc-0284", "text": "hey, can you move the table to the end, hmm, actually let me think for a second", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0285", "text": "Ruff flags the unused import but mypy does not", "kind": "correct-term", "traps": [], "terms": ["Ruff"]}
+{"id": "dc-0286", "text": "the event loop is blocked by that synchronous read", "kind": "correct-term", "traps": [], "terms": ["event loop"]}
+{"id": "dc-0287", "text": "quick question, can you put the details in a separate section, hmm, no, the last one I mentioned", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0288", "text": "the trace is in the database call, the record of the meeting is elsewhere", "kind": "mixed", "traps": [{"span": "record", "must_stay": "record", "tempting": "Record"}], "terms": ["trace"]}
+{"id": "dc-0289", "text": "the label on the jar fell off, and that is the whole thing", "kind": "near-miss", "traps": [{"span": "label", "must_stay": "label", "tempting": "Label"}], "terms": []}
+{"id": "dc-0290", "text": "de OAuth token is verlopen, ververs hem even", "kind": "dutch-mixed", "traps": [], "terms": ["OAuth"]}
+{"id": "dc-0291", "text": "de commit is te groot, split hem op in twee kleinere", "kind": "dutch-mixed", "traps": [], "terms": []}
+{"id": "dc-0292", "text": "the pull of the moon moves the sea", "kind": "near-miss", "traps": [{"span": "pull", "must_stay": "pull", "tempting": "Pull"}], "terms": []}
+{"id": "dc-0293", "text": "the port is already in use, kill the stray process", "kind": "correct-term", "traps": [], "terms": ["port"]}
+{"id": "dc-0294", "text": "we moved the whole app to React Router and the deep links broke", "kind": "correct-term", "traps": [], "terms": ["React Router"]}
+{"id": "dc-0295", "text": "the fixture uses a temp directory, the map on the wall is torn", "kind": "mixed", "traps": [{"span": "map", "must_stay": "map", "tempting": "Map"}], "terms": ["fixture"]}
+{"id": "dc-0296", "text": "the ORM generates an N plus one query, fix the eager load", "kind": "correct-term", "traps": [], "terms": ["ORM"]}
+{"id": "dc-0297", "text": "the gem is that the whole thing works offline", "kind": "near-miss", "traps": [{"span": "gem", "must_stay": "gem", "tempting": "Gem"}], "terms": []}
+{"id": "dc-0298", "text": "bump the semantic version, the title of the chapter is odd", "kind": "mixed", "traps": [{"span": "title", "must_stay": "title", "tempting": "Title"}], "terms": ["semantic version"]}
+{"id": "dc-0299", "text": "de GraphQL query is te diep, dat kost te veel tijd", "kind": "dutch-mixed", "traps": [], "terms": ["GraphQL"]}
+{"id": "dc-0300", "text": "the lockfile has a conflicted resolution, that is all for this one", "kind": "correct-term", "traps": [], "terms": ["lockfile"]}
+{"id": "dc-0301", "text": "the cap of the bottle rolled away, when you get a moment", "kind": "near-miss", "traps": [{"span": "cap", "must_stay": "cap", "tempting": "Cap"}], "terms": []}
+{"id": "dc-0302", "text": "the comment on the post was rude, and that is the whole thing", "kind": "near-miss", "traps": [{"span": "comment", "must_stay": "comment", "tempting": "Comment"}], "terms": []}
+{"id": "dc-0303", "text": "we sat in the front row of the theatre", "kind": "near-miss", "traps": [{"span": "row", "must_stay": "row", "tempting": "Row"}], "terms": []}
+{"id": "dc-0304", "text": "the RPC call times out before the batch finishes", "kind": "correct-term", "traps": [], "terms": ["RPC"]}
+{"id": "dc-0305", "text": "we should use useContext instead of threading props through three levels", "kind": "correct-term", "traps": [], "terms": ["useContext"]}
+{"id": "dc-0306", "text": "the end to end test needs a seeded database", "kind": "correct-term", "traps": [], "terms": ["end to end test"]}
+{"id": "dc-0307", "text": "before I forget, can you check why the last page looks off, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0308", "text": "the git blame points to my commit from last march", "kind": "correct-term", "traps": [], "terms": ["git blame"]}
+{"id": "dc-0309", "text": "before I forget, can you put the details in a separate section, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0310", "text": "she has a svelte figure, everyone said so", "kind": "near-miss", "traps": [{"span": "svelte", "must_stay": "svelte", "tempting": "Svelte"}], "terms": []}
+{"id": "dc-0311", "text": "de module exporteert een default en een named export", "kind": "dutch-mixed", "traps": [], "terms": ["default"]}
+{"id": "dc-0312", "text": "the connection pool is exhausted, the source of the river is far away", "kind": "mixed", "traps": [{"span": "source", "must_stay": "source", "tempting": "Source"}], "terms": ["connection pool"]}
+{"id": "dc-0313", "text": "ok so, can you cut the last two sentences, actually, keep it simple, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0314", "text": "the async function awaits inside a loop, can we batch it", "kind": "correct-term", "traps": [], "terms": ["async"]}
+{"id": "dc-0315", "text": "hey, can you make the numbers stand out more, actually, keep it simple", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0316", "text": "de Zod schema validatie faalt op een leeg veld", "kind": "dutch-mixed", "traps": [{"span": "veld", "must_stay": "veld", "tempting": "field"}], "terms": ["Zod"]}
+{"id": "dc-0317", "text": "the map on the wall is torn in the corner", "kind": "near-miss", "traps": [{"span": "map", "must_stay": "map", "tempting": "Map"}], "terms": []}
+{"id": "dc-0318", "text": "Kafka is replaying the consumer group from the start", "kind": "correct-term", "traps": [], "terms": ["Kafka"]}
+{"id": "dc-0319", "text": "de context staat in een apart bestand, kun je dat openen", "kind": "dutch-mixed", "traps": [{"span": "bestand", "must_stay": "bestand", "tempting": "file"}], "terms": []}
+{"id": "dc-0320", "text": "the thread pool is starved by the blocking call", "kind": "correct-term", "traps": [], "terms": ["thread pool"]}
+{"id": "dc-0321", "text": "right, can you write a short summary at the top, actually, do the other one first, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0322", "text": "the feature branch is behind main again, let me know what you find", "kind": "correct-term", "traps": [], "terms": ["feature branch"]}
+{"id": "dc-0323", "text": "Playwright is the right choice, the dart board is beside the point", "kind": "mixed", "traps": [{"span": "dart", "must_stay": "dart", "tempting": "Dart"}], "terms": ["Playwright"]}
+{"id": "dc-0324", "text": "right then, can you make the tone a little less formal, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0325", "text": "the lambda cold start is two seconds, that is all for this one", "kind": "correct-term", "traps": [], "terms": ["lambda"]}
+{"id": "dc-0326", "text": "useMemo is already there, the gem is the memo key not the render", "kind": "mixed", "traps": [{"span": "gem", "must_stay": "gem", "tempting": "Gem"}], "terms": ["useMemo"]}
+{"id": "dc-0327", "text": "the AuthProvider is re-rendering on every keystroke, can you memoize the value", "kind": "correct-term", "traps": [], "terms": ["AuthProvider"]}
+{"id": "dc-0328", "text": "the library downtown closes at six, just let me know", "kind": "near-miss", "traps": [{"span": "library", "must_stay": "library", "tempting": "Library"}], "terms": []}
+{"id": "dc-0329", "text": "um, yeah, can you add a short intro before the list, actually forget that, just leave it, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0330", "text": "de Cloudflare Worker blokkeert de request, check de regel", "kind": "dutch-mixed", "traps": [{"span": "regel", "must_stay": "regel", "tempting": "rule"}], "terms": ["Cloudflare Worker"]}
+{"id": "dc-0331", "text": "there is a clause in the contract about that", "kind": "near-miss", "traps": [{"span": "clause", "must_stay": "clause", "tempting": "Clause"}], "terms": []}
+{"id": "dc-0332", "text": "the issue of the magazine came out today", "kind": "near-miss", "traps": [{"span": "issue", "must_stay": "issue", "tempting": "Issue"}], "terms": []}
+{"id": "dc-0333", "text": "open the pull request, and if it stalls go back to the draft", "kind": "mixed", "traps": [{"span": "go back", "must_stay": "go back", "tempting": "GoBack"}, {"span": "draft", "must_stay": "draft", "tempting": "Draft"}], "terms": ["pull request"]}
+{"id": "dc-0334", "text": "resolve the merge conflict by hand, the argument at dinner was silly", "kind": "mixed", "traps": [{"span": "argument", "must_stay": "argument", "tempting": "Argument"}], "terms": ["merge conflict"]}
+{"id": "dc-0335", "text": "the paragraph was too long to read, just let me know", "kind": "near-miss", "traps": [{"span": "paragraph", "must_stay": "paragraph", "tempting": "Paragraph"}], "terms": []}
+{"id": "dc-0336", "text": "patience is a trait of a good leader", "kind": "near-miss", "traps": [{"span": "trait", "must_stay": "trait", "tempting": "Trait"}], "terms": []}
+{"id": "dc-0337", "text": "before I forget, can you pull the quote out into its own line, hmm, no, the last one I mentioned, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0338", "text": "the unit test is slow because it sleeps for a second", "kind": "correct-term", "traps": [], "terms": ["unit test"]}
+{"id": "dc-0339", "text": "actually, can you reorder the items by date, actually, keep it simple, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0340", "text": "the deadlock happens when both transactions lock the same row", "kind": "correct-term", "traps": [], "terms": ["deadlock"]}
+{"id": "dc-0341", "text": "the cron job overlaps, the session in parliament ran late", "kind": "mixed", "traps": [{"span": "session", "must_stay": "session", "tempting": "Session"}], "terms": ["cron job"]}
+{"id": "dc-0342", "text": "the marker on the map is wrong, if that makes sense", "kind": "near-miss", "traps": [{"span": "marker", "must_stay": "marker", "tempting": "Marker"}], "terms": []}
+{"id": "dc-0343", "text": "de Celery worker pakt de taak niet op, kijk in de queue", "kind": "dutch-mixed", "traps": [], "terms": ["Celery"]}
+{"id": "dc-0344", "text": "the useCallback dependency array is missing the handler", "kind": "correct-term", "traps": [], "terms": ["useCallback"]}
+{"id": "dc-0345", "text": "the value of the house went up again", "kind": "near-miss", "traps": [{"span": "value", "must_stay": "value", "tempting": "Value"}], "terms": []}
+{"id": "dc-0346", "text": "the reverse proxy strips the forwarded header, then we can ship it after review", "kind": "correct-term", "traps": [], "terms": ["reverse proxy"]}
+{"id": "dc-0347", "text": "hey, can you make the second list a bit shorter, actually, keep it simple, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0348", "text": "okay real quick, can you tidy up the wording in the introduction, actually, do the other one first, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0349", "text": "the integration test hits the real payment provider", "kind": "correct-term", "traps": [], "terms": ["integration test"]}
+{"id": "dc-0350", "text": "the parser handles trailing whitespace but not a BOM", "kind": "correct-term", "traps": [], "terms": ["parser"]}
+{"id": "dc-0351", "text": "uh, quick one, can you put a blank line between the sections, actually, do the other one first, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0352", "text": "there is a socket in the wall that does not work", "kind": "near-miss", "traps": [{"span": "socket", "must_stay": "socket", "tempting": "Socket"}], "terms": []}
+{"id": "dc-0353", "text": "the OpenAPI spec is committed, zip the folder and share it", "kind": "mixed", "traps": [{"span": "zip", "must_stay": "zip", "tempting": "ZIP"}], "terms": ["OpenAPI"]}
+{"id": "dc-0354", "text": "fix the linter rule, the pattern on the dress is fine", "kind": "mixed", "traps": [{"span": "pattern", "must_stay": "pattern", "tempting": "Pattern"}], "terms": ["linter"]}
+{"id": "dc-0355", "text": "can you move the useState call out of the component into a custom hook", "kind": "correct-term", "traps": [], "terms": ["useState"]}
+{"id": "dc-0356", "text": "de deploy ging goed, maar de migratie staat nog open", "kind": "dutch-mixed", "traps": [{"span": "migratie", "must_stay": "migratie", "tempting": "migration"}], "terms": []}
+{"id": "dc-0357", "text": "the bundler is tree shaking the side effect away", "kind": "correct-term", "traps": [], "terms": ["bundler"]}
+{"id": "dc-0358", "text": "restart the daemon, the session in the browser is separate", "kind": "mixed", "traps": [{"span": "session", "must_stay": "session", "tempting": "Session"}], "terms": ["daemon"]}
+{"id": "dc-0359", "text": "de Cypress suite duurt twintig minuten, dat is te lang", "kind": "dutch-mixed", "traps": [], "terms": ["Cypress"]}
+{"id": "dc-0360", "text": "the shell of the egg cracked in my hand", "kind": "near-miss", "traps": [{"span": "shell", "must_stay": "shell", "tempting": "Shell"}], "terms": []}
+{"id": "dc-0361", "text": "hey, can you line up the columns a bit more neatly, uh, actually, no, the other one", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0362", "text": "so anyway, can you reorder the items by date, let me know if that makes sense", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0363", "text": "a link in the chain snapped under load", "kind": "near-miss", "traps": [{"span": "link", "must_stay": "link", "tempting": "Link"}], "terms": []}
+{"id": "dc-0364", "text": "the atomic clock is astonishingly precise, and that is the whole thing", "kind": "near-miss", "traps": [{"span": "atomic", "must_stay": "atomic", "tempting": "Atomic"}], "terms": []}
+{"id": "dc-0365", "text": "one sec, can you reword the closing so it is clearer, wait, that is the wrong one, use the middle version, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0366", "text": "the release of the balloon made the kids laugh", "kind": "near-miss", "traps": [{"span": "release", "must_stay": "release", "tempting": "Release"}], "terms": []}
+{"id": "dc-0367", "text": "the assertion is too loose, tighten it, then we can ship it after review", "kind": "correct-term", "traps": [], "terms": ["assertion"]}
+{"id": "dc-0368", "text": "the middleware order matters, auth has to run first", "kind": "correct-term", "traps": [], "terms": ["middleware"]}
+{"id": "dc-0369", "text": "the pre commit hook is slow, the coat rail is loose", "kind": "mixed", "traps": [{"span": "rail", "must_stay": "rail", "tempting": "Rail"}], "terms": ["pre commit hook"]}
+{"id": "dc-0370", "text": "Kubernetes keeps restarting the pod, check the readiness probe", "kind": "correct-term", "traps": [], "terms": ["Kubernetes"]}
+{"id": "dc-0371", "text": "the compiler infers never for that branch, let me know what you find", "kind": "correct-term", "traps": [], "terms": ["compiler"]}
+{"id": "dc-0372", "text": "tighten the assertion, the position of the sign was odd", "kind": "mixed", "traps": [{"span": "position", "must_stay": "position", "tempting": "Position"}], "terms": ["assertion"]}
+{"id": "dc-0373", "text": "before I forget, can you reorder the items by date, wait, that is the wrong one, use the middle version", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0374", "text": "she sent a rich text message to the group", "kind": "near-miss", "traps": [{"span": "rich", "must_stay": "rich", "tempting": "Rich"}], "terms": []}
+{"id": "dc-0375", "text": "alright, can you delete the duplicate line near the top, hmm, actually let me think for a second", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0376", "text": "we need a buffer zone around the whole site", "kind": "near-miss", "traps": [{"span": "buffer", "must_stay": "buffer", "tempting": "Buffer"}], "terms": []}
+{"id": "dc-0377", "text": "the coverage report excludes the generated client, can you take a look when you have a second", "kind": "correct-term", "traps": [], "terms": ["coverage"]}
+{"id": "dc-0378", "text": "right, can you make the opening a bit friendlier, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0379", "text": "the benchmark is dominated by the setup cost", "kind": "correct-term", "traps": [], "terms": ["benchmark"]}
+{"id": "dc-0380", "text": "MongoDB is fine for this, put it on the list for monday", "kind": "mixed", "traps": [{"span": "list", "must_stay": "list", "tempting": "List"}], "terms": ["MongoDB"]}
+{"id": "dc-0381", "text": "the VPC has no route to the private subnet", "kind": "correct-term", "traps": [], "terms": ["VPC"]}
+{"id": "dc-0382", "text": "the thread pool is starved, the plot of the story got lost", "kind": "mixed", "traps": [{"span": "plot", "must_stay": "plot", "tempting": "Plot"}], "terms": ["thread pool"]}
+{"id": "dc-0383", "text": "the dependency injection container is configured in main", "kind": "correct-term", "traps": [], "terms": ["dependency injection"]}
+{"id": "dc-0384", "text": "the transpiler target is too old for optional chaining", "kind": "correct-term", "traps": [], "terms": ["transpiler"]}
+{"id": "dc-0385", "text": "okay real quick, can you move the summary to the front, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0386", "text": "one sec, can you make the numbers stand out more, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0387", "text": "the gateway to the garden is locked, that is all I needed", "kind": "near-miss", "traps": [{"span": "gateway", "must_stay": "gateway", "tempting": "Gateway"}], "terms": []}
+{"id": "dc-0388", "text": "wrap the expensive calculation in useMemo so it stops running each render", "kind": "correct-term", "traps": [], "terms": ["useMemo"]}
+{"id": "dc-0389", "text": "the pytest fixture is right, spark joy and leave it alone", "kind": "mixed", "traps": [{"span": "spark", "must_stay": "spark", "tempting": "Spark"}], "terms": ["pytest"]}
+{"id": "dc-0390", "text": "de Postgres index wordt niet gebruikt, de planner kiest een scan", "kind": "dutch-mixed", "traps": [], "terms": ["Postgres"]}
+{"id": "dc-0391", "text": "ClickHouse is fast enough, the field of wheat is a different photo", "kind": "mixed", "traps": [{"span": "field", "must_stay": "field", "tempting": "Field"}], "terms": ["ClickHouse"]}
+{"id": "dc-0392", "text": "ok so, can you add a line about who is responsible, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0393", "text": "ok so in the meeting notes it says react to the error before anything else", "kind": "near-miss", "traps": [{"span": "react", "must_stay": "react", "tempting": "React"}], "terms": []}
+{"id": "dc-0394", "text": "the worker at the site was very helpful", "kind": "near-miss", "traps": [{"span": "worker", "must_stay": "worker", "tempting": "Worker"}], "terms": []}
+{"id": "dc-0395", "text": "the CLI has a dry run flag, the display in the window was nice", "kind": "mixed", "traps": [{"span": "display", "must_stay": "display", "tempting": "Display"}], "terms": ["CLI"]}
+{"id": "dc-0396", "text": "the allocator fragments under that workload, let me know what you find", "kind": "correct-term", "traps": [], "terms": ["allocator"]}
+{"id": "dc-0397", "text": "okay real quick, can you shorten the title so it fits on one line, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0398", "text": "the clone of the sheep was famous worldwide", "kind": "near-miss", "traps": [{"span": "clone", "must_stay": "clone", "tempting": "Clone"}], "terms": []}
+{"id": "dc-0399", "text": "the profiler says the render is the bottleneck", "kind": "correct-term", "traps": [], "terms": ["profiler"]}
+{"id": "dc-0400", "text": "the Kubernetes pod is healthy, the node in the diagram is just a label", "kind": "mixed", "traps": [{"span": "node", "must_stay": "node", "tempting": "Node"}], "terms": ["Kubernetes"]}
+{"id": "dc-0401", "text": "de memory leak zit in de event listener, niet in de render", "kind": "dutch-mixed", "traps": [], "terms": ["memory leak"]}
+{"id": "dc-0402", "text": "so anyway, can you move the picture closer to the text, actually, do the other one first, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0403", "text": "so, can you swap the order of the two sections, wait, that is the wrong one, use the middle version", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0404", "text": "ESLint is happy, the next time you save it will reformat", "kind": "mixed", "traps": [{"span": "next", "must_stay": "next", "tempting": "Next"}], "terms": ["ESLint"]}
+{"id": "dc-0405", "text": "put a node in the graph where the two lines meet", "kind": "near-miss", "traps": [{"span": "node", "must_stay": "node", "tempting": "Node"}], "terms": []}
+{"id": "dc-0406", "text": "so anyway, can you split that long sentence into two, or whatever you think is cleaner, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0407", "text": "the pytest fixture is leaking state between tests", "kind": "correct-term", "traps": [], "terms": ["pytest"]}
+{"id": "dc-0408", "text": "Ruff and mypy both pass, spark joy and ship it", "kind": "mixed", "traps": [{"span": "spark", "must_stay": "spark", "tempting": "Spark"}], "terms": ["Ruff", "mypy"]}
+{"id": "dc-0409", "text": "so, can you check the spacing around the headings, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0410", "text": "the workspace protocol links the local package, when you have a minute really", "kind": "correct-term", "traps": [], "terms": ["workspace"]}
+{"id": "dc-0411", "text": "the Vite config is correct, put the package on the shelf", "kind": "mixed", "traps": [{"span": "package", "must_stay": "package", "tempting": "Package"}], "terms": ["Vite"]}
+{"id": "dc-0412", "text": "Vitest runs the unit tests in watch mode by default", "kind": "correct-term", "traps": [], "terms": ["Vitest"]}
+{"id": "dc-0413", "text": "the padding in the box was too tight", "kind": "near-miss", "traps": [{"span": "padding", "must_stay": "padding", "tempting": "Padding"}], "terms": []}
+{"id": "dc-0414", "text": "the serialiser drops the timezone, that is the bug", "kind": "correct-term", "traps": [], "terms": ["serialiser"]}
+{"id": "dc-0415", "text": "the CLI has a flag for dry run, use it", "kind": "correct-term", "traps": [], "terms": ["CLI"]}
+{"id": "dc-0416", "text": "kun je die useEffect nakijken, hij cleant de interval niet op", "kind": "dutch-mixed", "traps": [{"span": "nakijken", "must_stay": "nakijken", "tempting": "check"}], "terms": ["useEffect"]}
+{"id": "dc-0417", "text": "the parser handles the BOM, the label on the jar fell off", "kind": "mixed", "traps": [{"span": "label", "must_stay": "label", "tempting": "Label"}], "terms": ["parser"]}
+{"id": "dc-0418", "text": "Tailwind classes are getting long, can you extract a component", "kind": "correct-term", "traps": [], "terms": ["Tailwind"]}
+{"id": "dc-0419", "text": "sorry, one more thing, can you split that long sentence into two, actually, do the other one first, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0420", "text": "right then, can you move the summary to the front, hmm, no, the last one I mentioned, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0421", "text": "de regel onder de functie is niet bereikbaar", "kind": "dutch-mixed", "traps": [{"span": "regel", "must_stay": "regel", "tempting": "line"}, {"span": "functie", "must_stay": "functie", "tempting": "function"}], "terms": []}
+{"id": "dc-0422", "text": "the model of the car is rare, thanks in advance", "kind": "near-miss", "traps": [{"span": "model", "must_stay": "model", "tempting": "Model"}], "terms": []}
+{"id": "dc-0423", "text": "uh, quick one, can you check the spelling of the guest names", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0424", "text": "the display in the window was nice, just so you know", "kind": "near-miss", "traps": [{"span": "display", "must_stay": "display", "tempting": "Display"}], "terms": []}
+{"id": "dc-0425", "text": "the port of the bay was busy all day", "kind": "near-miss", "traps": [{"span": "port", "must_stay": "port", "tempting": "Port"}], "terms": []}
+{"id": "dc-0426", "text": "de useEffect dependency array mist de handler, kijk er even naar", "kind": "dutch-mixed", "traps": [], "terms": ["useEffect"]}
+{"id": "dc-0427", "text": "the terminal at the airport was packed, so yeah that is it", "kind": "near-miss", "traps": [{"span": "terminal", "must_stay": "terminal", "tempting": "Terminal"}], "terms": []}
+{"id": "dc-0428", "text": "the Tailwind config is right, the flag on the pole was loud", "kind": "mixed", "traps": [{"span": "flag", "must_stay": "flag", "tempting": "Flag"}], "terms": ["Tailwind"]}
+{"id": "dc-0429", "text": "the closure of the shop surprised everyone, nothing urgent on it", "kind": "near-miss", "traps": [{"span": "closure", "must_stay": "closure", "tempting": "Closure"}], "terms": []}
+{"id": "dc-0430", "text": "actually, can you make the whole piece a bit shorter, uh, actually, no, the other one, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0431", "text": "run migration and seed in the same command on staging", "kind": "correct-term", "traps": [], "terms": ["migration"]}
+{"id": "dc-0432", "text": "the webhook signature check fails on the staging key", "kind": "correct-term", "traps": [], "terms": ["webhook"]}
+{"id": "dc-0433", "text": "wait, can you remove the repeated phrase in the second half, actually forget that, just leave it, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0434", "text": "SQLAlchemy is lazy loading the relationship inside the loop", "kind": "correct-term", "traps": [], "terms": ["SQLAlchemy"]}
+{"id": "dc-0435", "text": "oh and, can you make the tone a little less formal, actually forget that, just leave it, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0436", "text": "uh, quick one, can you add a couple of examples after that line, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0437", "text": "uh, quick one, can you tidy up the wording in the introduction, or whatever you think is cleaner, let me know if that makes sense", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0438", "text": "the S3 lifecycle rule is wrong, the anchor of the boat dragged", "kind": "mixed", "traps": [{"span": "anchor", "must_stay": "anchor", "tempting": "Anchor"}], "terms": ["S3"]}
+{"id": "dc-0439", "text": "Playwright is much more stable than the old Cypress suite", "kind": "correct-term", "traps": [], "terms": ["Playwright"]}
+{"id": "dc-0440", "text": "quick question, can you move the picture closer to the text, no wait, the other paragraph, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0441", "text": "de database verbinding valt weg, kun je de query optimaliseren", "kind": "dutch-mixed", "traps": [{"span": "verbinding", "must_stay": "verbinding", "tempting": "connection"}], "terms": []}
+{"id": "dc-0442", "text": "the target of the joke was me, thanks in advance", "kind": "near-miss", "traps": [{"span": "target", "must_stay": "target", "tempting": "Target"}], "terms": []}
+{"id": "dc-0443", "text": "the log line is missing the request id", "kind": "correct-term", "traps": [], "terms": ["request id"]}
+{"id": "dc-0444", "text": "my uncle taught me to play go on holiday", "kind": "near-miss", "traps": [{"span": "go", "must_stay": "go", "tempting": "Go"}], "terms": []}
+{"id": "dc-0445", "text": "uh, quick one, can you check the spacing around the headings, when you get a chance", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0446", "text": "index the column, the row in the theatre is booked", "kind": "mixed", "traps": [{"span": "row", "must_stay": "row", "tempting": "Row"}], "terms": ["index"]}
+{"id": "dc-0447", "text": "the vector of the disease changed over winter", "kind": "near-miss", "traps": [{"span": "vector", "must_stay": "vector", "tempting": "Vector"}], "terms": []}
+{"id": "dc-0448", "text": "the Docker image is four gigabytes, can you use a slimmer base", "kind": "correct-term", "traps": [], "terms": ["Docker"]}
+{"id": "dc-0449", "text": "createContext is fine here, the tree is shallow enough", "kind": "correct-term", "traps": [], "terms": ["createContext"]}
+{"id": "dc-0450", "text": "oh and, can you put the link in the body not the footer, or whatever you think is cleaner", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0451", "text": "de JWT claim is te groot, haal de rollen eruit", "kind": "dutch-mixed", "traps": [], "terms": ["JWT"]}
+{"id": "dc-0452", "text": "the cache invalidation is wrong, the cookie jar is empty", "kind": "mixed", "traps": [{"span": "cookie", "must_stay": "cookie", "tempting": "Cookie"}], "terms": ["cache invalidation"]}
+{"id": "dc-0453", "text": "the output of the factory doubled last year", "kind": "near-miss", "traps": [{"span": "output", "must_stay": "output", "tempting": "Output"}], "terms": []}
+{"id": "dc-0454", "text": "the crew of the boat waved back, nothing urgent on it", "kind": "near-miss", "traps": [{"span": "crew", "must_stay": "crew", "tempting": "Crew"}], "terms": []}
+{"id": "dc-0455", "text": "de AuthProvider zit te hoog in de tree, verplaats hem", "kind": "dutch-mixed", "traps": [], "terms": ["AuthProvider"]}
+{"id": "dc-0456", "text": "the sheet of paper blew away, just so you know", "kind": "near-miss", "traps": [{"span": "sheet", "must_stay": "sheet", "tempting": "Sheet"}], "terms": []}
+{"id": "dc-0457", "text": "the healthcheck returns 200 even when the database is down", "kind": "correct-term", "traps": [], "terms": ["healthcheck"]}
+{"id": "dc-0458", "text": "he took a crate to the market by hand", "kind": "near-miss", "traps": [{"span": "crate", "must_stay": "crate", "tempting": "Crate"}], "terms": []}
+{"id": "dc-0459", "text": "the abstract of the paper was far too long", "kind": "near-miss", "traps": [{"span": "abstract", "must_stay": "abstract", "tempting": "Abstract"}], "terms": []}
+{"id": "dc-0460", "text": "hey, can you make the ending less abrupt, uh, no, scratch that, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0461", "text": "a docker can fit through a narrow channel", "kind": "near-miss", "traps": [{"span": "docker", "must_stay": "docker", "tempting": "Docker"}], "terms": []}
+{"id": "dc-0462", "text": "yeah so, can you check that the totals still add up, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0463", "text": "the linter rule is disabled inline, remove the escape hatch", "kind": "correct-term", "traps": [], "terms": ["linter"]}
+{"id": "dc-0464", "text": "add a useEffect that cleans up the interval on unmount", "kind": "correct-term", "traps": [], "terms": ["useEffect"]}
+{"id": "dc-0465", "text": "the tag is missing on the release commit", "kind": "correct-term", "traps": [], "terms": ["tag"]}
+{"id": "dc-0466", "text": "the changelog is generated from the commit subjects", "kind": "correct-term", "traps": [], "terms": ["changelog"]}
+{"id": "dc-0467", "text": "the regression is from the last dependency bump", "kind": "correct-term", "traps": [], "terms": ["regression"]}
+{"id": "dc-0468", "text": "the anchor of the boat dragged, and that is it for now", "kind": "near-miss", "traps": [{"span": "anchor", "must_stay": "anchor", "tempting": "Anchor"}], "terms": []}
+{"id": "dc-0469", "text": "just thinking out loud, can you reword the closing so it is clearer, wait, that is the wrong one, use the middle version, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0470", "text": "so, can you change the heading so it matches the others", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0471", "text": "de mutex wordt niet vrijgegeven bij een exception", "kind": "dutch-mixed", "traps": [], "terms": ["mutex"]}
+{"id": "dc-0472", "text": "the record of the meeting is in the drawer", "kind": "near-miss", "traps": [{"span": "record", "must_stay": "record", "tempting": "Record"}], "terms": []}
+{"id": "dc-0473", "text": "the useEffect cleanup is correct, so do not touch the shell script", "kind": "mixed", "traps": [{"span": "shell", "must_stay": "shell", "tempting": "Shell"}], "terms": ["useEffect"]}
+{"id": "dc-0474", "text": "go back to the previous screen and check the wording", "kind": "near-miss", "traps": [{"span": "go back", "must_stay": "go back", "tempting": "GoBack"}], "terms": []}
+{"id": "dc-0475", "text": "wait, can you take out the part about the old venue, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0476", "text": "right then, can you add a full stop at the end of the list, uh, no, scratch that", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0477", "text": "quick question, can you make the list into full sentences, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0478", "text": "the revision history is a mess, please tidy it", "kind": "correct-term", "traps": [], "terms": ["revision history"]}
+{"id": "dc-0479", "text": "rotate the TLS certificate, the mirror in the hall is cracked", "kind": "mixed", "traps": [{"span": "mirror", "must_stay": "mirror", "tempting": "Mirror"}], "terms": ["TLS certificate"]}
+{"id": "dc-0480", "text": "the section of the report was missing, if that makes sense", "kind": "near-miss", "traps": [{"span": "section", "must_stay": "section", "tempting": "Section"}], "terms": []}
+{"id": "dc-0481", "text": "yeah so, can you make the opening a bit friendlier, actually, do the other one first, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0482", "text": "the serialiser drops the timezone, the jam at the wedding was sweet", "kind": "mixed", "traps": [{"span": "jam", "must_stay": "jam", "tempting": "Jam"}], "terms": ["serialiser"]}
+{"id": "dc-0483", "text": "the colour of the wall is grey, cheers for that one", "kind": "near-miss", "traps": [{"span": "colour", "must_stay": "colour", "tempting": "Color"}], "terms": []}
+{"id": "dc-0484", "text": "kun je die useState hook even fixen in de AuthProvider", "kind": "dutch-mixed", "traps": [{"span": "fixen", "must_stay": "fixen", "tempting": "fix"}], "terms": ["useState", "AuthProvider"]}
+{"id": "dc-0485", "text": "the handler of the dog was very kind", "kind": "near-miss", "traps": [{"span": "handler", "must_stay": "handler", "tempting": "Handler"}], "terms": []}
+{"id": "dc-0486", "text": "validate with Zod and then react to the validation error", "kind": "mixed", "traps": [{"span": "react", "must_stay": "react", "tempting": "React"}], "terms": ["Zod"]}
+{"id": "dc-0487", "text": "claud is the guy who reported the bug yesterday", "kind": "near-miss", "traps": [{"span": "claud", "must_stay": "claud", "tempting": "Claude"}], "terms": []}
+{"id": "dc-0488", "text": "next time just ask me first, whenever you have a second", "kind": "near-miss", "traps": [{"span": "next", "must_stay": "next", "tempting": "Next"}], "terms": []}
+{"id": "dc-0489", "text": "the API port is in use, our server at the restaurant was rude", "kind": "mixed", "traps": [{"span": "server", "must_stay": "server", "tempting": "Server"}], "terms": ["port"]}
+{"id": "dc-0490", "text": "hmm, can you line up the columns a bit more neatly, actually forget that, just leave it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0491", "text": "the queue visibility timeout is short, the checkout was slow", "kind": "mixed", "traps": [{"span": "checkout", "must_stay": "checkout", "tempting": "Checkout"}], "terms": ["visibility timeout"]}
+{"id": "dc-0492", "text": "the daemon needs a restart after the config change", "kind": "correct-term", "traps": [], "terms": ["daemon"]}
+{"id": "dc-0493", "text": "rotate the OAuth token, and the key of the door is missing", "kind": "mixed", "traps": [{"span": "key", "must_stay": "key", "tempting": "Key"}], "terms": ["OAuth"]}
+{"id": "dc-0494", "text": "actually, can you pull the quote out into its own line, or, hold on, maybe the second option is better, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0495", "text": "hey, can you make the whole piece a bit shorter, or whatever you think is cleaner, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0496", "text": "the client at the meeting arrived late, thanks in advance", "kind": "near-miss", "traps": [{"span": "client", "must_stay": "client", "tempting": "Client"}], "terms": []}
+{"id": "dc-0497", "text": "de thread pool raakt uitgeput onder load, als dat lukt tenminste", "kind": "dutch-mixed", "traps": [], "terms": ["thread pool"]}
+{"id": "dc-0498", "text": "hmm, can you make the numbers stand out more, hmm, actually let me think for a second, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0499", "text": "Terraform plan looks clean, the state of the world is fine", "kind": "mixed", "traps": [{"span": "state", "must_stay": "state", "tempting": "State"}], "terms": ["Terraform"]}
+{"id": "dc-0500", "text": "that branch of the tree is dying, cheers for that one", "kind": "near-miss", "traps": [{"span": "branch", "must_stay": "branch", "tempting": "Branch"}], "terms": []}
+{"id": "dc-0501", "text": "a task at work kept me late again", "kind": "near-miss", "traps": [{"span": "task", "must_stay": "task", "tempting": "Task"}], "terms": []}
+{"id": "dc-0502", "text": "the queue visibility timeout is too short, can you take a look when you have a second", "kind": "correct-term", "traps": [], "terms": ["visibility timeout"]}
+{"id": "dc-0503", "text": "sorry, one more thing, can you drop the final bullet point entirely, or, hold on, maybe the second option is better", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0504", "text": "the CI cache is warm, the issue of the magazine is separate", "kind": "mixed", "traps": [{"span": "issue", "must_stay": "issue", "tempting": "Issue"}], "terms": ["CI"]}
+{"id": "dc-0505", "text": "our server at the restaurant was rude, and that should be enough", "kind": "near-miss", "traps": [{"span": "server", "must_stay": "server", "tempting": "Server"}], "terms": []}
+{"id": "dc-0506", "text": "so anyway, can you put the link in the body not the footer, actually, keep it simple, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0507", "text": "okay real quick, can you make the heading smaller, actually, do the other one first", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0508", "text": "raise the concurrency limit, the service at the church was long", "kind": "mixed", "traps": [{"span": "service", "must_stay": "service", "tempting": "Service"}], "terms": ["concurrency"]}
+{"id": "dc-0509", "text": "hmm, can you reword the closing so it is clearer, or whatever you think is cleaner, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0510", "text": "the channel of the river was narrow there", "kind": "near-miss", "traps": [{"span": "channel", "must_stay": "channel", "tempting": "Channel"}], "terms": []}
+{"id": "dc-0511", "text": "sorry to interrupt, can you take out the part about the old venue, or whatever you think is cleaner, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0512", "text": "so, can you put the older entries at the bottom, hmm, actually let me think for a second, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0513", "text": "the Zustand selector is fine, the knob on the washing machine is broken", "kind": "mixed", "traps": [{"span": "knob", "must_stay": "knob", "tempting": "Knob"}], "terms": ["Zustand"]}
+{"id": "dc-0514", "text": "she has got real class, that one, so yeah that is it", "kind": "near-miss", "traps": [{"span": "class", "must_stay": "class", "tempting": "Class"}], "terms": []}
+{"id": "dc-0515", "text": "the SDK changed the interface, the socket in the wall is dead", "kind": "mixed", "traps": [{"span": "socket", "must_stay": "socket", "tempting": "Socket"}], "terms": ["SDK"]}
+{"id": "dc-0516", "text": "de hook returnt een object met twee velden", "kind": "dutch-mixed", "traps": [{"span": "velden", "must_stay": "velden", "tempting": "fields"}], "terms": []}
+{"id": "dc-0517", "text": "hmm, can you delete the duplicate line near the top, or, hold on, maybe the second option is better", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0518", "text": "guard the shared cache with a mutex before you touch it", "kind": "correct-term", "traps": [], "terms": ["mutex"]}
+{"id": "dc-0519", "text": "actually, can you drop the final bullet point entirely, actually, do the other one first, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0520", "text": "so anyway, can you make the list into full sentences, actually forget that, just leave it, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0521", "text": "the entry in the diary was very short", "kind": "near-miss", "traps": [{"span": "entry", "must_stay": "entry", "tempting": "Entry"}], "terms": []}
+{"id": "dc-0522", "text": "sorry, one more thing, can you make the second list a bit shorter, uh, actually, no, the other one, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0523", "text": "zip up your jacket before you leave, have a quick look please", "kind": "near-miss", "traps": [{"span": "zip", "must_stay": "zip", "tempting": "ZIP"}], "terms": []}
+{"id": "dc-0524", "text": "the feature branch is stale, the banner in the square is torn", "kind": "mixed", "traps": [{"span": "banner", "must_stay": "banner", "tempting": "Banner"}], "terms": ["feature branch"]}
+{"id": "dc-0525", "text": "the SDK changed the streaming interface in v4", "kind": "correct-term", "traps": [], "terms": ["SDK"]}
+{"id": "dc-0526", "text": "ClickHouse handles the analytics query in under a second", "kind": "correct-term", "traps": [], "terms": ["ClickHouse"]}
+{"id": "dc-0527", "text": "the cluster of grapes was sweet, no rush on it", "kind": "near-miss", "traps": [{"span": "cluster", "must_stay": "cluster", "tempting": "Cluster"}], "terms": []}
+{"id": "dc-0528", "text": "quick question, can you check the tone of the second paragraph, hmm, no, the last one I mentioned, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0529", "text": "the useState hook is fine, but react to the error before you change the reducer", "kind": "mixed", "traps": [{"span": "react", "must_stay": "react", "tempting": "React"}], "terms": ["useState"]}
+{"id": "dc-0530", "text": "hmm ok, can you reword the closing so it is clearer, or whatever you think is cleaner, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0531", "text": "the CDN caches the API response, that is a problem", "kind": "correct-term", "traps": [], "terms": ["CDN"]}
+{"id": "dc-0532", "text": "the cron job overlaps with the nightly backup", "kind": "correct-term", "traps": [], "terms": ["cron job"]}
+{"id": "dc-0533", "text": "the cascade of the waterfall was very loud", "kind": "near-miss", "traps": [{"span": "cascade", "must_stay": "cascade", "tempting": "Cascade"}], "terms": []}
+{"id": "dc-0534", "text": "one sec, can you make the whole piece a bit shorter, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0535", "text": "the driver of the bus waved us through", "kind": "near-miss", "traps": [{"span": "driver", "must_stay": "driver", "tempting": "Driver"}], "terms": []}
+{"id": "dc-0536", "text": "the long drive home was tiring, whenever you have a second", "kind": "near-miss", "traps": [{"span": "long", "must_stay": "long", "tempting": "Long"}], "terms": []}
+{"id": "dc-0537", "text": "the REST client retries, the driver of the bus waved", "kind": "mixed", "traps": [{"span": "driver", "must_stay": "driver", "tempting": "Driver"}], "terms": ["REST"]}
+{"id": "dc-0538", "text": "right, can you add a small note about the deadline, uh, no, scratch that, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0539", "text": "our concurrency limit is four, the box has more cores", "kind": "correct-term", "traps": [], "terms": ["concurrency"]}
+{"id": "dc-0540", "text": "de pull request heeft een conflict in de lockfile", "kind": "dutch-mixed", "traps": [], "terms": ["pull request"]}
+{"id": "dc-0541", "text": "we hebben een extra kolom nodig in de tabel van de database", "kind": "dutch-mixed", "traps": [{"span": "kolom", "must_stay": "kolom", "tempting": "column"}, {"span": "tabel", "must_stay": "tabel", "tempting": "table"}], "terms": []}
+{"id": "dc-0542", "text": "actually, can you make the heading smaller, or whatever you think is cleaner, that is all for now", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0543", "text": "the fetch of the dog was the funniest part", "kind": "near-miss", "traps": [{"span": "fetch", "must_stay": "fetch", "tempting": "Fetch"}], "terms": []}
+{"id": "dc-0544", "text": "the benchmark is set up, the score of the match was level", "kind": "mixed", "traps": [{"span": "score", "must_stay": "score", "tempting": "Score"}], "terms": ["benchmark"]}
+{"id": "dc-0545", "text": "the CI cache misses whenever the lockfile changes", "kind": "correct-term", "traps": [], "terms": ["CI"]}
+{"id": "dc-0546", "text": "one sec, can you check that the dates are in order, actually, keep it simple, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0547", "text": "the DNS record is fine, the minutes of the meeting are in the drawer", "kind": "mixed", "traps": [{"span": "minutes", "must_stay": "minutes", "tempting": "Minutes"}], "terms": ["DNS"]}
+{"id": "dc-0548", "text": "the banner in the square is torn, when you get a moment", "kind": "near-miss", "traps": [{"span": "banner", "must_stay": "banner", "tempting": "Banner"}], "terms": []}
+{"id": "dc-0549", "text": "Webpack is recompiling the whole bundle on every save", "kind": "correct-term", "traps": [], "terms": ["Webpack"]}
+{"id": "dc-0550", "text": "the case of the missing cat is solved", "kind": "near-miss", "traps": [{"span": "case", "must_stay": "case", "tempting": "Case"}], "terms": []}
+{"id": "dc-0551", "text": "a leaf fell onto the windscreen, just let me know", "kind": "near-miss", "traps": [{"span": "leaf", "must_stay": "leaf", "tempting": "Leaf"}], "terms": []}
+{"id": "dc-0552", "text": "oh and, can you make the opening a bit friendlier, actually, do the other one first, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0553", "text": "the job in the garden took all day", "kind": "near-miss", "traps": [{"span": "job", "must_stay": "job", "tempting": "Job"}], "terms": []}
+{"id": "dc-0554", "text": "hold on, can you make the tone a little less formal, actually forget that, just leave it, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0555", "text": "the stack trace points at the generated file", "kind": "correct-term", "traps": [], "terms": ["stack trace"]}
+{"id": "dc-0556", "text": "de stack trace wijst naar de generated file", "kind": "dutch-mixed", "traps": [], "terms": ["stack trace"]}
+{"id": "dc-0557", "text": "okay real quick, can you check why the last page looks off, hmm, actually let me think for a second", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0558", "text": "so, can you move that paragraph up so it reads better, actually, keep it simple, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0559", "text": "de event loop wordt geblokkeerd door die sync read", "kind": "dutch-mixed", "traps": [], "terms": ["event loop"]}
+{"id": "dc-0560", "text": "right then, can you make the first paragraph shorter, hmm, no, the last one I mentioned", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0561", "text": "the semantic version should be a major bump", "kind": "correct-term", "traps": [], "terms": ["semantic version"]}
+{"id": "dc-0562", "text": "yeah so, can you make the numbers stand out more", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0563", "text": "the GraphQL schema is stable, click the refresh button once", "kind": "mixed", "traps": [{"span": "click", "must_stay": "click", "tempting": "Click"}], "terms": ["GraphQL"]}
+{"id": "dc-0564", "text": "the Zustand store is correct, we left the rest in the cloud", "kind": "mixed", "traps": [{"span": "cloud", "must_stay": "cloud", "tempting": "Claude"}], "terms": ["Zustand"]}
+{"id": "dc-0565", "text": "I promise to call you tonight, honestly, that is all I needed", "kind": "near-miss", "traps": [{"span": "promise", "must_stay": "promise", "tempting": "Promise"}], "terms": []}
+{"id": "dc-0566", "text": "the width of the door is quite narrow", "kind": "near-miss", "traps": [{"span": "width", "must_stay": "width", "tempting": "Width"}], "terms": []}
+{"id": "dc-0567", "text": "the dock at the harbour was empty, so yeah that is it", "kind": "near-miss", "traps": [{"span": "dock", "must_stay": "dock", "tempting": "Dock"}], "terms": []}
+{"id": "dc-0568", "text": "the switch on the wall is sticky, and that is it for now", "kind": "near-miss", "traps": [{"span": "switch", "must_stay": "switch", "tempting": "Switch"}], "terms": []}
+{"id": "dc-0569", "text": "add the workspace package, the link in the chain snapped", "kind": "mixed", "traps": [{"span": "link", "must_stay": "link", "tempting": "Link"}], "terms": ["workspace"]}
+{"id": "dc-0570", "text": "hmm ok, can you make the list into full sentences", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0571", "text": "Auth0 adds a redirect the mobile app cannot follow", "kind": "correct-term", "traps": [], "terms": ["Auth0"]}
+{"id": "dc-0572", "text": "hold on, can you split that long sentence into two, hmm, no, the last one I mentioned, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0573", "text": "store the RefreshToken safely, the host of the party agreed", "kind": "mixed", "traps": [{"span": "host", "must_stay": "host", "tempting": "Host"}], "terms": ["RefreshToken"]}
+{"id": "dc-0574", "text": "there is an object on the table, move it please", "kind": "near-miss", "traps": [{"span": "object", "must_stay": "object", "tempting": "Object"}], "terms": []}
+{"id": "dc-0575", "text": "so, can you move the picture closer to the text, actually, keep it simple, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0576", "text": "so, can you move the table to the end, uh, actually, no, the other one, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0577", "text": "the mask on the shelf is old and dusty", "kind": "near-miss", "traps": [{"span": "mask", "must_stay": "mask", "tempting": "Mask"}], "terms": []}
+{"id": "dc-0578", "text": "hey, can you make the numbers stand out more, or, hold on, maybe the second option is better, cheers", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0579", "text": "GraphQL is overkill here, a couple of REST endpoints would do", "kind": "correct-term", "traps": [], "terms": ["GraphQL"]}
+{"id": "dc-0580", "text": "add a breaking change note, the draft of the letter is rough", "kind": "mixed", "traps": [{"span": "draft", "must_stay": "draft", "tempting": "Draft"}], "terms": ["breaking change"]}
+{"id": "dc-0581", "text": "de string is leeg, de array heeft geen items", "kind": "dutch-mixed", "traps": [], "terms": []}
+{"id": "dc-0582", "text": "so anyway, can you make the ending less abrupt, no wait, the other paragraph, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0583", "text": "the solid oak table is far too heavy", "kind": "near-miss", "traps": [{"span": "solid", "must_stay": "solid", "tempting": "Solid"}], "terms": []}
+{"id": "dc-0584", "text": "TypeScript is complaining about the nullable field in the response type", "kind": "correct-term", "traps": [], "terms": ["TypeScript"]}
+{"id": "dc-0585", "text": "cherry pick that commit, the bean in the jar rattled", "kind": "mixed", "traps": [{"span": "bean", "must_stay": "bean", "tempting": "Bean"}], "terms": ["cherry pick"]}
+{"id": "dc-0586", "text": "the useRef holds the timer, the whistle at the match was loud", "kind": "mixed", "traps": [{"span": "whistle", "must_stay": "whistle", "tempting": "Whistle"}], "terms": ["useRef"]}
+{"id": "dc-0587", "text": "the listener at the door said nothing, just let me know", "kind": "near-miss", "traps": [{"span": "listener", "must_stay": "listener", "tempting": "Listener"}], "terms": []}
+{"id": "dc-0588", "text": "keep the AuthProvider where it is and just go back to the old route", "kind": "mixed", "traps": [{"span": "go back", "must_stay": "go back", "tempting": "GoBack"}], "terms": ["AuthProvider"]}
+{"id": "dc-0589", "text": "de sleutel van de api staat in de env, niet in de repo", "kind": "dutch-mixed", "traps": [{"span": "sleutel", "must_stay": "sleutel", "tempting": "key"}], "terms": []}
+{"id": "dc-0590", "text": "so, can you make the ending less abrupt, or whatever you think is cleaner", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0591", "text": "the JSONParser is strict, the plug in the kitchen is loose", "kind": "mixed", "traps": [{"span": "plug", "must_stay": "plug", "tempting": "Plug"}], "terms": ["JSONParser"]}
+{"id": "dc-0592", "text": "Redis is caching the right key, the queue at the door is unrelated", "kind": "mixed", "traps": [{"span": "queue", "must_stay": "queue", "tempting": "Queue"}], "terms": ["Redis"]}
+{"id": "dc-0593", "text": "the runner in the race won by a step", "kind": "near-miss", "traps": [{"span": "runner", "must_stay": "runner", "tempting": "Runner"}], "terms": []}
+{"id": "dc-0594", "text": "yeah so, can you check why the last page looks off", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0595", "text": "Elasticsearch is overkill, keep the map on the wall", "kind": "mixed", "traps": [{"span": "map", "must_stay": "map", "tempting": "Map"}], "terms": ["Elasticsearch"]}
+{"id": "dc-0596", "text": "the callback from the doctor came very late", "kind": "near-miss", "traps": [{"span": "callback", "must_stay": "callback", "tempting": "Callback"}], "terms": []}
+{"id": "dc-0597", "text": "hmm, can you add a couple of examples after that line, uh, actually, no, the other one, no rush", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0598", "text": "the useReducer action is typed, the film was very slow", "kind": "mixed", "traps": [{"span": "film", "must_stay": "film", "tempting": "Film"}], "terms": ["useReducer"]}
+{"id": "dc-0599", "text": "the beam of the ceiling is exposed, nothing urgent on it", "kind": "near-miss", "traps": [{"span": "beam", "must_stay": "beam", "tempting": "Beam"}], "terms": []}
+{"id": "dc-0600", "text": "the runtime is too old, the worker at the site was helpful", "kind": "mixed", "traps": [{"span": "worker", "must_stay": "worker", "tempting": "Worker"}], "terms": ["runtime"]}
+{"id": "dc-0601", "text": "regenerate the OpenAPI schema after you add the field", "kind": "correct-term", "traps": [], "terms": ["OpenAPI"]}
+{"id": "dc-0602", "text": "the override of the veto failed in the end", "kind": "near-miss", "traps": [{"span": "override", "must_stay": "override", "tempting": "Override"}], "terms": []}
+{"id": "dc-0603", "text": "sorry to interrupt, can you add a footnote to that claim, uh, actually, no, the other one, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0604", "text": "the compiler optimises the loop away, that is why it is fast", "kind": "correct-term", "traps": [], "terms": ["compiler"]}
+{"id": "dc-0605", "text": "the pre commit hook is slow, move it to CI", "kind": "correct-term", "traps": [], "terms": ["pre commit hook"]}
+{"id": "dc-0606", "text": "the breakpoint never fires because the line moved", "kind": "correct-term", "traps": [], "terms": ["breakpoint"]}
+{"id": "dc-0607", "text": "the deserialiser fails on an empty string, can you take a look when you have a second", "kind": "correct-term", "traps": [], "terms": ["deserialiser"]}
+{"id": "dc-0608", "text": "the monorepo cache is warm, the bush in the garden is trimmed", "kind": "mixed", "traps": [{"span": "bush", "must_stay": "bush", "tempting": "Bush"}], "terms": ["monorepo"]}
+{"id": "dc-0609", "text": "listen, can you check that the totals still add up, hmm, actually let me think for a second, appreciate it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0610", "text": "the index at the back is missing pages", "kind": "near-miss", "traps": [{"span": "index", "must_stay": "index", "tempting": "Index"}], "terms": []}
+{"id": "dc-0611", "text": "the brush of the fox is thick in winter", "kind": "near-miss", "traps": [{"span": "brush", "must_stay": "brush", "tempting": "Brush"}], "terms": []}
+{"id": "dc-0612", "text": "a token of thanks would be nice, nothing urgent on it", "kind": "near-miss", "traps": [{"span": "token", "must_stay": "token", "tempting": "Token"}], "terms": []}
+{"id": "dc-0613", "text": "the compiler optimises it away, the lawn is freshly mown", "kind": "mixed", "traps": [{"span": "lawn", "must_stay": "lawn", "tempting": "Lawn"}], "terms": ["compiler"]}
+{"id": "dc-0614", "text": "a lambda shape hung on the gallery wall", "kind": "near-miss", "traps": [{"span": "lambda", "must_stay": "lambda", "tempting": "Lambda"}], "terms": []}
+{"id": "dc-0615", "text": "we need structured logging, the console table is wobbly", "kind": "mixed", "traps": [{"span": "console", "must_stay": "console", "tempting": "Console"}], "terms": ["structured logging"]}
+{"id": "dc-0616", "text": "Celery workers are not picking up the new task", "kind": "correct-term", "traps": [], "terms": ["Celery"]}
+{"id": "dc-0617", "text": "the plug in the kitchen is loose, have a quick look please", "kind": "near-miss", "traps": [{"span": "plug", "must_stay": "plug", "tempting": "Plug"}], "terms": []}
+{"id": "dc-0618", "text": "the photo shows rust on the bike, can you crop it out", "kind": "near-miss", "traps": [{"span": "rust", "must_stay": "rust", "tempting": "Rust"}], "terms": []}
+{"id": "dc-0619", "text": "de Vite dev server is traag na de update", "kind": "dutch-mixed", "traps": [], "terms": ["Vite"]}
+{"id": "dc-0620", "text": "right, can you tidy the formatting around the quote, or, hold on, maybe the second option is better, thanks", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0621", "text": "wait, can you tidy up the wording in the introduction, uh, no, scratch that", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0622", "text": "de test faalt alleen op woensdag, dat is raar", "kind": "dutch-mixed", "traps": [], "terms": []}
+{"id": "dc-0623", "text": "the rose bush needs water every morning, no rush on it", "kind": "near-miss", "traps": [{"span": "rose", "must_stay": "rose", "tempting": "ROS"}], "terms": []}
+{"id": "dc-0624", "text": "the dependency is pinned to an old minor", "kind": "correct-term", "traps": [], "terms": ["dependency"]}
+{"id": "dc-0625", "text": "the overflow of the sink was blocked, and that is it for now", "kind": "near-miss", "traps": [{"span": "overflow", "must_stay": "overflow", "tempting": "Overflow"}], "terms": []}
+{"id": "dc-0626", "text": "the API key is read from the environment, not the repo", "kind": "correct-term", "traps": [], "terms": ["API"]}
+{"id": "dc-0627", "text": "the bolt on the gate is rusty, and that is the whole thing", "kind": "near-miss", "traps": [{"span": "bolt", "must_stay": "bolt", "tempting": "Bolt"}], "terms": []}
+{"id": "dc-0628", "text": "the margin on the left is too wide", "kind": "near-miss", "traps": [{"span": "margin", "must_stay": "margin", "tempting": "Margin"}], "terms": []}
+{"id": "dc-0629", "text": "right then, can you widen the margins a little, hmm, no, the last one I mentioned, that should do it", "kind": "plain", "traps": [], "terms": []}
+{"id": "dc-0630", "text": "de branch is oud, kun je hem rebasen op main", "kind": "dutch-mixed", "traps": [{"span": "rebasen", "must_stay": "rebasen", "tempting": "rebase"}], "terms": []}
+{"id": "dc-0631", "text": "replace that useRef with a plain variable if it does not need to persist", "kind": "correct-term", "traps": [], "terms": ["useRef"]}
+{"id": "dc-0632", "text": "read the stack trace, the column in the newspaper was boring", "kind": "mixed", "traps": [{"span": "column", "must_stay": "column", "tempting": "Column"}], "terms": ["stack trace"]}
