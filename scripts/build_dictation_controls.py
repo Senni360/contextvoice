@@ -39,14 +39,69 @@ WORD_RE = re.compile(r"[A-Za-z0-9_']+")
 
 # Unambiguous brand/identifier tokens a "plain" item must not contain.
 BRAND_TOKENS = {
-    "react", "rust", "swift", "flask", "docker", "node", "next", "cursor", "claud",
-    "claude", "gem", "spark", "vue", "angular", "flutter", "dart", "svelte", "ruby",
-    "perl", "sol", "ros", "mongoose", "express", "jest", "mocha", "zod", "redis",
-    "kafka", "clickhouse", "postgres", "prisma", "zustand", "tailwind", "graphql",
-    "webpack", "eslint", "prettier", "kubernetes", "terraform", "playwright", "cypress",
-    "vitest", "celery", "grpc", "trpc", "openapi", "swagger", "auth0", "oauth", "jwt",
-    "sqlalchemy", "alembic", "fastapi", "mypy", "ruff", "vercel", "cloudflare",
-    "elasticsearch", "mongodb", "typescript", "usestate", "useeffect", "authprovider",
+    "react",
+    "rust",
+    "swift",
+    "flask",
+    "docker",
+    "node",
+    "next",
+    "cursor",
+    "claud",
+    "claude",
+    "gem",
+    "spark",
+    "vue",
+    "angular",
+    "flutter",
+    "dart",
+    "svelte",
+    "ruby",
+    "perl",
+    "sol",
+    "ros",
+    "mongoose",
+    "express",
+    "jest",
+    "mocha",
+    "zod",
+    "redis",
+    "kafka",
+    "clickhouse",
+    "postgres",
+    "prisma",
+    "zustand",
+    "tailwind",
+    "graphql",
+    "webpack",
+    "eslint",
+    "prettier",
+    "kubernetes",
+    "terraform",
+    "playwright",
+    "cypress",
+    "vitest",
+    "celery",
+    "grpc",
+    "trpc",
+    "openapi",
+    "swagger",
+    "auth0",
+    "oauth",
+    "jwt",
+    "sqlalchemy",
+    "alembic",
+    "fastapi",
+    "mypy",
+    "ruff",
+    "vercel",
+    "cloudflare",
+    "elasticsearch",
+    "mongodb",
+    "typescript",
+    "usestate",
+    "useeffect",
+    "authprovider",
 }
 
 
@@ -140,7 +195,9 @@ def validate(items: list[dict]) -> None:
                 raise ValueError(f"{it['id']}: tempting equals span for {trap['span']!r}")
             rng_tokens = find_span_ranges(words, tokens(trap["span"]))
             if len(rng_tokens) != 1:
-                raise ValueError(f"{it['id']}: trap {trap['span']!r} occurs {len(rng_tokens)} times")
+                raise ValueError(
+                    f"{it['id']}: trap {trap['span']!r} occurs {len(rng_tokens)} times"
+                )
             rng_tokens = rng_tokens[0]
             if set(rng_tokens) & set(used):
                 raise ValueError(f"{it['id']}: overlapping traps near {trap['span']!r}")
@@ -257,6 +314,14 @@ def build() -> list[dict]:
     items += build_from_table(sample(MIXED, TARGETS["mixed"], rng), "mixed")
     items += build_from_table(DUTCH, "dutch-mixed")
     items = pad_short_items(items, rng)
+    seen_texts: set[str] = set()
+    unique: list[dict] = []
+    for it in items:
+        if it["text"] in seen_texts:
+            continue
+        seen_texts.add(it["text"])
+        unique.append(it)
+    items = unique
     rng.shuffle(items)
     for i, it in enumerate(items, start=1):
         it["id"] = f"dc-{i:04d}"
@@ -270,7 +335,10 @@ def main() -> None:
     items = build()
     validate(items)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    lines = [json.dumps({k: it[k] for k in ("id", "text", "kind", "traps", "terms")}, ensure_ascii=False) for it in items]
+    lines = [
+        json.dumps({k: it[k] for k in ("id", "text", "kind", "traps", "terms")}, ensure_ascii=False)
+        for it in items
+    ]
     payload = "\n".join(lines) + "\n"
     args.out.write_text(payload, encoding="utf-8", newline="\n")
     kinds: dict[str, int] = {}

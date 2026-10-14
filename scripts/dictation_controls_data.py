@@ -19,7 +19,10 @@ from __future__ import annotations
 # near-miss: (text, (trap_span, tempting_tech_form), ...)
 # --------------------------------------------------------------------------
 NEAR_MISS = (
-    ("ok so in the meeting notes it says react to the error before anything else", (("react", "React"),)),
+    (
+        "ok so in the meeting notes it says react to the error before anything else",
+        (("react", "React"),),
+    ),
     ("can you make a quick swift fix for the button spacing", (("swift", "Swift"),)),
     ("the photo shows rust on the bike, can you crop it out", (("rust", "Rust"),)),
     ("go back to the previous screen and check the wording", (("go back", "GoBack"),)),
@@ -234,7 +237,10 @@ NEAR_MISS = (
 # --------------------------------------------------------------------------
 CORRECT_TERM = (
     ("can you move the useState call out of the component into a custom hook", ("useState",)),
-    ("the AuthProvider is re-rendering on every keystroke, can you memoize the value", ("AuthProvider",)),
+    (
+        "the AuthProvider is re-rendering on every keystroke, can you memoize the value",
+        ("AuthProvider",),
+    ),
     ("add a useEffect that cleans up the interval on unmount", ("useEffect",)),
     ("wrap the expensive calculation in useMemo so it stops running each render", ("useMemo",)),
     ("the useCallback dependency array is missing the handler", ("useCallback",)),
@@ -330,7 +336,10 @@ CORRECT_TERM = (
     ("the idempotency key stops the duplicate charge", ("idempotency key",)),
     ("the sharding key is wrong, that is why one shard is hot", ("sharding key",)),
     ("the replica lag is five seconds behind the primary", ("replica lag",)),
-    ("the transaction isolation level should be serialisable here", ("transaction isolation level",)),
+    (
+        "the transaction isolation level should be serialisable here",
+        ("transaction isolation level",),
+    ),
     ("the index is unused, the planner ignored it", ("planner",)),
     ("the ORM generates an N plus one query, fix the eager load", ("ORM",)),
     ("the REST client retries on a 500 but not on a 429", ("REST",)),
@@ -1440,4 +1449,3 @@ PLAIN_CLOSERS = (
     "appreciate it",
     "let me know if that makes sense",
 )
-
