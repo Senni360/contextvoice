@@ -1,5 +1,9 @@
 # Group C safety harness (offline)
 
+Current adapter, provenance fixes and measured aggregate report:
+[Group C safety](../ideas/group-C-safety.md). The old 22-test checkpoint below is
+preserved; current focused suite has 31 tests.
+
 ## Question
 
 Can we score one-shot cloud transcripts and corrector outputs without leaking private text, crediting failed runs as ASR hits, or treating provisional silver as calibrated truth?

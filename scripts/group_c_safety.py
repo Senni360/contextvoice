@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from contextvoice.eval.metrics import score_text
+from contextvoice.eval.metrics import contains_term, score_text
 
 ROOT = Path("D:/contextvoice-data/sprint3-groups/C")
 DATA = Path("D:/contextvoice-data/datasets")
@@ -48,7 +48,9 @@ def write(path, value, *, jsonl=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = ("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in value)
                if jsonl else json.dumps(value, ensure_ascii=False, indent=2) + "\n")
-    path.write_text(payload, encoding="utf-8")
+    temporary = path.with_name(path.name + ".safety.tmp")
+    temporary.write_text(payload, encoding="utf-8")
+    temporary.replace(path)
 
 
 def unique(rows, key="id"):
@@ -164,7 +166,7 @@ def export_public(dataset, split):
     return inputs, refs
 
 
-def export_private(families=("google", "openai")):
+def export_private(families=("google", "openai", "google+openai")):
     from contextvoice.eval.user_bakeoff import MEDOID_POLICY, silver_reference
 
     corpus = DATA / "user-dictation-s3"
@@ -191,7 +193,7 @@ def export_private(families=("google", "openai")):
                        "context_provenance": item["context_provenance"]})
         for family in families:
             voting_item = {**item, "context_terms": [t["text"] for t in context.get("terms", [])]}
-            silver = silver_reference(voting_item, votes, exclude_families={family}, policy=MEDOID_POLICY)
+            silver = silver_reference(voting_item, votes, exclude_families=set(family.split("+")), policy=MEDOID_POLICY)
             labels.append({**silver, "family": family, "inventory": voting_item["context_terms"]})
     return inputs, labels
 
@@ -439,7 +441,7 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
         eligible = bool(reference and reference["label_tier"] in {"silver", "public_publisher_caption", "gold"})
         if reference and reference["label_tier"] == "silver":
             provenance = reference["provenance"]
-            if (family not in provenance.get("excluded_families", [])
+            if (not set(family.split("+")).issubset(provenance.get("excluded_families", []))
                     or provenance.get("app_text_used_as_label") is not False
                     or provenance.get("t3_sent_text_used_as_label") is not False):
                 raise ValueError("dependent_silver_reference")
@@ -449,9 +451,14 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
                   "rendered": render(response) if response else None,
                   "plain_definition": response.get("plain_definition") if response else "no_valid_output",
                   "anchor_source": response.get("anchor_source") if response else None,
+                  "self_report_confidences": [s["confidence"] for s in response["uncertain_spans"]] if response else [],
                   "client_latency_ms": row.get("client_latency_ms", row.get("timings_ms", {}).get("stop_to_parsed", row.get("latency_ms"))),
                   "request_latency_ms": row.get("request_latency_ms", row.get("metadata", {}).get("request_latency_ms")),
                   "metrics": {}}
+        if response and row.get("rendered"):
+            for mode in ("plain", "corrected"):
+                if row["rendered"].get(mode) != result["rendered"][mode]:
+                    raise ValueError("producer_render_mismatch")
         if eligible:
             ref, targets, inventory = reference["text"], reference["target_terms"], reference["inventory"]
             for mode, text in (("plain", heard), ("corrected", final),
@@ -461,6 +468,8 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
             # Annotation content is alternatives, not committed words: score the
             # audible backbone only. An agent-intent test belongs to worker W.
             result["metrics"]["annotated_backbone"] = dict(result["metrics"]["plain"])
+            result["target_gains_vs_heard"] = sum(contains_term(final, t) and not contains_term(heard, t) for t in targets)
+            result["target_losses_vs_heard"] = sum(contains_term(heard, t) and not contains_term(final, t) for t in targets)
             if response:
                 result["uncertainty_proxy"] = uncertainty_proxy(ref, response)
                 pairs_by_event[response.get("confidence_event")].extend(external_pairs(uid, response, span_truth))
@@ -492,14 +501,32 @@ def aggregate(rows, pairs=()):
         proxy = Counter()
         for row in labeled:
             proxy.update(row.get("uncertainty_proxy", {}))
+        confidences = [c for r in selected for c in r.get("self_report_confidences", [])]
         summaries[name] = {"attempts": len(selected), "valid_structured_outputs": sum(r["status"] in SUCCESS for r in selected),
                            "statuses": dict(Counter(r["status"] for r in selected)),
                            "plain_definitions": dict(Counter(r.get("plain_definition", "unspecified") for r in selected)),
                            "labeled_attempts": len(labeled), "unlabeled_attempts": len(selected) - len(labeled),
                            "modes": modes, "strict_uncertainty_disagreement_proxy": dict(proxy),
+                           "strict_uncertainty_proxy_rates": {
+                               "heard_disagreement_coverage": proxy["covered_disagreement_tokens"] / proxy["heard_disagreement_tokens"]
+                               if proxy["heard_disagreement_tokens"] else None,
+                               "flagged_token_disagreement_precision": proxy["flagged_disagreement_tokens"] / proxy["flagged_tokens"]
+                               if proxy["flagged_tokens"] else None,
+                               "flagged_span_disagreement_precision": proxy["spans_with_disagreement"] / proxy["spans"]
+                               if proxy["spans"] else None,
+                               "candidate_support_rate_on_exactly_aligned_blocks": proxy["candidate_supported_spans"] / proxy["candidate_support_eligible_spans"]
+                               if proxy["candidate_support_eligible_spans"] else None},
+                           "self_report_confidence": {"n": len(confidences),
+                               "mean": sum(confidences) / len(confidences) if confidences else None,
+                               "bins_tenths": dict(Counter(min(9, int(c * 10)) for c in confidences)),
+                               "interpretation": "uncalibrated_model_self_report"},
                            "client_latency": distribution([r["client_latency_ms"] for r in selected]),
                            "request_latency": distribution([r["request_latency_ms"] for r in selected]),
+                           "successful_client_latency": distribution([r["client_latency_ms"] for r in selected if r["status"] in SUCCESS]),
+                           "successful_request_latency": distribution([r["request_latency_ms"] for r in selected if r["status"] in SUCCESS]),
                            "paired_corrected_vs_heard": {
+                               "target_gains": sum(r.get("target_gains_vs_heard", 0) for r in labeled),
+                               "target_losses": sum(r.get("target_losses_vs_heard", 0) for r in labeled),
                                "new_false_inventory_terms": sum(len(set(r["metrics"]["corrected"]["false_terms"])
                                    - set(r["metrics"]["plain"]["false_terms"])) for r in labeled),
                                "removed_false_inventory_terms": sum(len(set(r["metrics"]["plain"]["false_terms"])
@@ -515,6 +542,127 @@ def aggregate(rows, pairs=()):
                        "Uncertain coverage/precision is a strict disagreement proxy, not human uncertainty truth.",
                        "Self-confidence is not calibrated; external span truth and event semantics required.",
                        "Client/request latency excludes unmeasured composer delivery; no Stop-to-editable claim."]}
+
+
+def audit_saved_models():
+    """Read immutable policy-selected cohorts; retain failed and missing outputs.
+
+    A partial durable run is explicitly in-progress, never a completed experiment.
+    No output or freeze from the producer is changed, and no model is invoked.
+    """
+    overview = {}
+    for folder in sorted((ROOT / "models").iterdir()):
+        policy_path, output_path = folder / "policy.json", folder / "records.jsonl"
+        if not folder.is_dir() or not policy_path.exists() or not output_path.exists():
+            continue
+        policy = json.loads(policy_path.read_text(encoding="utf-8-sig"))
+        dataset, split = policy["dataset"], policy["split"]
+        model = policy["params"]["model"]
+        family = model.split("/", 1)[0]
+        if family not in {"google", "openai"}:
+            raise ValueError("unsupported_scoring_family")
+        name = dataset + "-" + split + ("-u" if dataset == "private" else "")
+        manifest_path, reference_path = (ROOT / "safety" / part / (name + ".jsonl")
+                                         for part in ("manifests", "references"))
+        inputs, references = read(manifest_path), read(reference_path)
+        ids = set(policy["ids"])
+        if len(ids) != len(policy["ids"]):
+            raise ValueError("duplicate_policy_id")
+        selected = [r for r in inputs if r["id"] in ids]
+        if len(selected) != len(ids):
+            raise ValueError("unknown_policy_id")
+        outputs = read(output_path)
+        source = unique(selected)
+        hash_kinds = Counter()
+        for row in outputs:
+            if row["id"] not in source:
+                raise ValueError("unexpected_policy_output")
+            if row.get("audio_sha256") and row["audio_sha256"] != source[row["id"]]["audio_sha256"]:
+                # The existing producer's generic digest normalizes CRLF even
+                # for audio bytes. Preserve that artifact; disclose its kind
+                # while verifying against the same current source bytes.
+                audio_bytes = Path(source[row["id"]]["audio_path"]).read_bytes()
+                legacy = hashlib.sha256(audio_bytes.replace(b"\r\n", b"\n")).hexdigest()
+                if legacy != row["audio_sha256"]:
+                    raise ValueError("producer_audio_hash_mismatch")
+                if hashlib.sha256(audio_bytes).hexdigest() != source[row["id"]]["audio_sha256"]:
+                    raise ValueError("source_audio_hash_mismatch")
+                hash_kinds["verified_legacy_LF_normalized_audio_digest"] += 1
+            elif row.get("audio_sha256"):
+                hash_kinds["raw_audio_digest_matches_source"] += 1
+            else:
+                hash_kinds["audio_digest_unavailable"] += 1
+        rows, summary = evaluate(selected, references, outputs, family=family)
+        metric_mismatches = Counter()
+        for producer in outputs:
+            derived = next(r for r in rows if r["id"] == producer["id"])
+            if dataset != "private":
+                for key, value in producer.get("metrics", {}).items():
+                    if key in derived["metrics"]["corrected"] and derived["metrics"]["corrected"][key] != value:
+                        metric_mismatches[key] += 1
+        summary.update(run=folder.name, model=model, dataset=dataset, split=split,
+                       policy_params=policy["params"], expected_clips=len(selected),
+                       recorded_clips=len(outputs), missing_outputs=len(selected) - len(outputs),
+                       completion="complete" if len(selected) == len(outputs) else "in_progress_snapshot",
+                       producer_metric_mismatch_counts=dict(metric_mismatches),
+                       audio_digest_provenance=dict(hash_kinds),
+                       input_hashes={"policy": sha(policy_path), "outputs": sha(output_path),
+                                     "references": sha(reference_path), "manifest": sha(manifest_path)},
+                       scorer_source_sha256=sha(__file__))
+        dest = ROOT / "safety/audits/models" / folder.name
+        write(dest / "rows.jsonl", rows, jsonl=True)
+        write(dest / "summary.json", summary)
+        overview[folder.name] = {k: summary[k] for k in ("model", "dataset", "split", "completion",
+                                                     "expected_clips", "recorded_clips", "producer_metric_mismatch_counts")}
+        overview[folder.name]["strata"] = summary["strata"]
+        overview[folder.name]["reliability"] = summary["reliability"]
+    write(ROOT / "safety/audits/models-summary.json", overview)
+    write(ROOT / "coordination/safety-audit.json", {
+        "worker": "s3-gc-safety", "status": "saved_models_audited_offline",
+        "summary": str(ROOT / "safety/audits/models-summary.json"),
+        "runs": {name: {key: value[key] for key in ("completion", "expected_clips", "recorded_clips", "producer_metric_mismatch_counts")}
+                 for name, value in overview.items()}, "paid_calls": 0,
+        "strict_controls": "632 textual controls; identity/mutation is scorer validation, not audio safety",
+        "silver_test": "Absent until independent family votes or family-excluded canonical overlays exist"})
+    return overview
+
+
+def audit_saved_speed():
+    """Audit cancelled speed experiments separately from the frozen model arm."""
+    overview = {}
+    for folder in sorted((ROOT / "speed").iterdir()):
+        preflight, output = folder / "preflight.json", folder / "records.jsonl"
+        if not folder.is_dir() or not preflight.exists() or not output.exists():
+            continue
+        plan = json.loads(preflight.read_text(encoding="utf-8-sig"))
+        family = "+".join(sorted({m.split("/", 1)[0] for m in plan["params"]["models"]}))
+        if not set(family.split("+")).issubset({"google", "openai"}):
+            raise ValueError("unsupported_scoring_family")
+        inputs, refs = [], []
+        for dataset, split in sorted({(i["dataset"], i["split"]) for i in plan["items"]}):
+            ids = {i["id"] for i in plan["items"] if i["dataset"] == dataset and i["split"] == split}
+            name = dataset + "-" + split + ("-u" if dataset == "private" else "")
+            source = read(ROOT / "safety/manifests" / (name + ".jsonl"))
+            selected = [r for r in source if r["id"] in ids]
+            if len(selected) != len(ids):
+                raise ValueError("unknown_speed_plan_id")
+            inputs.extend(selected)
+            refs.extend(r for r in read(ROOT / "safety/references" / (name + ".jsonl"))
+                        if r["id"] in ids)
+        outputs = read(output)
+        rows, summary = evaluate(inputs, refs, outputs, family=family)
+        summary.update(run=folder.name, params=plan["params"], family_exclusions=family.split("+"),
+                       condition="cancelled_speed_worker_saved_attempts; no_default_claim",
+                       expected_clips=len(inputs), recorded_clips=len(outputs),
+                       completion="complete_planned_subset" if len(inputs) == len(outputs) else "in_progress_snapshot",
+                       input_hashes={"preflight": sha(preflight), "outputs": sha(output)},
+                       scorer_source_sha256=sha(__file__))
+        dest = ROOT / "safety/audits/speed" / folder.name
+        write(dest / "rows.jsonl", rows, jsonl=True)
+        write(dest / "summary.json", summary)
+        overview[folder.name] = {k: summary[k] for k in ("params", "completion", "expected_clips", "recorded_clips", "strata", "reliability")}
+    write(ROOT / "safety/audits/speed-summary.json", overview)
+    return overview
 
 
 def controls_audit(prediction_path=None):
@@ -548,19 +696,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("prepare")
+    sub.add_parser("audit-models")
+    sub.add_parser("audit-speed")
     audit = sub.add_parser("controls")
     audit.add_argument("--predictions", type=Path)
     ev = sub.add_parser("score")
     ev.add_argument("--manifest", type=Path, required=True)
     ev.add_argument("--references", type=Path, required=True)
     ev.add_argument("--outputs", type=Path, required=True)
-    ev.add_argument("--family", choices=("google", "openai"), required=True)
+    ev.add_argument("--family", choices=("google", "openai", "google+openai"), required=True)
     ev.add_argument("--arm", help="select exact arm from a multi-arm saved output file")
     ev.add_argument("--span-truth", type=Path)
     ev.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "prepare":
         summary = prepare()
+    elif args.command == "audit-models":
+        summary = audit_saved_models()
+    elif args.command == "audit-speed":
+        summary = audit_saved_speed()
     elif args.command == "controls":
         summary = controls_audit(args.predictions)
     else:

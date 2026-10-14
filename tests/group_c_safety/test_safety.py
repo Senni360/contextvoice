@@ -261,3 +261,28 @@ def test_known_capped_private_collector_can_have_fewer_snippets():
     provenance["source"] = "copied_t3_snapshot"
     with pytest.raises(ValueError, match="snippet_provenance_mismatch"):
         safety.context_check(source, 9)
+
+
+def test_derived_multi_family_path_must_exclude_both_families():
+    ref = {**reference(), "label_tier": "silver", "family": "google+openai", "provenance": {
+        "excluded_families": ["google"], "app_text_used_as_label": False, "t3_sent_text_used_as_label": False}}
+    with pytest.raises(ValueError, match="dependent_silver"):
+        safety.evaluate([item()], [ref], [], family="google+openai")
+    ref["provenance"]["excluded_families"].append("openai")
+    _, summary = safety.evaluate([item()], [ref], [], family="google+openai")
+    assert summary["strata"]["all"]["labeled_attempts"] == 1
+
+
+def test_producer_mode_drift_is_not_silently_reinterpreted():
+    row = {"id": "fixture", "status": "ok", "response": response(),
+           "rendered": {"plain": "Rust on the bike", "corrected": "Rust on the bike"}}
+    with pytest.raises(ValueError, match="producer_render_mismatch"):
+        safety.evaluate([item()], [reference()], [row], family="google")
+
+
+def test_successful_latency_separates_failure_elapsed_time():
+    row = {"id": "fixture", "status": "transport_failure", "timings_ms": {"stop_to_parsed": 60000}}
+    _, summary = safety.evaluate([item()], [reference()], [row], family="google")
+    overall = summary["strata"]["all"]
+    assert overall["client_latency"]["p50_ms"] == 60000
+    assert overall["successful_client_latency"]["p50_ms"] is None
