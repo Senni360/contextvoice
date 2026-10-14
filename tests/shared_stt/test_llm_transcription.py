@@ -138,3 +138,35 @@ def test_missing_cost_is_estimate(isolated, monkeypatch):
     result = call()
     assert result.cost_usd == llm.spent_usd() > 0
     assert json.loads(llm.LEDGER.read_text().splitlines()[-1])["estimated"] is True
+
+
+def test_caller_owned_warm_client(isolated, monkeypatch):
+    class Client:
+        calls = 0
+
+        def post(self, url, **kwargs):
+            self.calls += 1
+            return response(url, **kwargs)
+
+    monkeypatch.setattr(httpx, "post", lambda *a, **kw: pytest.fail("warm client bypassed"))
+    client = Client()
+    call(http_client=client)
+    call(http_client=client)
+    assert client.calls == 2
+
+
+def test_stt_routing_preferences_fail_before_dispatch(isolated, monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda *a, **kw: pytest.fail("unsupported routing uploaded"))
+    with pytest.raises(ValueError, match="routing"):
+        call(provider_preferences={"only": ["azure"]})
+    assert not llm.LEDGER.exists()
+
+
+def test_explicit_text_cache_boundary_is_accounted_without_audio():
+    data = [{"role": "system", "content": [{"type": "text", "text": "offline-prefix",
+                                               "cache_control": {"type": "ephemeral", "ttl": "5m"}}]}]
+    accounting, seconds = llm._validated_messages(data)
+    assert accounting == data and seconds == 0
+    data[0]["content"][0]["cache_control"]["ttl"] = "forever"
+    with pytest.raises(ValueError, match="cache_control"):
+        llm._validated_messages(data)
