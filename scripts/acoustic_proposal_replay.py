@@ -113,6 +113,7 @@ def run(args):
             stratum["items"] += 1
             base = {
                 "id": item["id"], "split": item["split"], "language": language,
+                "derived": True, "reference_vote": False, "hints": False,
                 "engine_family": source.get("engine_family", "unknown"),
                 "reference_exclude_families": sorted(set([
                     source.get("engine_family", "unknown"),

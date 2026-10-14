@@ -72,7 +72,7 @@ references after excluding the scored engine family and every upstream family:
 
 ```powershell
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_silver.py --records D:/contextvoice-data/runs/s3-acoustic/scribe-vs-app-raw-en-dev-v1/records.jsonl --output D:/contextvoice-data/runs/s3-acoustic/scribe-silver-dev-v1
-& D:\contextvoice-data\venv\Scripts\python.exe scripts/eval_user_bakeoff_gold.py --records D:/contextvoice-data/runs/s3-acoustic/scribe-vs-app-raw-en-dev-v1/records.jsonl --output D:/contextvoice-data/runs/s3-acoustic/gold
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/eval_user_bakeoff_gold.py --output D:/contextvoice-data/runs/s3-acoustic/gold
 ```
 
 These commands require U-eval's reviewed module/scripts after lead integration.
@@ -114,8 +114,9 @@ spans, **zero acoustic measurements**. Three outputs differ between gates.
 English teacher forcing never ran on these Dutch clips. These are coverage
 counts on unchecked app outputs, not term misses, wrong-change counts or gold.
 
-Real recordings, silver TermAcc/WER, GPU latency and Stop -> editable text:
-**not measured yet**. Genuine wrong changes: **unmeasured without user gold**.
+Silver TermAcc/WER and Stop -> editable text: **not measured yet**. Real-clip
+coverage and initial GPU timings are reported below. Genuine wrong changes:
+**unmeasured without user gold**.
 Private61, if replayed, is a retrospective synthetic-voice diagnostic only.
 No dependencies added and no shared-file changes requested.
 
@@ -145,3 +146,7 @@ superseded by en-dev-v2. No failed run was silently rewritten.
 Validation after these additions: **110 combined bridge/replay, legacy acoustic,
 and S-gate tests passed**, 10.37 seconds; **3 independent-silver helper tests
 passed**, 0.08 seconds. No paid/cloud calls, new dependencies or shared edits.
+Latest complete owned suite: **43 passed**, 1.14 seconds. Callback aggregate
+timings separate session setup/release from forced scoring; no borrowed backend
+is retained between utterances. Saved derived gate arms explicitly cannot vote
+as independent silver engines.
