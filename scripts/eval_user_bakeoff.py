@@ -42,6 +42,9 @@ def main(argv=None) -> int:
     parser.add_argument("--test-count", type=int, default=24)
     parser.add_argument("--max-duration", type=float, default=45)
     parser.add_argument("--test-arms", nargs="+", help="Viable arm names chosen using dev only")
+    parser.add_argument(
+        "--comparison-arms", nargs="+", help="Predeclared common-cohort test comparison arms"
+    )
     parser.add_argument("--allow-cloud", action="store_true")
     parser.add_argument("--silver-policy", choices=[SILVER_POLICY, MEDOID_POLICY])
     args = parser.parse_args(argv)
@@ -121,6 +124,8 @@ def main(argv=None) -> int:
         arms = [a for a in plan["arms"] if a["name"] in args.test_arms]
         if {a["name"] for a in arms} != set(args.test_arms):
             parser.error("unknown test arm")
+        if set(args.comparison_arms or []) - set(args.test_arms):
+            parser.error("comparison arms must be frozen test arms")
         records = read_jsonl(output / "records.jsonl")
         if any(r.get("split") == "test" and r.get("arm") != "app-original" for r in records):
             parser.error("test outputs already exist; cannot retrospectively freeze")
@@ -133,6 +138,7 @@ def main(argv=None) -> int:
             "selection_digest": digest(plan),
             "arms": arms,
             "silver_policy": args.silver_policy or SILVER_POLICY,
+            "comparison_arms": args.comparison_arms or args.test_arms,
             "test_ids": [i["id"] for i in items if i["split"] == "test"],
             "dev_records_digest": digest(records),
             "policy": "viable on dev, frozen before test",
@@ -169,9 +175,16 @@ def main(argv=None) -> int:
         parser.error("silver policy is frozen before test")
     frozen = json.loads(freeze_path.read_text()) if freeze_path.exists() else None
     summary, scored = summarize(
-        items, records, policy=policy, scheduled_ids=scheduled_cohort(items, plan["arms"], frozen)
+        items,
+        records,
+        policy=policy,
+        scheduled_ids=scheduled_cohort(items, plan["arms"], frozen),
+        comparison_arms=frozen.get("comparison_arms") if frozen else None,
     )
     summary["input_records_digest"] = digest(records)
+    summary["test_policy_frozen"] = frozen is not None
+    summary["evaluation_phase"] = "frozen_test" if frozen else "dev_policy_selection"
+    summary["created_at"] = utc_now()
     write_json(output / "summary.json", summary)
     write_json(output / f"summary.{policy}.json", summary)
     write_jsonl(output / "scored.jsonl", scored)

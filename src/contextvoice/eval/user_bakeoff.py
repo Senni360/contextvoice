@@ -214,8 +214,16 @@ def silver_reference(
         raise ValueError("unknown silver policy")
     excluded = set(exclude_families) | {"app", "unknown"}
     eligible = defaultdict(list)
+    language_excluded = []
     for row in records:
         family = row.get("engine_family", "unknown")
+        if (
+            str(row.get("id")) == str(item["id"])
+            and row.get("reference_vote") is True
+            and row.get("status") in SUCCESS
+            and not language_score_supported(item, row)
+        ):
+            language_excluded.append(row["arm"])
         if (
             str(row.get("id")) != str(item["id"])
             or family in excluded
@@ -283,6 +291,7 @@ def silver_reference(
         "available_families": sorted(votes),
         "agreeing_families": winning if accepted else [],
         "conflicting_families": conflicting,
+        "language_capability_excluded_sources": sorted(set(language_excluded)),
         "agreement_families": len(winning),
         "available_family_count": len(votes),
         "min_families": min_families,
@@ -370,6 +379,7 @@ def summarize(
     gold: dict[str, dict] | None = None,
     policy: str = SILVER_POLICY,
     scheduled_ids: dict[str, set[str]] | None = None,
+    comparison_arms: list[str] | None = None,
 ) -> tuple[dict, list[dict]]:
     """Failures remain in item/target/word denominators, scored as empty outputs.
 
@@ -428,10 +438,17 @@ def summarize(
                     "reference_provenance": ref["provenance"],
                 }
             )
-    common = set.intersection(*(coverage[a] for a in arms)) if arms else set()
+    compared = comparison_arms if comparison_arms is not None else arms
+    if set(compared) - set(arms):
+        raise ValueError("comparison arm has no saved outputs")
+    common = set.intersection(*(coverage[a] for a in compared)) if compared else set()
 
     def aggregate(
-        arm: str, subset: set[str] | None, split: str | None = None, language: str | None = None
+        arm: str,
+        subset: set[str] | None,
+        split: str | None = None,
+        language: str | None = None,
+        context: bool | None = None,
     ) -> dict:
         selected = [
             s
@@ -440,12 +457,14 @@ def summarize(
             and (subset is None or s["id"] in subset)
             and (split is None or s["split"] == split)
             and (language is None or s["language"] == language)
+            and (context is None or bool(by_id[s["id"]].get("has_prior_context")) == context)
         ]
         eligible_ids = {
             i
             for i, item in by_id.items()
             if (split is None or item.get("split", "unknown") == split)
             and (language is None or language_stratum(item) == language)
+            and (context is None or bool(item.get("has_prior_context")) == context)
             and (scheduled_ids is None or i in scheduled_ids.get(arm, set()))
         }
         saved = [r for (i, a), r in index.items() if a == arm and i in eligible_ids]
@@ -544,6 +563,7 @@ def summarize(
         "genuine_wrong_changes": None,
         "genuine_wrong_note": "Semantic edit adjudication is not inferred from transcript differences.",
         "common_reference_items": len(common),
+        "common_reference_arms": compared,
         "limitations": [
             "Silver is unsupervised engine agreement, not transcript truth.",
             "Silver coverage and wording can differ by excluded source family, including on the common cohort.",
@@ -565,6 +585,10 @@ def summarize(
                     lang: aggregate(arm, None, language=lang)
                     for lang in ("en", "nl", "mixed", "unknown")
                 },
+                "context_strata": {
+                    "prior_context": aggregate(arm, None, context=True),
+                    "no_prior_context": aggregate(arm, None, context=False),
+                },
                 "splits": {
                     split: aggregate(arm, None, split)
                     for split in sorted({i.get("split", "unknown") for i in items})
@@ -584,6 +608,10 @@ def scheduled_cohort(
     test = {str(i["id"]) for i in items if i["split"] == "test"}
     test_arms = {a["name"] for a in (frozen or {}).get("arms", [])}
     result = {a["name"]: dev | test if a["name"] in test_arms else set(dev) for a in arms}
+    context_ids = {str(i["id"]) for i in items if i.get("has_prior_context")}
+    for arm in arms:
+        if arm.get("hints"):
+            result[arm["name"]] &= context_ids
     baseline_ids = {str(i["id"]) for i in items if i["split"] == "dev" or frozen is not None}
     result["app-original"] = baseline_ids
     result["app-post-processed"] = {

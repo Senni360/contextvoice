@@ -428,3 +428,14 @@ def test_english_default_assemblyai_preserves_outputs_but_dutch_is_not_term_miss
     assert metrics["scored_items"] == 0
     assert metrics["language_capability_excluded_items"] == 1
     assert metrics["term_acc"] is None
+
+
+def test_context_ablations_use_only_genuine_context_not_missing_asr_failures():
+    items = [item(has_prior_context=True), item("two", has_prior_context=False)]
+    schedule = scheduled_cohort(
+        items, [{"name": "raw", "hints": False}, {"name": "hinted", "hints": True}]
+    )
+    assert schedule["hinted"] == {"one"}
+    assert schedule["raw"] == {"one", "two"}
+    summary, _ = summarize(items, [record("hinted")], scheduled_ids=schedule)
+    assert summary["arms"]["hinted"]["context_strata"]["no_prior_context"]["eligible_items"] == 0
