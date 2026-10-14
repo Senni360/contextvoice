@@ -176,7 +176,7 @@ def test_actual_streaming_primitive_delivers_corrected_chunk_and_drains():
 
     class Engine:
         def transcribe(self, audio, ctx=None):
-            tokens = "rename use state in off provider".split()
+            tokens = ["rename", "use", "state", "in", "off", "provider"]
             return Transcript(" ".join(tokens), [WordHyp(word, i * .5, (i + 1) * .5, 1)
                                                   for i, word in enumerate(tokens)])
 
