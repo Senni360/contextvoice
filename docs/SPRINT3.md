@@ -39,10 +39,19 @@ own recordings:
   - **T3 context only:** timestamp joins recover the strictly preceding T3 messages as live
     context. Sent messages are mostly unchecked app output and are **not near-gold labels**.
     Never use the current/future sent message as correction context or a reference.
+- **Language.** Detect language per clip (English vs Dutch/mixed, with uncertain cases
+  explicit). Score these groups separately. English-forced errors on Dutch/mixed clips do not
+  count as term misses; test auto-detection/code-switching support.
+- **Handy baselines.** Keep `transcription_text` and `post_processed_text` separately. Report
+  both Handy raw and Handy post-processed, the latter representing the user's current workflow.
+- **Context coverage.** Handy recordings span 2026-08-19 through 2026-10-01. Report overlap
+  with copied T3 history and counts with/without strictly prior live thread context. Match by
+  recording timestamp; no-context clips remain in ASR U, only context-bearing clips evaluate
+  contextual S/T/W. Do not substitute future thread context.
 - **Splits.** Build a dev split and a frozen test split, split by date. Include genuine negative
   controls: dictations with no technical term.
-- **User review pack.** Select about 40 clips: hard cases, clips where engines disagree, and clips
-  where our system changed something. Build a local HTML page at
+- **User review pack.** Select about 40 clips independently of silver agreement: prioritize disagreement, term
+  density and changed outputs, and include about five easy/negative controls. Build a local HTML page at
   `D:\contextvoice-data\user-review\index.html`. For each clip it shows:
   - An audio player.
   - The original app transcript.
@@ -94,10 +103,14 @@ silver-labelled dev split, with and without context/keyterms:
   interface, and record when that feature is unsupported.
 - **Measure** silver TermAcc, disagreement/new changes and WER, with genuine wrong changes
   reserved for user-gold review. Keep the source engines and scoring exclusions explicit to
-  avoid treating agreement with a label-generating engine as independent accuracy.
+  avoid treating agreement with a label-generating engine as independent accuracy. Use
+  leave-one-engine-family-out consensus or fixed label engines never scored. Gold rescoring
+  must report silver-to-gold agreement after the user completes the review pack.
 - **Latency.** Batch: upload → text. Streaming, when the OpenRouter interface supports it:
   last audio chunk → final text. Report unsupported streaming rather than implying batch is
-  realtime.
+  realtime. Measure per-clip wall clock from Stop/upload start through encoding, upload, HTTP
+  and returned text (p50/p95), with at most three concurrent clips. Report composer delivery
+  separately when measured.
 
 ### V. Latency: correct while the user speaks
 - Stream audio to an OpenRouter streaming ASR if supported (or chunked local Whisper) while recording.
