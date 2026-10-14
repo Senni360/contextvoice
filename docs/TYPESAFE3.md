@@ -57,6 +57,37 @@ These are text decision timings, not Stop-to-editable timings. Optional
 recording its source digest. After integration it imports the gate normally.
 Saved text variants stay under `D:/contextvoice-data/runs/s3-y-jev/synthetic`.
 
+## Measured synthetic comparison
+
+Frozen authored fixture run, 16 serial calls, **16 successful / 0 failed**. Two
+deliberately ambiguous items were excluded from authored accuracy and Brier.
+Provider selected the expected rendering **8/14**, alternative-probability Brier
+**0.23194** (14 successful labeled items; this diagnoses scores, does not fit
+calibration). Default and provider-action diagnostic output each matched **8/14**.
+The default retained every heard span: **0/6** positive renderings recovered,
+**0/8** authored negative controls changed. Provider asked no questions; its one
+substitute action selected the heard option and was conservatively kept.
+
+The S gate matched **12/14**, recovered **5/6** positives and changed **1/8**
+authored negative controls. Gate source SHA-256:
+`5673068198ed4c75e3601958d1a22d1536f2a713933fce1664d80daa6c7fa295`.
+This comparison used the worker's read-only source, without merging its branch.
+
+English: selected **5/9**, S gate **7/9**, 10 total calls. Dutch: selected **3/3**,
+S gate **3/3**, three calls. Dutch/mixed: selected **0/2**, S gate **2/2**, three
+calls including one ambiguity. These strata are fixture-author language labels,
+not automatic detection validated on real audio. Dutch words were never forced
+into English or reported as real-user term misses.
+
+Serial warm client wall time p50/p95 **428.78 / 652.63 ms**, including request
+serialization/reservation/upload/HTTP/parse/settlement, excluding offline S gate.
+Estimated input-usage cost **$0.000386106** plus canary **$0.000015288** =
+**$0.000401394**, recorded in the shared spend ledger; no billed-cost verification.
+Aggregate `summary.json` and saved variants `records.jsonl` are under
+`D:/contextvoice-data/runs/s3-y-jev/synthetic`. Threshold fitting: **none**.
+This small diagnostic provides no reason to promote Jev or displace the S gate.
+Task calibration, real-voice silver and user-gold FA remain **not measured**.
+
 ## Limitations and integration
 
 Synthetic diagnostics are plumbing/decision comparisons, not real-voice accuracy
@@ -74,3 +105,9 @@ Lead/product integration: import the new backend directly; existing
 product owner wires them. No new dependencies; uses existing httpx/filelock.
 No shared file change requested. Backend identity includes pinned model, prompt
 and limits, invalidating calibration if any change.
+
+Validation: **76 passed** across `tests/typesafe` and existing `tests/decision`;
+Ruff and whitespace checks passed. Tests cover missing key, schema/model drift,
+bounded requests/responses, sanitized HTTP/transport failures, shared ledger
+reservations, empirical-calibration requirement, ask veto and diagnostic
+failure/ambiguity denominators. No network/GPU needed for tests.
