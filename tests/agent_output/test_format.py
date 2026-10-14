@@ -3,7 +3,11 @@ from types import SimpleNamespace
 import pytest
 
 from contextvoice.resolve.agent_output import (
-    AGENT_INSTRUCTION, heard_text, parse_agent_output, render_agent_output, render_output,
+    AGENT_INSTRUCTION,
+    heard_text,
+    parse_agent_output,
+    render_agent_output,
+    render_output,
 )
 
 
@@ -89,6 +93,22 @@ def test_modes_and_once_per_thread_instruction():
     assert render_output("agent", raw, gate_result=result, include_instruction=True).startswith(AGENT_INSTRUCTION + "\n\n")
     with pytest.raises(ValueError, match="output mode"):
         render_output("unsafe", raw)
+
+
+def test_actual_gate_objects_and_serialized_contract(monkeypatch):
+    from contextvoice.resolve import proposal_gate
+    from contextvoice.types import ContextBundle, Term
+
+    monkeypatch.setattr(proposal_gate, "_distance", lambda *a: .9)
+    raw = "rename you state in auth provider"
+    result = proposal_gate.gate(raw, "rename useState in AuthProvider",
+                                ContextBundle(terms=[Term("useState"), Term("AuthProvider")]))
+    assert result.rejected
+    for evidence in (result, result.to_dict()):
+        text = render_agent_output(raw, evidence)
+        assert heard_text(text) == result.text
+        assert any(s.maybe == ("useState",) for s in parse_agent_output(text))
+        assert "in AuthProvider" in text
 
 
 @pytest.mark.parametrize("text", [

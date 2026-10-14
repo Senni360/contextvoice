@@ -14,7 +14,9 @@ import re
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Protocol
 
 import numpy as np
@@ -46,7 +48,7 @@ class StreamingConfig:
         if self.chunk_s > self.max_audio_s:
             raise ValueError("chunk_s exceeds max_audio_s")
         if not isinstance(self.retain_model, bool):
-            raise ValueError("retain_model must be boolean")
+            raise ValueError("retain_model must be boolean")  # noqa: TRY004 - config validation API
 
 
 @dataclass(frozen=True)
@@ -83,6 +85,84 @@ def _key(text: str) -> str:
     return re.sub(r"[^\w']", "", text.casefold())
 
 
+class StreamingModelWorker:
+    """Explicit warm ASR owner for a bounded recording/replay cohort.
+
+    All model/session operations stay on one owner thread. Pass this proxy to
+    consecutive StreamingSessions ONLY after prior wait_closed() succeeds. Its
+    engine's session holds gpu_lock; close this worker to yield the GPU. This is
+    intended for a service's existing warm model or a short benchmark, not an
+    unattended retained sprint session. Warmup time is separate from Stop latency.
+    """
+
+    def __init__(self, engine):
+        if not callable(getattr(engine, "session", None)):
+            raise TypeError("warm model worker requires an engine.session()")
+        self.engine = engine
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stream-model")
+        self._admission = threading.Lock()
+        self._manager = None
+        self._closed = False
+        self._close_future = None
+
+    def _ensure(self):
+        if self._manager is None:
+            manager = self.engine.session()
+            manager.__enter__()
+            self._manager = manager
+
+    def _transcribe(self, audio, ctx):
+        self._ensure()
+        return self.engine.transcribe(audio, ctx)
+
+    def warmup(self, timeout_s=90.0):
+        if not math.isfinite(timeout_s) or timeout_s <= 0:
+            raise ValueError("warmup timeout must be finite and positive")
+        started = time.perf_counter()
+        with self._admission:
+            if self._closed:
+                raise RuntimeError("warm worker is closed")
+            future = self._executor.submit(self._ensure)
+        future.result(timeout_s)
+        return {"startup_ms": (time.perf_counter() - started) * 1000, "resident": True}
+
+    def transcribe(self, audio, ctx=None):
+        with self._admission:
+            if self._closed:
+                raise RuntimeError("warm worker is closed")
+            future = self._executor.submit(self._transcribe, audio, ctx)
+        return future.result()
+
+    def _release(self):
+        if self._manager is not None:
+            manager, self._manager = self._manager, None
+            manager.__exit__(None, None, None)
+
+    def close(self, timeout_s=90.0) -> bool:
+        if isinstance(timeout_s, bool) or not math.isfinite(timeout_s) or timeout_s < 0:
+            raise ValueError("close timeout must be finite and nonnegative")
+        with self._admission:
+            if not self._closed:
+                self._closed = True
+                self._close_future = self._executor.submit(self._release)
+            future = self._close_future
+        try:
+            future.result(timeout_s)
+        except TimeoutError:
+            self._executor.shutdown(wait=False)
+            return False
+        finally:
+            if future.done():
+                self._executor.shutdown(wait=True)
+        return True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
 class IncrementalCorrectionAdapter:
     """Adapt V-fast's cumulative IncrementalResolver to the chunk callback.
 
@@ -107,7 +187,7 @@ class IncrementalCorrectionAdapter:
             self.last_result = result
             if not result.stable_text.startswith(self._corrected):
                 raise ValueError("correction revised a committed prefix")
-            tail = result.stable_text[len(self._corrected):].strip()
+            tail = result.stable_text[len(self._corrected) :].strip()
             if not tail:
                 raise ValueError("empty correction tail")
             self._corrected = result.stable_text
@@ -130,8 +210,13 @@ class StreamingSession:
     Never acquire gpu_lock on the caller thread around this session.
     """
 
-    def __init__(self, engine: StreamingEngine, ctx: ContextBundle | None = None,
-                 correct: Correction | None = None, config: StreamingConfig | None = None):
+    def __init__(
+        self,
+        engine: StreamingEngine,
+        ctx: ContextBundle | None = None,
+        correct: Correction | None = None,
+        config: StreamingConfig | None = None,
+    ):
         self.engine = engine
         self.ctx = copy.deepcopy(ctx)
         self.correct = correct
@@ -148,11 +233,19 @@ class StreamingSession:
         self._last_push = time.perf_counter()
         self._stop_started: float | None = None
         self._stop_latency_ms = 0.0
-        self._metrics = {"asr_calls": 0, "incremental_calls": 0, "final_calls": 0,
-                         "correction_calls": 0, "asr_ms": 0.0, "correction_ms": 0.0,
-                         "final_audio_s": 0.0, "max_window_s": 0.0,
-                         "committed_words": 0, "coalesced_updates": 0,
-                         "model_ready": False}
+        self._metrics = {
+            "asr_calls": 0,
+            "incremental_calls": 0,
+            "final_calls": 0,
+            "correction_calls": 0,
+            "asr_ms": 0.0,
+            "correction_ms": 0.0,
+            "final_audio_s": 0.0,
+            "max_window_s": 0.0,
+            "committed_words": 0,
+            "coalesced_updates": 0,
+            "model_ready": False,
+        }
         self._busy = False
         self._thread = threading.Thread(target=self._run, name="contextvoice-stream", daemon=True)
         self._thread.start()
@@ -180,9 +273,16 @@ class StreamingSession:
             return self._snapshot()
 
     def _snapshot(self) -> StreamSnapshot:
-        return StreamSnapshot(self._stable, self._raw, self._draft,
-                              self._received / SAMPLE_RATE, self._committed,
-                              self._state, dict(self._metrics), tuple(self._issues))
+        return StreamSnapshot(
+            self._stable,
+            self._raw,
+            self._draft,
+            self._received / SAMPLE_RATE,
+            self._committed,
+            self._state,
+            dict(self._metrics),
+            tuple(self._issues),
+        )
 
     def stop(self, timeout_s: float = 15.0) -> StreamResult:
         if isinstance(timeout_s, bool) or not math.isfinite(timeout_s) or timeout_s < 0:
@@ -200,9 +300,14 @@ class StreamingSession:
                     break
                 self._cv.wait(remaining)
             snap = self._snapshot()
-            return StreamResult(snap.text, _join(snap.stable_raw_text, snap.provisional_text),
-                                snap.state, self._stop_latency_ms,
-                                snap.metrics, snap.issues)
+            return StreamResult(
+                snap.text,
+                _join(snap.stable_raw_text, snap.provisional_text),
+                snap.state,
+                self._stop_latency_ms,
+                snap.metrics,
+                snap.issues,
+            )
 
     def cancel(self) -> None:
         with self._cv:
@@ -240,12 +345,16 @@ class StreamingSession:
                     self._finish()
                     return
             session = getattr(self.engine, "session", None)
-            guard = session() if self.config.retain_model and callable(session) else contextlib.nullcontext()
+            guard = (
+                session()
+                if self.config.retain_model and callable(session)
+                else contextlib.nullcontext()
+            )
             with guard:
                 with self._cv:
                     self._metrics["model_ready"] = True
                 self._decode_loop()
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - native errors must never log private inputs
             # Provider/native exception messages can contain private inputs.
             with self._cv:
                 if not self._invalidated:
@@ -269,16 +378,22 @@ class StreamingSession:
         hop = round(self.config.chunk_s * SAMPLE_RATE)
         while True:
             with self._cv:
-                while not self._invalidated and not self._stopping and self._received - self._decoded < hop:
+                while (
+                    not self._invalidated
+                    and not self._stopping
+                    and self._received - self._decoded < hop
+                ):
                     if not self._wait_input():
                         return
                 if self._invalidated:
                     return
                 final = self._stopping
                 end = self._received
-                start = max(self._buffer_start,
-                            round(max(0, self._committed - self.config.overlap_s) * SAMPLE_RATE))
-                audio = self._audio[start - self._buffer_start:end - self._buffer_start].copy()
+                start = max(
+                    self._buffer_start,
+                    round(max(0, self._committed - self.config.overlap_s) * SAMPLE_RATE),
+                )
+                audio = self._audio[start - self._buffer_start : end - self._buffer_start].copy()
                 self._busy = True
             t0 = time.perf_counter()
             transcript = self.engine.transcribe(audio, self.ctx) if audio.size else Transcript("")
@@ -290,7 +405,9 @@ class StreamingSession:
                 self._metrics["asr_calls"] += 1
                 self._metrics["final_calls" if final else "incremental_calls"] += 1
                 self._metrics["asr_ms"] += elapsed
-                self._metrics["max_window_s"] = max(self._metrics["max_window_s"], audio.size / SAMPLE_RATE)
+                self._metrics["max_window_s"] = max(
+                    self._metrics["max_window_s"], audio.size / SAMPLE_RATE
+                )
                 if final:
                     self._metrics["final_audio_s"] = audio.size / SAMPLE_RATE
             self._apply(transcript, start / SAMPLE_RATE, end / SAMPLE_RATE, final)
@@ -306,14 +423,22 @@ class StreamingSession:
         words = []
         for word in transcript.words:
             start, finish = word.start + offset, word.end + offset
-            if (not math.isfinite(start) or not math.isfinite(finish)
-                    or start < offset - 0.05 or finish < start or finish > end + 0.25):
+            if (
+                not math.isfinite(start)
+                or not math.isfinite(finish)
+                or start < offset - 0.05
+                or finish < start
+                or finish > end + 0.25
+            ):
                 raise ValueError("invalid ASR word timestamps")
             # Boundary overlap is acoustic context, never a second output copy.
-            if (finish > self._committed + 0.04
-                    and (start + finish) / 2 > self._committed and word.text.strip()):
+            if (
+                finish > self._committed + 0.04
+                and (start + finish) / 2 > self._committed
+                and word.text.strip()
+            ):
                 words.append(WordHyp(word.text.strip(), start, finish, word.prob))
-        if any(b.start < a.start for a, b in zip(words, words[1:])):
+        if any(b.start < a.start for a, b in pairwise(words)):
             raise ValueError("unordered ASR word timestamps")
         return words
 
@@ -325,9 +450,12 @@ class StreamingSession:
             else:
                 selected = []
                 for previous, current in zip(self._previous, words):
-                    if (not _key(current.text) or _key(previous.text) != _key(current.text)
-                            or abs(previous.end - current.end) > 0.5
-                            or current.end > end - self.config.holdback_s):
+                    if (
+                        not _key(current.text)
+                        or _key(previous.text) != _key(current.text)
+                        or abs(previous.end - current.end) > 0.5
+                        or current.end > end - self.config.holdback_s
+                    ):
                         break
                     selected.append(current)
             # Missing timestamps: retain the full hypothesis until Stop. After
@@ -338,7 +466,11 @@ class StreamingSession:
             if final and not transcript.words:
                 chunk_text = transcript.text.strip()
             prefix = self._stable
-            draft = _join(*(w.text for w in words[len(selected):])) if words else transcript.text.strip()
+            draft = (
+                _join(*(w.text for w in words[len(selected) :]))
+                if words
+                else transcript.text.strip()
+            )
             self._draft = _join(chunk_text, draft) if not final else chunk_text
         corrected = chunk_text
         issue = None
@@ -350,7 +482,7 @@ class StreamingSession:
                 corrected = self.correct(chunk, self.ctx, prefix, final)
                 if not isinstance(corrected, str) or not corrected.strip():
                     raise ValueError("empty correction")
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 - private provider errors become codes only
                 corrected = chunk_text
                 issue = "correction_fallback:" + type(error).__name__
             correction_ms = (time.perf_counter() - started) * 1000
@@ -368,7 +500,7 @@ class StreamingSession:
             if selected:
                 self._committed = selected[-1].end
                 self._metrics["committed_words"] += len(selected)
-            self._previous = words[len(selected):]
+            self._previous = words[len(selected) :]
             # Keep only overlap + uncommitted audio, including pushes during ASR.
             retain_from = round(max(0, self._committed - self.config.overlap_s) * SAMPLE_RATE)
             discard = max(0, retain_from - self._buffer_start)

@@ -165,6 +165,20 @@ def test_mai_phrase_list_has_documented_nested_shape(audio, context, recorded):
     assert not result.metadata["hint_effectiveness_measured"]
 
 
+def test_assemblyai_keyword_field_uses_documented_openrouter_shape(audio, context, recorded):
+    adapter = OpenRouterTranscribeEngine(
+        model="assemblyai/universal-3-5-pro", allow_cloud=True, language="en",
+        hint_policy=HintPolicy("assemblyai", "keyterms_prompt",
+                               "https://www.assemblyai.com/blog/aai-on-openrouter"),
+        max_keyterms=2,
+    )
+    result = adapter.transcribe(audio, context)
+    assert recorded[0]["transcription_options"]["provider"] == {
+        "options": {"assemblyai": {"keyterms_prompt": ["useState", "AuthProvider"]}}
+    }
+    assert result.metadata["hint_kind"] == "keyterms_prompt"
+
+
 @pytest.mark.parametrize(
     "message,kind,match",
     [
