@@ -46,7 +46,7 @@ rejects a second server or builder, even on a different port.
 
 The default count is forty distinct playable recording paths. About five slots
 are provisional easy controls; the remaining slots prioritize independent
-engine disagreement, changes from the raw app transcript, and heuristic
+engine/path disagreement, changes from the raw app transcript, and heuristic
 identifier/technical-term density. Selection never consults silver confidence
 or references. Neither easy controls nor technical words are human labels yet.
 When available, four Dutch/mixed recordings retain minority-language coverage;
@@ -60,6 +60,13 @@ app-baseline variants. Neither contributes to engine disagreement votes. Failed
 engine records are not shown as text alternatives, but remain in U's saved
 records and future gold-scoring denominators. No current/future T3 sent text or
 reference field is used by the builder.
+Derived proposal-gate and incremental correction paths are shown alongside ASR
+outputs with kind=correction_path. Path disagreement does not imply independent
+engine-family evidence; U's silver policy controls that separately. Predicted
+agent identifiers are excluded because they are not transcript alternatives.
+Aggregate clips_with_asr_outputs distinguishes new ASR from correction replay.
+The page shows three engine/path alternatives initially; additional saved outputs
+are available in an expandable section, with both app baselines always visible.
 
 ## Contract for X and U
 
@@ -128,3 +135,20 @@ flags, five control slots, durable edits and revocation, explicit choices,
 revision races, reviewed-pack freeze, loopback/CSRF/Host checks, file allowlists,
 audio seeking, and single-server ownership. Browser checks use synthetic text
 and audio only; automated testing never creates user gold.
+
+Delivered snapshot: forty real Handy clips, five provisional easy controls,
+39 raw/post baseline pairs, 23 saved-output disagreement cases, and 35 changed
+outputs. All forty have saved system paths; sixteen also have new ASR outputs.
+Language strata are 25 English, seven Dutch, zero mixed, eight undetermined.
+Twenty-nine have published prior-context availability; timestamp association
+remains provisional. Dev/test counts are 37/3, with 535.26 seconds of audio.
+Selection is a hard review cohort, not an unbiased accuracy sample.
+
+Validation: 26 owned offline tests passed; Ruff passed. Synthetic native-preview
+checks verified blank-answer validation, draft-versus-gold behavior, explicit
+accept/reject, completion timestamps, durable reloads, expanded alternatives,
+no console errors, and no phone-width horizontal overflow. Real loopback checks
+verified all forty audio range routes without writing any review. The real
+reviews file has revision zero, zero events, zero gold answers. No cloud calls
+or GPU jobs were made. Counts may change when the lead refreshes saved outputs
+before review; the coordination JSON records the latest aggregate snapshot.

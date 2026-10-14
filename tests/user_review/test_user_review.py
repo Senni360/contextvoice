@@ -161,6 +161,18 @@ def test_app_records_do_not_count_as_engine_disagreement(tmp_path, corpus):
     assert len(c0["variants"]) == 1
 
 
+def test_app_derived_correction_path_included_but_not_intent_predictions(tmp_path, corpus):
+    rows = [{"id": "c0", "arm": "gate-app", "engine_family": "app", "text": "rename useState", "gate": {}},
+            {"id": "c0", "arm": "agent-intent", "text": "useState", "output_kind": "agent_identifiers"}]
+    write_jsonl(corpus[1], rows)
+    result = build_pack(corpus[0], outputs=[corpus[1]], output_dir=tmp_path / "derived", count=4)
+    assert result["clips_with_outputs"] == 1
+    assert result["clips_with_asr_outputs"] == 0
+    c0 = next(c for c in ReviewStore(tmp_path / "derived").pack["clips"] if c["id"] == "c0")
+    assert c0["variants"][0]["kind"] == "correction_path"
+    assert len(c0["variants"]) == 2
+
+
 def test_selection_independent_of_silver_confidence(tmp_path, corpus):
     before = build_pack(corpus[0], outputs=[corpus[1]], output_dir=tmp_path / "before", count=4)
     rows = [json.loads(line) for line in corpus[0].read_text().splitlines()]

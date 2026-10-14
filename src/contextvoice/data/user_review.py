@@ -142,8 +142,10 @@ def _build_pack(manifest: str | Path, *, outputs: list[str | Path] | None = None
     for output in outputs or []:
         output_path = _private_path(output)
         for record in _rows(output_path):
-            if record.get("engine_family") == "app" or record.get("arm") in ("app-original", "app-post-processed"):
+            if record.get("arm") in ("app-original", "app-post-processed"):
                 continue  # Corpus already supplies both distinct unchecked app baselines.
+            if record.get("output_kind") == "agent_identifiers":
+                continue  # Predicted intent is not a saved transcript alternative.
             item_id = str(record.get("id", ""))
             text = record.get("text", record.get("output"))
             if not item_id or not isinstance(text, str) or not text.strip():
@@ -152,7 +154,10 @@ def _build_pack(manifest: str | Path, *, outputs: list[str | Path] | None = None
                 continue
             arm = str(record.get("arm", record.get("engine", record.get("path", output_path.stem))))
             variant_id = "v-" + hashlib.sha256(arm.encode()).hexdigest()[:16]
-            variant = {"id": variant_id, "label": arm, "text": text, "source": arm}
+            derived = bool(record.get("derived") or "gate" in record or arm.startswith("gate-"))
+            variant = {"id": variant_id, "label": arm, "text": text, "source": arm,
+                       "kind": "correction_path" if derived else "asr_output",
+                       "engine_family": record.get("engine_family", "unknown")}
             existing = variants.setdefault(item_id, {}).get(variant_id)
             if existing and existing != variant:
                 raise ValueError("Conflicting saved outputs for one clip/arm")
@@ -218,6 +223,7 @@ def _build_pack(manifest: str | Path, *, outputs: list[str | Path] | None = None
                          "memory_context": memory_context, "memory_scope": "scoped" if memory_context else "global",
                          "has_prior_context": has_context,
                          "term_density_provisional": density, "engine_output_count": engine_count,
+                         "asr_output_count": sum(choice.get("kind") == "asr_output" for choice in choices),
                          "control_candidate": bool(row.get("control_candidate")) or density == 0},
         }))
     candidates.sort(key=lambda candidate: (-candidate[0], candidate[1]))
@@ -275,6 +281,7 @@ def _build_pack(manifest: str | Path, *, outputs: list[str | Path] | None = None
     languages = {language: sum(clip["metadata"]["language"] == language for clip in clips)
                  for language in ("en", "nl", "mixed", "unknown")}
     return {"clips": len(clips), "clips_with_outputs": sum(bool(clip["metadata"]["engine_output_count"]) for clip in clips),
+            "clips_with_asr_outputs": sum(bool(clip["metadata"]["asr_output_count"]) for clip in clips),
             "disagreement_clips": sum("engine_disagreement" in clip["selection_reasons"] for clip in clips),
             "changed_clips": sum("changed_from_app" in clip["selection_reasons"] for clip in clips),
             "unavailable_rows": unavailable, "pack_id": pack_id, "output_dir": str(output_dir),
