@@ -214,3 +214,17 @@ def test_actual_gate_consumes_callback_mapping(setup):
     decision = result.decisions[0]
     assert decision.acoustic.measured is True and decision.acoustic.accepted is True
     assert decision.acoustic.audio_mean_delta == callback(SPAN)["audio_mean_delta"]
+
+
+def test_invalid_span_iterator_is_bounded(setup):
+    engine, events = setup
+    callback = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine,
+                         config=bridge.ProposalAcousticConfig(max_proposals=2))
+
+    def invalid():
+        yield {"bad": "span"}
+        yield {"bad": "span"}
+        raise AssertionError("must not consume unbounded invalid spans")
+
+    callback.prepare(invalid())
+    assert not events

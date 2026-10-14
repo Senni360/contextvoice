@@ -46,7 +46,8 @@ def test_real_audio_loader_tuple_and_saved_raw_post_fields(replay, tmp_path, mon
             return {"accepted": True, "measured": True, "audio_mean_delta": 1.0}
 
         def summary(self):
-            return {"statuses": {"supported": 1}, "measured": 1, "total_ms": 10.0}
+            return {"statuses": {"supported": 1}, "measured": 1, "total_ms": 10.0,
+                    "scoring_ms": 3.0}
 
     def make(audio, raw, engine, **kwargs):
         assert isinstance(audio, np.ndarray) and audio.dtype == np.float32
@@ -62,6 +63,9 @@ def test_real_audio_loader_tuple_and_saved_raw_post_fields(replay, tmp_path, mon
     assert saved[0]["metadata"]["post_processed_text"] == "rename Claude now"
     assert saved[1]["reference_exclude_families"] == ["app", "whisper"]
     assert saved[1]["client_latency_ms"] >= 10
+    summary = json.loads((Path(args.output) / "summary.json").read_text())
+    assert summary["measured_acoustic_component_ms"]["n"] == 1
+    assert summary["measured_forced_scoring_ms"]["p50"] == 3.0
 
 
 def test_no_prior_context_excluded_before_gate_or_audio(replay, tmp_path, monkeypatch):

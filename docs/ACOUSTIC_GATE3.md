@@ -67,6 +67,21 @@ references or future explicit user gold; sent T3 text never supplies references.
 The saved records can be passed to U-eval's one-command gold rescorer when the
 user fills the forty-clip review pack.
 
+Independent silver scoring reuses U-eval's reference factory and recomputes
+references after excluding the scored engine family and every upstream family:
+
+```powershell
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_silver.py --records D:/contextvoice-data/runs/s3-acoustic/scribe-vs-app-raw-en-dev-v1/records.jsonl --output D:/contextvoice-data/runs/s3-acoustic/scribe-silver-dev-v1
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/eval_user_bakeoff_gold.py --records D:/contextvoice-data/runs/s3-acoustic/scribe-vs-app-raw-en-dev-v1/records.jsonl --output D:/contextvoice-data/runs/s3-acoustic/gold
+```
+
+These commands require U-eval's reviewed module/scripts after lead integration.
+The gold command uses the shared review pack and answers and reports agreement
+with silver; it cannot produce user-gold scores until answers exist. Silver's
+exact-agreement policy is the default; a separately named U medoid policy is an
+explicit diagnostic choice, never a gold substitute. Separate strata retain
+failures in scored denominators and exclude unsupported-language skips.
+
 Contextual replay includes only manifest clips with nonempty strictly preceding
 T3 associations; timestamp-only association remains provisional. Both Handy
 `transcription_text` and `post_processed_text` survive as distinct unchecked
@@ -103,3 +118,30 @@ Real recordings, silver TermAcc/WER, GPU latency and Stop -> editable text:
 **not measured yet**. Genuine wrong changes: **unmeasured without user gold**.
 Private61, if replayed, is a retrospective synthetic-voice diagnostic only.
 No dependencies added and no shared-file changes requested.
+
+Further real DEV measurements (same engineering thresholds, no labels):
+
+- English unchecked app post-vs-raw: 12 changed contextual clips, 24 proposals;
+  phonetic accepted 13, acoustic gate accepted 10 (including safe case/format).
+  Two acoustic pairs were measured and both vetoed; 8 spans yielded to busy GPU,
+  13 insertion/deletion spans abstained, 1 span exceeded the 30-second audio cap.
+  Three gate outputs differ; neither direction establishes correctness.
+- The **single measured English batch** took 1,999.76 ms forced scoring and
+  132,352.28 ms including cold model/session overhead. All 12 clips give
+  p50 0.455 ms / p95 59,558.82 ms, but this distribution includes abstentions
+  and skips and cannot describe supported scoring latency. This cold path misses
+  the speed target. Warm product performance and Stop -> editable remain unmeasured.
+- OpenRouter Scribe-vs-app-raw: 5 changed contextual English clips, 20 proposals;
+  phonetic accepted 10, acoustic accepted 8 case/format spans. Zero acoustic
+  measurements: 12 semantic spans yielded to busy GPU and 8 insertion/deletion
+  spans abstained. Two gate outputs differ. The 16-source DEV selection contains
+  9 prior-context clips; 7 no-context clips were excluded from contextual replay.
+
+Private outputs: `D:/contextvoice-data/runs/s3-acoustic/` (app-baselines-en-dev-v2,
+app-baselines-nl-dev-v1, scribe-vs-app-raw-en-dev-v1). Initial en-dev-v1 contains
+explicit sanitized failures from the fixed audio-loader mismatch, and is
+superseded by en-dev-v2. No failed run was silently rewritten.
+
+Validation after these additions: **110 combined bridge/replay, legacy acoustic,
+and S-gate tests passed**, 10.37 seconds; **3 independent-silver helper tests
+passed**, 0.08 seconds. No paid/cloud calls, new dependencies or shared edits.

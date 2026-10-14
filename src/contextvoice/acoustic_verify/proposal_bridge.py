@@ -12,6 +12,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import islice
 from threading import RLock
 from time import perf_counter
 
@@ -105,6 +106,8 @@ class ProposalAcousticScorer:
         self._batches = 0
         self._latency_ms = 0.0
         self._scoring_ms = 0.0
+        self._session_setup_ms = 0.0
+        self._session_release_ms = 0.0
         self._initial_status = None
         if (self._audio.ndim != 1 or self._audio.dtype.kind != "f"
                 or not self._audio.size or not np.isfinite(self._audio).all()):
@@ -148,7 +151,7 @@ class ProposalAcousticScorer:
         with self._mutex:
             pending = []
             remaining = self.config.max_proposals - len(self._cache)
-            for span in spans:
+            for span in islice(spans, self.config.max_proposals):
                 if remaining <= 0:
                     break
                 key = self._key(span)
@@ -187,8 +190,12 @@ class ProposalAcousticScorer:
                 # Preserve LazyEngine's mutex -> GPU lock order. Its GPU guard
                 # reenters this same process-wide lock inside session().
                 with self._engine._mutex, gpu_lock(timeout=self.config.lock_timeout):
+                    session_tick = perf_counter()
                     with self._engine.session():
+                        self._session_setup_ms += (perf_counter() - session_tick) * 1000
                         scored, status = self._borrow_score(texts)
+                        release_tick = perf_counter()
+                    self._session_release_ms += (perf_counter() - release_tick) * 1000
             if scored is None:
                 for key in pending:
                     self._cache[key] = _abstain(status)
@@ -241,6 +248,8 @@ class ProposalAcousticScorer:
                 "statuses": dict(Counter(v["status"] for v in self._cache.values())),
                 "batches": self._batches, "total_ms": self._latency_ms,
                 "scoring_ms": self._scoring_ms,
+                "session_setup_ms": self._session_setup_ms,
+                "session_release_ms": self._session_release_ms,
             }
 
 

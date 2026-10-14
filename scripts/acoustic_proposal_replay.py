@@ -8,6 +8,7 @@ one-command future user-gold rescorer. Default limit is a bounded dev probe.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from collections import Counter
@@ -52,6 +53,11 @@ def has_prior_context(item):
             and provenance.get("sent_text_as_reference") is False)
 
 
+def latency_stats(values):
+    return {"n": len(values), "p50": float(np.percentile(values, 50)) if values else None,
+            "p95": float(np.percentile(values, 95)) if values else None}
+
+
 def run(args):
     from contextvoice.asr.whisper import WhisperEngine
     from contextvoice.eval.runner import load_audio
@@ -86,7 +92,15 @@ def run(args):
     cfg = ProposalAcousticConfig(lock_timeout=args.lock_timeout)
     engine = WhisperEngine(local_files_only=True)
     counts, statuses, latencies = Counter(), Counter(), []
+    measured_latencies, scoring_latencies = [], []
     strata = {}
+    write_json(output / "protocol.json", {
+        "policy_id": POLICY_ID, "config": asdict(cfg),
+        "manifest_sha256": hashlib.sha256((corpus / "manifest.jsonl").read_bytes()).hexdigest(),
+        "selected_ids": [item["id"] for item in manifest],
+        "split": args.split, "arm": args.arm, "raw_arm": args.raw_arm,
+        "selection_used_labels": False, "cloud_calls": 0, "timing_concurrency": 1,
+    })
     # A fresh run directory is required so duplicate arms never silently append.
     with (output / "records.jsonl").open("x", encoding="utf-8") as saved:
         for item in manifest:
@@ -149,6 +163,9 @@ def run(args):
                                "changed_acoustic_outputs": acoustic.text != heard,
                                "different_gate_outputs": phonetic.text != acoustic.text})
                 latencies.append(summary["total_ms"])
+                if summary["measured"]:
+                    measured_latencies.append(summary["total_ms"])
+                    scoring_latencies.append(summary["scoring_ms"])
                 stratum.update({"proposals": len(phonetic.decisions),
                                 "acoustic_measured": summary["measured"],
                                 "phonetic_accepted": sum(d.accepted for d in phonetic.decisions),
@@ -186,9 +203,10 @@ def run(args):
     summary = {
         "worker": "s3-acoustic", "updated_utc": datetime.now(UTC).isoformat(),
         "policy_id": POLICY_ID, "config": asdict(cfg), "counts": dict(counts),
-        "statuses": dict(statuses), "acoustic_component_ms": {
-            "n": len(latencies), "p50": float(np.percentile(latencies, 50)) if latencies else None,
-            "p95": float(np.percentile(latencies, 95)) if latencies else None},
+        "statuses": dict(statuses), "acoustic_component_ms": latency_stats(latencies),
+        "measured_acoustic_component_ms": latency_stats(measured_latencies),
+        "measured_forced_scoring_ms": latency_stats(scoring_latencies),
+        "latency_scope": "All-clip distribution includes skips/abstentions; measured-only component includes model/session overhead; forced scoring excludes model/session overhead. None measures Stop -> editable.",
         "term_accuracy": None, "wer": None, "genuine_wrong_changes": None,
         "label_policy": "Coverage/new changes only. Accuracy deferred to independent silver or explicit user gold.",
         "stop_editable": "not measured", "cloud_calls": 0, "spend_usd": 0,
