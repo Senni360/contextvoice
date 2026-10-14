@@ -2,7 +2,7 @@
 
 Full procedure: `D:\contextvoice-data\analytics\promptlab-offline\eval_plan_s4.md`.
 
-**Candidates.** B0 baseline + P1–P5 in `candidates.json` (same directory).
+**Candidates.** B0 baseline + P1–P5 in `candidates.json`; SYSTEM text in `prompts/*.system.txt`.
 
 **Phases.** (A) wire config hooks, (B) gate replay on saved outputs, (C) bounded fresh dev
 generative runs when approved, (D) select on FA / wrong-events / TermAcc.
