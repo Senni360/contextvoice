@@ -258,3 +258,42 @@ def test_acoustic_forwards_language_and_batches_exact_proposals(monkeypatch):
                         options=PipelineOptions(resolver="llm", proposal_gate="acoustic", asr_language="nl"))
     result = pipeline.transcribe(np.zeros(1600, dtype=np.float32))
     assert calls == [("nl", 1)] and result.stage_status["proposal_gate"] == "ok"
+
+
+def test_failed_http_stream_start_closes_owned_resolver_and_sanitizes_503(monkeypatch):
+    from contextvoice.app import product_stream, streaming
+    from contextvoice.resolve import incremental
+    closed = []
+    class Resolver:
+        def __init__(self, *args, **kwargs):
+            pass
+        def close(self):
+            closed.append("resolver")
+    def failure(*args, **kwargs):
+        raise RuntimeError("private input must never be echoed")
+    monkeypatch.setattr(incremental, "IncrementalResolver", Resolver)
+    monkeypatch.setattr(streaming, "StreamingSession", failure)
+    options = PipelineOptions(device="cpu", incremental_asr=True, resolver="incremental", model="example/text", allow_cloud=True)
+    monkeypatch.setattr(product_stream, "create_pipeline", lambda options: Pipeline(Engine(), options=options, use_gpu_lock=False, auto_context=False))
+    pipeline = Pipeline(Engine(), options=options, use_gpu_lock=False, auto_context=False)
+    with TestClient(create_app(pipeline), base_url="http://127.0.0.1:18765") as client:
+        result = client.post("/stream/start", json={})
+        assert result.status_code == 503 and "private input" not in result.text
+        assert closed == ["resolver"] and client.get("/health").json()["busy"] is False
+
+
+def test_reaper_never_closes_correction_client_before_native_worker_drains():
+    import asyncio
+
+    from contextvoice.app.product_stream import StreamManager
+    closed = []
+    session = SimpleNamespace(wait_closed=lambda timeout: False)
+    pipeline = Pipeline(Engine(), use_gpu_lock=False, auto_context=False)
+    manager = StreamManager(pipeline, asyncio.Lock(), 30, None)
+    manager.current = {"session": session, "owner": None,
+                       "correction": SimpleNamespace(resolver=SimpleNamespace(close=lambda: closed.append(True)))}
+    asyncio.run(manager.reap())
+    assert closed == []
+    session.wait_closed = lambda timeout: True
+    asyncio.run(manager.reap())
+    assert closed == [True] and manager.current is None

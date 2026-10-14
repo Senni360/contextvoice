@@ -54,6 +54,7 @@ class StreamManager:
         await self.gate.acquire()
         owner = None
         resolver = None
+        session = None
         try:
             options = self.pipeline.options
             if options.keep_model_loaded:
@@ -98,6 +99,12 @@ class StreamManager:
                             "next_sequence": 0}
             return self.current["id"]
         except Exception:
+            if session is not None:
+                session.cancel()
+                if not await asyncio.to_thread(session.wait_closed, 15):
+                    # Hold the gate and references until the native worker drains.
+                    self.current = {"id": "", "session": session, "owner": owner, "correction": correction}
+                    raise
             if resolver is not None:
                 resolver.close()
             if owner is not None:
@@ -213,6 +220,12 @@ def install_stream_routes(app, manager, *, worker, sessions, reviews, prepared, 
             payload = result.to_dict()
             payload["context"] = {"terms": [], "snippets": [], "summary": ""}
             payload["stream_metrics"] = final.metrics
+            owner = current["owner"]
+            if owner is not None:
+                instance = getattr(owner.asr, "instance", None)
+                metadata = getattr(instance, "last_metadata", {})
+                payload["asr_metadata"] = {key: value for key, value in metadata.items()
+                                           if key in {"language", "provider", "model", "word_count", "encoding_ms", "http_ms", "client_wall_ms", "timestamp_status"}}
             payload["review_result_id"] = reviews.issue(result, current["scope"])
             payload["review_memory_enabled"] = reviews.memory is not None
             return payload

@@ -49,6 +49,7 @@ export async function runClip(index, streaming = false, paced = true) {
     row.stop_editable_ms = performance.now() - stopStarted;
     row.server_ms = result.timings_ms?.total;
     row.stream_metrics = result.stream_metrics;
+    row.asr_metadata = result.asr_metadata;
     row.text = result.text;
     row.status = 'ok';
   } catch {

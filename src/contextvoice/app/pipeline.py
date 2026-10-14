@@ -1047,8 +1047,8 @@ class Pipeline:
                     acoustic = make(samples, raw_transcript, owner, spans=spans,
                                     config=config_type(), language=None if self.options.asr_language == "auto" else self.options.asr_language)
                 config_type = _symbol(["contextvoice.resolve.proposal_gate:GateConfig"])
-                # Auto ASR is not evidence of the spoken language. Preserve non-format
-                # proposals if no explicit English/Dutch phonetic policy was selected.
+                # S auto uses heard-text language heuristics; mixed/unknown abstains.
+                # This is engineering support, never human-verified language evidence.
                 language = {"en": "en-us", "nl": "nl"}.get(self.options.asr_language, "auto")
                 return gate(raw_transcript, proposed, ctx, acoustic=acoustic,
                             config=config_type(language=language))
