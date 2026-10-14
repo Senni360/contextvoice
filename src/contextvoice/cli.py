@@ -149,6 +149,14 @@ def build_parser() -> argparse.ArgumentParser:
     doctor = commands.add_parser("doctor", help="Inspect runtime inventory without model inference")
     doctor.add_argument("--json", action="store_true", help="Emit the inventory as JSON")
     doctor.add_argument("--metadata-only", action="store_true", help="Skip torch and ORT imports")
+    bench = commands.add_parser(
+        "bench", help="Unified offline benchmark harness (replay, registry, compare)"
+    )
+    bench.add_argument(
+        "bench_argv",
+        nargs=argparse.REMAINDER,
+        help="Subcommand passed to contextvoice.bench (e.g. replay, list-sets)",
+    )
     transcribe = commands.add_parser("transcribe", help="Transcribe an audio file")
     transcribe.add_argument("audio")
     _context(transcribe)
@@ -211,6 +219,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def app(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "bench":
+        from contextvoice.bench.__main__ import main as bench_main
+
+        remainder = getattr(args, "bench_argv", None) or []
+        return bench_main(remainder)
     if args.command == "doctor":
         try:
             from contextvoice.doctor import main

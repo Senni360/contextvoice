@@ -1,0 +1,45 @@
+{
+  "schema": "contextvoice.bench.eval_sets.v1",
+  "sets": [
+    {
+      "name": "fresh219",
+      "manifest": "D:/contextvoice-data/datasets/s2-hard-human-fresh-performance-v1/manifest.jsonl",
+      "label_type": "gold",
+      "language": "en",
+      "private": false,
+      "description": "Sprint 2 fresh TEST219 lexical cohort (237 target terms on 219 clips)."
+    },
+    {
+      "name": "balanced55",
+      "manifest": "D:/contextvoice-data/datasets/s2-hard-human-balanced-technical-v1/manifest.jsonl",
+      "label_type": "gold",
+      "language": "en",
+      "private": false,
+      "description": "Sprint 2 balanced TEST55 replay cohort."
+    },
+    {
+      "name": "dictation_controls",
+      "controls": "data/controls/dictation_controls.jsonl",
+      "label_type": "synthetic",
+      "language": "mixed",
+      "private": false,
+      "description": "632 public false-insertion / trap controls (strict FA scoring)."
+    },
+    {
+      "name": "eval_fixture",
+      "manifest": "tests/eval/fixtures/manifest.jsonl",
+      "label_type": "gold",
+      "language": "en",
+      "private": false,
+      "description": "Tiny offline manifest for unit tests."
+    },
+    {
+      "name": "user_dictation_silver",
+      "manifest": "D:/contextvoice-data/analytics/bench/private-user-manifest.jsonl",
+      "label_type": "silver",
+      "language": "mixed",
+      "private": true,
+      "description": "Private user dictation silver labels; path materialised under D: only."
+    }
+  ]
+}
