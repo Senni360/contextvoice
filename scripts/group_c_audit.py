@@ -9,13 +9,13 @@ from pathlib import Path
 
 from filelock import FileLock
 
-CAPS = {"s3-gc-models": Decimal("3"), "s3-gc-speed": Decimal("2"),
-        "s3-gc-safety": Decimal("1")}
+CAPS = {"s3-gc-models": Decimal(3), "s3-gc-speed": Decimal(2),
+        "s3-gc-safety": Decimal(1)}
 ROOT = Path("D:/contextvoice-data/sprint3-groups/C")
 
 
 def budget_report(rows: list[dict]) -> dict:
-    totals = dict.fromkeys(CAPS, Decimal("0"))
+    totals = dict.fromkeys(CAPS, Decimal(0))
     reserved, terminal = set(), set()
     group_rows = 0
     for row in rows:
@@ -65,7 +65,7 @@ def main() -> int:
         report = budget_report(rows)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    except Exception as error:
+    except (OSError, ValueError, TypeError, KeyError, ArithmeticError) as error:
         print(json.dumps({"audit_failed": type(error).__name__}))
         return 2
     print(json.dumps(report))
