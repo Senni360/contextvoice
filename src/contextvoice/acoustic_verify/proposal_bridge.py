@@ -199,6 +199,8 @@ class ProposalAcousticScorer:
                     status = "unsupported:insertion_or_deletion"
                 elif key[2] == key[3]:
                     status = "skipped:unchanged"
+                elif key[2].casefold() == key[3].casefold():
+                    status = "skipped:case_only"
                 elif len(self._raw) - len(key[2]) + len(key[3]) > self.config.max_text_chars:
                     status = "unsupported:forced_text"
                 if status:

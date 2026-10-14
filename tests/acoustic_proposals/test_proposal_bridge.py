@@ -265,3 +265,11 @@ def test_invalid_span_iterator_is_bounded(setup):
 
     callback.prepare(invalid())
     assert not events
+
+
+def test_case_only_proposal_needs_no_teacher_forcing(setup):
+    engine, events = setup
+    callback = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine)
+    result = callback({**SPAN, "proposed": "CLOUD"})
+    assert result["status"] == "skipped:case_only" and result["measured"] is False
+    assert not events
