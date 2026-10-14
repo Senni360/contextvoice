@@ -11,13 +11,16 @@ from contextvoice.resolve.proposal_gate import gate, proposal_spans
 
 callback = make_proposal_callback(
     audio_mono16k, raw, whisper_engine,
-    spans=proposal_spans(raw.text, proposed),
+    spans=proposal_spans(raw.text, proposed), language=clip_language,
 )
 result = gate(raw, proposed, prior_context, acoustic=callback)
 aggregate = callback.summary()
 ```
 
 Omitting `spans` constructs a lazy callable; its first call scores that span.
+The optional `language` hint accepts en/nl/mixed/undetermined; without it a
+function-word heuristic inspects the raw text. This is not spoken-language gold.
+Dutch, mixed and undetermined clips abstain before English teacher forcing.
 Batching prepares at most 16 independent exact rewrites in one engine session.
 The callback returns a mapping with `accepted`, `measured`, `audio_mean_delta`,
 `audio_local_delta`, `status`, `policy_id`. S consumes only its three evidence
@@ -52,9 +55,10 @@ $env:PYTHONPATH="$PWD\src"
 $env:CONTEXTVOICE_ENV='C:\Users\senni\contextvoice\.env'
 & D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/acoustic_proposals -q --basetemp D:\contextvoice-data\tmp\s3-acoustic-check
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --records D:/contextvoice-data/runs/s3-u-eval/records.jsonl --arm <saved-arm> --raw-arm <saved-raw-arm> --output D:/contextvoice-data/runs/s3-acoustic/dev-v1
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --app-baselines --changed-only --language en --limit 12 --output D:/contextvoice-data/runs/s3-acoustic/app-baselines-en-dev-v2
 ```
 
-Replay needs S's `proposal_gate.py` after lead integration. Inputs, audio and
+Replay requires S's `proposal_gate.py`, now reviewed on main. Inputs, audio and
 private `records.jsonl` are restricted to D:/contextvoice-data. Output includes
 both gates, failures, source-family exclusions (including Whisper for acoustic),
 component latency and change/coverage counts. No labels enter gate inference.
@@ -62,6 +66,32 @@ component latency and change/coverage counts. No labels enter gate inference.
 references or future explicit user gold; sent T3 text never supplies references.
 The saved records can be passed to U-eval's one-command gold rescorer when the
 user fills the forty-clip review pack.
+
+Independent silver scoring reuses U-eval's reference factory and recomputes
+references after excluding the scored engine family and every upstream family:
+
+```powershell
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_silver.py --records D:/contextvoice-data/runs/s3-acoustic/scribe-vs-app-raw-en-dev-v1/records.jsonl --output D:/contextvoice-data/runs/s3-acoustic/scribe-silver-dev-v1
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/eval_user_bakeoff_gold.py --records D:/contextvoice-data/runs/s3-acoustic/scribe-vs-app-raw-en-dev-v1/records.jsonl --output D:/contextvoice-data/runs/s3-acoustic/gold
+```
+
+These commands require U-eval's reviewed module/scripts after lead integration.
+The gold command uses the shared review pack and answers and reports agreement
+with silver; it cannot produce user-gold scores until answers exist. Silver's
+exact-agreement policy is the default; a separately named U medoid policy is an
+explicit diagnostic choice, never a gold substitute. Separate strata retain
+failures in scored denominators and exclude unsupported-language skips.
+
+Contextual replay includes only manifest clips with nonempty strictly preceding
+T3 associations; timestamp-only association remains provisional. Both Handy
+`transcription_text` and `post_processed_text` survive as distinct unchecked
+baseline fields. The `--app-baselines` command treats processed app output as
+proposals, independently of cloud engines; this diagnoses gating coverage and
+does not establish accuracy. `--changed-only` is a disclosed replay selection,
+never population accuracy. Replay runs serially and reports separate language
+strata. Dutch phonetic replay uses Dutch G2P; Dutch audio scoring abstains.
+Mixed/undetermined items remain saved as skipped and are excluded from any
+English-specific accuracy denominator. Failed records retain family exclusions.
 
 ## Validation and measurements
 
@@ -71,7 +101,47 @@ batched sessions, cache isolation, bounded work, stale offsets, insertion/deleti
 abstention, invalid/long audio, negative evidence, GPU contention, sanitized model
 failures and release. This establishes plumbing, not acoustic accuracy.
 
+Follow-up validation: **39 bridge/replay tests passed**, 0.86 seconds. Real S
+callback mapping integration plus legacy acoustic/gate suites: **105 passed**,
+5.92 seconds before four additional replay tests. Regression checks cover the
+audio loader's `(audio, duration)` return, language abstention/strata, distinct
+raw/processed fields, prior-context exclusion and sanitized failed-record
+dependency exclusions.
+
+First real Dutch diagnostic: four changed DEV clips with genuine prior context,
+11 proposal spans; phonetic accepted 5, acoustic gate accepted 2 case/format
+spans, **zero acoustic measurements**. Three outputs differ between gates.
+English teacher forcing never ran on these Dutch clips. These are coverage
+counts on unchecked app outputs, not term misses, wrong-change counts or gold.
+
 Real recordings, silver TermAcc/WER, GPU latency and Stop -> editable text:
 **not measured yet**. Genuine wrong changes: **unmeasured without user gold**.
 Private61, if replayed, is a retrospective synthetic-voice diagnostic only.
 No dependencies added and no shared-file changes requested.
+
+Further real DEV measurements (same engineering thresholds, no labels):
+
+- English unchecked app post-vs-raw: 12 changed contextual clips, 24 proposals;
+  phonetic accepted 13, acoustic gate accepted 10 (including safe case/format).
+  Two acoustic pairs were measured and both vetoed; 8 spans yielded to busy GPU,
+  13 insertion/deletion spans abstained, 1 span exceeded the 30-second audio cap.
+  Three gate outputs differ; neither direction establishes correctness.
+- The **single measured English batch** took 1,999.76 ms forced scoring and
+  132,352.28 ms including cold model/session overhead. All 12 clips give
+  p50 0.455 ms / p95 59,558.82 ms, but this distribution includes abstentions
+  and skips and cannot describe supported scoring latency. This cold path misses
+  the speed target. Warm product performance and Stop -> editable remain unmeasured.
+- OpenRouter Scribe-vs-app-raw: 5 changed contextual English clips, 20 proposals;
+  phonetic accepted 10, acoustic accepted 8 case/format spans. Zero acoustic
+  measurements: 12 semantic spans yielded to busy GPU and 8 insertion/deletion
+  spans abstained. Two gate outputs differ. The 16-source DEV selection contains
+  9 prior-context clips; 7 no-context clips were excluded from contextual replay.
+
+Private outputs: `D:/contextvoice-data/runs/s3-acoustic/` (app-baselines-en-dev-v2,
+app-baselines-nl-dev-v1, scribe-vs-app-raw-en-dev-v1). Initial en-dev-v1 contains
+explicit sanitized failures from the fixed audio-loader mismatch, and is
+superseded by en-dev-v2. No failed run was silently rewritten.
+
+Validation after these additions: **110 combined bridge/replay, legacy acoustic,
+and S-gate tests passed**, 10.37 seconds; **3 independent-silver helper tests
+passed**, 0.08 seconds. No paid/cloud calls, new dependencies or shared edits.

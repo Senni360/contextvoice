@@ -13,6 +13,11 @@ stream transport is implemented or claimed. This worker has a zero cloud budget.
 No labels, current T3 sent messages or future messages are used by the primitive.
 Stable prefixes are an ASR heuristic, not a gold accuracy or safety guarantee.
 
+Explicitly construct Whisper with `language=None` for personal English/Dutch/mixed
+dictation: its existing default is English. Auto-detection does not establish
+dialect accuracy or reliable code-switching. Replay reports baseline-heuristic
+language strata separately and records Whisper's detected window language codes.
+
 ## Product API
 
 ```python
@@ -20,7 +25,7 @@ from contextvoice.app.streaming import StreamingSession, StreamingConfig
 from contextvoice.asr.whisper import WhisperEngine
 
 # Freeze strictly preceding context before recording. Each session owns its engine.
-engine = WhisperEngine(device="cuda", local_files_only=True, lock_timeout=10)
+engine = WhisperEngine(device="cuda", language=None, local_files_only=True, lock_timeout=10)
 stream = StreamingSession(engine, ctx=prior_context, config=StreamingConfig())
 stream.push(mono_float32_16k_chunk)  # safe from capture thread; copies samples
 view = stream.snapshot()           # stable_text, provisional_text, committed_s

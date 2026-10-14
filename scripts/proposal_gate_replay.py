@@ -160,6 +160,12 @@ def saved_records(input_path, output, config):
                         "text": result.text, "raw_text": result.heard, "split": row.get("split"),
                         "label_tier": row.get("label_tier", "unlabelled"), "status": "ok",
                         "fallback": False, "client_latency_ms": result.latency_ms,
+                        "latency_kind": "offline_gate_cpu_component",
+                        "engine_family": row.get("engine_family", "unknown"),
+                        "reference_exclude_families": sorted(set(row.get("reference_exclude_families", [])) |
+                                                             {row.get("engine_family", "unknown")} |
+                                                             set(row.get("raw_engine_families", []))),
+                        "reference_vote": False, "hints": True,
                         "gate": result.to_dict()})
     summary = aggregate(results)
     summary.update(config=asdict(config), threshold_provenance=PROVENANCE,

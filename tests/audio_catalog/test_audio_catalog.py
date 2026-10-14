@@ -46,6 +46,15 @@ def test_hint_effectiveness_never_inferred_from_provider_feature():
     assert policy.status == "conditional"
     assert policy.provider_tags == ("groq",)
     assert select_hint_policy("microsoft/mai-transcribe-2").status == "unverified"
+    assembly = select_hint_policy("assemblyai/universal-3-5-pro", ["assemblyai"])
+    assert assembly.mechanism == "provider.options.assemblyai.keyterms_prompt"
+    assert len(assembly.additional_mechanisms) == 2
+
+
+def test_assembly_english_default_conflict_is_explicit():
+    row = build_catalog([], [model("assemblyai/universal-3-5-pro", outputs=("transcription",))])[0]
+    assert row.language_support["autodetect"] == "conflicting_documentation"
+    assert "English" in row.language_support["provider_default"]
 
 
 def test_microsoft_hourly_and_openai_token_units():
@@ -83,6 +92,15 @@ def test_catalog_failure_does_not_echo_exception():
 def test_catalog_rejects_non_d_output():
     with pytest.raises(ValueError, match="D:"):
         save_catalog({}, Path(r"C:\temp\catalog.json"))
+
+
+def test_catalog_checkpoint_replaces_atomically(tmp_path):
+    path = tmp_path / "catalog.json"
+    save_catalog({"public": 1}, path)
+    save_catalog({"public": 2}, path)
+    import json
+    assert json.loads(path.read_text()) == {"public": 2}
+    assert not path.with_name(path.name + ".tmp").exists()
 
 
 def test_streaming_model_name_does_not_establish_openrouter_input_streaming():
@@ -123,3 +141,24 @@ def test_probe_sanitizes_failures_and_drops_response_text():
     assert rows[0]["status"] == "reachable"
     assert rows[0]["cost_usd"] == 0.1
     assert "PRIVATE" not in str(rows)
+    def should_not_repeat(**kwargs):
+        pytest.fail("resumed probe repeated paid request")
+    assert script.probe_models(catalog, [0], engine_class=should_not_repeat, prior_results=rows) == rows
+
+
+def test_resume_fixture_mismatch_refuses_before_transport(tmp_path, monkeypatch, capsys):
+    import json
+    import numpy as np
+    import soundfile as sf
+    path = Path(__file__).parents[2] / "scripts" / "asr_cloud_reachability.py"
+    spec = importlib.util.spec_from_file_location("reachability_resume_test", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    audio = tmp_path / "fixture.wav"
+    output = tmp_path / "catalog.json"
+    sf.write(audio, np.zeros(160, dtype=np.float32), 16000, subtype="PCM_16")
+    output.write_text(json.dumps({"models": [], "probes": [], "reachability": {"fixture_sha256": "different"}}))
+    monkeypatch.setattr(script, "transport_class", lambda *_: pytest.fail("mismatched fixture dispatched"))
+    monkeypatch.setattr(script.sys, "argv", ["probe", "--resume", "--probe", "--audio", str(audio), "--output", str(output)])
+    assert script.main() == 1
+    assert "details suppressed" in capsys.readouterr().err

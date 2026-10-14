@@ -296,3 +296,11 @@ def test_zero_repository_read_budget():
         collect=replace(CollectOptions(), max_total_bytes=0), max_git_commits=0
     )
     assert build_project_lexicon(prior_context=ContextBundle(), options=options).terms == []
+
+
+def test_message_input_bound_and_zero_snippet_budget():
+    opts = ProjectLexiconOptions(collect=CollectOptions(max_paths=1, max_snippets=0))
+    with pytest.raises(ValueError, match="collection limit"):
+        build_project_lexicon(prior_messages=[{}, {}], before="2026-10-14T12:00:00Z", options=opts)
+    ctx = ContextBundle(terms=[Term("KnownThing")], snippets=["Prior context"])
+    assert build_project_lexicon(prior_context=ctx, options=opts).snippets == []
