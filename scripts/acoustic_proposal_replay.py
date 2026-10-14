@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from contextvoice.acoustic_verify.proposal_bridge import (
-    POLICY_ID, ProposalAcousticConfig, make_proposal_callback,
+    POLICY_ID, ProposalAcousticConfig, language_stratum, make_proposal_callback,
 )
 from contextvoice.types import ContextBundle, Term, Transcript
 
@@ -44,6 +44,14 @@ def write_json(path, value):
                                   encoding="utf-8")
 
 
+def has_prior_context(item):
+    provenance = item.get("context_provenance", {})
+    return (provenance.get("status") == "inferred_prior_thread"
+            and type(provenance.get("message_count")) is int
+            and provenance["message_count"] > 0
+            and provenance.get("sent_text_as_reference") is False)
+
+
 def run(args):
     from contextvoice.asr.whisper import WhisperEngine
     from contextvoice.eval.runner import load_audio
@@ -52,22 +60,45 @@ def run(args):
     corpus = private_path(args.corpus)
     output = private_path(args.output)
     output.mkdir(parents=True, exist_ok=True)
-    records = list(rows(args.records))
+    all_manifest = list(rows(corpus / "manifest.jsonl"))
+    if args.app_baselines:
+        records = [record for item in all_manifest for record in (
+            {"id": item["id"], "arm": "app-raw", "engine_family": "app", "status": "ok",
+             "text": item.get("transcription_text", item.get("original_text", ""))},
+            {"id": item["id"], "arm": "app-post", "engine_family": "app", "status": "ok",
+             "text": item.get("post_processed_text", item.get("app_output_text", ""))},
+        )]
+    else:
+        records = list(rows(args.records))
     raw_index = {r["id"]: r for r in records if r.get("arm") == args.raw_arm}
     proposals = {r["id"]: r for r in records if r.get("arm") == args.arm}
-    manifest = [r for r in rows(corpus / "manifest.jsonl") if r.get("split") == args.split]
-    manifest = [r for r in manifest if r["id"] in proposals][:args.limit]
+    eligible_split = [r for r in all_manifest if r.get("split") == args.split]
+    with_proposals = [r for r in eligible_split if r["id"] in proposals]
+    with_context = [r for r in with_proposals if has_prior_context(r)]
+    selected = with_context
+    if args.language != "all":
+        selected = [r for r in selected if r.get("language", "undetermined") == args.language]
+    if args.changed_only:
+        selected = [r for r in selected if
+                    proposals[r["id"]].get("text", "") !=
+                    raw_index.get(r["id"], {}).get("text", r.get("original_text", ""))]
+    manifest = selected[:args.limit]
     cfg = ProposalAcousticConfig(lock_timeout=args.lock_timeout)
     engine = WhisperEngine(local_files_only=True)
     counts, statuses, latencies = Counter(), Counter(), []
+    strata = {}
     # A fresh run directory is required so duplicate arms never silently append.
     with (output / "records.jsonl").open("x", encoding="utf-8") as saved:
         for item in manifest:
             source = proposals[item["id"]]
             heard_record = raw_index.get(item["id"])
             heard = heard_record.get("text", "") if heard_record else item.get("original_text", "")
+            language = language_stratum(item.get("transcription_text", item.get("original_text", heard)),
+                                        item.get("language"))
+            stratum = strata.setdefault(language, Counter())
+            stratum["items"] += 1
             base = {
-                "id": item["id"], "split": item["split"],
+                "id": item["id"], "split": item["split"], "language": language,
                 "engine_family": source.get("engine_family", "unknown"),
                 "reference_exclude_families": sorted(set([
                     source.get("engine_family", "unknown"),
@@ -85,11 +116,29 @@ def run(args):
                 ctx = ContextBundle(terms=[Term(**t) for t in context.get("terms", [])],
                                     summary=context.get("summary", ""), snippets=context.get("snippets", []))
                 proposed = source["text"]
-                phonetic = gate(heard, proposed, ctx)
-                audio = load_audio(private_path(corpus / item["audio"]))
+                from contextvoice.resolve.proposal_gate import GateConfig
+                # Mixed/undetermined text is not passed to an English G2P gate.
+                # It remains saved for later review without fabricated term misses.
+                if language not in {"en", "nl"}:
+                    for mode in ("phonetic", "acoustic"):
+                        dependencies = base["reference_exclude_families"]
+                        if mode == "acoustic":
+                            dependencies = sorted(set([*dependencies, "whisper"]))
+                        saved.write(json.dumps({**base, "arm": f"{args.arm}-gate-{mode}",
+                                                "reference_exclude_families": dependencies,
+                                                "text": heard, "status": "skipped",
+                                                "metadata": {"reason": "unsupported_language",
+                                                             "neither_app_baseline_is_label": True}}) + "\n")
+                    saved.flush()
+                    stratum["language_skipped"] += 1
+                    continue
+                gate_config = GateConfig(language="nl" if language == "nl" else "en-us")
+                phonetic = gate(heard, proposed, ctx, config=gate_config)
+                audio, _duration = load_audio(private_path(corpus / item["audio"]))
                 callback = make_proposal_callback(audio, Transcript(heard), engine,
-                                                 spans=proposal_spans(heard, proposed), config=cfg)
-                acoustic = gate(heard, proposed, ctx, acoustic=callback)
+                                                 spans=proposal_spans(heard, proposed), config=cfg,
+                                                 language=language)
+                acoustic = gate(heard, proposed, ctx, acoustic=callback, config=gate_config)
                 summary = callback.summary()
                 statuses.update(summary["statuses"])
                 counts.update({"items": 1, "proposals": len(phonetic.decisions),
@@ -100,6 +149,10 @@ def run(args):
                                "changed_acoustic_outputs": acoustic.text != heard,
                                "different_gate_outputs": phonetic.text != acoustic.text})
                 latencies.append(summary["total_ms"])
+                stratum.update({"proposals": len(phonetic.decisions),
+                                "acoustic_measured": summary["measured"],
+                                "phonetic_accepted": sum(d.accepted for d in phonetic.decisions),
+                                "acoustic_accepted": sum(d.accepted for d in acoustic.decisions)})
                 for mode, result in (("phonetic", phonetic), ("acoustic", acoustic)):
                     dependencies = base["reference_exclude_families"]
                     if mode == "acoustic":
@@ -109,14 +162,22 @@ def run(args):
                               "client_latency_ms": result.latency_ms if mode == "phonetic" else summary["total_ms"] + result.latency_ms,
                               "latency_kind": "saved_text_gate_component_not_stop_editable",
                               "metadata": {"raw_source": "saved_engine" if heard_record else "unchecked_app_baseline",
+                                           "transcription_text": item.get("transcription_text", item.get("original_text", "")),
+                                           "post_processed_text": item.get("post_processed_text", item.get("app_output_text", "")),
+                                           "neither_app_baseline_is_label": True,
                                            "policy_id": POLICY_ID, "decisions": result.to_dict()["decisions"],
                                            "acoustic": summary if mode == "acoustic" else None}}
                     saved.write(json.dumps(record, allow_nan=False) + "\n")
                 saved.flush()
             except Exception:
                 counts["failed_items"] += 1
+                stratum["failed_items"] += 1
                 for mode in ("phonetic", "acoustic"):
+                    dependencies = base["reference_exclude_families"]
+                    if mode == "acoustic":
+                        dependencies = sorted(set([*dependencies, "whisper"]))
                     saved.write(json.dumps({**base, "arm": f"{args.arm}-gate-{mode}",
+                                            "reference_exclude_families": dependencies,
                                             "status": "failed", "text": heard,
                                             "client_latency_ms": (time.perf_counter() - tick) * 1000,
                                             "latency_kind": "saved_text_gate_component_not_stop_editable",
@@ -131,6 +192,15 @@ def run(args):
         "term_accuracy": None, "wer": None, "genuine_wrong_changes": None,
         "label_policy": "Coverage/new changes only. Accuracy deferred to independent silver or explicit user gold.",
         "stop_editable": "not measured", "cloud_calls": 0, "spend_usd": 0,
+        "language_strata": {key: dict(value) for key, value in strata.items()},
+        "context_coverage": {"split_items": len(eligible_split), "saved_proposal_items": len(with_proposals),
+                             "genuine_prior_context_items": len(with_context),
+                             "excluded_no_prior_context": len(with_proposals) - len(with_context)},
+        "timing_concurrency": 1,
+        "selection": {"policy": "manifest_order_date_split_prior_context_then_language_changed_filters",
+                      "changed_only": args.changed_only, "language": args.language,
+                      "available_after_filters": len(selected), "selected": len(manifest),
+                      "proposals_source": "unchecked_app_processed_baseline" if args.app_baselines else "saved_engine"},
     }
     write_json(output / "summary.json", summary)
     print(json.dumps(summary, allow_nan=False))
@@ -140,14 +210,22 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", default="D:/contextvoice-data/datasets/user-dictation-s3")
-    parser.add_argument("--records", required=True)
-    parser.add_argument("--arm", required=True)
+    parser.add_argument("--records")
+    parser.add_argument("--arm", default="app-post")
     parser.add_argument("--raw-arm", default="raw-whisper")
+    parser.add_argument("--app-baselines", action="store_true",
+                        help="Compare unchecked app post-processing proposals against raw app text")
+    parser.add_argument("--changed-only", action="store_true")
+    parser.add_argument("--language", choices=["all", "en", "nl", "mixed", "undetermined"], default="all")
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--limit", type=int, default=12)
     parser.add_argument("--lock-timeout", type=float, default=0)
     parser.add_argument("--output", required=True, help="Fresh directory under D:/contextvoice-data")
     args = parser.parse_args()
+    if args.app_baselines:
+        args.arm, args.raw_arm = "app-post", "app-raw"
+    elif not args.records:
+        parser.error("provide --records or --app-baselines")
     if not 1 <= args.limit <= 200:
         parser.error("limit must be in [1,200]")
     try:

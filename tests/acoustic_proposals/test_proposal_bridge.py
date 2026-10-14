@@ -179,3 +179,38 @@ def test_cpu_unsupported_and_proposal_limit(setup):
 def test_config_rejects_unbounded_or_nonfinite(kwargs):
     with pytest.raises(ValueError):
         bridge.ProposalAcousticConfig(**kwargs)
+
+
+@pytest.mark.parametrize("text,hint,expected", [
+    ("please change the code now", None, "en"),
+    ("ik wil de functie aanpassen", None, "nl"),
+    ("ik wil de code change the function now", None, "mixed"),
+    ("useState AuthProvider", None, "undetermined"),
+    (RAW, "nl", "nl"), (RAW, "mixed", "mixed"), (RAW, "undetermined", "undetermined"),
+])
+def test_language_strata(text, hint, expected):
+    assert bridge.language_stratum(text, hint) == expected
+
+
+@pytest.mark.parametrize("language", ["nl", "mixed", "undetermined"])
+def test_nonenglish_clip_abstains_before_english_teacher_forcing(setup, language):
+    engine, events = setup
+    callback = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine,
+                                             language=language)
+    result = callback(SPAN)
+    assert result["status"] == "unsupported:language_" + language
+    assert result["measured"] is False and not events
+    assert callback.summary()["language"] == language
+
+
+def test_actual_gate_consumes_callback_mapping(setup):
+    from contextvoice.resolve.proposal_gate import gate, proposal_spans
+
+    engine, _ = setup
+    proposed = "rename Claude now"
+    callback = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine,
+                                             spans=proposal_spans(RAW, proposed))
+    result = gate(RAW, proposed, {"terms": [{"text": "Claude"}]}, acoustic=callback)
+    decision = result.decisions[0]
+    assert decision.acoustic.measured is True and decision.acoustic.accepted is True
+    assert decision.acoustic.audio_mean_delta == callback(SPAN)["audio_mean_delta"]

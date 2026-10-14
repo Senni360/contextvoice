@@ -11,13 +11,16 @@ from contextvoice.resolve.proposal_gate import gate, proposal_spans
 
 callback = make_proposal_callback(
     audio_mono16k, raw, whisper_engine,
-    spans=proposal_spans(raw.text, proposed),
+    spans=proposal_spans(raw.text, proposed), language=clip_language,
 )
 result = gate(raw, proposed, prior_context, acoustic=callback)
 aggregate = callback.summary()
 ```
 
 Omitting `spans` constructs a lazy callable; its first call scores that span.
+The optional `language` hint accepts en/nl/mixed/undetermined; without it a
+function-word heuristic inspects the raw text. This is not spoken-language gold.
+Dutch, mixed and undetermined clips abstain before English teacher forcing.
 Batching prepares at most 16 independent exact rewrites in one engine session.
 The callback returns a mapping with `accepted`, `measured`, `audio_mean_delta`,
 `audio_local_delta`, `status`, `policy_id`. S consumes only its three evidence
@@ -52,9 +55,10 @@ $env:PYTHONPATH="$PWD\src"
 $env:CONTEXTVOICE_ENV='C:\Users\senni\contextvoice\.env'
 & D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/acoustic_proposals -q --basetemp D:\contextvoice-data\tmp\s3-acoustic-check
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --records D:/contextvoice-data/runs/s3-u-eval/records.jsonl --arm <saved-arm> --raw-arm <saved-raw-arm> --output D:/contextvoice-data/runs/s3-acoustic/dev-v1
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/acoustic_proposal_replay.py --app-baselines --changed-only --language en --limit 12 --output D:/contextvoice-data/runs/s3-acoustic/app-baselines-en-dev-v2
 ```
 
-Replay needs S's `proposal_gate.py` after lead integration. Inputs, audio and
+Replay requires S's `proposal_gate.py`, now reviewed on main. Inputs, audio and
 private `records.jsonl` are restricted to D:/contextvoice-data. Output includes
 both gates, failures, source-family exclusions (including Whisper for acoustic),
 component latency and change/coverage counts. No labels enter gate inference.
@@ -63,6 +67,17 @@ references or future explicit user gold; sent T3 text never supplies references.
 The saved records can be passed to U-eval's one-command gold rescorer when the
 user fills the forty-clip review pack.
 
+Contextual replay includes only manifest clips with nonempty strictly preceding
+T3 associations; timestamp-only association remains provisional. Both Handy
+`transcription_text` and `post_processed_text` survive as distinct unchecked
+baseline fields. The `--app-baselines` command treats processed app output as
+proposals, independently of cloud engines; this diagnoses gating coverage and
+does not establish accuracy. `--changed-only` is a disclosed replay selection,
+never population accuracy. Replay runs serially and reports separate language
+strata. Dutch phonetic replay uses Dutch G2P; Dutch audio scoring abstains.
+Mixed/undetermined items remain saved as skipped and are excluded from any
+English-specific accuracy denominator. Failed records retain family exclusions.
+
 ## Validation and measurements
 
 Initial offline validation: **24 passed**, 0.30 seconds; synthetic public text,
@@ -70,6 +85,19 @@ fake teacher-forced backend, no GPU/network. Tested exact-span fidelity,
 batched sessions, cache isolation, bounded work, stale offsets, insertion/deletion
 abstention, invalid/long audio, negative evidence, GPU contention, sanitized model
 failures and release. This establishes plumbing, not acoustic accuracy.
+
+Follow-up validation: **39 bridge/replay tests passed**, 0.86 seconds. Real S
+callback mapping integration plus legacy acoustic/gate suites: **105 passed**,
+5.92 seconds before four additional replay tests. Regression checks cover the
+audio loader's `(audio, duration)` return, language abstention/strata, distinct
+raw/processed fields, prior-context exclusion and sanitized failed-record
+dependency exclusions.
+
+First real Dutch diagnostic: four changed DEV clips with genuine prior context,
+11 proposal spans; phonetic accepted 5, acoustic gate accepted 2 case/format
+spans, **zero acoustic measurements**. Three outputs differ between gates.
+English teacher forcing never ran on these Dutch clips. These are coverage
+counts on unchecked app outputs, not term misses, wrong-change counts or gold.
 
 Real recordings, silver TermAcc/WER, GPU latency and Stop -> editable text:
 **not measured yet**. Genuine wrong changes: **unmeasured without user gold**.
