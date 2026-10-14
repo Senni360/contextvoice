@@ -100,12 +100,17 @@ def main():
     parser.add_argument("--records", type=Path, nargs="+", required=True)
     parser.add_argument("--raw-arm", default="app-original")
     parser.add_argument("--proposal-arm", action="append")
+    parser.add_argument("--observed-only", action="store_true",
+                        help="Limit corpus to ids with a saved raw-arm record in this snapshot")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT / "real")
     args = parser.parse_args()
     try:
         corpus, output = storage(args.corpus), storage(args.output)
         items = rows(corpus / "manifest.jsonl")
         records = [row for path in args.records for row in rows(path)]
+        if args.observed_only:
+            ids = {str(row["id"]) for row in records if row["arm"] == args.raw_arm}
+            items = [item for item in items if str(item["id"]) in ids]
         def context_loader(item):
             path = (corpus / "contexts" / (item["context_id"] + ".json")).resolve()
             if not path.is_relative_to(corpus):
