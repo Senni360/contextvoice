@@ -35,6 +35,16 @@ saved client wall time includes encoding, shared spend wait, HTTP/upload and
 response handling, excluding file decode/resample/context loading. These are
 batch ASR component timings; Stop-to-editable/composer latency is unmeasured here.
 Local Whisper uses `gpu_lock()` and one warm model session per arm.
+Reviewed transport revisions add stage timings and caller-owned warm clients;
+the first 27-arm dev sweep predates those fields, but its outer wall clock still
+includes encoding/upload/HTTP. Later dev ablations and test use warm clients and
+persist `encoding_ms`, `local_preparation_ms`, `shared_call_wall_ms`,
+`client_wall_ms`, and `language_hint` when supplied by the transport.
+
+Additional documented hint/chat models can be added with `extend-dev --arms
+<file>` before test freeze. Original selections and amendment digests are kept;
+the selected clip IDs cannot change. No arm or silver policy can change after
+the test freeze.
 
 ## Label and denominator policy
 
@@ -49,7 +59,18 @@ families and a strict majority of available family votes. Multiple model
 versions give only one family vote; within-family conflicts abstain. Only
 unhinted source outputs can vote. Derived/hinted/app outputs cannot vote.
 Case-sensitive target spelling additionally requires two-family literal
-agreement for a term already present in prior context.
+agreement. The candidate inventory is prior-context terms plus narrowly
+syntax-shaped identifiers (camelCase, acronyms, snake_case and code filenames)
+from the independent reference engines. This supplies restricted technical
+targets on recordings with no historical context, without creating hint context.
+
+The optional `independent-family-high-support-medoid-v1` first tries exact
+agreement. Otherwise it accepts a medoid only when at least three families and
+60% of available family votes fall within normalized word distance 0.12.
+The medoid is one saved engine output, never an LLM rewrite. Its other words can
+still be wrong. Exact term spelling still needs two independent supporting
+families. The fallback is eligible only after dev coverage assessment and must
+be chosen by `freeze-test --silver-policy <policy>` before test inference.
 
 Each scored source engine excludes its entire family. Derived paths exclude
 their upstream engine families too. References carry source arms, families,
@@ -73,20 +94,26 @@ metadata (English, Dutch, mixed, unknown), not human language labels.
 Defaults read the local `user-review/pack.json` and `reviews.json`, discover all
 sprint-3 saved JSONL paths under `runs/s3-*`, and include every pack variant.
 Only completed nonempty `actual_said` answers qualify as transcript gold.
-Use `--records <files...>` to explicitly select saved runs if conflicting retry
-outputs exist. The command makes zero cloud/GPU calls. It scores saved outputs
+Use `--records <files...>` to explicitly select saved runs. Different saved
+trials/runs remain separately named; favorable retries are never selected.
+The command makes zero cloud/GPU calls. It scores saved outputs
 first, reports silver-to-gold agreement and language strata, then syncs explicit
 review evidence to X's personal memory. Drafts and acceptance alone are not
 transcript gold. Memory cannot influence the already-saved outputs.
 
 Outputs: private `gold/summary.json`, `gold/scored.jsonl`, `gold/gold.jsonl`.
+Silver-to-gold compares the saved silver files, including per-source-family
+exclusions, rather than rebuilding labels after seeing answers. Missing silver
+files are explicit. W `output_kind=agent_identifiers` records are excluded from
+transcript WER and routed to the integrated W offline intent scorer using its
+frozen `prepared.jsonl`; its aggregate results are saved under `gold/intent/`.
 No completed answers means zero gold labels and null gold accuracy, never a
 fabricated result. Missing X modules are reported explicitly; `--skip-memory`
 performs only rescoring.
 
 ## Validation and results
 
-Initial offline suite: 18 passed using synthetic fixtures, no network/GPU.
+Current offline suite: 24 passed using synthetic fixtures, no network/GPU.
 Real-recording metrics are pending execution; no gold or Stop-to-editable result
 has been measured by this worker yet. Results will be appended after the run.
 No added dependencies or requested shared-file edits.
