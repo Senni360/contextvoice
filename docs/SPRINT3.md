@@ -69,8 +69,14 @@ own recordings:
   - A phonetic/sound-alike distance between the heard span and the proposed span (G2P or
     phoneme edit distance). This needs no audio.
   - The existing teacher-forced acoustic verifier (`--acoustic-verify`).
-  - A rule that case/format-only edits are safe, while new or unknown tokens with low support
-    are flagged rather than inserted.
+  - A case change is safe only when the heard token is already a known identifier or term
+    in the strictly prior context and a lexicon term matches it. Case alone is not evidence:
+    "rust on the bike" → "Rust" and "react to the error" → "React" are genuine wrong edits.
+    Other unsupported format/new-token proposals are flagged rather than inserted.
+- Score the gate in strict mode on `data/controls/dictation_controls.jsonl` (632 public
+  false-insertion controls, including Dutch/mixed). Preserve case/identifier distinctions;
+  report trap false insertions and positive retention separately. Re-score the saved
+  private61 outputs after changing this rule, without new calls or private threshold tuning.
 - First, re-score the saved sprint 2 private61 Sol/Flash outputs offline, without new calls.
   Goal: keep ≥50/55 hits and cut genuine wrong changes from 12 to ≤2.
 - Then run it on the user's real recordings from R. If it holds up, make it the default path.

@@ -56,6 +56,7 @@ def build(args):
                                and 3 <= row.get("duration_s", 0) <= 20), key=lambda row: row["id"])
             rows.extend(eligible[:args.per_language])
         options = PipelineOptions(asr=args.asr, asr_model=args.asr_model, allow_cloud=args.allow_cloud,
+                                  asr_tag=args.spend_tag, asr_budget_usd=args.budget_usd,
                                   device=args.device, asr_language="auto", fusion="none", incremental_asr=args.streaming,
                                   keep_model_loaded=args.warm_model)
         pipeline = create_pipeline(options)
@@ -156,6 +157,8 @@ def main():
     parser.add_argument("--asr", choices=["whisper", "cloud-chunks"], default="whisper")
     parser.add_argument("--asr-model", help="Explicit OpenRouter chunk model id")
     parser.add_argument("--allow-cloud", action="store_true")
+    parser.add_argument("--spend-tag", default="s3-product", help="Measurement-only tag; normal CLI uses app-asr")
+    parser.add_argument("--budget-usd", type=float, default=1.0)
     parser.add_argument("--warm-model", action="store_true")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     parser.add_argument("--port", type=int, default=18765)
