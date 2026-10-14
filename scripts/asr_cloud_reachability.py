@@ -54,7 +54,7 @@ def probe_models(catalog: dict, audio, *, engine_class, model_ids=None) -> list[
         try:
             engine = engine_class(
                 model=row["id"], endpoint=row["endpoint"], catalog_entry=row,
-                allow_cloud=True, hints=False, max_audio_seconds=60,
+                allow_cloud=True, hints=False, language=None, max_audio_seconds=60,
                 max_tokens=512, tag="s3-u-azure", budget_usd=1.0, timeout_s=60,
             )
             transcript = engine.transcribe(audio)
