@@ -221,6 +221,25 @@ def coord_paths() -> list[PathRow]:
         )
     )
 
+    wintent = load_json(COORD / "s3-w-intent.json") or {}
+    for model, stats in ((wintent.get("measurements") or {}).get("test_agent_component_ms") or {}).items():
+        if not stats or stats.get("p50") is None:
+            continue
+        rows.append(
+            PathRow(
+                id=f"agent-render-{model}",
+                label=f"Agent-mode render call ({model}, shared-U pilot TEST)",
+                kind="measured_component",
+                boundary="Cloud agent identifier pass (not Stop→editable)",
+                n=stats.get("n"),
+                e2e_p50_ms=float(stats["p50"]),
+                e2e_p95_ms=float(stats["p95"]) if stats.get("p95") is not None else None,
+                stages_p50_ms={"correction": float(stats["p50"])},
+                source="sprint3-coordination/s3-w-intent.json",
+                notes="Stacks after ASR; agent mode only.",
+            )
+        )
+
     acoustic = load_json(COORD / "s3-acoustic.json") or {}
     warm = (acoustic.get("measurements") or {}).get("warm_real") or {}
     rows.append(
