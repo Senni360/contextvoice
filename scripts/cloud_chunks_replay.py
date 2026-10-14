@@ -43,9 +43,9 @@ def language_group(row):
     return "en" if code == "en" else "nl_mixed" if code in {"nl", "mixed"} else "unknown"
 
 
-def select(rows, split, count, min_s, max_s, priority_ids):
+def select(rows, split, count, min_s, max_s, priority_ids, groups=("en", "nl_mixed", "unknown")):
     chosen = []
-    for group in ("en", "nl_mixed", "unknown"):
+    for group in groups:
         eligible = [r for r in rows if r["split"] == split and language_group(r) == group
                     and min_s <= r["duration_s"] <= max_s]
         # Prefer the shared fixed eval cohort for eventual gold/output comparison;
@@ -53,7 +53,7 @@ def select(rows, split, count, min_s, max_s, priority_ids):
         eligible.sort(key=lambda r: (r["id"] not in priority_ids,
                                      not bool(r.get("control_candidate")), str(r["id"])))
         chosen.extend(eligible[:count])
-    if len(chosen) < 3:
+    if not chosen:
         raise ValueError("insufficient recordings in requested frozen cohort")
     return chosen
 
@@ -135,6 +135,8 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--split", choices=["dev", "test"], required=True)
     parser.add_argument("--per-language", type=int, default=2)
+    parser.add_argument("--language-groups", nargs="+", choices=["en", "nl_mixed", "unknown"],
+                        default=["en", "nl_mixed", "unknown"])
     parser.add_argument("--min-seconds", type=float, default=6)
     parser.add_argument("--max-seconds", type=float, default=30)
     parser.add_argument("--priority-items", default=r"D:\contextvoice-data\runs\s3-u-eval\items.jsonl")
@@ -159,7 +161,7 @@ def main():
     priority_path = private_path(args.priority_items)
     priority_ids = {r["id"] for r in read_rows(priority_path)} if priority_path.exists() else set()
     rows = select(read_rows(manifest), args.split, args.per_language,
-                  args.min_seconds, args.max_seconds, priority_ids)
+                  args.min_seconds, args.max_seconds, priority_ids, args.language_groups)
     freeze = {
         "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
         "model": args.model, "split": args.split, "language": None,
@@ -167,6 +169,8 @@ def main():
         "capture_s": args.capture_seconds, "correction": "none", "hints": False,
         "mode": "overlapping_batch_cloud_chunks", "parallel_clips": 1,
         "selection": "fixed ids; shared-eval membership then unchecked control flag then id",
+        "language_groups": args.language_groups, "min_seconds": args.min_seconds,
+        "max_seconds": args.max_seconds,
         "items": [{"id": r["id"], "language_group": language_group(r),
                    "duration_s": r["duration_s"], "control_candidate": r.get("control_candidate", False)} for r in rows],
     }
