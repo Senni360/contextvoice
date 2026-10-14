@@ -143,9 +143,8 @@ class CloudChunkEngine:
 
     def transcribe(self, audio: np.ndarray, ctx: ContextBundle | None = None) -> CloudChunkTranscript:
         _require_opt_in(self.allow_cloud)
-        with self._lock:
-            with self.session():
-                return self._transcribe(audio, ctx)
+        with self._lock, self.session():
+            return self._transcribe(audio, ctx)
 
     def _transcribe(self, audio, ctx):
         started = time.perf_counter()
@@ -184,7 +183,7 @@ class CloudChunkEngine:
             raise llm.BudgetExceeded("Cloud chunk budget or pricing guard refused request") from None
         except httpx.TimeoutException:
             raise CloudASRTimeout("Cloud chunk timed out; request may still be billed") from None
-        except Exception:
+        except Exception:  # noqa: BLE001 -- provider exceptions can echo private inputs.
             raise CloudASRError("Cloud chunk guarded transcription failed") from None
         text = getattr(result, "text", None)
         if not isinstance(text, str) or getattr(result, "finish_reason", None) in {"length", "error", "content_filter"}:

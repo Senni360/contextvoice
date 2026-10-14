@@ -98,9 +98,8 @@ def test_sanitized_failure_and_owned_session_cleanup(monkeypatch, audio):
     monkeypatch.setattr(httpx, "Client", make_client)
     monkeypatch.setattr(llm, "chat", chat)
     engine = CloudChunkEngine(allow_cloud=True)
-    with pytest.raises(CloudASRError) as caught:
-        with engine.session():
-            engine.transcribe(audio)
+    with pytest.raises(CloudASRError) as caught, engine.session():
+        engine.transcribe(audio)
     assert str(caught.value) == "Cloud chunk guarded transcription failed"
     assert caught.value.__suppress_context__
     assert len(clients) == 1 and clients[0].is_closed
