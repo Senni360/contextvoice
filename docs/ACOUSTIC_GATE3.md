@@ -67,7 +67,7 @@ references or future explicit user gold; sent T3 text never supplies references.
 The saved records can be passed to U-eval's one-command gold rescorer when the
 user fills the forty-clip review pack.
 
-Independent silver scoring reuses U-eval's reference factory and recomputes
+Independent silver scoring recomputes strict normalized exact-agreement
 references after excluding the scored engine family and every upstream family:
 
 ```powershell
@@ -75,11 +75,14 @@ references after excluding the scored engine family and every upstream family:
 & D:\contextvoice-data\venv\Scripts\python.exe scripts/eval_user_bakeoff_gold.py --output D:/contextvoice-data/runs/s3-acoustic/gold
 ```
 
-These commands require U-eval's reviewed module/scripts after lead integration.
-The gold command uses the shared review pack and answers and reports agreement
-with silver; it cannot produce user-gold scores until answers exist. Silver's
-exact-agreement policy is the default; a separately named U medoid policy is an
-explicit diagnostic choice, never a gold substitute. Separate strata retain
+The silver command runs standalone with at least two independent context-free
+family votes, a strict majority, and within-family disagreement abstention.
+App/derived/hinted paths cannot vote; exact term spelling also needs two votes.
+The gold command requires U-eval's reviewed script after lead integration, uses
+the shared review pack and answers, and reports agreement with silver; it cannot
+produce user-gold scores until answers exist. Optional `--policy u-exact` and
+`--policy u-medoid` use U's reference factory once integrated; the medoid policy
+is an explicit diagnostic choice, never a gold substitute. Separate strata retain
 failures in scored denominators and exclude unsupported-language skips.
 
 Contextual replay includes only manifest clips with nonempty strictly preceding
@@ -150,3 +153,13 @@ Latest complete owned suite: **43 passed**, 1.14 seconds. Callback aggregate
 timings separate session setup/release from forced scoring; no borrowed backend
 is retained between utterances. Saved derived gate arms explicitly cannot vote
 as independent silver engines.
+
+Initial independent strict-silver rescore on the partial cloud sweep: **1/5
+Scribe contextual DEV clips** supplies an independent reference after excluding
+ElevenLabs/app/Whisper. Both gate outputs have **0/64 word errors** on that one
+clip; **0 agreed prior-context targets**, so TermAcc is unmeasured. Four clips
+are excluded for insufficient independent agreement. This tiny agreement proxy
+does not establish accuracy, safety or an acoustic benefit (its acoustic pairs
+were unavailable). User-gold and held-out accuracy remain pending. The standalone
+reference helper has **5 tests passed**, including family independence,
+non-voting hinted/derived paths, conflict abstention and failed-output denominators.

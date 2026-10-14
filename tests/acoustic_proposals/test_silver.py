@@ -69,3 +69,47 @@ def test_failed_output_keeps_silver_denominator():
     result = summary["strata"][0]
     assert result["target_count"] == 1 and result["target_hits"] == 0
     assert result["word_errors"] == 3 and result["status_failed"] == 1
+
+
+def vote(family, text="rename useState now", **kwargs):
+    return {
+        "id": "public",
+        "arm": family,
+        "engine_family": family,
+        "text": text,
+        "status": "ok",
+        "hints": False,
+        "reference_vote": True,
+        **kwargs,
+    }
+
+
+def test_strict_reference_cannot_self_score_or_count_models_as_families():
+    helper = module()
+    item = {"id": "public", "context_terms": ["useState"]}
+    sources = [vote("source"), vote("a"), vote("a", arm="a-second-model")]
+    assert (
+        helper.strict_reference(item, sources, exclude_families=["source"])["label_tier"]
+        == "pending_silver"
+    )
+    sources.append(vote("b"))
+    result = helper.strict_reference(item, sources, exclude_families=["source"])
+    assert result["target_terms"] == ["useState"]
+    assert result["provenance"]["agreeing_families"] == ["a", "b"]
+
+
+def test_conflicting_hinted_and_derived_family_outputs_never_vote():
+    helper = module()
+    item = {"id": "public", "context_terms": ["useState"]}
+    sources = [
+        vote("a"),
+        vote("a", "something else", arm="a-other"),
+        vote("b"),
+        vote("c", hints=True),
+        vote("d", derived=True),
+        vote("app"),
+    ]
+    result = helper.strict_reference(item, sources)
+    assert result["label_tier"] == "pending_silver"
+    assert result["provenance"]["available_families"] == ["b"]
+    assert result["provenance"]["conflicting_families"] == ["a"]
