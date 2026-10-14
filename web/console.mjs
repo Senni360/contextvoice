@@ -1,10 +1,11 @@
 import { AudioTools, MicrophoneCapture, resampleWav } from './audio.mjs';
 import { apiPath, requestJSON, healthLimits, verifyHealth, verifyResult, outputText, durationLabel, describeValue } from './protocol.mjs';
 import { KEEP_HEARD, reviewOptions, reviewProgress, chooseWording, reviewShortcut, processingPolicy } from './review.mjs';
+import { StreamClient } from './stream.mjs';
 
 const $ = id => document.getElementById(id);
 const audioTools = new AudioTools();
-const state = { phase: 'idle', health: null, audio: null, result: null, resultState: 'AWAITING AUDIO', selections: new Map(), operation: null, capture: null, healthRequest: null, disposed: false };
+const state = { phase: 'idle', health: null, audio: null, result: null, resultState: 'AWAITING AUDIO', selections: new Map(), operation: null, capture: null, stream: null, healthRequest: null, disposed: false };
 let timerFrame = 0;
 let recordingDeadline = 0;
 let recordingStarted = 0;
@@ -33,6 +34,8 @@ function renderControls() {
   $('cancel-record').hidden = !recording && !awaitingMic;
   $('remove-audio').disabled = locked;
   $('repo').disabled = locked;
+  $('incremental-record').disabled = locked || state.health?.incremental_asr_enabled !== true;
+  $('incremental-note').textContent = state.health?.incremental_asr_enabled === true ? 'Audio goes to this local server while you speak. Cloud correction follows its explicit server policy.' : 'Available when the server enables incremental ASR.';
   $('refresh-context').disabled = locked || !remoteAvailable();
   $('transcribe').disabled = locked || !state.audio || !remoteAvailable();
   $('transcribe').textContent = state.phase === 'transcribing' ? 'Transcribing…' : 'Transcribe audio ↗';
@@ -68,6 +71,10 @@ function resetResult() {
   $('warnings').hidden = true;
   $('result-meta').hidden = true;
   $('resolved-format').hidden = true;
+  $('raw-format').hidden = true;
+  $('agent-format').hidden = true;
+  $('proposal-review').hidden = true;
+  $('proposal-list').replaceChildren();
   document.querySelector('input[name="format"][value="plain"]').checked = true;
   $('copy').textContent = 'Copy plain ↗';
   $('result-state').textContent = 'AWAITING AUDIO';
@@ -93,6 +100,8 @@ function displayOutput() {
   const progress = reviewProgress(state.result, state.selections);
   $('result-state').textContent = progress.pending.length ? `${progress.pending.length} TO REVIEW` : progress.total ? 'REVIEW COMPLETE' : 'RESULT RECEIVED';
   $('format-note').textContent = format() === 'annotated' ? 'Original server annotation, including unaccepted suggestions. Copy uses this evidence, not your plain-text choices.' : format() === 'resolved' ? 'Resolved wording returned by the server, including unreviewed changes. Copy uses this view, not your plain-text choices.' : progress.pending.length ? `Plain copy keeps heard wording for ${progress.pending.length} unreviewed span${progress.pending.length === 1 ? '' : 's'}. Suggestions change it only when you choose them.` : progress.total ? 'Plain text reflects your review. No new model call was made.' : 'Plain text returned by the server. Nothing is pasted automatically.';
+  if (format() === 'raw') $('format-note').textContent = 'Original ASR text, before correction. Review choices do not change this view.';
+  if (format() === 'agent') $('format-note').textContent = 'Heard wording with unaccepted alternatives marked for the agent. Markers do not certify accuracy.';
   $('review-progress').textContent = `${progress.reviewed} of ${progress.total} reviewed`;
   $('keep-pending').disabled = !progress.pending.length;
   $('review-next').disabled = !progress.pending.length;
@@ -103,7 +112,7 @@ function displayOutput() {
     row.querySelector('.review-status').textContent = choice === undefined ? 'Needs review · heard wording in plain copy' : choice === KEEP_HEARD ? 'Reviewed · kept heard wording' : 'Reviewed · suggestion accepted';
     row.querySelectorAll('[data-choice]').forEach(button => button.setAttribute('aria-pressed', String(choice === Number(button.dataset.choice))));
   }
-  $('copy').textContent = ({ plain: 'Copy plain ↗', annotated: 'Copy evidence ↗', resolved: 'Copy resolved ↗' })[format()];
+  $('copy').textContent = ({ plain: 'Copy plain ↗', annotated: 'Copy evidence ↗', resolved: 'Copy corrected ↗', raw: 'Copy raw ↗', agent: 'Copy agent ↗' })[format()];
   copyVersion++;
   renderControls();
 }
@@ -119,14 +128,54 @@ function applyChoice(index, choice) {
   document.querySelector('input[name="format"][value="plain"]').checked = true;
   displayOutput();
   const span = state.result.rich.spans[index];
+  if (choice === KEEP_HEARD) {
+    for (const candidate of reviewOptions(span)) void saveReview(state.result, 'rich', index, candidate.index, 'reject');
+  } else void saveReview(state.result, 'rich', index, choice, 'accept');
   announce(`${choice === KEEP_HEARD ? `Kept “${span.heard}”` : `Accepted “${span.candidates[choice].text}”`}. Plain copy updated. ${reviewProgress(state.result, state.selections).pending.length ? 'Next span ready for review.' : 'Review complete.'}`);
   focusPending();
+}
+
+async function saveReview(result, kind, index, candidate, action, status) {
+  if (!result?.review_memory_enabled || !result.review_result_id) return;
+  if (status) status.textContent = 'Saving your explicit review…';
+  try {
+    await requestJSON('/review/actions', { method: 'POST', contentType: 'application/json',
+      body: JSON.stringify({ result_id: result.review_result_id, event_id: crypto.randomUUID(),
+        span_kind: kind, span_index: index, candidate_index: candidate, action }), timeoutMs: 8000 });
+    if (status) status.textContent = action === 'accept' ? 'Accepted for personal memory.' : 'Rejected for personal memory.';
+  } catch {
+    if (status) status.textContent = 'Review was not saved. Retry this action.';
+    else announce('Wording updated here; personal memory could not save the review. Retry the choice to save it.', 'error');
+  }
 }
 
 function displayResult(data, repo) {
   state.result = data;
   state.selections.clear();
   $('resolved-format').hidden = typeof data.resolved !== 'string';
+  $('raw-format').hidden = typeof data.raw !== 'string';
+  $('agent-format').hidden = typeof data.agent !== 'string';
+  const proposalRows = [];
+  for (const [index, decision] of (data.proposals ?? []).entries()) {
+    const span = decision.span ?? decision;
+    if (typeof span.heard !== 'string' || typeof span.proposed !== 'string') continue;
+    const row = document.createElement('fieldset'); row.className = 'alternative-row';
+    const title = document.createElement('legend'); title.textContent = `Heard “${span.heard}” → proposed “${span.proposed}”`;
+    const evidence = document.createElement('p'); evidence.className = 'caption';
+    evidence.textContent = `${decision.accepted ? 'Gate accepted' : 'Gate kept heard'} · ${decision.reason ?? 'support not reported'}`;
+    const actions = document.createElement('div'); actions.className = 'button-row';
+    if (data.review_memory_enabled) {
+      for (const [action, label] of [['accept', 'Accept for memory'], ['reject', 'Reject for memory'], ['clear', 'Undo memory choice']]) {
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'text-button'; button.textContent = label;
+        button.addEventListener('click', () => { void saveReview(data, 'proposal', index, 0, action, evidence); });
+        actions.append(button);
+      }
+    }
+    row.append(title, evidence, actions); proposalRows.push(row);
+  }
+  $('proposal-list').replaceChildren(...proposalRows);
+  $('proposal-review').hidden = !proposalRows.length;
+  $('memory-note').textContent = data.review_memory_enabled ? 'Accept or reject a proposal to update personal memory. This does not change the displayed transcript.' : 'Personal memory is disabled. Start the server with --personal-memory to save explicit reviews.';
   const rows = [];
   data.rich.spans.forEach((span, index) => {
     const options = reviewOptions(span);
@@ -299,12 +348,19 @@ async function record() {
     onLevel: value => { if (state.phase === 'recording') $('audio-level').value = value; },
     onLimit: () => { if (state.phase === 'recording') void stopRecording(true); },
     onEnded: message => { cancelRecording(); $('record-note').textContent = message; announce(message, 'error'); },
+    sampleRate: $('incremental-record').checked ? 16000 : undefined,
+    onSamples: samples => { state.stream?.push(samples); },
   });
   state.capture = capture;
   $('record-note').textContent = 'Waiting for microphone permission. Cancel to discard this attempt.';
   $('elapsed').textContent = '00:00';
   announce('Waiting for microphone permission. You can cancel at any time.');
   try {
+    if ($('incremental-record').checked) {
+      state.stream = new StreamClient({ signal: controller.signal });
+      await state.stream.start($('repo').value);
+      if (controller.signal.aborted) { void state.stream?.cancel(); return; }
+    }
     await capture.start();
     if (controller.signal.aborted || state.capture !== capture) { capture.cancel(); return; }
     state.phase = 'recording';
@@ -314,8 +370,9 @@ async function record() {
     renderControls();
     $('stop').focus();
     $('record-note').textContent = `Recording locally. Stops at ${Number(limits().maxSeconds.toFixed(2))} seconds. Stop to prepare; Cancel to discard.`;
-    announce('Microphone recording started. No audio has been sent.');
+    announce(state.stream ? 'Recording started. Incremental audio goes to the local server while you speak.' : 'Microphone recording started. No audio has been sent.');
   } catch (error) {
+    void state.stream?.cancel(); state.stream = null;
     capture.cancel();
     if (!controller.signal.aborted) {
       const message = error.name === 'NotAllowedError' ? 'Microphone permission was denied. Allow access and try again, or upload a recording.' : error.name === 'NotFoundError' ? 'No microphone was found. Connect one or upload a recording.' : error.message;
@@ -331,12 +388,22 @@ async function stopRecording(atLimit = false) {
   if (state.phase !== 'recording') return;
   const capture = state.capture;
   const controller = state.operation;
+  const stopStarted = performance.now();
   state.phase = 'preparing';
   stopTimer();
   renderControls();
   announce('Microphone stopped. Preparing WAV locally…');
   try {
     const { samples, sampleRate } = await capture.stop();
+    if (state.stream) {
+      const data = verifyResult(await state.stream.stop());
+      if (controller.signal.aborted || state.operation !== controller) return;
+      displayResult(data, $('repo').value);
+      $('transcript').dataset.stopEditableMs = String(performance.now() - stopStarted);
+      announce('Transcript received. Review wording before copying.');
+      state.stream = null;
+      return;
+    }
     const audio = await resampleWav(samples, sampleRate, { signal: controller.signal, ...limits() });
     if (controller.signal.aborted || state.operation !== controller) return;
     setAudio({ ...audio, name: 'Microphone recording.wav' });
@@ -354,6 +421,7 @@ async function stopRecording(atLimit = false) {
 }
 
 function cancelRecording() {
+  void state.stream?.cancel(); state.stream = null;
   state.operation?.abort();
   state.capture?.cancel();
   state.capture = null;
@@ -368,6 +436,7 @@ function cancelRecording() {
 }
 
 function cancelOperation() {
+  void state.stream?.cancel(); state.stream = null;
   const phase = state.phase;
   state.operation?.abort();
   state.capture?.cancel();
@@ -439,6 +508,7 @@ async function copyText() {
 }
 
 function dispose() {
+  void state.stream?.cancel(); state.stream = null;
   state.disposed = true;
   state.operation?.abort();
   state.healthRequest?.abort();
@@ -467,7 +537,10 @@ $('copy').addEventListener('click', () => { void copyText(); });
 $('review-next').addEventListener('click', focusPending);
 $('keep-pending').addEventListener('click', () => {
   if (state.disposed || !state.result) return;
-  for (const index of reviewProgress(state.result, state.selections).pending) chooseWording(state.result, state.selections, index, KEEP_HEARD);
+  for (const index of reviewProgress(state.result, state.selections).pending) {
+    chooseWording(state.result, state.selections, index, KEEP_HEARD);
+    for (const candidate of reviewOptions(state.result.rich.spans[index])) void saveReview(state.result, 'rich', index, candidate.index, 'reject');
+  }
   document.querySelector('input[name="format"][value="plain"]').checked = true;
   displayOutput();
   announce('Kept heard wording for all remaining spans. Plain copy updated; review complete.');

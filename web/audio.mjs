@@ -155,10 +155,12 @@ export class AudioTools {
 }
 
 export class MicrophoneCapture {
-  constructor({ onLevel, onLimit, onEnded, maxSeconds = MAX_SECONDS } = {}) {
+  constructor({ onLevel, onLimit, onEnded, onSamples, sampleRate, maxSeconds = MAX_SECONDS } = {}) {
     this.onLevel = onLevel;
     this.onLimit = onLimit;
     this.onEnded = onEnded;
+    this.onSamples = onSamples;
+    this.requestedSampleRate = sampleRate;
     this.maxSeconds = Math.min(MAX_SECONDS, maxSeconds);
     this.cancelled = false;
     this.chunks = [];
@@ -177,7 +179,8 @@ export class MicrophoneCapture {
     this.stream = stream;
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
     try {
-      this.context = new Audio();
+      this.context = new Audio(this.requestedSampleRate ? { sampleRate: this.requestedSampleRate } : undefined);
+      if (this.requestedSampleRate && this.context.sampleRate !== this.requestedSampleRate) throw new Error('This browser cannot record at the incremental sample rate. Use batch recording.');
       if (!this.context.audioWorklet || !globalThis.AudioWorkletNode) throw new Error('AudioWorklet is unavailable. Upload a WAV or FLAC recording instead.');
       const audioTracks = stream.getAudioTracks();
       const checkInput = () => {
@@ -206,7 +209,7 @@ export class MicrophoneCapture {
         if (data.samples) {
           const remaining = Math.floor(this.context.sampleRate * this.maxSeconds) - this.frameCount;
           const samples = data.samples.subarray(0, remaining);
-          if (samples.length) { this.chunks.push(samples); this.frameCount += samples.length; }
+          if (samples.length) { this.chunks.push(samples); this.frameCount += samples.length; this.onSamples?.(samples); }
           this.onLevel?.(Math.min(1, data.level * 4), this.frameCount / this.context.sampleRate);
         }
         if (data.finished) this.finishFlush?.();
