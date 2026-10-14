@@ -11,9 +11,10 @@ Can one guarded cloud audio-LLM call hit Stop→editable JSON under ~1.5 s p50 o
 - Canonical `{text,spans}` contract (`group_c_speed_contract.py`) with legacy `{heard_text,final_text,uncertain_spans}` parse-only fallback.
 
 ## Numbers (2026-10-14)
-- Pre-contract dev pilots (`dev-*-pilot`, 4 balanced dev clips each): **1/4 valid JSON** per arm; p50 client latency ~17–22 s on the single valid row; **3/4 unknown** (`span_anchor` parse failures on model output).
-- Reported pilot spend ≈ **$0.003** total across arms (tag ledger still showed $0 before reconciliation).
-- Opus offline: **38** clips encoded; live upload remains WAV-only.
+- Pre-contract dev pilots (`dev-*-pilot`, 4 balanced dev clips each): **1/4 valid JSON** per arm; p50 client latency ~17–22 s on the single valid row; **3/4 unknown** (`span_anchor` parse failures).
+- Post-contract smoke (`dev-canonical-r2` / `test-canonical-r2`, 2 clips each): **1/2 valid**; dev p50 ≈ **19.4 s**, test p50 ≈ **16.8 s** (n=1); unknown rows excluded from TermAcc via `strict_term_fa_unknown_rows`.
+- Tagged spend on canonical arms ≈ **$0.0011**; full pre-contract pilots ≈ **$0.003** additional.
+- Opus offline: **65** clips encoded; live upload remains WAV-only.
 
 ## Product read
 - Latency is dominated by cloud audio-LLM turnaround, not local trim/encode.
