@@ -19,6 +19,7 @@ request text printed. Script: `scripts/analytics/token_audit.py`; raw output:
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | `resolver_rich` (rich resolver) | any chat | main | 515 | 946 | 873 | 248 | 24 | **2606** |
 | `lexical_choice` (controls) | any chat | main | 669 | 1830 | – | 36 | – | **2535** |
+| `synth_data` (offline builder) | gemini-2.5-flash-lite | main | 122 | 352 | 1249 | – | – | **1723** |
 | `generative_full` (Sol) | gpt-6.1-sol | main | 128 | 143 | 1162 | 24 | 26 | **1483** |
 | `openrouter_stt_chat` | gemini-* | main | 67 | 290 | – | – | – | **1317** |
 | `gemini_audio_asr` | gemini-3.8-flash | main | 89 | 245 | – | – | – | **1294** |
@@ -31,10 +32,13 @@ request text printed. Script: `scripts/analytics/token_audit.py`; raw output:
 | `incremental_flash` (Flash) | gemini-3.1-flash-lite | main | 577 | – | – | 56 | 24 | **657** |
 | `generative_spans` (Sol) | gpt-6.1-sol | main | 173 | 118 | 201 | 21 | 26 | **539** |
 | `typesafe_decision` | jev-1.13.0 | main | 96 | 323 | – | 60 | – | **479** |
+| `intent_eval_annotation` | gpt-6.1-sol | scripts | 177 | – | 166 | 13 | 32 | **388** |
 | `annotation_agent` (agent mode) | – (shown to agent) | main | 86 | – | – | – | – | **86** |
 
 Audio rows include `audio = 32 tok/s × 30 s = 960` (Gemini). Every template is far below the
-10 k per-request budget; the largest synthetic prompt is 2.6 k.
+10 k per-request budget; the largest synthetic prompt is 2.6 k. Two entries sit outside the
+product runtime: `intent_eval_annotation` lives in `scripts/` and reuses `AGENT_INSTRUCTION`;
+`synth_data` is the offline training-data builder.
 
 ## Actual usage from the ledger (14,846 rows)
 
