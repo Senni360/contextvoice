@@ -57,7 +57,8 @@ def compare(items, candidate, baseline, inventories):
         if not isinstance(text, str):
             raise TypeError("Candidate output must be text")
         failures += not valid
-        timer = row.get("client_latency_ms", row.get("latency_ms"))
+        timer = row.get("client_latency_ms", row.get("latency_ms",
+                        row.get("timings_ms", {}).get("stop_to_parsed")))
         attempt_times.append(timer)
         if valid:
             valid_times.append(timer)
