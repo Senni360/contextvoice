@@ -17,22 +17,46 @@ def replay():
 
 
 def item(language="en", context=True):
-    return {"id": "synthetic-public", "split": "dev", "context_id": "public",
-            "context_provenance": {"status": "inferred_prior_thread" if context else "no_prior_association",
-                                   "message_count": 1 if context else 0, "sent_text_as_reference": False},
-            "language": language, "audio": "audio/public.wav", "source": "handy",
-            "original_text": "rename cloud now", "transcription_text": "rename cloud now",
-            "post_processed_text": "rename Claude now"}
+    return {
+        "id": "synthetic-public",
+        "split": "dev",
+        "context_id": "public",
+        "context_provenance": {
+            "status": "inferred_prior_thread" if context else "no_prior_association",
+            "message_count": 1 if context else 0,
+            "sent_text_as_reference": False,
+        },
+        "language": language,
+        "audio": "audio/public.wav",
+        "source": "handy",
+        "original_text": "rename cloud now",
+        "transcription_text": "rename cloud now",
+        "post_processed_text": "rename Claude now",
+    }
 
 
 def prepare(replay, tmp_path, rows):
     corpus, output = tmp_path / "corpus", tmp_path / "out"
     (corpus / "contexts").mkdir(parents=True)
-    (corpus / "manifest.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    (corpus / "contexts/public.json").write_text(json.dumps({"terms": [{"text": "Claude"}]}), encoding="utf-8")
-    return Namespace(corpus=str(corpus), output=str(output), app_baselines=True, records=None,
-                     arm="app-post", raw_arm="app-raw", split="dev", language="all",
-                     changed_only=True, limit=12, lock_timeout=0)
+    (corpus / "manifest.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8"
+    )
+    (corpus / "contexts/public.json").write_text(
+        json.dumps({"terms": [{"text": "Claude"}]}), encoding="utf-8"
+    )
+    return Namespace(
+        corpus=str(corpus),
+        output=str(output),
+        app_baselines=True,
+        records=None,
+        arm="app-post",
+        raw_arm="app-raw",
+        split="dev",
+        language="all",
+        changed_only=True,
+        limit=12,
+        lock_timeout=0,
+    )
 
 
 def test_real_audio_loader_tuple_and_saved_raw_post_fields(replay, tmp_path, monkeypatch):
@@ -46,8 +70,12 @@ def test_real_audio_loader_tuple_and_saved_raw_post_fields(replay, tmp_path, mon
             return {"accepted": True, "measured": True, "audio_mean_delta": 1.0}
 
         def summary(self):
-            return {"statuses": {"supported": 1}, "measured": 1, "total_ms": 10.0,
-                    "scoring_ms": 3.0}
+            return {
+                "statuses": {"supported": 1},
+                "measured": 1,
+                "total_ms": 10.0,
+                "scoring_ms": 3.0,
+            }
 
     def make(audio, raw, engine, **kwargs):
         assert isinstance(audio, np.ndarray) and audio.dtype == np.float32

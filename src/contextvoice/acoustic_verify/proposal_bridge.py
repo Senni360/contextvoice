@@ -34,12 +34,33 @@ def language_stratum(text: str, hint: str | None = None) -> str:
     Non-English/unknown strata abstain in this English-only forced scorer.
     """
     if hint is not None:
-        return {"en": "en", "english": "en", "en-us": "en", "en-gb": "en",
-                "nl": "nl", "dutch": "nl", "nl-nl": "nl", "mixed": "mixed"}.get(
-                    hint.casefold(), "undetermined")
+        return {
+            "en": "en",
+            "english": "en",
+            "en-us": "en",
+            "en-gb": "en",
+            "nl": "nl",
+            "dutch": "nl",
+            "nl-nl": "nl",
+            "mixed": "mixed",
+        }.get(hint.casefold(), "undetermined")
     words = re.findall(r"[a-z]+", text.casefold())
-    nl = set("de het een ik jij je hij zij wij jullie niet wel maar ook nog naar van voor dat dit deze die zijn hebben heeft heb wordt worden als om met mijn jouw onze graag kunnen kun kan moet doen dus even alleen helemaal eigenlijk gewoon iets niets wat hoe waar wanneer waarom welke bijvoorbeeld volgende zouden zullen omdat dan laten zelf meer minder alles altijd nooit hier daar nu geen goed nieuwe veel tegen over door weer uit aan bij tot zo ze vind weten weet misschien al eens onzin bedankt alsjeblieft".split())
-    en = set("the a an i you he she they their your my our and or but not please would should could can will do does this these those that with from for what how why when which want need make change update use then now just about also only have has had been some all every more most very".split())
+    nl_words = (
+        "de het een ik jij je hij zij wij jullie niet wel maar ook nog naar van voor "
+        "dat dit deze die zijn hebben heeft heb wordt worden als om met mijn jouw "
+        "onze graag kunnen kun kan moet doen dus even alleen helemaal eigenlijk "
+        "gewoon iets niets wat hoe waar wanneer waarom welke bijvoorbeeld volgende "
+        "zouden zullen omdat dan laten zelf meer minder alles altijd nooit hier daar "
+        "nu geen goed nieuwe veel tegen over door weer uit aan bij tot zo ze vind "
+        "weten weet misschien al eens onzin bedankt alsjeblieft"
+    )
+    en_words = (
+        "the a an i you he she they their your my our and or but not please would "
+        "should could can will do does this these those that with from for what "
+        "how why when which want need make change update use then now just about "
+        "also only have has had been some all every more most very"
+    )
+    nl, en = set(nl_words.split()), set(en_words.split())
     dutch, english = sum(w in nl for w in words), sum(w in en for w in words)
     if dutch >= 2 and english >= 2 and min(dutch, english) / max(dutch, english) >= 0.35:
         return "mixed"
@@ -69,8 +90,10 @@ class ProposalAcousticConfig:
         if self.lock_timeout < 0:
             raise ValueError("timeout must be nonnegative")
         for value, low, high in (
-            (self.max_proposals, 1, 64), (self.max_text_chars, 1, 12000),
-            (self.following_tokens, 0, 16), (self.batch_size, 1, 8),
+            (self.max_proposals, 1, 64),
+            (self.max_text_chars, 1, 12000),
+            (self.following_tokens, 0, 16),
+            (self.batch_size, 1, 8),
         ):
             if type(value) is not int or not low <= value <= high:
                 raise ValueError("invalid bounded scoring configuration")
@@ -81,8 +104,13 @@ def _field(span, name):
 
 
 def _abstain(status):
-    return {"accepted": None, "measured": False, "audio_mean_delta": None,
-            "status": status, "policy_id": POLICY_ID}
+    return {
+        "accepted": None,
+        "measured": False,
+        "audio_mean_delta": None,
+        "status": status,
+        "policy_id": POLICY_ID,
+    }
 
 
 class ProposalAcousticScorer:
@@ -109,8 +137,12 @@ class ProposalAcousticScorer:
         self._session_setup_ms = 0.0
         self._session_release_ms = 0.0
         self._initial_status = None
-        if (self._audio.ndim != 1 or self._audio.dtype.kind != "f"
-                or not self._audio.size or not np.isfinite(self._audio).all()):
+        if (
+            self._audio.ndim != 1
+            or self._audio.dtype.kind != "f"
+            or not self._audio.size
+            or not np.isfinite(self._audio).all()
+        ):
             self._initial_status = "unsupported:invalid_audio"
         elif self._audio.size > 30 * 16000:
             self._initial_status = "unsupported:audio_over_30s"
@@ -125,10 +157,14 @@ class ProposalAcousticScorer:
     def _key(self, span):
         start, end = _field(span, "start"), _field(span, "end")
         heard, proposed = _field(span, "heard"), _field(span, "proposed")
-        if (type(start) is not int or type(end) is not int
-                or not isinstance(heard, str) or not isinstance(proposed, str)
-                or not 0 <= start <= end <= len(self._raw)
-                or self._raw[start:end] != heard):
+        if (
+            type(start) is not int
+            or type(end) is not int
+            or not isinstance(heard, str)
+            or not isinstance(proposed, str)
+            or not 0 <= start <= end <= len(self._raw)
+            or self._raw[start:end] != heard
+        ):
             return None
         return start, end, heard, proposed
 
@@ -175,15 +211,17 @@ class ProposalAcousticScorer:
 
     def _score(self, pending):
         started = perf_counter()
-        texts = [self._raw, *[
-            self._raw[:a] + candidate + self._raw[b:]
-            for a, b, _heard, candidate in pending
-        ]]
+        texts = [
+            self._raw,
+            *[self._raw[:a] + candidate + self._raw[b:] for a, b, _heard, candidate in pending],
+        ]
         self._batches += 1
         try:
-            if (self._engine.effective_device != "cuda"
-                    or self._engine.model not in {"large-v3-turbo", "turbo"}
-                    or getattr(self._engine, "language", "en") not in {"en", None}):
+            if (
+                self._engine.effective_device != "cuda"
+                or self._engine.model not in {"large-v3-turbo", "turbo"}
+                or getattr(self._engine, "language", "en") not in {"en", None}
+            ):
                 status = "unsupported:requires_english_cuda_turbo"
                 scored = None
             else:
@@ -203,24 +241,30 @@ class ProposalAcousticScorer:
             self._scoring_ms += scored["latency_ms"]
             index = {row["text"]: row for row in scored["scores"]}
             for key, rewrite in zip(pending, texts[1:]):
-                evidence = pair_evidence(index[self._raw], index[rewrite],
-                                         following_tokens=self.config.following_tokens)
+                evidence = pair_evidence(
+                    index[self._raw], index[rewrite], following_tokens=self.config.following_tokens
+                )
                 mean, local = evidence["audio_mean_delta"], evidence["audio_local_delta"]
                 if not math.isfinite(mean) or not math.isfinite(local):
                     raise ValueError("invalid evidence")
                 if index[self._raw]["tokens"] == index[rewrite]["tokens"]:
                     self._cache[key] = _abstain("unsupported:identical_tokens")
                     continue
-                accepted = mean >= self.config.min_mean_delta and local >= self.config.min_local_delta
+                accepted = (
+                    mean >= self.config.min_mean_delta and local >= self.config.min_local_delta
+                )
                 self._cache[key] = {
-                    "accepted": bool(accepted), "measured": True,
-                    "audio_mean_delta": mean, "audio_local_delta": local,
-                    "status": "supported" if accepted else "vetoed", "policy_id": POLICY_ID,
+                    "accepted": bool(accepted),
+                    "measured": True,
+                    "audio_mean_delta": mean,
+                    "audio_local_delta": local,
+                    "status": "supported" if accepted else "vetoed",
+                    "policy_id": POLICY_ID,
                 }
         except Timeout:
             for key in pending:
                 self._cache[key] = _abstain("unavailable:gpu_busy")
-        except Exception:
+        except Exception:  # noqa: BLE001 -- native errors can contain private forced text.
             # Provider/native exceptions may contain private forced text. Do not
             # retain exception strings, traceback objects or borrowed backends.
             for key in pending:
@@ -241,12 +285,15 @@ class ProposalAcousticScorer:
         """Aggregate-only diagnostic metadata; total includes model/lock/session."""
         with self._mutex:
             return {
-                "policy_id": POLICY_ID, "language": self.language, "proposals": len(self._cache),
+                "policy_id": POLICY_ID,
+                "language": self.language,
+                "proposals": len(self._cache),
                 "measured": sum(v["measured"] for v in self._cache.values()),
                 "supported": sum(v["accepted"] is True for v in self._cache.values()),
                 "vetoed": sum(v["accepted"] is False for v in self._cache.values()),
                 "statuses": dict(Counter(v["status"] for v in self._cache.values())),
-                "batches": self._batches, "total_ms": self._latency_ms,
+                "batches": self._batches,
+                "total_ms": self._latency_ms,
                 "scoring_ms": self._scoring_ms,
                 "session_setup_ms": self._session_setup_ms,
                 "session_release_ms": self._session_release_ms,

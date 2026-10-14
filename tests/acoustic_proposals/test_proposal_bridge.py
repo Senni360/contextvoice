@@ -9,7 +9,6 @@ from filelock import Timeout
 from contextvoice.acoustic_verify import proposal_bridge as bridge
 from contextvoice.types import Transcript
 
-
 RAW = "rename cloud now"
 SPAN = {"start": 7, "end": 12, "heard": "cloud", "proposed": "Claude"}
 
@@ -59,8 +58,13 @@ def setup(monkeypatch):
             events.append(tuple(texts))
             rows = []
             for i, text in enumerate(dict.fromkeys(texts)):
-                rows.append({"text": text, "tokens": [1, i + 2, 9],
-                             "audio_logprobs": [-0.1, -2.0 if i == 0 else -0.2, -0.1]})
+                rows.append(
+                    {
+                        "text": text,
+                        "tokens": [1, i + 2, 9],
+                        "audio_logprobs": [-0.1, -2.0 if i == 0 else -0.2, -0.1],
+                    }
+                )
             return {"scores": rows, "latency_ms": 3.0}
 
     monkeypatch.setattr(bridge, "gpu_lock", lock)
@@ -85,40 +89,53 @@ def test_lazy_guarded_exact_rewrite_and_cached_evidence(setup):
 def test_batch_two_disjoint_proposals_one_session(setup):
     engine, events = setup
     other = {"start": 13, "end": 16, "heard": "now", "proposed": "later"}
-    callback = bridge.make_proposal_callback(np.zeros(100, np.float32), RAW, engine,
-                                             spans=[SPAN, other, SPAN])
+    callback = bridge.make_proposal_callback(
+        np.zeros(100, np.float32), RAW, engine, spans=[SPAN, other, SPAN]
+    )
     assert engine.sessions == 1
     assert callback.summary()["measured"] == 2
     assert events[1] == (RAW, "rename Claude now", "rename cloud later")
 
 
-@pytest.mark.parametrize("span", [
-    {**SPAN, "start": 8}, {**SPAN, "heard": "wrong"}, {**SPAN, "end": True},
-    {**SPAN, "end": 100}, {**SPAN, "proposed": None},
-])
+@pytest.mark.parametrize(
+    "span",
+    [
+        {**SPAN, "start": 8},
+        {**SPAN, "heard": "wrong"},
+        {**SPAN, "end": True},
+        {**SPAN, "end": 100},
+        {**SPAN, "proposed": None},
+    ],
+)
 def test_stale_or_malformed_span_never_scores(setup, span):
     engine, events = setup
     result = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine)(span)
     assert not result["measured"] and not events
 
 
-@pytest.mark.parametrize("audio,status", [
-    (np.zeros(480001, np.float32), "unsupported:audio_over_30s"),
-    (np.zeros((2, 2), np.float32), "unsupported:invalid_audio"),
-    (np.array([np.nan]), "unsupported:invalid_audio"),
-    (np.array([1]), "unsupported:invalid_audio"),
-    (np.zeros(0, np.float32), "unsupported:invalid_audio"),
-])
+@pytest.mark.parametrize(
+    "audio,status",
+    [
+        (np.zeros(480001, np.float32), "unsupported:audio_over_30s"),
+        (np.zeros((2, 2), np.float32), "unsupported:invalid_audio"),
+        (np.array([np.nan]), "unsupported:invalid_audio"),
+        (np.array([1]), "unsupported:invalid_audio"),
+        (np.zeros(0, np.float32), "unsupported:invalid_audio"),
+    ],
+)
 def test_audio_bounds_abstain_without_model(setup, audio, status):
     engine, events = setup
     result = bridge.make_proposal_callback(audio, RAW, engine)(SPAN)
     assert result["status"] == status and not result["measured"] and not events
 
 
-@pytest.mark.parametrize("span", [
-    {"start": 7, "end": 7, "heard": "", "proposed": "extra"},
-    {**SPAN, "proposed": ""},
-])
+@pytest.mark.parametrize(
+    "span",
+    [
+        {"start": 7, "end": 7, "heard": "", "proposed": "extra"},
+        {**SPAN, "proposed": ""},
+    ],
+)
 def test_insert_delete_do_not_treat_token_likelihood_as_audio_support(setup, span):
     engine, events = setup
     result = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine)(span)
@@ -127,8 +144,12 @@ def test_insert_delete_do_not_treat_token_likelihood_as_audio_support(setup, spa
 
 def test_negative_evidence_is_measured_veto(setup):
     engine, _ = setup
-    callback = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine,
-                      config=bridge.ProposalAcousticConfig(min_mean_delta=10))
+    callback = bridge.make_proposal_callback(
+        np.zeros(10, np.float32),
+        RAW,
+        engine,
+        config=bridge.ProposalAcousticConfig(min_mean_delta=10),
+    )
     result = callback(SPAN)
     assert result["measured"] is True and result["accepted"] is False
 
@@ -165,29 +186,42 @@ def test_model_error_abstains_and_releases_session(setup, monkeypatch):
 def test_cpu_unsupported_and_proposal_limit(setup):
     engine, events = setup
     engine.effective_device = "cpu"
-    callback = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine,
-                    config=bridge.ProposalAcousticConfig(max_proposals=1))
+    callback = bridge.make_proposal_callback(
+        np.zeros(10, np.float32), RAW, engine, config=bridge.ProposalAcousticConfig(max_proposals=1)
+    )
     assert callback(SPAN)["status"].startswith("unsupported:")
     assert not events
     assert callback({**SPAN, "proposed": "other"})["status"] == "unsupported:proposal_limit"
 
 
-@pytest.mark.parametrize("kwargs", [
-    {"max_proposals": 0}, {"batch_size": 9}, {"min_mean_delta": float("nan")},
-    {"max_text_chars": True}, {"lock_timeout": -1}, {"following_tokens": 17},
-])
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"max_proposals": 0},
+        {"batch_size": 9},
+        {"min_mean_delta": float("nan")},
+        {"max_text_chars": True},
+        {"lock_timeout": -1},
+        {"following_tokens": 17},
+    ],
+)
 def test_config_rejects_unbounded_or_nonfinite(kwargs):
     with pytest.raises(ValueError):
         bridge.ProposalAcousticConfig(**kwargs)
 
 
-@pytest.mark.parametrize("text,hint,expected", [
-    ("please change the code now", None, "en"),
-    ("ik wil de functie aanpassen", None, "nl"),
-    ("ik wil de code change the function now", None, "mixed"),
-    ("useState AuthProvider", None, "undetermined"),
-    (RAW, "nl", "nl"), (RAW, "mixed", "mixed"), (RAW, "undetermined", "undetermined"),
-])
+@pytest.mark.parametrize(
+    "text,hint,expected",
+    [
+        ("please change the code now", None, "en"),
+        ("ik wil de functie aanpassen", None, "nl"),
+        ("ik wil de code change the function now", None, "mixed"),
+        ("useState AuthProvider", None, "undetermined"),
+        (RAW, "nl", "nl"),
+        (RAW, "mixed", "mixed"),
+        (RAW, "undetermined", "undetermined"),
+    ],
+)
 def test_language_strata(text, hint, expected):
     assert bridge.language_stratum(text, hint) == expected
 
@@ -195,8 +229,9 @@ def test_language_strata(text, hint, expected):
 @pytest.mark.parametrize("language", ["nl", "mixed", "undetermined"])
 def test_nonenglish_clip_abstains_before_english_teacher_forcing(setup, language):
     engine, events = setup
-    callback = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine,
-                                             language=language)
+    callback = bridge.make_proposal_callback(
+        np.zeros(10, np.float32), RAW, engine, language=language
+    )
     result = callback(SPAN)
     assert result["status"] == "unsupported:language_" + language
     assert result["measured"] is False and not events
@@ -208,8 +243,9 @@ def test_actual_gate_consumes_callback_mapping(setup):
 
     engine, _ = setup
     proposed = "rename Claude now"
-    callback = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine,
-                                             spans=proposal_spans(RAW, proposed))
+    callback = bridge.make_proposal_callback(
+        np.zeros(10, np.float32), RAW, engine, spans=proposal_spans(RAW, proposed)
+    )
     result = gate(RAW, proposed, {"terms": [{"text": "Claude"}]}, acoustic=callback)
     decision = result.decisions[0]
     assert decision.acoustic.measured is True and decision.acoustic.accepted is True
@@ -218,8 +254,9 @@ def test_actual_gate_consumes_callback_mapping(setup):
 
 def test_invalid_span_iterator_is_bounded(setup):
     engine, events = setup
-    callback = bridge.make_proposal_callback(np.zeros(10, np.float32), RAW, engine,
-                         config=bridge.ProposalAcousticConfig(max_proposals=2))
+    callback = bridge.make_proposal_callback(
+        np.zeros(10, np.float32), RAW, engine, config=bridge.ProposalAcousticConfig(max_proposals=2)
+    )
 
     def invalid():
         yield {"bad": "span"}
