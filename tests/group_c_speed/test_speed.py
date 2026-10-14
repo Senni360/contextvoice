@@ -2,13 +2,16 @@
 import importlib.util
 import json
 from pathlib import Path
+import sys
 import time
 
 import numpy as np
 import pytest
 
-spec=importlib.util.spec_from_file_location("speed",Path(__file__).parents[2]/"scripts/group_c_speed.py")
+root=Path(__file__).parents[2]
+spec=importlib.util.spec_from_file_location("speed",root/"scripts/group_c_speed.py")
 speed=importlib.util.module_from_spec(spec)
+sys.modules[spec.name]=speed
 spec.loader.exec_module(speed)
 
 
@@ -86,3 +89,23 @@ def test_every_call_uses_guard_and_cap(monkeypatch):
 
 def test_output_path_contract():
     with pytest.raises(ValueError): speed.private_path("C:/output.json")
+
+
+def canonical():
+    return {"text": "rename Rust and rust",
+            "spans": [{"start": 7, "end": 11, "text": "Rust", "heard": "rust",
+                       "candidates": ["Rust", "rust"], "confidence": 0.6}]}
+
+
+def test_canonical_schema_render():
+    obj = speed.parse(json.dumps(canonical()))
+    assert speed.render(obj, "plain") == "rename rust and rust"
+    assert speed.render(obj, "corrected") == "rename Rust and rust"
+    assert speed.render(obj, "annotated") == 'rename rust [maybe:["Rust", "rust"]] and rust'
+
+
+def test_canonical_span_anchor_rejected():
+    bad = canonical()
+    bad["spans"][0]["text"] = "rust"
+    with pytest.raises(ValueError):
+        speed.parse(json.dumps(bad))
