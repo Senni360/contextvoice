@@ -157,8 +157,11 @@ def parse_response(raw: str, anchor_mode="offsets") -> ParsedTranscript:
         choices = row["candidates"]
         if (not _text(row["heard"]) or not isinstance(choices, list)
                 or not 1 <= len(choices) <= 3 or any(not _text(x) for x in choices)
-                or len(set(choices)) != len(choices) or row["text"] not in choices):
+                or row["text"] not in choices):
             raise ResponseError("span_candidates")
+        # Some audio models fill all three slots with the same alternative.
+        # Exact deduplication preserves the option set and all case distinctions.
+        choices = list(dict.fromkeys(choices))
         confidence = row["confidence"]
         if (type(confidence) not in (float, int) or not math.isfinite(confidence)
                 or not 0 <= confidence <= 1):

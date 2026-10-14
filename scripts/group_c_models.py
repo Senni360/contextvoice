@@ -193,7 +193,8 @@ def summarize(records):
     summary = {}
     for cohort in sorted({r["cohort"] for r in records} | {"all"}):
         group = [r for r in records if cohort == "all" or r["cohort"] == cohort]
-        times = [r["timings_ms"]["stop_to_parsed"] for r in group if r["status"] == "ok"]
+        times = [r["timings_ms"]["stop_to_parsed"] for r in group if r["status"] == "ok"
+                 and r["timings_ms"].get("stop_to_parsed") is not None]
         http = [r["request_latency_ms"] for r in group if r.get("request_latency_ms") is not None]
         totals = Counter()
         for r in group:
@@ -299,9 +300,58 @@ def freeze(args):
           "decision_reason": args.reason})
 
 
+def replay(args):
+    """Current parser applied to archived DEV responses, without new inference.
+
+    Producer hashes/status/timings remain explicitly separate. The prompt and
+    context must still match before this evidence can select a deployment policy.
+    """
+    original = RUN / args.run
+    policy = json.loads((original / "policy.json").read_text(encoding="utf8"))
+    if policy["split"] != "dev":
+        raise ValueError("replay_selection_is_dev_only")
+    root, manifest, items, inventory = dataset(policy["dataset"], "dev")
+    if digest(manifest) != policy["manifest_sha256"]:
+        raise ValueError("replay_source_changed")
+    byid = {i["id"]: i for i in items}
+    folder = RUN / (args.run + "-dedup-replay")
+    if (folder / "records.jsonl").exists():
+        raise ValueError("replay_already_exists")
+    output = []
+    for source in rows(original / "records.jsonl"):
+        item = byid[source["id"]]
+        if source.get("context") != inference_input(root, item, policy["params"]["variant"]):
+            raise ValueError("replay_context_mismatch")
+        result = {**source, "producer_status": source["status"], "inference_reused": True,
+                  "new_llm_calls": 0, "arm": folder.name,
+                  "timings_ms": {**source["timings_ms"],
+                                 "historical_stop_to_parsed": source["timings_ms"].get("stop_to_parsed"),
+                                 "stop_to_parsed": None}}
+        try:
+            parsed = parse_response(source["raw_response"], policy["params"]["anchor_mode"])
+            result.update(status="ok", text=parsed.text, response={"text": parsed.text,
+                          "spans": [asdict(s) for s in parsed.spans]},
+                          rendered={mode: parsed.render(mode) for mode in ("plain", "corrected", "annotated")})
+        except (KeyError, ResponseError):
+            result.update(text="", response=None, rendered={})
+        if policy["dataset"] != "private":
+            result["metrics"] = {k: v for k, v in score_text(item["text"], result["text"],
+                item["target_terms"], inventory[item["id"]]).to_dict().items() if k != "false_terms"}
+        output.append(result)
+    write(folder / "policy.json", {**policy, "source_hashes": source_hashes(),
+          "producer_source_hashes": policy["source_hashes"], "producer_run": args.run,
+          "offline_parser_change": "exact_candidate_dedup_only; unchanged_prompt_context_audio",
+          "latency_scope": "no_new_inference_or_EndToEnd_timing"})
+    (folder / "records.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in output), encoding="utf8")
+    write(folder / "summary.json", {"quality": summarize(output), "spend": spend(),
+                                   "planned_clips": len(output), "new_llm_calls": 0})
+    print(json.dumps({"replay": folder.name, "clips": len(output),
+                      "statuses": dict(Counter(r["status"] for r in output)), "new_llm_calls": 0}))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["run", "freeze", "spend", "preflight"])
+    parser.add_argument("action", choices=["run", "freeze", "spend", "preflight", "replay"])
     parser.add_argument("--dataset", choices=["balanced", "fresh", "private"], default="balanced")
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--run", default="pilot-lite-terms")
@@ -319,6 +369,8 @@ def main():
             print(json.dumps(spend()))
         elif args.action == "freeze":
             freeze(args)
+        elif args.action == "replay":
+            replay(args)
         elif args.action == "preflight":
             root, _, selected, _ = dataset(args.dataset, args.split)
             errors = Counter()

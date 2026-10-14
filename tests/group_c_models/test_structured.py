@@ -24,7 +24,7 @@ def test_views():
     {"start": True}, {"end": 16}, {"start": -1}, {"end": 7},
     {"confidence": True}, {"confidence": float("nan")}, {"confidence": 1.1},
     {"text": "UseState"}, {"candidates": ["use state"]},
-    {"candidates": ["useState", "useState"]}, {"heard": ""},
+    {"candidates": []}, {"heard": ""},
 ])
 def test_malformed_span_rejected(change):
     obj = example()
@@ -75,6 +75,12 @@ def test_underscore_slice_rejected_and_unique_anchors():
         parse_response(json.dumps({"text": "bar and bar", "spans": [span]}), "unique")
     parsed = parse_response(json.dumps({"text": "bar and baz", "spans": [span]}), "unique")
     assert parsed.spans[0].start == 0 and parsed.spans[0].end == 3
+
+
+def test_exact_candidate_dedup_keeps_case_alternatives():
+    obj = example()
+    obj["spans"][0]["candidates"] = ["useState", "useState", "usestate"]
+    assert parse_response(json.dumps(obj)).spans[0].candidates == ("useState", "usestate")
 
 
 def test_context_rank_limits_and_label_isolation():
