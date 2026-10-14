@@ -154,6 +154,8 @@ def extract_terms(text: str) -> set[str]:
 
 def load_handy(data_root: Path) -> list[Utterance]:
     db = data_root / "handy" / "history.db"
+    if not db.is_file():
+        return []
     conn = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
     rows = conn.execute(
         """
