@@ -145,7 +145,7 @@ kubectl get pods	devops	kube control get pods	kube cuddle get pots
 kubectl apply -f	devops	kube control apply dash f	kube control a ply dash eff|kube cuddle apply dash eff
 kubectl describe	devops	kube control describe	kube cuddle de scribe
 kubectl logs	devops	kube control logs	kube control locks
-kubectl exec -it	devops	kube control exec	i t	kube control ex ec it
+kubectl exec -it	devops	kube control exec i t	kube control ex ec it|kube cuddle exec eye tea
 helm install	devops	helm install	hell m in stall
 kubeconfig	devops	kube config	cube config
 kubelet	devops	kubelet	cube let

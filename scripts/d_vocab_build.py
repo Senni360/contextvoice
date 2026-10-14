@@ -872,8 +872,10 @@ def load_parts(parts_dir: Path = PARTS_DIR) -> list[dict]:
             if not line or line.startswith("#"):
                 continue
             fields = [field.strip() for field in line.split("\t")]
-            if len(fields) < 2:
-                raise ValueError(f"{path.name}:{number}: expected term<TAB>category")
+            if len(fields) < 2 or len(fields) > 4:
+                raise ValueError(
+                    f"{path.name}:{number}: expected 2-4 tab-separated fields, got {len(fields)}"
+                )
             term, category = fields[0], fields[1].strip().lower()
             spoken = _parse_parts_field(fields[2]) if len(fields) > 2 else []
             misheard = _parse_parts_field(fields[3]) if len(fields) > 3 else []
