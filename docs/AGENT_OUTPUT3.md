@@ -153,11 +153,14 @@ Only one timed clip ran concurrently. Three TEST modes differed on just three
 of eight inputs: two had accepted corrections and one retained a rejected
 proposal; this is a small pilot, not an annotation stress test.
 
-The current in-flight U exact-agreement overlay covers only **3/6 DEV clips**,
-all with zero identifier targets. Provisional identifier-set agreement:
-Sol raw1/3, corrected1/3, agent0/3; Sonnet raw/corrected/agent each2/3. These are
-agreement with incomplete silver zero-target lists, not wrong-change counts.
-No target-recovery denominator exists; no held-out silver labels have arrived.
+The common-reference overlay recomputed with the reviewed U exact-agreement
+policy and 226 in-flight source records excludes app/OpenAI/Anthropic and
+English-default AssemblyAI votes on non-English/unknown clips. It qualifies only
+**1/6 DEV clips**, English, with zero identifier targets. Provisional
+identifier-set agreement: Sol raw/corrected/agent each0/1; Sonnet each1/1.
+These are agreement with incomplete silver zero-target lists, not wrong-change
+counts. No target-recovery denominator exists; no held-out silver labels have
+arrived. This is an in-flight source snapshot, not a completed-ASR benchmark.
 Report mode winner and held-out intent accuracy as **not measured**, pending
 source-engine completion and an independent reference overlay. The policy froze
 before TEST, and every saved prediction remains available for later scoring.
@@ -168,6 +171,12 @@ the fourteen pilot clips are in the current review pack (pack may refresh).
 Gold accuracy and genuine wrong counts remain **not measured**. Review consumers
 can load `real-u-v1/transcript-variants.jsonl` for fourteen gated transcripts;
 identifier predictions are not transcription variants. No app default changes.
+The integrated U one-command gold workflow also successfully routed the W
+records to intent scoring with zero completed reviews and memory ingestion
+explicitly skipped for the smoke check. U integration must load the saved W
+silver overlay for W silver-to-gold agreement; the standalone W command already
+does so. Product integration must send `AGENT_INSTRUCTION` once per thread or
+use `include_instruction=True`, matching the measured agent prompt policy.
 
 Recorded worker spend **$0.27389**, 132 settled calls (24 correction calls,
 24 initial diagnostic agent calls, 84 shared-cohort agent calls), no outstanding
