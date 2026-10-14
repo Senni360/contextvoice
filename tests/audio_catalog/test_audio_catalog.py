@@ -90,6 +90,15 @@ def test_streaming_model_name_does_not_establish_openrouter_input_streaming():
     assert row.streaming_audio_input == "not_documented_on_openrouter"
 
 
+def test_language_autodetect_separate_from_codeswitch_and_dutch_accuracy():
+    rows = build_catalog([], [model("microsoft/mai-transcribe-2", outputs=("transcription",)),
+                              model("elevenlabs/scribe-v2", outputs=("transcription",))])
+    assert all(row.language_support["autodetect"] == "documented_interface" for row in rows)
+    assert rows[0].language_support["code_switching"] == "not_verified"
+    assert rows[1].language_support["code_switching"] == "documented"
+    assert all(row.language_support["dutch_accuracy"] == "not_measured" for row in rows)
+
+
 def test_probe_sanitizes_failures_and_drops_response_text():
     path = Path(__file__).parents[2] / "scripts" / "asr_cloud_reachability.py"
     spec = importlib.util.spec_from_file_location("reachability_test", path)
@@ -100,6 +109,7 @@ def test_probe_sanitizes_failures_and_drops_response_text():
         def __init__(self, **kwargs):
             assert kwargs["budget_usd"] == 1.0
             assert kwargs["tag"] == "s3-u-azure"
+            assert kwargs["language"] is None
         def transcribe(self, audio):
             raise RuntimeError("SECRET echoed transcript")
     rows = script.probe_models(catalog, [0], engine_class=Failing)

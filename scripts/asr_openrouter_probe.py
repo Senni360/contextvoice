@@ -38,6 +38,11 @@ def main(argv=None) -> int:
         "--endpoint", default="auto", choices=["auto", "audio/transcriptions", "chat/completions"]
     )
     parser.add_argument("--tag", default="s3-u-direct")
+    parser.add_argument(
+        "--language",
+        default=None,
+        help="Omit for automatic language detection; use en only for known English.",
+    )
     parser.add_argument("--budget-usd", type=float, default=1.0)
     args = parser.parse_args(argv)
     if not args.allow_cloud:
@@ -55,6 +60,7 @@ def main(argv=None) -> int:
             tag=args.tag,
             budget_usd=args.budget_usd,
             hints=False,
+            language=args.language,
         )
         transcript = adapter.transcribe(audio)
         record = {
