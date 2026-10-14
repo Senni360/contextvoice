@@ -170,3 +170,36 @@ def test_explicit_text_cache_boundary_is_accounted_without_audio():
     data[0]["content"][0]["cache_control"]["ttl"] = "forever"
     with pytest.raises(ValueError, match="cache_control"):
         llm._validated_messages(data)
+
+
+def test_openai_chat_audio_pins_priced_endpoint_and_text_output(isolated, monkeypatch):
+    prices = {"prompt": .000001, "completion": .000002, "request": 0, "audio": .000032}
+    monkeypatch.setattr(llm, "_pricing", lambda model: prices)
+    monkeypatch.setattr(llm, "_model_metadata", lambda model: {
+        "architecture": {"input_modalities": ["text", "audio"]}})
+    monkeypatch.setattr(llm, "_audio_endpoint_prices", lambda model, structured: (prices, ["openai"]))
+    captured = []
+
+    def send(url, **kwargs):
+        captured.append(kwargs["json"])
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "choices": [{"message": {"content": "offline"}, "finish_reason": "stop"}],
+            "usage": {"cost": .001}})
+
+    monkeypatch.setattr(httpx, "post", send)
+    result = llm.chat(messages(), "openai/gpt-audio", tag="shared-stt-test")
+    assert result.text == "offline"
+    assert captured[0]["modalities"] == ["text"]
+    assert captured[0]["provider"]["only"] == ["openai"]
+    assert captured[0]["provider"]["allow_fallbacks"] is False
+    assert "offline-private-marker" not in llm.LEDGER.read_text()
+
+
+def test_unknown_chat_audio_tariff_stays_blocked(isolated, monkeypatch):
+    monkeypatch.setattr(llm, "_pricing", lambda model: {
+        "prompt": .000001, "completion": .000002, "request": 0, "audio": .000032})
+    monkeypatch.setattr(llm, "_model_metadata", lambda model: {
+        "architecture": {"input_modalities": ["text", "audio"]}})
+    monkeypatch.setattr(httpx, "post", lambda *a, **kw: pytest.fail("unknown audio uploaded"))
+    with pytest.raises(llm.BudgetExceeded, match="audio pricing"):
+        llm.chat(messages(), "unknown/audio", tag="shared-stt-test")
