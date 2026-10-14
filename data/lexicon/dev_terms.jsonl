@@ -1,0 +1,874 @@
+{"term": "useState", "category": "react-api", "spoken": ["use state", "use state hook"], "misheard": ["you state", "you state hook", "use stayed", "used state"], "notes": ""}
+{"term": "useEffect", "category": "react-api", "spoken": ["use effect", "use a fact"], "misheard": ["you effect", "use the fact", "you a fact", "used effect"], "notes": ""}
+{"term": "useContext", "category": "react-api", "spoken": ["use context"], "misheard": ["you context", "use con text", "used context"], "notes": ""}
+{"term": "useReducer", "category": "react-api", "spoken": ["use reducer"], "misheard": ["you reducer", "use re dooser", "used reducer"], "notes": ""}
+{"term": "useRef", "category": "react-api", "spoken": ["use ref"], "misheard": ["you ref", "use rough", "use reef"], "notes": ""}
+{"term": "useMemo", "category": "react-api", "spoken": ["use memo"], "misheard": ["you memo", "use memory", "use memmo"], "notes": ""}
+{"term": "useCallback", "category": "react-api", "spoken": ["use callback"], "misheard": ["you callback", "use call back", "used callback"], "notes": ""}
+{"term": "useLayoutEffect", "category": "react-api", "spoken": ["use layout effect"], "misheard": ["you layout effect", "use layout affect"], "notes": ""}
+{"term": "useImperativeHandle", "category": "react-api", "spoken": ["use imperative handle"], "misheard": ["you imperative handle", "use imperative handel"], "notes": ""}
+{"term": "useDebugValue", "category": "react-api", "spoken": ["use debug value"], "misheard": ["use the bug value", "you debug value"], "notes": ""}
+{"term": "useDeferredValue", "category": "react-api", "spoken": ["use deferred value"], "misheard": ["use the furred value", "use deferred val you"], "notes": ""}
+{"term": "useTransition", "category": "react-api", "spoken": ["use transition"], "misheard": ["you transition", "use trans mission"], "notes": ""}
+{"term": "useId", "category": "react-api", "spoken": ["use id", "use i d"], "misheard": ["you id", "use eyed"], "notes": ""}
+{"term": "useSyncExternalStore", "category": "react-api", "spoken": ["use sync external store"], "misheard": ["use sink external store", "you sync external store"], "notes": ""}
+{"term": "useInsertionEffect", "category": "react-api", "spoken": ["use insertion effect"], "misheard": ["use in sertion affect"], "notes": ""}
+{"term": "useOptimistic", "category": "react-api", "spoken": ["use optimistic"], "misheard": ["you optimistic", "use optimistic"], "notes": ""}
+{"term": "useActionState", "category": "react-api", "spoken": ["use action state"], "misheard": ["you action state", "use action stayed"], "notes": ""}
+{"term": "useFormStatus", "category": "react-api", "spoken": ["use form status"], "misheard": ["you form status", "use form stayed us"], "notes": ""}
+{"term": "use", "category": "react-api", "spoken": ["use"], "misheard": ["you's", "youths"], "notes": ""}
+{"term": "useServer", "category": "react-api", "spoken": ["use server"], "misheard": ["you server", "use saver"], "notes": ""}
+{"term": "React", "category": "react", "spoken": ["react"], "misheard": [], "notes": ""}
+{"term": "react-dom", "category": "react", "spoken": ["react dom"], "misheard": ["react dumb"], "notes": ""}
+{"term": "react-dom/client", "category": "react", "spoken": ["react dom client"], "misheard": ["react dumb clint"], "notes": ""}
+{"term": "ReactDOM", "category": "react", "spoken": ["react dom"], "misheard": ["react dumb"], "notes": ""}
+{"term": "createRoot", "category": "react-api", "spoken": ["create root"], "misheard": ["create route"], "notes": ""}
+{"term": "hydrateRoot", "category": "react-api", "spoken": ["hydrate root"], "misheard": ["hydrate route"], "notes": ""}
+{"term": "createElement", "category": "react-api", "spoken": ["create element"], "misheard": ["create elements"], "notes": ""}
+{"term": "cloneElement", "category": "react-api", "spoken": ["clone element"], "misheard": ["clown element"], "notes": ""}
+{"term": "isValidElement", "category": "react-api", "spoken": ["is valid element"], "misheard": ["is valid elements"], "notes": ""}
+{"term": "Children", "category": "react-api", "spoken": ["children"], "misheard": [], "notes": ""}
+{"term": "Fragment", "category": "react-api", "spoken": ["fragment"], "misheard": ["fragged mint"], "notes": ""}
+{"term": "StrictMode", "category": "react-api", "spoken": ["strict mode"], "misheard": ["strict mood"], "notes": ""}
+{"term": "Suspense", "category": "react-api", "spoken": ["suspense"], "misheard": ["suspends"], "notes": ""}
+{"term": "lazy", "category": "react-api", "spoken": ["lazy"], "misheard": ["lasey"], "notes": ""}
+{"term": "memo", "category": "react-api", "spoken": ["memo"], "misheard": ["memory"], "notes": ""}
+{"term": "forwardRef", "category": "react-api", "spoken": ["forward ref"], "misheard": ["for word ref"], "notes": ""}
+{"term": "createContext", "category": "react-api", "spoken": ["create context"], "misheard": ["create con text"], "notes": ""}
+{"term": "Provider", "category": "react-api", "spoken": ["provider"], "misheard": ["providor", "provide her"], "notes": ""}
+{"term": "Consumer", "category": "react-api", "spoken": ["consumer"], "misheard": ["consum er"], "notes": ""}
+{"term": "props", "category": "react-api", "spoken": ["props"], "misheard": ["prop", "praps"], "notes": ""}
+{"term": "state", "category": "react-api", "spoken": ["state"], "misheard": ["stayed", "status"], "notes": ""}
+{"term": "setState", "category": "react-api", "spoken": ["set state"], "misheard": ["said state", "set stayed"], "notes": ""}
+{"term": "render", "category": "react-api", "spoken": ["render"], "misheard": ["renter"], "notes": ""}
+{"term": "re-render", "category": "react-api", "spoken": ["re render"], "misheard": ["re enter", "we render"], "notes": ""}
+{"term": "ref", "category": "react-api", "spoken": ["ref"], "misheard": ["rough", "wreath"], "notes": ""}
+{"term": "refs", "category": "react-api", "spoken": ["refs"], "misheard": ["roughs"], "notes": ""}
+{"term": "component", "category": "react-api", "spoken": ["component"], "misheard": ["complement"], "notes": ""}
+{"term": "functional component", "category": "react-api", "spoken": ["functional component"], "misheard": ["functional complement"], "notes": ""}
+{"term": "class component", "category": "react-api", "spoken": ["class component"], "misheard": ["clash complement"], "notes": ""}
+{"term": "higher order component", "category": "react-api", "spoken": ["higher order component"], "misheard": ["higher ordure complement"], "notes": ""}
+{"term": "controlled component", "category": "react-api", "spoken": ["controlled component"], "misheard": ["control complement"], "notes": ""}
+{"term": "uncontrolled component", "category": "react-api", "spoken": ["uncontrolled component"], "misheard": ["un control complement"], "notes": ""}
+{"term": "key prop", "category": "react-api", "spoken": ["key prop"], "misheard": ["quay prop"], "notes": ""}
+{"term": "conditional rendering", "category": "react-api", "spoken": ["conditional rendering"], "misheard": ["conditional rent herring"], "notes": ""}
+{"term": "lifting state up", "category": "react-api", "spoken": ["lifting state up"], "misheard": ["lifting stayed up"], "notes": ""}
+{"term": "prop drilling", "category": "react-api", "spoken": ["prop drilling"], "misheard": ["prop drelling"], "notes": ""}
+{"term": "error boundary", "category": "react-api", "spoken": ["error boundary"], "misheard": ["air or boundary"], "notes": ""}
+{"term": "portal", "category": "react-api", "spoken": ["portal"], "misheard": ["port al"], "notes": ""}
+{"term": "event handler", "category": "react-api", "spoken": ["event handler"], "misheard": ["event hand ler"], "notes": ""}
+{"term": "onClick", "category": "react-api", "spoken": ["on click"], "misheard": ["on clique", "and click"], "notes": ""}
+{"term": "onChange", "category": "react-api", "spoken": ["on change"], "misheard": ["on chain j"], "notes": ""}
+{"term": "onSubmit", "category": "react-api", "spoken": ["on submit"], "misheard": ["on sub mitt"], "notes": ""}
+{"term": "onBlur", "category": "react-api", "spoken": ["on blur"], "misheard": ["own blur"], "notes": ""}
+{"term": "onFocus", "category": "react-api", "spoken": ["on focus"], "misheard": ["on focuss"], "notes": ""}
+{"term": "useReactId", "category": "react-api", "spoken": ["use react id"], "misheard": ["you react id"], "notes": ""}
+{"term": "ReactNode", "category": "react-api", "spoken": ["react node"], "misheard": ["react note"], "notes": ""}
+{"term": "ReactElement", "category": "react-api", "spoken": ["react element"], "misheard": ["react elements"], "notes": ""}
+{"term": "ReactElement type", "category": "react-api", "spoken": ["react element type"], "misheard": ["react element tape"], "notes": ""}
+{"term": "JSX", "category": "react", "spoken": ["jsx", "j s x"], "misheard": ["j s ex", "jasex", "chests"], "notes": ""}
+{"term": "TSX", "category": "react", "spoken": ["tsx", "t s x"], "misheard": ["t s ex", "tease ex"], "notes": ""}
+{"term": "jsx runtime", "category": "react", "spoken": ["jsx runtime"], "misheard": ["j s x run time"], "notes": ""}
+{"term": "PropTypes", "category": "react-api", "spoken": ["prop types"], "misheard": ["prop tapes"], "notes": ""}
+{"term": "defaultProps", "category": "react-api", "spoken": ["default props"], "misheard": ["default praps"], "notes": ""}
+{"term": "context provider", "category": "react-api", "spoken": ["context provider"], "misheard": ["con text providor"], "notes": ""}
+{"term": "context consumer", "category": "react-api", "spoken": ["context consumer"], "misheard": ["con text consum er"], "notes": ""}
+{"term": "NextJs", "category": "next", "spoken": ["next js"], "misheard": ["next jazz", "next j s"], "notes": ""}
+{"term": "next.js", "category": "next", "spoken": ["next js"], "misheard": ["next jazz", "next j s"], "notes": ""}
+{"term": "next.config.js", "category": "next", "spoken": ["next config js"], "misheard": ["next config j s", "next config jazz"], "notes": ""}
+{"term": "create-next-app", "category": "next", "spoken": ["create next app"], "misheard": ["create next ep"], "notes": ""}
+{"term": "app router", "category": "next", "spoken": ["app router"], "misheard": ["app rooter", "apple router"], "notes": ""}
+{"term": "pages router", "category": "next", "spoken": ["pages router"], "misheard": ["pages rooter"], "notes": ""}
+{"term": "layout.tsx", "category": "next", "spoken": ["layout t s x"], "misheard": ["layout t s ex", "layout tsx"], "notes": ""}
+{"term": "page.tsx", "category": "next", "spoken": ["page t s x"], "misheard": ["page t s ex"], "notes": ""}
+{"term": "loading.tsx", "category": "next", "spoken": ["loading t s x"], "misheard": ["loading t s ex"], "notes": ""}
+{"term": "error.tsx", "category": "next", "spoken": ["error t s x"], "misheard": ["air or t s ex"], "notes": ""}
+{"term": "route.ts", "category": "next", "spoken": ["route t s"], "misheard": ["root t s", "route tea s"], "notes": ""}
+{"term": "middleware.ts", "category": "next", "spoken": ["middleware t s"], "misheard": ["middle ware t s"], "notes": ""}
+{"term": "useRouter", "category": "next", "spoken": ["use router"], "misheard": ["you router", "use rooter"], "notes": ""}
+{"term": "usePathname", "category": "next", "spoken": ["use path name"], "misheard": ["you path name", "use pass name"], "notes": ""}
+{"term": "useSearchParams", "category": "next", "spoken": ["use search params"], "misheard": ["you search params", "use search param's"], "notes": ""}
+{"term": "useParams", "category": "next", "spoken": ["use params"], "misheard": ["you params", "use param's"], "notes": ""}
+{"term": "useServerInsertedHTML", "category": "next", "spoken": ["use server inserted html"], "misheard": ["you server inserted h t m l"], "notes": ""}
+{"term": "getServerSideProps", "category": "next", "spoken": ["get server side props"], "misheard": ["git server side props", "get server side praps"], "notes": ""}
+{"term": "getStaticProps", "category": "next", "spoken": ["get static props"], "misheard": ["git static props", "get static praps"], "notes": ""}
+{"term": "getStaticPaths", "category": "next", "spoken": ["get static paths"], "misheard": ["git static paths"], "notes": ""}
+{"term": "generateMetadata", "category": "next", "spoken": ["generate metadata"], "misheard": ["gen erate metadata"], "notes": ""}
+{"term": "generateStaticParams", "category": "next", "spoken": ["generate static params"], "misheard": ["gen erate static params"], "notes": ""}
+{"term": "revalidate", "category": "next", "spoken": ["revalidate"], "misheard": ["re validate", "reval a date"], "notes": ""}
+{"term": "revalidatePath", "category": "next", "spoken": ["revalidate path"], "misheard": ["re validate path"], "notes": ""}
+{"term": "server component", "category": "next", "spoken": ["server component"], "misheard": ["saver complement"], "notes": ""}
+{"term": "client component", "category": "next", "spoken": ["client component"], "misheard": ["clint complement"], "notes": ""}
+{"term": "dynamic import", "category": "next", "spoken": ["dynamic import"], "misheard": ["die namic import"], "notes": ""}
+{"term": "dynamic route", "category": "next", "spoken": ["dynamic route"], "misheard": ["die namic root"], "notes": ""}
+{"term": "route group", "category": "next", "spoken": ["route group"], "misheard": ["root group"], "notes": ""}
+{"term": "parallel routes", "category": "next", "spoken": ["parallel routes"], "misheard": ["parallel roots"], "notes": ""}
+{"term": "intercepting routes", "category": "next", "spoken": ["intercepting routes"], "misheard": ["intercepting roots"], "notes": ""}
+{"term": "streaming ssr", "category": "next", "spoken": ["streaming s s r"], "misheard": ["streaming s s are"], "notes": ""}
+{"term": "ISR", "category": "next", "spoken": ["isr", "i s r"], "misheard": ["i s are", "izer"], "notes": ""}
+{"term": "SSG", "category": "next", "spoken": ["ssg", "s s g"], "misheard": ["s s gee", "ess ess gee"], "notes": ""}
+{"term": "SSR", "category": "next", "spoken": ["ssr", "s s r"], "misheard": ["s s are", "ess ess are"], "notes": ""}
+{"term": "RSC", "category": "next", "spoken": ["rsc", "r s c"], "misheard": ["r s see"], "notes": ""}
+{"term": "server actions", "category": "next", "spoken": ["server actions"], "misheard": ["saver actions"], "notes": ""}
+{"term": "Image component", "category": "next", "spoken": ["image component"], "misheard": ["im a ge complement"], "notes": ""}
+{"term": "next/image", "category": "next", "spoken": ["next image"], "misheard": ["next im a ge"], "notes": ""}
+{"term": "next/link", "category": "next", "spoken": ["next link"], "misheard": ["next lynx"], "notes": ""}
+{"term": "next/font", "category": "next", "spoken": ["next font"], "misheard": ["next fonte"], "notes": ""}
+{"term": "Vue", "category": "vue", "spoken": ["vue"], "misheard": ["view", "vew", "v"], "notes": ""}
+{"term": "VueJs", "category": "vue", "spoken": ["vue js"], "misheard": ["view jazz", "view j s"], "notes": ""}
+{"term": "vue.js", "category": "vue", "spoken": ["vue js"], "misheard": ["view jazz"], "notes": ""}
+{"term": "ref reactive", "category": "vue", "spoken": ["ref reactive"], "misheard": ["rough reactive"], "notes": ""}
+{"term": "reactive", "category": "vue", "spoken": ["reactive"], "misheard": ["re active", "reacked"], "notes": ""}
+{"term": "computed", "category": "vue", "spoken": ["computed"], "misheard": ["comp you ted"], "notes": ""}
+{"term": "watch", "category": "vue", "spoken": ["watch"], "misheard": ["wotch"], "notes": ""}
+{"term": "watchEffect", "category": "vue", "spoken": ["watch effect"], "misheard": ["watch affect", "wotch effect"], "notes": ""}
+{"term": "defineComponent", "category": "vue", "spoken": ["define component"], "misheard": ["de fine component"], "notes": ""}
+{"term": "defineProps", "category": "vue", "spoken": ["define props"], "misheard": ["de fine props", "the fine praps"], "notes": ""}
+{"term": "defineEmits", "category": "vue", "spoken": ["define emits"], "misheard": ["de fine emits", "the fine emits"], "notes": ""}
+{"term": "defineExpose", "category": "vue", "spoken": ["define expose"], "misheard": ["de fine expose"], "notes": ""}
+{"term": "defineModel", "category": "vue", "spoken": ["define model"], "misheard": ["de fine modal"], "notes": ""}
+{"term": "setup", "category": "vue", "spoken": ["setup"], "misheard": ["set up"], "notes": ""}
+{"term": "onMounted", "category": "vue", "spoken": ["on mounted"], "misheard": ["on mount ed"], "notes": ""}
+{"term": "onUnmounted", "category": "vue", "spoken": ["on unmounted"], "misheard": ["on un mounted"], "notes": ""}
+{"term": "onUpdated", "category": "vue", "spoken": ["on updated"], "misheard": ["on up dated"], "notes": ""}
+{"term": "nextTick", "category": "vue", "spoken": ["next tick"], "misheard": ["next take"], "notes": ""}
+{"term": "provide inject", "category": "vue", "spoken": ["provide inject"], "misheard": ["providor inject"], "notes": ""}
+{"term": "Pinia", "category": "vue", "spoken": ["pinia"], "misheard": ["pee nee a", "pina"], "notes": ""}
+{"term": "Vuex", "category": "vue", "spoken": ["vuex"], "misheard": ["view x", "vue x"], "notes": ""}
+{"term": "useStore", "category": "vue", "spoken": ["use store"], "misheard": ["you store", "use stoor"], "notes": ""}
+{"term": "router-view", "category": "vue", "spoken": ["router view"], "misheard": ["rooter view"], "notes": ""}
+{"term": "nuxt", "category": "nuxt", "spoken": ["nuxt"], "misheard": ["nux", "next"], "notes": ""}
+{"term": "NuxtJs", "category": "nuxt", "spoken": ["nuxt js"], "misheard": ["nuxt jazz", "nux jazz"], "notes": ""}
+{"term": "NuxtPage", "category": "nuxt", "spoken": ["nuxt page"], "misheard": ["nuxt padge"], "notes": ""}
+{"term": "useAsyncData", "category": "nuxt", "spoken": ["use async data"], "misheard": ["use a sink data", "you async data"], "notes": ""}
+{"term": "useFetch", "category": "nuxt", "spoken": ["use fetch"], "misheard": ["you fetch", "use fitch"], "notes": ""}
+{"term": "useState nuxt", "category": "nuxt", "spoken": ["use state"], "misheard": ["you state", "use stayed"], "notes": ""}
+{"term": "useHead", "category": "nuxt", "spoken": ["use head"], "misheard": ["you head", "use heed"], "notes": ""}
+{"term": "useRuntimeConfig", "category": "nuxt", "spoken": ["use runtime config"], "misheard": ["you run time config"], "notes": ""}
+{"term": "svelte", "category": "svelte", "spoken": ["svelte"], "misheard": ["svelt"], "notes": ""}
+{"term": "SvelteKit", "category": "svelte", "spoken": ["svelte kit"], "misheard": ["svelt kit"], "notes": ""}
+{"term": "onMount", "category": "svelte", "spoken": ["on mount"], "misheard": ["on mounted"], "notes": ""}
+{"term": "createEventDispatcher", "category": "svelte", "spoken": ["create event dispatcher"], "misheard": ["create event dispatch er"], "notes": ""}
+{"term": "store writable", "category": "svelte", "spoken": ["store writable"], "misheard": ["store write able"], "notes": ""}
+{"term": "derived store", "category": "svelte", "spoken": ["derived store"], "misheard": ["the rived store"], "notes": ""}
+{"term": "runes", "category": "svelte", "spoken": ["runes"], "misheard": ["rooms", "runs"], "notes": ""}
+{"term": "$state", "category": "svelte", "spoken": ["dollar state"], "misheard": ["dollar stayed"], "notes": ""}
+{"term": "$derived", "category": "svelte", "spoken": ["dollar derived"], "misheard": ["dollar the rived"], "notes": ""}
+{"term": "$effect", "category": "svelte", "spoken": ["dollar effect"], "misheard": ["dollar affect"], "notes": ""}
+{"term": "Angular", "category": "angular", "spoken": ["angular"], "misheard": ["angle ar"], "notes": ""}
+{"term": "ngModel", "category": "angular", "spoken": ["n g model"], "misheard": ["n g modal", "engine model"], "notes": ""}
+{"term": "ngFor", "category": "angular", "spoken": ["n g for"], "misheard": ["engine for"], "notes": ""}
+{"term": "ngIf", "category": "angular", "spoken": ["n g if"], "misheard": ["engine if"], "notes": ""}
+{"term": "Observable", "category": "angular", "spoken": ["observable"], "misheard": ["observ able"], "notes": ""}
+{"term": "RxJs", "category": "angular", "spoken": ["rx js"], "misheard": ["r x jazz", "arx jazz"], "notes": ""}
+{"term": "singleton service", "category": "angular", "spoken": ["singleton service"], "misheard": ["singleton servus"], "notes": ""}
+{"term": "git", "category": "cli-git", "spoken": ["git"], "misheard": ["get"], "notes": ""}
+{"term": "GitHub", "category": "cli-git", "spoken": ["git hub"], "misheard": ["git hub", "get hub"], "notes": ""}
+{"term": "GitLab", "category": "cli-git", "spoken": ["git lab"], "misheard": ["git lab", "get lab"], "notes": ""}
+{"term": "Bitbucket", "category": "cli-git", "spoken": ["bit bucket"], "misheard": ["bit bucket"], "notes": ""}
+{"term": "git init", "category": "cli-git", "spoken": ["git init"], "misheard": ["git in it", "get in it"], "notes": ""}
+{"term": "git clone", "category": "cli-git", "spoken": ["git clone"], "misheard": ["git clown", "get clone"], "notes": ""}
+{"term": "git add", "category": "cli-git", "spoken": ["git add"], "misheard": ["git ad", "get add"], "notes": ""}
+{"term": "git commit", "category": "cli-git", "spoken": ["git commit"], "misheard": ["git come it", "get commit"], "notes": ""}
+{"term": "git commit -m", "category": "cli-git", "spoken": ["git commit dash m"], "misheard": ["git commit minus m", "git come it dash m"], "notes": ""}
+{"term": "git commit --amend", "category": "cli-git", "spoken": ["git commit amend"], "misheard": ["git commit a mend"], "notes": ""}
+{"term": "git push", "category": "cli-git", "spoken": ["git push"], "misheard": ["get push"], "notes": ""}
+{"term": "git push --force", "category": "cli-git", "spoken": ["git push force"], "misheard": ["git bush force"], "notes": ""}
+{"term": "git pull", "category": "cli-git", "spoken": ["git pull"], "misheard": ["git pool", "get pull"], "notes": ""}
+{"term": "git fetch", "category": "cli-git", "spoken": ["git fetch"], "misheard": ["git fitch"], "notes": ""}
+{"term": "git merge", "category": "cli-git", "spoken": ["git merge"], "misheard": ["git marge"], "notes": ""}
+{"term": "git merge --no-ff", "category": "cli-git", "spoken": ["git merge no fast forward"], "misheard": ["git marge no fast forward"], "notes": ""}
+{"term": "git rebase", "category": "cli-git", "spoken": ["git rebase"], "misheard": ["git re base", "get rebase"], "notes": ""}
+{"term": "git rebase -i", "category": "cli-git", "spoken": ["git rebase interactive"], "misheard": ["git re base interactive"], "notes": ""}
+{"term": "git rebase --interactive", "category": "cli-git", "spoken": ["git rebase interactive"], "misheard": ["git re base interactive"], "notes": ""}
+{"term": "git cherry-pick", "category": "cli-git", "spoken": ["git cherry pick"], "misheard": ["git cherry pick", "cherry pick"], "notes": ""}
+{"term": "git stash", "category": "cli-git", "spoken": ["git stash"], "misheard": ["git stache"], "notes": ""}
+{"term": "git stash pop", "category": "cli-git", "spoken": ["git stash pop"], "misheard": ["git stache pop"], "notes": ""}
+{"term": "git status", "category": "cli-git", "spoken": ["git status"], "misheard": ["git staydus"], "notes": ""}
+{"term": "git log", "category": "cli-git", "spoken": ["git log"], "misheard": ["git lock"], "notes": ""}
+{"term": "git log --oneline", "category": "cli-git", "spoken": ["git log oneline"], "misheard": ["git lock one line"], "notes": ""}
+{"term": "git diff", "category": "cli-git", "spoken": ["git diff"], "misheard": ["git deaf"], "notes": ""}
+{"term": "git restore", "category": "cli-git", "spoken": ["git restore"], "misheard": ["git re store"], "notes": ""}
+{"term": "git reset --hard", "category": "cli-git", "spoken": ["git reset hard"], "misheard": ["git re set hard"], "notes": ""}
+{"term": "git reset --soft", "category": "cli-git", "spoken": ["git reset soft"], "misheard": ["git re set soft"], "notes": ""}
+{"term": "git checkout", "category": "cli-git", "spoken": ["git checkout"], "misheard": ["git check out", "checkout"], "notes": ""}
+{"term": "git switch", "category": "cli-git", "spoken": ["git switch"], "misheard": ["get switch"], "notes": ""}
+{"term": "git branch", "category": "cli-git", "spoken": ["git branch"], "misheard": ["git brunch"], "notes": ""}
+{"term": "git branch -d", "category": "cli-git", "spoken": ["git branch dash d"], "misheard": ["git brunch dash dee"], "notes": ""}
+{"term": "git tag", "category": "cli-git", "spoken": ["git tag"], "misheard": ["get tag"], "notes": ""}
+{"term": "git remote", "category": "cli-git", "spoken": ["git remote"], "misheard": ["git re mote"], "notes": ""}
+{"term": "git remote -v", "category": "cli-git", "spoken": ["git remote dash v"], "misheard": ["git re mote dash vee"], "notes": ""}
+{"term": "git blame", "category": "cli-git", "spoken": ["git blame"], "misheard": ["get blame"], "notes": ""}
+{"term": "git bisect", "category": "cli-git", "spoken": ["git bisect"], "misheard": ["git by sect"], "notes": ""}
+{"term": "git reflog", "category": "cli-git", "spoken": ["git reflog"], "misheard": ["git re flog", "git ref log"], "notes": ""}
+{"term": "git worktree", "category": "cli-git", "spoken": ["git worktree"], "misheard": ["git work tree"], "notes": ""}
+{"term": "git submodule", "category": "cli-git", "spoken": ["git submodule"], "misheard": ["git sub module"], "notes": ""}
+{"term": "git config", "category": "cli-git", "spoken": ["git config"], "misheard": ["git con fig"], "notes": ""}
+{"term": "git hooks", "category": "cli-git", "spoken": ["git hooks"], "misheard": ["git hucks"], "notes": ""}
+{"term": "git flow", "category": "cli-git", "spoken": ["git flow"], "misheard": ["get flow"], "notes": ""}
+{"term": "git lfs", "category": "cli-git", "spoken": ["git l f s"], "misheard": ["git el eff ess"], "notes": ""}
+{"term": "git apply", "category": "cli-git", "spoken": ["git apply"], "misheard": ["git a ply"], "notes": ""}
+{"term": "git am", "category": "cli-git", "spoken": ["git am"], "misheard": ["git a m"], "notes": ""}
+{"term": "git clean -fd", "category": "cli-git", "spoken": ["git clean dash f d"], "misheard": ["git clean dash eff dee"], "notes": ""}
+{"term": "git rm --cached", "category": "cli-git", "spoken": ["git remove cached"], "misheard": ["git remove cashed"], "notes": ""}
+{"term": "git revert", "category": "cli-git", "spoken": ["git revert"], "misheard": ["git re vert"], "notes": ""}
+{"term": "git shortlog", "category": "cli-git", "spoken": ["git shortlog"], "misheard": ["git short log"], "notes": ""}
+{"term": "git describe", "category": "cli-git", "spoken": ["git describe"], "misheard": ["git de scribe"], "notes": ""}
+{"term": "git archive", "category": "cli-git", "spoken": ["git archive"], "misheard": ["get archive"], "notes": ""}
+{"term": "gh", "category": "cli-git", "spoken": ["g h"], "misheard": ["gee aitch"], "notes": ""}
+{"term": "gh pr create", "category": "cli-git", "spoken": ["g h p r create"], "misheard": ["gee aitch pee are create"], "notes": ""}
+{"term": "gh pr checkout", "category": "cli-git", "spoken": ["g h p r checkout"], "misheard": ["gee aitch pee are check out"], "notes": ""}
+{"term": "gh pr merge", "category": "cli-git", "spoken": ["g h p r merge"], "misheard": ["gee aitch pee are marge"], "notes": ""}
+{"term": "gh issue create", "category": "cli-git", "spoken": ["g h issue create"], "misheard": ["gee aitch issue create"], "notes": ""}
+{"term": "gh repo clone", "category": "cli-git", "spoken": ["g h repo clone"], "misheard": ["gee aitch reppo clown"], "notes": ""}
+{"term": "gh run watch", "category": "cli-git", "spoken": ["g h run watch"], "misheard": ["gee aitch run watch"], "notes": ""}
+{"term": "GitHub Actions", "category": "cli-git", "spoken": ["git hub actions"], "misheard": ["git hub actions"], "notes": ""}
+{"term": "GitHub CLI", "category": "cli-git", "spoken": ["git hub c l i"], "misheard": ["git hub c l i", "gee aitch"], "notes": ""}
+{"term": "pull request", "category": "cli-git", "spoken": ["pull request"], "misheard": ["pool request", "pull re quest"], "notes": ""}
+{"term": "merge request", "category": "cli-git", "spoken": ["merge request"], "misheard": ["marge request"], "notes": ""}
+{"term": "PR", "category": "cli-git", "spoken": ["p r"], "misheard": ["pee are", "p r"], "notes": ""}
+{"term": "commit message", "category": "cli-git", "spoken": ["commit message"], "misheard": ["come it message"], "notes": ""}
+{"term": "commit hash", "category": "cli-git", "spoken": ["commit hash"], "misheard": ["come it hash"], "notes": ""}
+{"term": "diff hunk", "category": "cli-git", "spoken": ["diff hunk"], "misheard": [], "notes": ""}
+{"term": "conflict", "category": "cli-git", "spoken": ["conflict"], "misheard": ["con flict"], "notes": ""}
+{"term": "merge conflict", "category": "cli-git", "spoken": ["merge conflict"], "misheard": ["marge con flict"], "notes": ""}
+{"term": "fast forward", "category": "cli-git", "spoken": ["fast forward"], "misheard": ["fast for word"], "notes": ""}
+{"term": "detached head", "category": "cli-git", "spoken": ["detached head"], "misheard": ["de tached head"], "notes": ""}
+{"term": "upstream", "category": "cli-git", "spoken": ["upstream"], "misheard": ["up stream"], "notes": ""}
+{"term": "origin", "category": "cli-git", "spoken": ["origin"], "misheard": ["or again"], "notes": ""}
+{"term": "origin main", "category": "cli-git", "spoken": ["origin main"], "misheard": ["or again mane"], "notes": ""}
+{"term": "main branch", "category": "cli-git", "spoken": ["main branch"], "misheard": ["mane brunch"], "notes": ""}
+{"term": "feature branch", "category": "cli-git", "spoken": ["feature branch"], "misheard": ["feature brunch"], "notes": ""}
+{"term": "release branch", "category": "cli-git", "spoken": ["release branch"], "misheard": ["re lease brunch"], "notes": ""}
+{"term": "git log graph", "category": "cli-git", "spoken": ["git log graph"], "misheard": ["git lock graph"], "notes": ""}
+{"term": "gitignore", "category": "config", "spoken": ["git ignore"], "misheard": ["git ignore", "get ignore"], "notes": ""}
+{"term": ".gitignore", "category": "config", "spoken": ["git ignore"], "misheard": ["git ignore", "dot git ignore"], "notes": ""}
+{"term": "pre-commit hook", "category": "cli-git", "spoken": ["pre commit hook"], "misheard": ["pre come it huck"], "notes": ""}
+{"term": "pre-commit", "category": "cli-git", "spoken": ["pre commit"], "misheard": ["pre come it"], "notes": ""}
+{"term": "commit-msg", "category": "cli-git", "spoken": ["commit message"], "misheard": ["come it message"], "notes": ""}
+{"term": "bash", "category": "cli", "spoken": ["bash"], "misheard": [], "notes": ""}
+{"term": "zsh", "category": "cli", "spoken": ["z shell"], "misheard": ["z shell", "zee shell"], "notes": ""}
+{"term": "fish", "category": "cli", "spoken": ["fish"], "misheard": [], "notes": ""}
+{"term": "PowerShell", "category": "cli", "spoken": ["power shell"], "misheard": ["power shell", "powers hell"], "notes": ""}
+{"term": "pwsh", "category": "cli", "spoken": ["p w s h"], "misheard": ["p w s h", "power shell"], "notes": ""}
+{"term": "cmd", "category": "cli", "spoken": ["command"], "misheard": ["command"], "notes": ""}
+{"term": "Windows Terminal", "category": "cli", "spoken": ["windows terminal"], "misheard": ["win dows terminal"], "notes": ""}
+{"term": "WSL", "category": "cli", "spoken": ["w s l"], "misheard": ["double u ess el"], "notes": ""}
+{"term": "tmux", "category": "cli", "spoken": ["t mux"], "misheard": ["tea mux", "t mucks"], "notes": ""}
+{"term": "screen", "category": "cli", "spoken": ["screen"], "misheard": ["scream"], "notes": ""}
+{"term": "nano", "category": "cli", "spoken": ["nano"], "misheard": ["nah no"], "notes": ""}
+{"term": "vim", "category": "cli", "spoken": ["vim"], "misheard": ["veem"], "notes": ""}
+{"term": "Neovim", "category": "cli", "spoken": ["neovim"], "misheard": ["neo vim", "nee oh vim"], "notes": ""}
+{"term": "emacs", "category": "cli", "spoken": ["emacs"], "misheard": ["ee max", "e max"], "notes": ""}
+{"term": "curl", "category": "cli", "spoken": ["curl"], "misheard": ["kurl"], "notes": ""}
+{"term": "wget", "category": "cli", "spoken": ["w get", "wget"], "misheard": ["double u get"], "notes": ""}
+{"term": "httpie", "category": "cli", "spoken": ["http ie"], "misheard": ["h t t p ie"], "notes": ""}
+{"term": "jq", "category": "cli", "spoken": ["j q"], "misheard": ["jay cue", "j q"], "notes": ""}
+{"term": "yq", "category": "cli", "spoken": ["y q"], "misheard": ["why cue"], "notes": ""}
+{"term": "ripgrep", "category": "cli", "spoken": ["rip grep"], "misheard": ["rip grip"], "notes": ""}
+{"term": "rg", "category": "cli", "spoken": ["r g"], "misheard": ["are gee"], "notes": ""}
+{"term": "fd", "category": "cli", "spoken": ["f d"], "misheard": ["eff dee"], "notes": ""}
+{"term": "fzf", "category": "cli", "spoken": ["f z f"], "misheard": ["eff zed eff"], "notes": ""}
+{"term": "bat", "category": "cli", "spoken": ["bat"], "misheard": ["bad"], "notes": ""}
+{"term": "exa", "category": "cli", "spoken": ["exa"], "misheard": ["ex a"], "notes": ""}
+{"term": "ls", "category": "cli", "spoken": ["list", "l s"], "misheard": ["l s"], "notes": ""}
+{"term": "ll", "category": "cli", "spoken": ["l l"], "misheard": ["double l"], "notes": ""}
+{"term": "cd", "category": "cli", "spoken": ["change directory", "see d"], "misheard": ["see dee"], "notes": ""}
+{"term": "mkdir", "category": "cli", "spoken": ["make directory"], "misheard": ["make dir"], "notes": ""}
+{"term": "rmdir", "category": "cli", "spoken": ["remove directory"], "misheard": ["remove dir"], "notes": ""}
+{"term": "rm -rf", "category": "cli", "spoken": ["remove recursive force"], "misheard": ["remove dash r f", "r m dash r f"], "notes": ""}
+{"term": "cp", "category": "cli", "spoken": ["copy"], "misheard": ["copy"], "notes": ""}
+{"term": "mv", "category": "cli", "spoken": ["move"], "misheard": ["move"], "notes": ""}
+{"term": "touch", "category": "cli", "spoken": ["touch"], "misheard": [], "notes": ""}
+{"term": "cat", "category": "cli", "spoken": ["cat"], "misheard": [], "notes": ""}
+{"term": "less", "category": "cli", "spoken": ["less"], "misheard": [], "notes": ""}
+{"term": "head", "category": "cli", "spoken": ["head"], "misheard": [], "notes": ""}
+{"term": "tail", "category": "cli", "spoken": ["tail"], "misheard": ["tale"], "notes": ""}
+{"term": "tail -f", "category": "cli", "spoken": ["tail dash f"], "misheard": ["tale dash eff"], "notes": ""}
+{"term": "wc", "category": "cli", "spoken": ["w c"], "misheard": ["double u see"], "notes": ""}
+{"term": "sort", "category": "cli", "spoken": ["sort"], "misheard": ["sorted"], "notes": ""}
+{"term": "uniq", "category": "cli", "spoken": ["unique"], "misheard": ["you neek"], "notes": ""}
+{"term": "cut", "category": "cli", "spoken": ["cut"], "misheard": [], "notes": ""}
+{"term": "tr", "category": "cli", "spoken": ["t r"], "misheard": ["tea are"], "notes": ""}
+{"term": "sed", "category": "cli", "spoken": ["s e d"], "misheard": ["said"], "notes": ""}
+{"term": "awk", "category": "cli", "spoken": ["awk"], "misheard": ["orc"], "notes": ""}
+{"term": "grep", "category": "cli", "spoken": ["grep"], "misheard": ["gripp"], "notes": ""}
+{"term": "grep -r", "category": "cli", "spoken": ["grep recursive"], "misheard": ["grep re cursive"], "notes": ""}
+{"term": "find", "category": "cli", "spoken": ["find"], "misheard": ["fined"], "notes": ""}
+{"term": "xargs", "category": "cli", "spoken": ["x args"], "misheard": ["ex args"], "notes": ""}
+{"term": "ps", "category": "cli", "spoken": ["process status"], "misheard": ["p s", "processes"], "notes": ""}
+{"term": "ps aux", "category": "cli", "spoken": ["p s aux"], "misheard": ["p s a u x"], "notes": ""}
+{"term": "top", "category": "cli", "spoken": ["top"], "misheard": [], "notes": ""}
+{"term": "htop", "category": "cli", "spoken": ["h top"], "misheard": ["aitch top"], "notes": ""}
+{"term": "kill -9", "category": "cli", "spoken": ["kill dash nine"], "misheard": ["kill minus nine"], "notes": ""}
+{"term": "killall", "category": "cli", "spoken": ["kill all"], "misheard": ["kill all"], "notes": ""}
+{"term": "lsof", "category": "cli", "spoken": ["l s o f"], "misheard": ["el ess oh eff"], "notes": ""}
+{"term": "netstat", "category": "cli", "spoken": ["net stat"], "misheard": ["net stat"], "notes": ""}
+{"term": "ss", "category": "cli", "spoken": ["s s"], "misheard": ["ess ess"], "notes": ""}
+{"term": "ping", "category": "cli", "spoken": ["ping"], "misheard": [], "notes": ""}
+{"term": "traceroute", "category": "cli", "spoken": ["trace route"], "misheard": ["trace root"], "notes": ""}
+{"term": "tracert", "category": "cli", "spoken": ["trace route"], "misheard": ["trace root"], "notes": ""}
+{"term": "dig", "category": "cli", "spoken": ["dig"], "misheard": [], "notes": ""}
+{"term": "nslookup", "category": "cli", "spoken": ["n s lookup"], "misheard": ["n s look up"], "notes": ""}
+{"term": "ipconfig", "category": "cli", "spoken": ["ip config"], "misheard": ["i p config"], "notes": ""}
+{"term": "ifconfig", "category": "cli", "spoken": ["i f config"], "misheard": ["if config"], "notes": ""}
+{"term": "ping -c", "category": "cli", "spoken": ["ping dash c"], "misheard": ["ping dash see"], "notes": ""}
+{"term": "scp", "category": "cli", "spoken": ["s c p"], "misheard": ["secure copy", "s c p"], "notes": ""}
+{"term": "rsync", "category": "cli", "spoken": ["r sync"], "misheard": ["are sink"], "notes": ""}
+{"term": "sftp", "category": "cli", "spoken": ["s f t p"], "misheard": ["s f t p"], "notes": ""}
+{"term": "ftp", "category": "cli", "spoken": ["f t p"], "misheard": ["f t p"], "notes": ""}
+{"term": "openssl", "category": "cli", "spoken": ["open s s l"], "misheard": ["open s s l"], "notes": ""}
+{"term": "ssh-keygen", "category": "cli", "spoken": ["s s h keygen"], "misheard": ["s s h key gen"], "notes": ""}
+{"term": "ssh-add", "category": "cli", "spoken": ["s s h add"], "misheard": ["s s h ad"], "notes": ""}
+{"term": "known_hosts", "category": "config", "spoken": ["known hosts"], "misheard": ["known hosts"], "notes": ""}
+{"term": "sudo", "category": "cli", "spoken": ["sudo"], "misheard": ["pseudo"], "notes": ""}
+{"term": "chmod", "category": "cli", "spoken": ["change mode"], "misheard": ["ch mod"], "notes": ""}
+{"term": "chmod +x", "category": "cli", "spoken": ["change mode plus x"], "misheard": ["ch mod plus x"], "notes": ""}
+{"term": "chown", "category": "cli", "spoken": ["change owner"], "misheard": ["ch own"], "notes": ""}
+{"term": "tar -xzvf", "category": "cli", "spoken": ["tar extract"], "misheard": ["extract tar"], "notes": ""}
+{"term": "unzip", "category": "cli", "spoken": ["unzip"], "misheard": ["un zip"], "notes": ""}
+{"term": "zip", "category": "cli", "spoken": ["zip"], "misheard": [], "notes": ""}
+{"term": "make", "category": "cli", "spoken": ["make"], "misheard": [], "notes": ""}
+{"term": "cmake", "category": "cli", "spoken": ["c make"], "misheard": ["see make"], "notes": ""}
+{"term": "ninja", "category": "cli", "spoken": ["ninja"], "misheard": [], "notes": ""}
+{"term": "bazel", "category": "cli", "spoken": ["bazel"], "misheard": ["basil"], "notes": ""}
+{"term": "meson", "category": "cli", "spoken": ["meson"], "misheard": ["meh son"], "notes": ""}
+{"term": "gradle", "category": "cli", "spoken": ["gradle"], "misheard": ["gradel"], "notes": ""}
+{"term": "gradlew", "category": "cli", "spoken": ["gradle wrapper"], "misheard": ["gradel wrapper"], "notes": ""}
+{"term": "maven", "category": "cli", "spoken": ["maven"], "misheard": ["may ven"], "notes": ""}
+{"term": "msbuild", "category": "cli", "spoken": ["m s build"], "misheard": ["m s build"], "notes": ""}
+{"term": "dotnet", "category": "cli", "spoken": ["dot net"], "misheard": ["dot net"], "notes": ""}
+{"term": "nuget", "category": "cli", "spoken": ["new get"], "misheard": ["nu get"], "notes": ""}
+{"term": "npm", "category": "cli", "spoken": ["n p m"], "misheard": ["n p m", "en pee em"], "notes": ""}
+{"term": "npm install", "category": "cli", "spoken": ["n p m install"], "misheard": ["n p m in stall"], "notes": ""}
+{"term": "npm run dev", "category": "cli", "spoken": ["n p m run dev"], "misheard": ["n p m run death"], "notes": ""}
+{"term": "npm ci", "category": "cli", "spoken": ["n p m c i"], "misheard": ["n p m see eye"], "notes": ""}
+{"term": "npx", "category": "cli", "spoken": ["n p x"], "misheard": ["n p x", "en pee ex"], "notes": ""}
+{"term": "yarn", "category": "cli", "spoken": ["yarn"], "misheard": ["yearn"], "notes": ""}
+{"term": "pnpm", "category": "cli", "spoken": ["p n p m"], "misheard": ["p n p m", "pee en pee em"], "notes": ""}
+{"term": "bun", "category": "cli", "spoken": ["bun"], "misheard": [], "notes": ""}
+{"term": "pip", "category": "cli", "spoken": ["pip"], "misheard": [], "notes": ""}
+{"term": "pip install", "category": "cli", "spoken": ["pip install"], "misheard": ["pip in stall"], "notes": ""}
+{"term": "pipx", "category": "cli", "spoken": ["pip x"], "misheard": ["pip ex"], "notes": ""}
+{"term": "uv", "category": "cli", "spoken": ["u v"], "misheard": ["you vee", "u v"], "notes": ""}
+{"term": "poetry", "category": "cli", "spoken": ["poetry"], "misheard": ["poe tree"], "notes": ""}
+{"term": "conda", "category": "cli", "spoken": ["conda"], "misheard": ["con duh"], "notes": ""}
+{"term": "mamba", "category": "cli", "spoken": ["mamba"], "misheard": ["mom ba"], "notes": ""}
+{"term": "virtualenv", "category": "cli", "spoken": ["virtual env"], "misheard": ["virt you al env"], "notes": ""}
+{"term": "pyenv", "category": "cli", "spoken": ["py env"], "misheard": ["pie env"], "notes": ""}
+{"term": "pyproject", "category": "config", "spoken": ["py project"], "misheard": ["pie project"], "notes": ""}
+{"term": "requirements.txt", "category": "config", "spoken": ["requirements text"], "misheard": ["requirements dot text"], "notes": ""}
+{"term": "Pipfile", "category": "config", "spoken": ["pip file"], "misheard": ["pip file"], "notes": ""}
+{"term": "Go modules", "category": "cli", "spoken": ["go modules"], "misheard": ["go mod jewels"], "notes": ""}
+{"term": "go mod tidy", "category": "cli", "spoken": ["go mod tidy"], "misheard": ["go mod tie dee"], "notes": ""}
+{"term": "go build", "category": "cli", "spoken": ["go build"], "misheard": ["go billed"], "notes": ""}
+{"term": "go run main.go", "category": "cli", "spoken": ["go run main go"], "misheard": ["go run mane go"], "notes": ""}
+{"term": "go test ./...", "category": "cli", "spoken": ["go test all"], "misheard": ["go text all"], "notes": ""}
+{"term": "go get", "category": "cli", "spoken": ["go get"], "misheard": ["go git"], "notes": ""}
+{"term": "gofmt", "category": "cli", "spoken": ["go format"], "misheard": ["go format"], "notes": ""}
+{"term": "go vet", "category": "cli", "spoken": ["go vet"], "misheard": [], "notes": ""}
+{"term": "cargo build", "category": "cli", "spoken": ["cargo build"], "misheard": ["car go billed"], "notes": ""}
+{"term": "cargo run", "category": "cli", "spoken": ["cargo run"], "misheard": ["car go run"], "notes": ""}
+{"term": "cargo test", "category": "cli", "spoken": ["cargo test"], "misheard": ["car go text"], "notes": ""}
+{"term": "cargo clippy", "category": "cli", "spoken": ["cargo clippy"], "misheard": ["car go clip ee"], "notes": ""}
+{"term": "cargo fmt", "category": "cli", "spoken": ["cargo format"], "misheard": ["car go for mat"], "notes": ""}
+{"term": "cargo add", "category": "cli", "spoken": ["cargo add"], "misheard": ["car go ad"], "notes": ""}
+{"term": "rustup", "category": "cli", "spoken": ["rust up"], "misheard": ["rest up"], "notes": ""}
+{"term": "rustc", "category": "cli", "spoken": ["rust c"], "misheard": ["rest see"], "notes": ""}
+{"term": "crates.io", "category": "cli", "spoken": ["crates io"], "misheard": ["crate's io", "krates io"], "notes": ""}
+{"term": "npmjs", "category": "cli", "spoken": ["n p m j s"], "misheard": ["n p m j s"], "notes": ""}
+{"term": "corepack", "category": "cli", "spoken": ["core pack"], "misheard": ["core pack"], "notes": ""}
+{"term": "volta", "category": "cli", "spoken": ["volta"], "misheard": ["volt a"], "notes": ""}
+{"term": "nvm", "category": "cli", "spoken": ["n v m"], "misheard": ["n v m", "en vee em"], "notes": ""}
+{"term": "fnm", "category": "cli", "spoken": ["f n m"], "misheard": ["f n m"], "notes": ""}
+{"term": "asdf", "category": "cli", "spoken": ["a s d f"], "misheard": ["as deaf"], "notes": ""}
+{"term": "devbox", "category": "cli", "spoken": ["dev box"], "misheard": ["death box"], "notes": ""}
+{"term": "devenv", "category": "cli", "spoken": ["dev env"], "misheard": ["death env"], "notes": ""}
+{"term": "just", "category": "cli", "spoken": ["just"], "misheard": ["jest"], "notes": ""}
+{"term": "makefile", "category": "config", "spoken": ["make file"], "misheard": ["make file"], "notes": ""}
+{"term": "Makefile", "category": "config", "spoken": ["make file"], "misheard": ["make file"], "notes": ""}
+{"term": "justfile", "category": "config", "spoken": ["just file"], "misheard": ["jest file"], "notes": ""}
+{"term": "taskfile", "category": "config", "spoken": ["task file"], "misheard": ["task file"], "notes": ""}
+{"term": "dotfiles", "category": "cli", "spoken": ["dot files"], "misheard": ["dot files"], "notes": ""}
+{"term": "chezmoi", "category": "cli", "spoken": ["chez moi"], "misheard": ["shay mwah"], "notes": ""}
+{"term": "stow", "category": "cli", "spoken": ["stow"], "misheard": [], "notes": ""}
+{"term": "brew", "category": "cli", "spoken": ["home brew"], "misheard": ["homebrew"], "notes": ""}
+{"term": "homebrew", "category": "cli", "spoken": ["home brew"], "misheard": ["home brew"], "notes": ""}
+{"term": "apt", "category": "cli", "spoken": ["apt"], "misheard": ["app t"], "notes": ""}
+{"term": "apt-get", "category": "cli", "spoken": ["apt get"], "misheard": ["app t get"], "notes": ""}
+{"term": "apt install", "category": "cli", "spoken": ["apt install"], "misheard": ["app t in stall"], "notes": ""}
+{"term": "dnf", "category": "cli", "spoken": ["d n f"], "misheard": ["dee en eff"], "notes": ""}
+{"term": "yum", "category": "cli", "spoken": ["yum"], "misheard": [], "notes": ""}
+{"term": "pacman", "category": "cli", "spoken": ["pac man"], "misheard": ["pac man"], "notes": ""}
+{"term": "snap", "category": "cli", "spoken": ["snap"], "misheard": [], "notes": ""}
+{"term": "flatpak", "category": "cli", "spoken": ["flat pak"], "misheard": ["flat pack"], "notes": ""}
+{"term": "portage", "category": "cli", "spoken": ["portage"], "misheard": ["port age"], "notes": ""}
+{"term": "nix", "category": "cli", "spoken": ["nix"], "misheard": [], "notes": ""}
+{"term": "nix-shell", "category": "cli", "spoken": ["nix shell"], "misheard": ["nix shell"], "notes": ""}
+{"term": "systemctl", "category": "cli", "spoken": ["system control"], "misheard": ["system c t l"], "notes": ""}
+{"term": "systemd", "category": "cli", "spoken": ["system d"], "misheard": ["system dee"], "notes": ""}
+{"term": "journalctl", "category": "cli", "spoken": ["journal control"], "misheard": ["journal c t l"], "notes": ""}
+{"term": "service", "category": "cli", "spoken": ["service"], "misheard": ["servus"], "notes": ""}
+{"term": "crontab", "category": "cli", "spoken": ["cron tab"], "misheard": ["krone tab"], "notes": ""}
+{"term": "cron", "category": "cli", "spoken": ["cron"], "misheard": ["krone"], "notes": ""}
+{"term": "at", "category": "cli", "spoken": ["at"], "misheard": [], "notes": ""}
+{"term": "time", "category": "cli", "spoken": ["time"], "misheard": ["thyme"], "notes": ""}
+{"term": "env", "category": "cli", "spoken": ["env"], "misheard": ["en v"], "notes": ""}
+{"term": "export", "category": "cli", "spoken": ["export"], "misheard": ["ex port"], "notes": ""}
+{"term": "alias", "category": "cli", "spoken": ["alias"], "misheard": ["a lee as"], "notes": ""}
+{"term": "echo", "category": "cli", "spoken": ["echo"], "misheard": [], "notes": ""}
+{"term": "printf", "category": "cli", "spoken": ["print f"], "misheard": ["print eff"], "notes": ""}
+{"term": "read", "category": "cli", "spoken": ["read"], "misheard": ["red"], "notes": ""}
+{"term": "source", "category": "cli", "spoken": ["source"], "misheard": ["sauce"], "notes": ""}
+{"term": "source ~/.bashrc", "category": "cli", "spoken": ["source bash r c"], "misheard": ["sauce bash are see"], "notes": ""}
+{"term": "bashrc", "category": "config", "spoken": ["bash r c"], "misheard": ["bash are see"], "notes": ""}
+{"term": "zshrc", "category": "config", "spoken": ["z shell r c"], "misheard": ["z shell are see"], "notes": ""}
+{"term": "profile", "category": "config", "spoken": ["profile"], "misheard": ["pro file"], "notes": ""}
+{"term": "PATH", "category": "cli", "spoken": ["path"], "misheard": [], "notes": ""}
+{"term": "LD_LIBRARY_PATH", "category": "cli", "spoken": ["l d library path"], "misheard": ["l d library path"], "notes": ""}
+{"term": "stdout", "category": "cli", "spoken": ["standard out"], "misheard": ["standard out"], "notes": ""}
+{"term": "stderr", "category": "cli", "spoken": ["standard error"], "misheard": ["standard air or"], "notes": ""}
+{"term": "stdin", "category": "cli", "spoken": ["standard in"], "misheard": ["standard in"], "notes": ""}
+{"term": "exit code", "category": "cli", "spoken": ["exit code"], "misheard": ["ex it code"], "notes": ""}
+{"term": "pipe", "category": "cli", "spoken": ["pipe"], "misheard": [], "notes": ""}
+{"term": "redirect", "category": "cli", "spoken": ["redirect"], "misheard": ["re direct"], "notes": ""}
+{"term": "heredoc", "category": "cli", "spoken": ["here doc"], "misheard": ["hear doc"], "notes": ""}
+{"term": "herestring", "category": "cli", "spoken": ["here string"], "misheard": ["hear string"], "notes": ""}
+{"term": "shebang", "category": "cli", "spoken": ["shebang"], "misheard": ["she bang"], "notes": ""}
+{"term": "env var", "category": "cli", "spoken": ["environment variable"], "misheard": ["in vironment variable"], "notes": ""}
+{"term": "symlink", "category": "cli", "spoken": ["sym link"], "misheard": ["sym link"], "notes": ""}
+{"term": "hardlink", "category": "cli", "spoken": ["hard link"], "misheard": ["hard link"], "notes": ""}
+{"term": "inode", "category": "cli", "spoken": ["i node"], "misheard": ["in ode"], "notes": ""}
+{"term": "daemon", "category": "cli", "spoken": ["daemon"], "misheard": ["demon"], "notes": ""}
+{"term": "init", "category": "cli", "spoken": ["init"], "misheard": ["in it"], "notes": ""}
+{"term": "boot", "category": "cli", "spoken": ["boot"], "misheard": [], "notes": ""}
+{"term": "shutdown", "category": "cli", "spoken": ["shut down"], "misheard": ["shut down"], "notes": ""}
+{"term": "reboot", "category": "cli", "spoken": ["reboot"], "misheard": ["re boot"], "notes": ""}
+{"term": "uptime", "category": "cli", "spoken": ["up time"], "misheard": ["up thyme"], "notes": ""}
+{"term": "load average", "category": "cli", "spoken": ["load average"], "misheard": ["lode average"], "notes": ""}
+{"term": "AWS", "category": "cloud-aws", "spoken": ["a w s"], "misheard": ["a w s", "awes"], "notes": ""}
+{"term": "Amazon Web Services", "category": "cloud-aws", "spoken": ["amazon web services"], "misheard": ["amazon web servuses"], "notes": ""}
+{"term": "EC2", "category": "cloud-aws", "spoken": ["e c two"], "misheard": ["each two", "e c 2"], "notes": ""}
+{"term": "S3", "category": "cloud-aws", "spoken": ["s three"], "misheard": ["ess three", "s 3"], "notes": ""}
+{"term": "S3 bucket", "category": "cloud-aws", "spoken": ["s three bucket"], "misheard": ["ess three buck it"], "notes": ""}
+{"term": "Lambda", "category": "cloud-aws", "spoken": ["lambda"], "misheard": ["lamb duh", "lam the"], "notes": ""}
+{"term": "AWS Lambda", "category": "cloud-aws", "spoken": ["a w s lambda"], "misheard": ["a w s lamb duh"], "notes": ""}
+{"term": "RDS", "category": "cloud-aws", "spoken": ["r d s"], "misheard": ["are dee ess", "r d s"], "notes": ""}
+{"term": "DynamoDB", "category": "cloud-aws", "spoken": ["dynamo d b"], "misheard": ["dynamo dee bee", "dynamo d b"], "notes": ""}
+{"term": "ElastiCache", "category": "cloud-aws", "spoken": ["elastic cache"], "misheard": ["elastic cash"], "notes": ""}
+{"term": "SQS", "category": "cloud-aws", "spoken": ["s q s"], "misheard": ["ess cue ess", "s q s"], "notes": ""}
+{"term": "SNS", "category": "cloud-aws", "spoken": ["s n s"], "misheard": ["ess en ess", "s n s"], "notes": ""}
+{"term": "Kinesis", "category": "cloud-aws", "spoken": ["kinesis"], "misheard": ["kuh neesis", "kin esis"], "notes": ""}
+{"term": "CloudWatch", "category": "cloud-aws", "spoken": ["cloud watch"], "misheard": ["cloud wotch", "clod watch"], "notes": ""}
+{"term": "CloudFormation", "category": "cloud-aws", "spoken": ["cloud formation"], "misheard": ["cloud for mation"], "notes": ""}
+{"term": "CloudFront", "category": "cloud-aws", "spoken": ["cloud front"], "misheard": ["cloud frond"], "notes": ""}
+{"term": "CloudTrail", "category": "cloud-aws", "spoken": ["cloud trail"], "misheard": ["cloud trial"], "notes": ""}
+{"term": "Step Functions", "category": "cloud-aws", "spoken": ["step functions"], "misheard": ["step function's"], "notes": ""}
+{"term": "EventBridge", "category": "cloud-aws", "spoken": ["event bridge"], "misheard": ["event bridge"], "notes": ""}
+{"term": "API Gateway", "category": "cloud-aws", "spoken": ["a p i gateway"], "misheard": ["a p i gate way", "appy gateway"], "notes": ""}
+{"term": "Route 53", "category": "cloud-aws", "spoken": ["route fifty three"], "misheard": ["root fifty three"], "notes": ""}
+{"term": "Cloudflare", "category": "cloud-cdn", "spoken": ["cloud flare"], "misheard": ["cloud flare", "clod flare"], "notes": ""}
+{"term": "IAM", "category": "cloud-aws", "spoken": ["i a m", "iam"], "misheard": ["i am", "I am"], "notes": ""}
+{"term": "IAM role", "category": "cloud-aws", "spoken": ["i a m role"], "misheard": ["i am roll"], "notes": ""}
+{"term": "IAM policy", "category": "cloud-aws", "spoken": ["i a m policy"], "misheard": ["i am polly see"], "notes": ""}
+{"term": "VPC", "category": "cloud-aws", "spoken": ["v p c"], "misheard": ["vee pee see", "v p c"], "notes": ""}
+{"term": "Subnet", "category": "cloud-aws", "spoken": ["sub net"], "misheard": ["sub net"], "notes": ""}
+{"term": "Security Group", "category": "cloud-aws", "spoken": ["security group"], "misheard": ["secu rity group"], "notes": ""}
+{"term": "NAT Gateway", "category": "cloud-aws", "spoken": ["nat gateway"], "misheard": ["gnat gate way"], "notes": ""}
+{"term": "ELB", "category": "cloud-aws", "spoken": ["e l b"], "misheard": ["el bee"], "notes": ""}
+{"term": "ALB", "category": "cloud-aws", "spoken": ["a l b"], "misheard": ["ay el bee"], "notes": ""}
+{"term": "NLB", "category": "cloud-aws", "spoken": ["n l b"], "misheard": ["en el bee"], "notes": ""}
+{"term": "EKS", "category": "cloud-aws", "spoken": ["e k s"], "misheard": ["each kay ess", "e k s"], "notes": ""}
+{"term": "ECS", "category": "cloud-aws", "spoken": ["e c s"], "misheard": ["each see ess"], "notes": ""}
+{"term": "Fargate", "category": "cloud-aws", "spoken": ["far gate"], "misheard": ["far gate"], "notes": ""}
+{"term": "EBS", "category": "cloud-aws", "spoken": ["e b s"], "misheard": ["each bee ess"], "notes": ""}
+{"term": "EFS", "category": "cloud-aws", "spoken": ["e f s"], "misheard": ["each eff ess"], "notes": ""}
+{"term": "Athena", "category": "cloud-aws", "spoken": ["athena"], "misheard": ["a theena"], "notes": ""}
+{"term": "Glue", "category": "cloud-aws", "spoken": ["glue"], "misheard": ["glew"], "notes": ""}
+{"term": "Redshift", "category": "cloud-aws", "spoken": ["red shift"], "misheard": ["red shift"], "notes": ""}
+{"term": "EMR", "category": "cloud-aws", "spoken": ["e m r"], "misheard": ["each em are"], "notes": ""}
+{"term": "SageMaker", "category": "cloud-aws", "spoken": ["sage maker"], "misheard": ["sage maker"], "notes": ""}
+{"term": "Bedrock", "category": "cloud-aws", "spoken": ["bedrock"], "misheard": ["bed rock"], "notes": ""}
+{"term": "Amazon Bedrock", "category": "cloud-aws", "spoken": ["amazon bedrock"], "misheard": ["amazon bed rock"], "notes": ""}
+{"term": "Polly", "category": "cloud-aws", "spoken": ["polly"], "misheard": ["polly see"], "notes": ""}
+{"term": "Transcribe", "category": "cloud-aws", "spoken": ["transcribe"], "misheard": ["tran skribe"], "notes": ""}
+{"term": "Rekognition", "category": "cloud-aws", "spoken": ["rekognition"], "misheard": ["re cognition"], "notes": ""}
+{"term": "Textract", "category": "cloud-aws", "spoken": ["textract"], "misheard": ["text ract"], "notes": ""}
+{"term": "Comprehend", "category": "cloud-aws", "spoken": ["comprehend"], "misheard": ["compre hend"], "notes": ""}
+{"term": "Cognito", "category": "cloud-aws", "spoken": ["cognito"], "misheard": ["cog neato"], "notes": ""}
+{"term": "Amplify", "category": "cloud-aws", "spoken": ["amplify"], "misheard": ["amp li fy"], "notes": ""}
+{"term": "AppSync", "category": "cloud-aws", "spoken": ["app sync"], "misheard": ["app sink"], "notes": ""}
+{"term": "App Runner", "category": "cloud-aws", "spoken": ["app runner"], "misheard": ["app runn er"], "notes": ""}
+{"term": "Secrets Manager", "category": "cloud-aws", "spoken": ["secrets manager"], "misheard": ["secrete's manager"], "notes": ""}
+{"term": "Parameter Store", "category": "cloud-aws", "spoken": ["parameter store"], "misheard": ["parameter stoor"], "notes": ""}
+{"term": "CodeCommit", "category": "cloud-aws", "spoken": ["code commit"], "misheard": ["code come it"], "notes": ""}
+{"term": "CodeBuild", "category": "cloud-aws", "spoken": ["code build"], "misheard": ["code billed"], "notes": ""}
+{"term": "CodeDeploy", "category": "cloud-aws", "spoken": ["code deploy"], "misheard": ["code de ploy"], "notes": ""}
+{"term": "CodePipeline", "category": "cloud-aws", "spoken": ["code pipeline"], "misheard": ["code pipe line"], "notes": ""}
+{"term": "CodeArtifact", "category": "cloud-aws", "spoken": ["code artifact"], "misheard": ["code artefact"], "notes": ""}
+{"term": "Elastic Beanstalk", "category": "cloud-aws", "spoken": ["elastic beanstalk"], "misheard": ["elastic bean stalk"], "notes": ""}
+{"term": "Lightsail", "category": "cloud-aws", "spoken": ["lightsail"], "misheard": ["light sail"], "notes": ""}
+{"term": "Outposts", "category": "cloud-aws", "spoken": ["outposts"], "misheard": ["out posts"], "notes": ""}
+{"term": "LocalStack", "category": "cloud-aws", "spoken": ["local stack"], "misheard": ["local stack"], "notes": ""}
+{"term": "Terraform", "category": "iac", "spoken": ["terraform"], "misheard": ["terra form"], "notes": ""}
+{"term": "terragrunt", "category": "iac", "spoken": ["terragrunt"], "misheard": ["terra grunt"], "notes": ""}
+{"term": "OpenTofu", "category": "iac", "spoken": ["open tofu"], "misheard": ["open tofu"], "notes": ""}
+{"term": "Pulumi", "category": "iac", "spoken": ["pulumi"], "misheard": ["pull oo my"], "notes": ""}
+{"term": "CloudFormation template", "category": "iac", "spoken": ["cloud formation template"], "misheard": ["cloud for mation template"], "notes": ""}
+{"term": "CDK", "category": "iac", "spoken": ["c d k"], "misheard": ["see dee kay"], "notes": ""}
+{"term": "AWS CDK", "category": "iac", "spoken": ["a w s c d k"], "misheard": ["a w s see dee kay"], "notes": ""}
+{"term": "Ansible", "category": "iac", "spoken": ["ansible"], "misheard": ["ansi bull"], "notes": ""}
+{"term": "Ansible playbook", "category": "iac", "spoken": ["ansible playbook"], "misheard": ["ansi bull playbook"], "notes": ""}
+{"term": "Chef", "category": "iac", "spoken": ["chef"], "misheard": [], "notes": ""}
+{"term": "Puppet", "category": "iac", "spoken": ["puppet"], "misheard": ["pup it"], "notes": ""}
+{"term": "SaltStack", "category": "iac", "spoken": ["salt stack"], "misheard": ["salt stack"], "notes": ""}
+{"term": "Helm", "category": "iac", "spoken": ["helm"], "misheard": ["hell m"], "notes": ""}
+{"term": "Flux", "category": "iac", "spoken": ["flux"], "misheard": [], "notes": ""}
+{"term": "ArgoCD", "category": "iac", "spoken": ["argo c d"], "misheard": ["are go see dee"], "notes": ""}
+{"term": "Spinnaker", "category": "iac", "spoken": ["spinnaker"], "misheard": ["spin a ker"], "notes": ""}
+{"term": "GCP", "category": "cloud-gcp", "spoken": ["g c p"], "misheard": ["gee see pee", "g c p"], "notes": ""}
+{"term": "Google Cloud Platform", "category": "cloud-gcp", "spoken": ["google cloud platform"], "misheard": ["goo gle cloud platform"], "notes": ""}
+{"term": "Google Cloud", "category": "cloud-gcp", "spoken": ["google cloud"], "misheard": ["google clod"], "notes": ""}
+{"term": "BigQuery", "category": "cloud-gcp", "spoken": ["big query"], "misheard": ["big quarry"], "notes": ""}
+{"term": "GKE", "category": "cloud-gcp", "spoken": ["g k e"], "misheard": ["gee kay ee"], "notes": ""}
+{"term": "Cloud Run", "category": "cloud-gcp", "spoken": ["cloud run"], "misheard": ["cloud won"], "notes": ""}
+{"term": "Cloud Functions", "category": "cloud-gcp", "spoken": ["cloud functions"], "misheard": ["cloud function's"], "notes": ""}
+{"term": "Cloud Storage", "category": "cloud-gcp", "spoken": ["cloud storage"], "misheard": ["cloud storridge"], "notes": ""}
+{"term": "Cloud Spanner", "category": "cloud-gcp", "spoken": ["cloud spanner"], "misheard": ["cloud span er"], "notes": ""}
+{"term": "Cloud SQL", "category": "cloud-gcp", "spoken": ["cloud sequel"], "misheard": ["cloud s q l"], "notes": ""}
+{"term": "Firestore", "category": "cloud-gcp", "spoken": ["fire store"], "misheard": ["fire stoor"], "notes": ""}
+{"term": "Firebase", "category": "cloud-gcp", "spoken": ["fire base"], "misheard": ["fire bass"], "notes": ""}
+{"term": "Pub/Sub", "category": "cloud-gcp", "spoken": ["pub sub"], "misheard": ["pub sub", "pub sup"], "notes": ""}
+{"term": "Cloud Pub Sub", "category": "cloud-gcp", "spoken": ["cloud pub sub"], "misheard": ["cloud pub sup"], "notes": ""}
+{"term": "Cloud Logging", "category": "cloud-gcp", "spoken": ["cloud logging"], "misheard": ["cloud locking"], "notes": ""}
+{"term": "Cloud Monitoring", "category": "cloud-gcp", "spoken": ["cloud monitoring"], "misheard": ["cloud mon it oring"], "notes": ""}
+{"term": "Vertex AI", "category": "cloud-gcp", "spoken": ["vertex a i"], "misheard": ["vertex A I", "vertex eye"], "notes": ""}
+{"term": "Google AI Studio", "category": "cloud-gcp", "spoken": ["google a i studio"], "misheard": ["google eye studio"], "notes": ""}
+{"term": "Colab", "category": "cloud-gcp", "spoken": ["co lab"], "misheard": ["co lab"], "notes": ""}
+{"term": "Dataflow", "category": "cloud-gcp", "spoken": ["data flow"], "misheard": ["data flow"], "notes": ""}
+{"term": "Dataproc", "category": "cloud-gcp", "spoken": ["data proc"], "misheard": ["data prock"], "notes": ""}
+{"term": "Composer GCP", "category": "cloud-gcp", "spoken": ["composer"], "misheard": ["compose er"], "notes": ""}
+{"term": "Artifact Registry", "category": "cloud-gcp", "spoken": ["artifact registry"], "misheard": ["artefact registry"], "notes": ""}
+{"term": "Secret Manager", "category": "cloud-gcp", "spoken": ["secret manager"], "misheard": ["sec ret manager"], "notes": ""}
+{"term": "Azure", "category": "cloud-azure", "spoken": ["azure"], "misheard": ["as you're"], "notes": ""}
+{"term": "Microsoft Azure", "category": "cloud-azure", "spoken": ["microsoft azure"], "misheard": ["microsoft as you're"], "notes": ""}
+{"term": "Azure DevOps", "category": "cloud-azure", "spoken": ["azure dev ops"], "misheard": ["as you're dev ops"], "notes": ""}
+{"term": "Azure Functions", "category": "cloud-azure", "spoken": ["azure functions"], "misheard": ["as you're function's"], "notes": ""}
+{"term": "Azure Blob Storage", "category": "cloud-azure", "spoken": ["azure blob storage"], "misheard": ["as you're blob storridge"], "notes": ""}
+{"term": "AKS", "category": "cloud-azure", "spoken": ["a k s"], "misheard": ["ay kay ess"], "notes": ""}
+{"term": "Azure Kubernetes Service", "category": "cloud-azure", "spoken": ["azure kubernetes service"], "misheard": ["as you're koobernetes servus"], "notes": ""}
+{"term": "Cosmos DB", "category": "cloud-azure", "spoken": ["cosmos d b"], "misheard": ["cosmos dee bee"], "notes": ""}
+{"term": "Azure SQL", "category": "cloud-azure", "spoken": ["azure sequel"], "misheard": ["as you're s q l"], "notes": ""}
+{"term": "Entra ID", "category": "cloud-azure", "spoken": ["entra id"], "misheard": ["en tra id"], "notes": ""}
+{"term": "Active Directory", "category": "cloud-azure", "spoken": ["active directory"], "misheard": ["active dir"], "notes": ""}
+{"term": "Azure DevOps Pipelines", "category": "cloud-azure", "spoken": ["azure dev ops pipelines"], "misheard": ["as you're dev ops pipe lines"], "notes": ""}
+{"term": "Docker", "category": "devops", "spoken": ["docker"], "misheard": ["dok er"], "notes": ""}
+{"term": "Dockerfile", "category": "devops", "spoken": ["docker file"], "misheard": ["docker file"], "notes": ""}
+{"term": "docker compose", "category": "devops", "spoken": ["docker compose"], "misheard": ["docker compoze"], "notes": ""}
+{"term": "docker-compose.yml", "category": "devops", "spoken": ["docker compose yam el"], "misheard": ["docker compoze yammel"], "notes": ""}
+{"term": "docker build", "category": "devops", "spoken": ["docker build"], "misheard": ["docker billed"], "notes": ""}
+{"term": "docker run", "category": "devops", "spoken": ["docker run"], "misheard": ["docker won"], "notes": ""}
+{"term": "docker ps", "category": "devops", "spoken": ["docker p s"], "misheard": ["docker process status"], "notes": ""}
+{"term": "docker exec", "category": "devops", "spoken": ["docker exec"], "misheard": ["docker ex ec"], "notes": ""}
+{"term": "docker logs", "category": "devops", "spoken": ["docker logs"], "misheard": ["docker locks"], "notes": ""}
+{"term": "docker pull", "category": "devops", "spoken": ["docker pull"], "misheard": ["docker pool"], "notes": ""}
+{"term": "docker push", "category": "devops", "spoken": ["docker push"], "misheard": ["docker bush"], "notes": ""}
+{"term": "docker tag", "category": "devops", "spoken": ["docker tag"], "misheard": ["dok er tag"], "notes": ""}
+{"term": "docker inspect", "category": "devops", "spoken": ["docker inspect"], "misheard": ["docker in spect"], "notes": ""}
+{"term": "docker volume", "category": "devops", "spoken": ["docker volume"], "misheard": ["docker voll youm"], "notes": ""}
+{"term": "docker network", "category": "devops", "spoken": ["docker network"], "misheard": ["docker net work"], "notes": ""}
+{"term": "docker swarm", "category": "devops", "spoken": ["docker swarm"], "misheard": ["docker sworm"], "notes": ""}
+{"term": "docker registry", "category": "devops", "spoken": ["docker registry"], "misheard": ["docker reg i stree"], "notes": ""}
+{"term": "Docker Hub", "category": "devops", "spoken": ["docker hub"], "misheard": ["docker hubb"], "notes": ""}
+{"term": "Docker Desktop", "category": "devops", "spoken": ["docker desktop"], "misheard": ["docker desk top"], "notes": ""}
+{"term": "devcontainer", "category": "devops", "spoken": ["dev container"], "misheard": ["death container"], "notes": ""}
+{"term": "devcontainer.json", "category": "devops", "spoken": ["dev container jason"], "misheard": ["death container jason"], "notes": ""}
+{"term": "RegExr", "category": "devops", "spoken": ["regexr"], "misheard": ["redgex er"], "notes": ""}
+{"term": "Kubernetes", "category": "devops", "spoken": ["kube control", "kubernetes"], "misheard": ["kube cuddle", "koobernetes"], "notes": ""}
+{"term": "k8s", "category": "devops", "spoken": ["k eight s", "kates"], "misheard": ["kay eight ess", "kates"], "notes": ""}
+{"term": "kubectl", "category": "devops", "spoken": ["kube control"], "misheard": ["kube cuddle", "cube control"], "notes": ""}
+{"term": "kubectl get pods", "category": "devops", "spoken": ["kube control get pods"], "misheard": ["kube cuddle get pots"], "notes": ""}
+{"term": "kubectl apply -f", "category": "devops", "spoken": ["kube control apply dash f"], "misheard": ["kube control a ply dash eff", "kube cuddle apply dash eff"], "notes": ""}
+{"term": "kubectl describe", "category": "devops", "spoken": ["kube control describe"], "misheard": ["kube cuddle de scribe"], "notes": ""}
+{"term": "kubectl logs", "category": "devops", "spoken": ["kube control logs"], "misheard": ["kube control locks"], "notes": ""}
+{"term": "kubectl exec -it", "category": "devops", "spoken": ["kube control exec"], "misheard": ["i t"], "notes": ""}
+{"term": "helm install", "category": "devops", "spoken": ["helm install"], "misheard": ["hell m in stall"], "notes": ""}
+{"term": "kubeconfig", "category": "devops", "spoken": ["kube config"], "misheard": ["cube config"], "notes": ""}
+{"term": "kubelet", "category": "devops", "spoken": ["kubelet"], "misheard": ["cube let"], "notes": ""}
+{"term": "kube-proxy", "category": "devops", "spoken": ["kube proxy"], "misheard": ["cube proxies"], "notes": ""}
+{"term": "namespace", "category": "devops", "spoken": ["name space"], "misheard": ["name space"], "notes": ""}
+{"term": "pod", "category": "devops", "spoken": ["pod"], "misheard": ["pot"], "notes": ""}
+{"term": "deployment", "category": "devops", "spoken": ["deployment"], "misheard": ["de ploy mint"], "notes": ""}
+{"term": "statefulset", "category": "devops", "spoken": ["stateful set"], "misheard": ["state full set"], "notes": ""}
+{"term": "daemonset", "category": "devops", "spoken": ["daemon set"], "misheard": ["demon set"], "notes": ""}
+{"term": "replicaset", "category": "devops", "spoken": ["replica set"], "misheard": ["replika set"], "notes": ""}
+{"term": "configmap", "category": "devops", "spoken": ["config map"], "misheard": ["con fig map"], "notes": ""}
+{"term": "secret", "category": "devops", "spoken": ["secret"], "misheard": ["secrete"], "notes": ""}
+{"term": "service mesh", "category": "devops", "spoken": ["service mesh"], "misheard": ["servus mesh"], "notes": ""}
+{"term": "istio", "category": "devops", "spoken": ["istio"], "misheard": ["is tee oh"], "notes": ""}
+{"term": "linkerd", "category": "devops", "spoken": ["linkerd"], "misheard": ["link er d"], "notes": ""}
+{"term": "envoy", "category": "devops", "spoken": ["envoy"], "misheard": ["en voy"], "notes": ""}
+{"term": "ingress", "category": "devops", "spoken": ["ingress"], "misheard": ["in gress"], "notes": ""}
+{"term": "nginx ingress", "category": "devops", "spoken": ["engine x ingress"], "misheard": ["n gin x in gress"], "notes": ""}
+{"term": "cert-manager", "category": "devops", "spoken": ["cert manager"], "misheard": ["sert manager"], "notes": ""}
+{"term": "metrics-server", "category": "devops", "spoken": ["metrics server"], "misheard": ["metrics saver"], "notes": ""}
+{"term": "vertical pod autoscaler", "category": "devops", "spoken": ["vertical pod autoscaler"], "misheard": ["vertical pot autoscaler"], "notes": ""}
+{"term": "horizontal pod autoscaler", "category": "devops", "spoken": ["horizontal pod autoscaler"], "misheard": ["horizontal pot autoscaler"], "notes": ""}
+{"term": "node affinity", "category": "devops", "spoken": ["node affinity"], "misheard": ["note affinity"], "notes": ""}
+{"term": "taint", "category": "devops", "spoken": ["taint"], "misheard": ["tant"], "notes": ""}
+{"term": "toleration", "category": "devops", "spoken": ["toleration"], "misheard": [], "notes": ""}
+{"term": "sidecar", "category": "devops", "spoken": ["sidecar"], "misheard": ["side car"], "notes": ""}
+{"term": "kube-system", "category": "devops", "spoken": ["kube system"], "misheard": ["cube system"], "notes": ""}
+{"term": "Control Plane", "category": "devops", "spoken": ["control plane"], "misheard": ["control plain"], "notes": ""}
+{"term": "Jenkins", "category": "ci", "spoken": ["jenkins"], "misheard": ["jen kins"], "notes": ""}
+{"term": "Jenkinsfile", "category": "ci", "spoken": ["jenkins file"], "misheard": ["jen kins file"], "notes": ""}
+{"term": "workflow file", "category": "ci", "spoken": ["workflow file"], "misheard": ["work flow file"], "notes": ""}
+{"term": "runner", "category": "ci", "spoken": ["runner"], "misheard": ["run er"], "notes": ""}
+{"term": "self-hosted runner", "category": "ci", "spoken": ["self hosted runner"], "misheard": ["self hosted run er"], "notes": ""}
+{"term": "cache hit", "category": "ci", "spoken": ["cache hit"], "misheard": ["cash hit"], "notes": ""}
+{"term": "matrix build", "category": "ci", "spoken": ["matrix build"], "misheard": ["may trix billed"], "notes": ""}
+{"term": "artifact upload", "category": "ci", "spoken": ["artifact upload"], "misheard": ["artefact upload"], "notes": ""}
+{"term": "Buildkite", "category": "ci", "spoken": ["build kite"], "misheard": ["build kite"], "notes": ""}
+{"term": "CircleCI", "category": "ci", "spoken": ["circle c i"], "misheard": ["circle see eye"], "notes": ""}
+{"term": "Travis", "category": "ci", "spoken": ["travis"], "misheard": [], "notes": ""}
+{"term": "TeamCity", "category": "ci", "spoken": ["team city"], "misheard": ["team city"], "notes": ""}
+{"term": "Drone", "category": "ci", "spoken": ["drone"], "misheard": ["drown"], "notes": ""}
+{"term": "Tekton", "category": "ci", "spoken": ["tekton"], "misheard": ["tech ton"], "notes": ""}
+{"term": "bazel build", "category": "ci", "spoken": ["bazel build"], "misheard": ["basil billed"], "notes": ""}
+{"term": "Prometheus", "category": "observability", "spoken": ["prometheus"], "misheard": ["pro metheus"], "notes": ""}
+{"term": "Grafana", "category": "observability", "spoken": ["grafana"], "misheard": ["gra fana", "gra fan a"], "notes": ""}
+{"term": "Loki", "category": "observability", "spoken": ["loki"], "misheard": ["low key"], "notes": ""}
+{"term": "Datadog", "category": "observability", "spoken": ["data dog"], "misheard": ["data dog"], "notes": ""}
+{"term": "New Relic", "category": "observability", "spoken": ["new relic"], "misheard": ["new rellick"], "notes": ""}
+{"term": "Dynatrace", "category": "observability", "spoken": ["dynatrace"], "misheard": ["dyna trace"], "notes": ""}
+{"term": "Sentry", "category": "observability", "spoken": ["sentry"], "misheard": ["sen tree"], "notes": ""}
+{"term": "OpenTelemetry", "category": "observability", "spoken": ["open telemetry"], "misheard": ["open tell em a tree"], "notes": ""}
+{"term": "Jaeger", "category": "observability", "spoken": ["jaeger"], "misheard": ["yay ger"], "notes": ""}
+{"term": "Zipkin", "category": "observability", "spoken": ["zipkin"], "misheard": ["zip kin"], "notes": ""}
+{"term": "Kibana", "category": "observability", "spoken": ["kibana"], "misheard": ["kuh ban a"], "notes": ""}
+{"term": "Elasticsearch", "category": "observability", "spoken": ["elastic search"], "misheard": ["elastic search"], "notes": ""}
+{"term": "Logstash", "category": "observability", "spoken": ["log stash"], "misheard": ["log stash"], "notes": ""}
+{"term": "ELK stack", "category": "observability", "spoken": ["e l k stack"], "misheard": ["e l k stak"], "notes": ""}
+{"term": "Splunk", "category": "observability", "spoken": ["splunk"], "misheard": [], "notes": ""}
+{"term": "PagerDuty", "category": "observability", "spoken": ["pager duty"], "misheard": ["page er duty"], "notes": ""}
+{"term": "Opsgenie", "category": "observability", "spoken": ["ops genie"], "misheard": ["ops genie"], "notes": ""}
+{"term": "incident", "category": "observability", "spoken": ["incident"], "misheard": ["in si dent"], "notes": ""}
+{"term": "postmortem", "category": "observability", "spoken": ["postmortem"], "misheard": ["post mortem"], "notes": ""}
+{"term": "SLO", "category": "observability", "spoken": ["s l o"], "misheard": ["ess el oh"], "notes": ""}
+{"term": "SLA", "category": "observability", "spoken": ["s l a"], "misheard": ["ess el ay"], "notes": ""}
+{"term": "SLI", "category": "observability", "spoken": ["s l i"], "misheard": ["ess el eye"], "notes": ""}
+{"term": "error budget", "category": "observability", "spoken": ["error budget"], "misheard": ["air or budget"], "notes": ""}
+{"term": "golden signals", "category": "observability", "spoken": ["golden signals"], "misheard": ["gol den signals"], "notes": ""}
+{"term": "dashboards", "category": "observability", "spoken": ["dashboards"], "misheard": ["dash boards"], "notes": ""}
+{"term": "alerting", "category": "observability", "spoken": ["alerting"], "misheard": ["a lerting"], "notes": ""}
+{"term": "on-call", "category": "observability", "spoken": ["on call"], "misheard": ["own call"], "notes": ""}
+{"term": "runbook", "category": "observability", "spoken": ["runbook"], "misheard": ["run book"], "notes": ""}
+{"term": "load balancer", "category": "devops", "spoken": ["load balancer"], "misheard": ["lode balancer"], "notes": ""}
+{"term": "reverse proxy", "category": "devops", "spoken": ["reverse proxy"], "misheard": ["re verse proxies"], "notes": ""}
+{"term": "Traefik", "category": "devops", "spoken": ["traefik"], "misheard": ["traffic"], "notes": ""}
+{"term": "HAProxy", "category": "devops", "spoken": ["h a proxy"], "misheard": ["aitch ay proxies"], "notes": ""}
+{"term": "Varnish", "category": "devops", "spoken": ["varnish"], "misheard": [], "notes": ""}
+{"term": "CDN", "category": "devops", "spoken": ["c d n"], "misheard": ["see dee en"], "notes": ""}
+{"term": "Cloudflare Workers", "category": "devops", "spoken": ["cloud flare workers"], "misheard": ["cloud flare work ers"], "notes": ""}
+{"term": "Vercel", "category": "devops", "spoken": ["vercel"], "misheard": ["versel"], "notes": ""}
+{"term": "Netlify", "category": "devops", "spoken": ["net li fy"], "misheard": ["net li fy"], "notes": ""}
+{"term": "Heroku", "category": "devops", "spoken": ["heroku"], "misheard": ["hero koo"], "notes": ""}
+{"term": "Railway", "category": "devops", "spoken": ["railway"], "misheard": ["rail way"], "notes": ""}
+{"term": "Render", "category": "devops", "spoken": ["render"], "misheard": ["rendered"], "notes": ""}
+{"term": "Fly.io", "category": "devops", "spoken": ["fly io"], "misheard": ["fly io"], "notes": ""}
+{"term": "DigitalOcean", "category": "devops", "spoken": ["digital ocean"], "misheard": ["digital ocean"], "notes": ""}
+{"term": "Linode", "category": "devops", "spoken": ["linode"], "misheard": ["lie node"], "notes": ""}
+{"term": "Hetzner", "category": "devops", "spoken": ["hetzner"], "misheard": ["hets ner"], "notes": ""}
+{"term": "Cloudflare Pages", "category": "devops", "spoken": ["cloud flare pages"], "misheard": ["cloud flare padges"], "notes": ""}
+{"term": "SST", "category": "devops", "spoken": ["s s t"], "misheard": ["ess ess tee"], "notes": ""}
+{"term": "Serverless Framework", "category": "devops", "spoken": ["serverless framework"], "misheard": ["server less frame work"], "notes": ""}
+{"term": "Claude", "category": "ai-model", "spoken": ["claude"], "misheard": ["cloud", "clawed", "claud"], "notes": ""}
+{"term": "Claude Code", "category": "ai-tool", "spoken": ["claude code"], "misheard": ["cloud code", "clawed code"], "notes": ""}
+{"term": "Claude Code CLI", "category": "ai-tool", "spoken": ["claude code c l i"], "misheard": ["cloud code c l i"], "notes": ""}
+{"term": "Claude Opus", "category": "ai-model", "spoken": ["claude opus"], "misheard": ["cloud opus", "clawed opus"], "notes": ""}
+{"term": "Claude Sonnet", "category": "ai-model", "spoken": ["claude sonnet"], "misheard": ["cloud sonnet", "cloud son it"], "notes": ""}
+{"term": "Claude Haiku", "category": "ai-model", "spoken": ["claude haiku"], "misheard": ["cloud high coo", "cloud hi ku"], "notes": ""}
+{"term": "Claude Fable", "category": "ai-model", "spoken": ["claude fable"], "misheard": ["cloud fable", "clawed fable"], "notes": ""}
+{"term": "Opus", "category": "ai-model", "spoken": ["opus"], "misheard": ["oh pus"], "notes": ""}
+{"term": "Sonnet", "category": "ai-model", "spoken": ["sonnet"], "misheard": ["son it", "sonnett"], "notes": ""}
+{"term": "Haiku", "category": "ai-model", "spoken": ["haiku"], "misheard": ["high coo", "hi ku", "hay coo"], "notes": ""}
+{"term": "Fable", "category": "ai-model", "spoken": ["fable"], "misheard": ["foible", "fay bull"], "notes": ""}
+{"term": "Anthropic", "category": "ai-provider", "spoken": ["anthropic"], "misheard": ["an throppic", "and thropic"], "notes": ""}
+{"term": "anthropic api", "category": "ai-provider", "spoken": ["anthropic a p i"], "misheard": ["anthropic appy"], "notes": ""}
+{"term": "GPT", "category": "ai-model", "spoken": ["g p t", "gpt"], "misheard": ["jee pee tee", "gee pee tee"], "notes": ""}
+{"term": "GPT-4", "category": "ai-model", "spoken": ["g p t four"], "misheard": ["g p t for"], "notes": ""}
+{"term": "GPT-4o", "category": "ai-model", "spoken": ["g p t four o"], "misheard": ["g p t for oh"], "notes": ""}
+{"term": "GPT-5", "category": "ai-model", "spoken": ["g p t five"], "misheard": ["g p t fife"], "notes": ""}
+{"term": "GPT-6", "category": "ai-model", "spoken": ["g p t six"], "misheard": ["g p t sex"], "notes": ""}
+{"term": "GPT-6.1 Sol", "category": "ai-model", "spoken": ["g p t six point one sol"], "misheard": ["g p t six point won sol", "g p t six one soul"], "notes": ""}
+{"term": "Sol", "category": "ai-model", "spoken": ["sol"], "misheard": ["soul", "sold"], "notes": ""}
+{"term": "OpenAI", "category": "ai-provider", "spoken": ["open a i"], "misheard": ["open A I", "open eye"], "notes": ""}
+{"term": "openai api", "category": "ai-provider", "spoken": ["open a i a p i"], "misheard": ["open a i appy"], "notes": ""}
+{"term": "ChatGPT", "category": "ai-model", "spoken": ["chat g p t"], "misheard": ["chat jee pee tee", "chat gpt"], "notes": ""}
+{"term": "Codex", "category": "ai-tool", "spoken": ["codex"], "misheard": ["code ex", "kodeks", "codecs"], "notes": ""}
+{"term": "OpenAI Codex", "category": "ai-tool", "spoken": ["open a i codex"], "misheard": ["open a i code ex"], "notes": ""}
+{"term": "o1", "category": "ai-model", "spoken": ["o one"], "misheard": ["oh one"], "notes": ""}
+{"term": "o3", "category": "ai-model", "spoken": ["o three"], "misheard": ["oh three"], "notes": ""}
+{"term": "o4-mini", "category": "ai-model", "spoken": ["o four mini"], "misheard": ["oh for mini"], "notes": ""}
+{"term": "Gemini", "category": "ai-model", "spoken": ["gemini"], "misheard": ["gem in eye", "gemmini", "gem any"], "notes": ""}
+{"term": "Gemini Flash", "category": "ai-model", "spoken": ["gemini flash"], "misheard": ["gemini flush"], "notes": ""}
+{"term": "Gemini Pro", "category": "ai-model", "spoken": ["gemini pro"], "misheard": ["gemini prow"], "notes": ""}
+{"term": "Gemini Nano", "category": "ai-model", "spoken": ["gemini nano"], "misheard": ["gemini nah no"], "notes": ""}
+{"term": "Gemma", "category": "ai-model", "spoken": ["gemma"], "misheard": ["gamer", "gemmer"], "notes": ""}
+{"term": "Gemma 3", "category": "ai-model", "spoken": ["gemma three"], "misheard": ["gamer three"], "notes": ""}
+{"term": "EmbeddingGemma", "category": "ai-model", "spoken": ["embedding gemma"], "misheard": ["in bedding gemma", "embedding gamer"], "notes": ""}
+{"term": "Google DeepMind", "category": "ai-provider", "spoken": ["google deep mind"], "misheard": ["google deepmine"], "notes": ""}
+{"term": "Gemini Live", "category": "ai-model", "spoken": ["gemini live"], "misheard": ["gemini leave"], "notes": ""}
+{"term": "DeepSeek", "category": "ai-model", "spoken": ["deep seek"], "misheard": ["deep sick", "deap seek"], "notes": ""}
+{"term": "DeepSeek R1", "category": "ai-model", "spoken": ["deep seek r one"], "misheard": ["deep sick are one"], "notes": ""}
+{"term": "DeepSeek V3", "category": "ai-model", "spoken": ["deep seek v three"], "misheard": ["deep sick vee three"], "notes": ""}
+{"term": "Qwen", "category": "ai-model", "spoken": ["qwen"], "misheard": ["queen", "cu when", "q when"], "notes": ""}
+{"term": "Qwen Coder", "category": "ai-model", "spoken": ["qwen coder"], "misheard": ["queen coder"], "notes": ""}
+{"term": "QwQ", "category": "ai-model", "spoken": ["q w q"], "misheard": ["cu double u cu"], "notes": ""}
+{"term": "Llama", "category": "ai-model", "spoken": ["llama"], "misheard": ["lama", "yama"], "notes": ""}
+{"term": "Llama 3", "category": "ai-model", "spoken": ["llama three"], "misheard": ["lama three"], "notes": ""}
+{"term": "Llama Guard", "category": "ai-model", "spoken": ["llama guard"], "misheard": ["lama guard"], "notes": ""}
+{"term": "Mistral", "category": "ai-model", "spoken": ["mistral"], "misheard": ["miss troll", "mystery all", "mist ral"], "notes": ""}
+{"term": "Mixtral", "category": "ai-model", "spoken": ["mixtral"], "misheard": ["mix tral", "mixed troll"], "notes": ""}
+{"term": "Codestral", "category": "ai-model", "spoken": ["codestral"], "misheard": ["code stroller"], "notes": ""}
+{"term": "Devstral", "category": "ai-model", "spoken": ["devstral"], "misheard": ["dev stroller", "deaf stroller"], "notes": ""}
+{"term": "Mistral Large", "category": "ai-model", "spoken": ["mistral large"], "misheard": ["miss troll large"], "notes": ""}
+{"term": "Nemo", "category": "ai-model", "spoken": ["nemo"], "misheard": ["neemo"], "notes": ""}
+{"term": "Mistral NeMo", "category": "ai-model", "spoken": ["mistral nemo"], "misheard": ["miss troll neemo"], "notes": ""}
+{"term": "Whisper", "category": "asr-model", "spoken": ["whisper"], "misheard": ["wisp er"], "notes": ""}
+{"term": "Large V3 Turbo", "category": "asr-model", "spoken": ["large v three turbo"], "misheard": ["large vee three turbo"], "notes": ""}
+{"term": "Parakeet", "category": "asr-model", "spoken": ["parakeet"], "misheard": ["para keet", "parrot keet"], "notes": ""}
+{"term": "NeMo Parakeet", "category": "asr-model", "spoken": ["nemo parakeet"], "misheard": ["neemo para keet"], "notes": ""}
+{"term": "Canary", "category": "asr-model", "spoken": ["canary"], "misheard": ["kanary"], "notes": ""}
+{"term": "Gemini ASR", "category": "asr-model", "spoken": ["gemini a s r"], "misheard": ["gemini a s are"], "notes": ""}
+{"term": "Scribe", "category": "asr-model", "spoken": ["scribe"], "misheard": ["skribe"], "notes": ""}
+{"term": "ElevenLabs", "category": "asr-provider", "spoken": ["eleven labs"], "misheard": ["11 labs", "eleven lab's"], "notes": ""}
+{"term": "ElevenLabs Scribe", "category": "asr-model", "spoken": ["eleven labs scribe"], "misheard": ["eleven labs skribe", "11 labs scribe"], "notes": ""}
+{"term": "Deepgram", "category": "asr-provider", "spoken": ["deep gram"], "misheard": ["deep graham"], "notes": ""}
+{"term": "AssemblyAI", "category": "asr-provider", "spoken": ["assembly a i"], "misheard": ["assembly A I", "assembly eye"], "notes": ""}
+{"term": "Azure Speech", "category": "asr-provider", "spoken": ["azure speech"], "misheard": ["as you're speech"], "notes": ""}
+{"term": "Google Speech", "category": "asr-model", "spoken": ["google speech"], "misheard": ["goo gle speech"], "notes": ""}
+{"term": "AWS Transcribe", "category": "asr-model", "spoken": ["a w s transcribe"], "misheard": ["a w s skribe"], "notes": ""}
+{"term": "Muse Spark", "category": "ai-model", "spoken": ["muse spark"], "misheard": ["mews spark", "muse sparc"], "notes": ""}
+{"term": "Moonshot", "category": "ai-provider", "spoken": ["moonshot"], "misheard": ["moon shot"], "notes": ""}
+{"term": "Kimi", "category": "ai-model", "spoken": ["kimi"], "misheard": ["kimmy", "key me"], "notes": ""}
+{"term": "Kimi K2", "category": "ai-model", "spoken": ["kimi k two"], "misheard": ["kimmy k two"], "notes": ""}
+{"term": "MiMo", "category": "ai-model", "spoken": ["mimo"], "misheard": ["me moe", "my moe"], "notes": ""}
+{"term": "Xiaomi MiMo", "category": "ai-model", "spoken": ["shao mi mimo"], "misheard": ["xiaomi me moe"], "notes": ""}
+{"term": "GLM", "category": "ai-model", "spoken": ["g l m"], "misheard": ["gee el em"], "notes": ""}
+{"term": "ChatGLM", "category": "ai-model", "spoken": ["chat g l m"], "misheard": ["chat gee el em"], "notes": ""}
+{"term": "Zhipu", "category": "ai-provider", "spoken": ["zhipu"], "misheard": ["zhi poo"], "notes": ""}
+{"term": "Yi", "category": "ai-model", "spoken": ["yi"], "misheard": ["yee", "why"], "notes": ""}
+{"term": "Command R", "category": "ai-model", "spoken": ["command r"], "misheard": ["command are"], "notes": ""}
+{"term": "Cohere", "category": "ai-provider", "spoken": ["cohere"], "misheard": ["co hear"], "notes": ""}
+{"term": "Grok", "category": "ai-model", "spoken": ["grok"], "misheard": ["grock", "gork"], "notes": ""}
+{"term": "xAI", "category": "ai-provider", "spoken": ["x a i"], "misheard": ["x A I", "ex aye"], "notes": ""}
+{"term": "Perplexity", "category": "ai-provider", "spoken": ["perplexity"], "misheard": ["per plexity"], "notes": ""}
+{"term": "Sonar", "category": "ai-model", "spoken": ["sonar"], "misheard": ["so nar"], "notes": ""}
+{"term": "Composer", "category": "ai-tool", "spoken": ["composer"], "misheard": ["compose er", "compost er"], "notes": ""}
+{"term": "Cursor", "category": "ai-tool", "spoken": ["cursor"], "misheard": ["curser", "kursor"], "notes": ""}
+{"term": "Cursor Composer", "category": "ai-tool", "spoken": ["cursor composer"], "misheard": ["curser compose er"], "notes": ""}
+{"term": "Windsurf", "category": "ai-tool", "spoken": ["windsurf"], "misheard": ["wind surf"], "notes": ""}
+{"term": "Copilot", "category": "ai-tool", "spoken": ["copilot"], "misheard": ["co pilot", "cope ilot"], "notes": ""}
+{"term": "GitHub Copilot", "category": "ai-tool", "spoken": ["git hub copilot"], "misheard": ["git hub co pilot", "get hub copilot"], "notes": ""}
+{"term": "Devin", "category": "ai-tool", "spoken": ["devin"], "misheard": ["dev in", "devon"], "notes": ""}
+{"term": "Aider", "category": "ai-tool", "spoken": ["aider"], "misheard": ["aid er", "adder"], "notes": ""}
+{"term": "Continue", "category": "ai-tool", "spoken": ["continue"], "misheard": ["con tin you"], "notes": ""}
+{"term": "Cline", "category": "ai-tool", "spoken": ["cline"], "misheard": ["climb", "klein"], "notes": ""}
+{"term": "Roo Code", "category": "ai-tool", "spoken": ["roo code"], "misheard": ["rue code", "roo coat"], "notes": ""}
+{"term": "OpenRouter", "category": "ai-provider", "spoken": ["open router"], "misheard": ["open rooter", "open rauter"], "notes": ""}
+{"term": "T3 Code", "category": "ai-tool", "spoken": ["t three code"], "misheard": ["tea three code", "t 3 code"], "notes": ""}
+{"term": "T3", "category": "ai-tool", "spoken": ["t three"], "misheard": ["tea three", "t 3"], "notes": ""}
+{"term": "LM Studio", "category": "ai-tool", "spoken": ["l m studio"], "misheard": ["l m studio"], "notes": ""}
+{"term": "Ollama", "category": "ai-tool", "spoken": ["ollama"], "misheard": ["oh llama", "olama"], "notes": ""}
+{"term": "llama.cpp", "category": "ai-tool", "spoken": ["llama c p p"], "misheard": ["lama c p p"], "notes": ""}
+{"term": "vLLM", "category": "ai-tool", "spoken": ["v l l m"], "misheard": ["vee l l m", "v llm"], "notes": ""}
+{"term": "TensorRT", "category": "ai-tool", "spoken": ["tensor r t"], "misheard": ["tensor are tea"], "notes": ""}
+{"term": "llama-cpp-python", "category": "ai-tool", "spoken": ["llama c p p python"], "misheard": ["lama c p p pie thon"], "notes": ""}
+{"term": "HuggingFace", "category": "ai-provider", "spoken": ["hugging face"], "misheard": ["hugging face"], "notes": ""}
+{"term": "Hugging Face Hub", "category": "ai-provider", "spoken": ["hugging face hub"], "misheard": ["hugging face hubb"], "notes": ""}
+{"term": "Transformers", "category": "ai-lib", "spoken": ["transformers"], "misheard": ["trans formers"], "notes": ""}
+{"term": "Diffusers", "category": "ai-lib", "spoken": ["diffusers"], "misheard": ["diff users", "de fusers"], "notes": ""}
+{"term": "Safetensors", "category": "ai-lib", "spoken": ["safe tensors"], "misheard": ["safe tensors", "safe ten sirs"], "notes": ""}
+{"term": "GGUF", "category": "ai-format", "spoken": ["g g u f"], "misheard": ["gee gee you eff"], "notes": ""}
+{"term": "GGML", "category": "ai-format", "spoken": ["g g m l"], "misheard": ["gee gee em el"], "notes": ""}
+{"term": "ONNX", "category": "ai-format", "spoken": ["on x"], "misheard": ["on ex", "onix"], "notes": ""}
+{"term": "safetensors format", "category": "ai-format", "spoken": ["safe tensors format"], "misheard": ["safe tensors for mat"], "notes": ""}
+{"term": "fine-tuning", "category": "ai-concept", "spoken": ["fine tuning"], "misheard": ["fine tune ing", "find tuning"], "notes": ""}
+{"term": "LoRA", "category": "ai-concept", "spoken": ["lora"], "misheard": ["laura", "lo ra"], "notes": ""}
+{"term": "QLoRA", "category": "ai-concept", "spoken": ["q lora"], "misheard": ["cu lora", "q laura"], "notes": ""}
+{"term": "PEFT", "category": "ai-concept", "spoken": ["peft"], "misheard": ["pef t"], "notes": ""}
+{"term": "RLHF", "category": "ai-concept", "spoken": ["r l h f"], "misheard": ["are el aitch eff"], "notes": ""}
+{"term": "DPO", "category": "ai-concept", "spoken": ["d p o"], "misheard": ["dee pee oh"], "notes": ""}
+{"term": "SFT", "category": "ai-concept", "spoken": ["s f t"], "misheard": ["ess eff tee"], "notes": ""}
+{"term": "RAG", "category": "ai-concept", "spoken": ["rag"], "misheard": ["rack"], "notes": ""}
+{"term": "retrieval augmented generation", "category": "ai-concept", "spoken": ["retrieval augmented generation"], "misheard": ["re trieval augmented gen eration"], "notes": ""}
+{"term": "vector database", "category": "ai-concept", "spoken": ["vector database"], "misheard": ["victor database"], "notes": ""}
+{"term": "embedding", "category": "ai-concept", "spoken": ["embedding"], "misheard": ["in bedding", "embedded"], "notes": ""}
+{"term": "embeddings", "category": "ai-concept", "spoken": ["embeddings"], "misheard": ["in beddings"], "notes": ""}
+{"term": "cosine similarity", "category": "ai-concept", "spoken": ["cosine similarity"], "misheard": ["co sign similarity"], "notes": ""}
+{"term": "semantic search", "category": "ai-concept", "spoken": ["semantic search"], "misheard": ["se mantic search"], "notes": ""}
+{"term": "chunking", "category": "ai-concept", "spoken": ["chunking"], "misheard": ["chonking"], "notes": ""}
+{"term": "reranking", "category": "ai-concept", "spoken": ["reranking"], "misheard": ["re ranking"], "notes": ""}
+{"term": "RAG pipeline", "category": "ai-concept", "spoken": ["rag pipeline"], "misheard": ["rack pipe line"], "notes": ""}
+{"term": "hallucination", "category": "ai-concept", "spoken": ["hallucination"], "misheard": ["hal oo sin ation", "hallucin ation"], "notes": ""}
+{"term": "prompt engineering", "category": "ai-concept", "spoken": ["prompt engineering"], "misheard": ["prom engineering"], "notes": ""}
+{"term": "system prompt", "category": "ai-concept", "spoken": ["system prompt"], "misheard": ["system prom"], "notes": ""}
+{"term": "few-shot", "category": "ai-concept", "spoken": ["few shot"], "misheard": ["fue shot"], "notes": ""}
+{"term": "zero-shot", "category": "ai-concept", "spoken": ["zero shot"], "misheard": ["zero shot"], "notes": ""}
+{"term": "chain of thought", "category": "ai-concept", "spoken": ["chain of thought"], "misheard": ["chain a thought"], "notes": ""}
+{"term": "context window", "category": "ai-concept", "spoken": ["context window"], "misheard": ["con text window"], "notes": ""}
+{"term": "token", "category": "ai-concept", "spoken": ["token"], "misheard": ["toe can", "toking"], "notes": ""}
+{"term": "tokenizer", "category": "ai-concept", "spoken": ["tokenizer"], "misheard": ["toe can riser"], "notes": ""}
+{"term": "temperature", "category": "ai-concept", "spoken": ["temperature"], "misheard": ["temper ature"], "notes": ""}
+{"term": "top-p", "category": "ai-concept", "spoken": ["top p"], "misheard": ["top pee"], "notes": ""}
+{"term": "top-k", "category": "ai-concept", "spoken": ["top k"], "misheard": ["top kay"], "notes": ""}
+{"term": "greedy decoding", "category": "ai-concept", "spoken": ["greedy decoding"], "misheard": ["greedy de coding"], "notes": ""}
+{"term": "beam search", "category": "ai-concept", "spoken": ["beam search"], "misheard": ["beem search"], "notes": ""}
+{"term": "sampling", "category": "ai-concept", "spoken": ["sampling"], "misheard": ["sample ing"], "notes": ""}
+{"term": "grounding", "category": "ai-concept", "spoken": ["grounding"], "misheard": ["ground ing"], "notes": ""}
+{"term": "guardrails", "category": "ai-concept", "spoken": ["guardrails"], "misheard": ["guard rails"], "notes": ""}
+{"term": "jailbreak", "category": "ai-concept", "spoken": ["jailbreak"], "misheard": ["jail brake"], "notes": ""}
+{"term": "alignment", "category": "ai-concept", "spoken": ["alignment"], "misheard": ["a line ment"], "notes": ""}
+{"term": "red teaming", "category": "ai-concept", "spoken": ["red teaming"], "misheard": ["red team ing"], "notes": ""}
+{"term": "evaluation harness", "category": "ai-concept", "spoken": ["evaluation harness"], "misheard": ["eval you ation harness"], "notes": ""}
+{"term": "benchmark", "category": "ai-concept", "spoken": ["benchmark"], "misheard": ["bench mark"], "notes": ""}
+{"term": "leaderboard", "category": "ai-concept", "spoken": ["leaderboard"], "misheard": ["leader board"], "notes": ""}
+{"term": "MMLU", "category": "ai-benchmark", "spoken": ["m m l u"], "misheard": ["em em el you"], "notes": ""}
+{"term": "HumanEval", "category": "ai-benchmark", "spoken": ["human eval"], "misheard": ["human e val"], "notes": ""}
+{"term": "SWE-bench", "category": "ai-benchmark", "spoken": ["swe bench"], "misheard": ["swe bench", "sway bench"], "notes": ""}
+{"term": "TermAcc", "category": "metric", "spoken": ["term acc"], "misheard": ["term accuracy"], "notes": ""}
+{"term": "WER", "category": "metric", "spoken": ["wer", "w e r"], "misheard": ["word error rate"], "notes": ""}
+{"term": "attention", "category": "ai-concept", "spoken": ["attention"], "misheard": ["at tension"], "notes": ""}
+{"term": "transformer", "category": "ai-concept", "spoken": ["transformer"], "misheard": ["trans former"], "notes": ""}
+{"term": "self-attention", "category": "ai-concept", "spoken": ["self attention"], "misheard": ["self at tension"], "notes": ""}
+{"term": "KV cache", "category": "ai-concept", "spoken": ["k v cache"], "misheard": ["k v cash", "kay vee cache"], "notes": ""}
+{"term": "quantization", "category": "ai-concept", "spoken": ["quantization"], "misheard": ["quant eye zation"], "notes": ""}
+{"term": "distillation", "category": "ai-concept", "spoken": ["distillation"], "misheard": ["dis till ation"], "notes": ""}
+{"term": "pruning", "category": "ai-concept", "spoken": ["pruning"], "misheard": ["prune ing"], "notes": ""}
+{"term": "speculative decoding", "category": "ai-concept", "spoken": ["speculative decoding"], "misheard": ["speculative de coding"], "notes": ""}
+{"term": "MoE", "category": "ai-concept", "spoken": ["m o e"], "misheard": ["em oh ee"], "notes": ""}
+{"term": "mixture of experts", "category": "ai-concept", "spoken": ["mixture of experts"], "misheard": ["mix ture of experts"], "notes": ""}
+{"term": "agentic", "category": "ai-concept", "spoken": ["agentic"], "misheard": ["a gentic", "agent ick"], "notes": ""}
+{"term": "tool calling", "category": "ai-concept", "spoken": ["tool calling"], "misheard": ["tool coal ing"], "notes": ""}
+{"term": "function calling", "category": "ai-concept", "spoken": ["function calling"], "misheard": ["function coal ing"], "notes": ""}
+{"term": "MCP", "category": "ai-protocol", "spoken": ["m c p"], "misheard": ["em cee pee"], "notes": ""}
+{"term": "Model Context Protocol", "category": "ai-protocol", "spoken": ["model context protocol"], "misheard": ["modal con text protocol"], "notes": ""}
+{"term": "A2A", "category": "ai-protocol", "spoken": ["a two a"], "misheard": ["ay two ay"], "notes": ""}
+{"term": "agent", "category": "ai-concept", "spoken": ["agent"], "misheard": ["a gent"], "notes": ""}
+{"term": "multi-agent", "category": "ai-concept", "spoken": ["multi agent"], "misheard": ["multi a gent"], "notes": ""}
+{"term": "orchestrator", "category": "ai-concept", "spoken": ["orchestrator"], "misheard": ["orchestra tor", "orch estrator"], "notes": ""}
+{"term": "subagent", "category": "ai-concept", "spoken": ["subagent"], "misheard": ["sub a gent"], "notes": ""}
+{"term": "TTS", "category": "ai-concept", "spoken": ["t t s"], "misheard": ["tee tee ess"], "notes": ""}
+{"term": "STT", "category": "ai-concept", "spoken": ["s t t"], "misheard": ["ess tee tee"], "notes": ""}
+{"term": "ASR", "category": "ai-concept", "spoken": ["a s r"], "misheard": ["are ess are", "a s are"], "notes": ""}
+{"term": "LLM", "category": "ai-concept", "spoken": ["l l m"], "misheard": ["el el em"], "notes": ""}
+{"term": "SLM", "category": "ai-concept", "spoken": ["s l m"], "misheard": ["ess el em", "slim"], "notes": ""}
+{"term": "VLM", "category": "ai-concept", "spoken": ["v l m"], "misheard": ["vee el em"], "notes": ""}
+{"term": "multimodal", "category": "ai-concept", "spoken": ["multimodal"], "misheard": ["multi modal"], "notes": ""}
+{"term": "modality", "category": "ai-concept", "spoken": ["modality"], "misheard": ["modal ity"], "notes": ""}
+{"term": "latency", "category": "ai-concept", "spoken": ["latency"], "misheard": ["latesy", "lay ten see"], "notes": ""}
+{"term": "time to first token", "category": "metric", "spoken": ["time to first token"], "misheard": ["time to first toe can"], "notes": ""}
+{"term": "throughput", "category": "metric", "spoken": ["throughput"], "misheard": ["threw put"], "notes": ""}
+{"term": "tokens per second", "category": "metric", "spoken": ["tokens per second"], "misheard": ["toe cans per second"], "notes": ""}
+{"term": "prompt caching", "category": "ai-concept", "spoken": ["prompt caching"], "misheard": ["prom cashing"], "notes": ""}

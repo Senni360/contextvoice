@@ -1,0 +1,239 @@
+# Cloud and devops: AWS, GCP, Azure, IaC, observability.
+AWS	cloud-aws	a w s	a w s|awes
+Amazon Web Services	cloud-aws	amazon web services	amazon web servuses
+EC2	cloud-aws	e c two	each two|e c 2
+S3	cloud-aws	s three	ess three|s 3
+S3 bucket	cloud-aws	s three bucket	ess three buck it
+Lambda	cloud-aws	lambda	lamb duh|lam the
+AWS Lambda	cloud-aws	a w s lambda	a w s lamb duh
+RDS	cloud-aws	r d s	are dee ess|r d s
+DynamoDB	cloud-aws	dynamo d b	dynamo dee bee|dynamo d b
+ElastiCache	cloud-aws	elastic cache	elastic cash
+SQS	cloud-aws	s q s	ess cue ess|s q s
+SNS	cloud-aws	s n s	ess en ess|s n s
+Kinesis	cloud-aws	kinesis	kuh neesis|kin esis
+CloudWatch	cloud-aws	cloud watch	cloud wotch|clod watch
+CloudFormation	cloud-aws	cloud formation	cloud for mation
+CloudFront	cloud-aws	cloud front	cloud frond
+CloudTrail	cloud-aws	cloud trail	cloud trial
+Step Functions	cloud-aws	step functions	step function's
+EventBridge	cloud-aws	event bridge	event bridge
+API Gateway	cloud-aws	a p i gateway	a p i gate way|appy gateway
+Route 53	cloud-aws	route fifty three	root fifty three
+Cloudflare	cloud-cdn	cloud flare	cloud flare|clod flare
+IAM	cloud-aws	i a m|iam	i am|I am
+IAM role	cloud-aws	i a m role	i am roll
+IAM policy	cloud-aws	i a m policy	i am polly see
+VPC	cloud-aws	v p c	vee pee see|v p c
+Subnet	cloud-aws	sub net	sub net
+Security Group	cloud-aws	security group	security group
+NAT Gateway	cloud-aws	nat gateway	gnat gate way
+ELB	cloud-aws	e l b	el bee
+ALB	cloud-aws	a l b	ay el bee
+NLB	cloud-aws	n l b	en el bee
+EKS	cloud-aws	e k s	each kay ess|e k s
+ECS	cloud-aws	e c s	each see ess
+Fargate	cloud-aws	far gate	far gate
+EBS	cloud-aws	e b s	each bee ess
+EFS	cloud-aws	e f s	each eff ess
+Athena	cloud-aws	athena	a theena
+Glue	cloud-aws	glue	glew
+Redshift	cloud-aws	red shift	red shift
+EMR	cloud-aws	e m r	each em are
+SageMaker	cloud-aws	sage maker	sage maker|sage maker
+Bedrock	cloud-aws	bedrock	bed rock
+Amazon Bedrock	cloud-aws	amazon bedrock	amazon bed rock
+Polly	cloud-aws	polly	polly see
+Transcribe	cloud-aws	transcribe	tran skribe
+Rekognition	cloud-aws	rekognition	re cognition
+Textract	cloud-aws	textract	text ract
+Comprehend	cloud-aws	comprehend	compre hend
+Cognito	cloud-aws	cognito	cog neato
+Amplify	cloud-aws	amplify	amp li fy
+AppSync	cloud-aws	app sync	app sink
+App Runner	cloud-aws	app runner	app runn er
+Secrets Manager	cloud-aws	secrets manager	secrete's manager
+Parameter Store	cloud-aws	parameter store	parameter stoor
+CodeCommit	cloud-aws	code commit	code come it
+CodeBuild	cloud-aws	code build	code billed
+CodeDeploy	cloud-aws	code deploy	code de ploy
+CodePipeline	cloud-aws	code pipeline	code pipe line
+CodeArtifact	cloud-aws	code artifact	code artefact
+Elastic Beanstalk	cloud-aws	elastic beanstalk	elastic bean stalk
+Lightsail	cloud-aws	lightsail	light sail
+Outposts	cloud-aws	outposts	out posts
+LocalStack	cloud-aws	local stack	local stack
+Terraform	iac	terraform	terra form
+terragrunt	iac	terragrunt	terra grunt
+OpenTofu	iac	open tofu	open tofu
+Pulumi	iac	pulumi	pull oo my
+CloudFormation template	iac	cloud formation template	cloud for mation template
+CDK	iac	c d k	see dee kay
+AWS CDK	iac	a w s c d k	a w s see dee kay
+Ansible	iac	ansible	ansi bull
+Ansible playbook	iac	ansible playbook	ansi bull playbook
+Chef	iac	chef	chef
+Puppet	iac	puppet	pup it
+SaltStack	iac	salt stack	salt stack
+Helm	iac	helm	hell m
+Flux	iac	flux	flux
+ArgoCD	iac	argo c d	are go see dee
+ArgoCD	cloud-devops	argo c d	are go see dee
+Spinnaker	iac	spinnaker	spin a ker
+GCP	cloud-gcp	g c p	gee see pee|g c p
+Google Cloud Platform	cloud-gcp	google cloud platform	google cloud platform
+Google Cloud	cloud-gcp	google cloud	google clod
+BigQuery	cloud-gcp	big query	big quarry
+GKE	cloud-gcp	g k e	gee kay ee
+Cloud Run	cloud-gcp	cloud run	cloud won
+Cloud Functions	cloud-gcp	cloud functions	cloud function's
+Cloud Storage	cloud-gcp	cloud storage	cloud storridge
+Cloud Spanner	cloud-gcp	cloud spanner	cloud span er
+Cloud SQL	cloud-gcp	cloud sequel	cloud s q l
+Firestore	cloud-gcp	fire store	fire stoor
+Firebase	cloud-gcp	fire base	fire bass
+Pub/Sub	cloud-gcp	pub sub	pub sub|pub sup
+Cloud Pub Sub	cloud-gcp	cloud pub sub	cloud pub sup
+Cloud Logging	cloud-gcp	cloud logging	cloud locking
+Cloud Monitoring	cloud-gcp	cloud monitoring	cloud mon it oring
+Vertex AI	cloud-gcp	vertex a i	vertex A I|vertex eye
+Google AI Studio	cloud-gcp	google a i studio	google eye studio
+Colab	cloud-gcp	co lab	co lab
+Dataflow	cloud-gcp	data flow	data flow
+Dataproc	cloud-gcp	data proc	data prock
+Composer GCP	cloud-gcp	composer	compose er
+Artifact Registry	cloud-gcp	artifact registry	artefact registry
+Secret Manager	cloud-gcp	secret manager	secret manager
+Azure	cloud-azure	azure	as you're
+Microsoft Azure	cloud-azure	microsoft azure	microsoft as you're
+Azure DevOps	cloud-azure	azure dev ops	as you're dev ops
+Azure Functions	cloud-azure	azure functions	as you're function's
+Azure Blob Storage	cloud-azure	azure blob storage	as you're blob storridge
+AKS	cloud-azure	a k s	ay kay ess
+Azure Kubernetes Service	cloud-azure	azure kubernetes service	as you're koobernetes servus
+Cosmos DB	cloud-azure	cosmos d b	cosmos dee bee
+Azure SQL	cloud-azure	azure sequel	as you're s q l
+Entra ID	cloud-azure	entra id	en tra id
+Active Directory	cloud-azure	active directory	active dir
+Azure DevOps Pipelines	cloud-azure	azure dev ops pipelines	as you're dev ops pipe lines
+Docker	devops	docker	dok er
+Dockerfile	devops	docker file	docker file
+docker compose	devops	docker compose	docker compoze
+docker-compose.yml	devops	docker compose yam el	docker compoze yammel
+docker build	devops	docker build	docker billed
+docker run	devops	docker run	docker won
+docker ps	devops	docker p s	docker process status
+docker exec	devops	docker exec	docker ex ec
+docker logs	devops	docker logs	docker locks
+docker pull	devops	docker pull	docker pool
+docker push	devops	docker push	docker bush
+docker tag	devops	docker tag	docker tag
+docker inspect	devops	docker inspect	docker in spect
+docker volume	devops	docker volume	docker voll youm
+docker network	devops	docker network	docker net work
+docker swarm	devops	docker swarm	docker sworm
+docker registry	devops	docker registry	docker reg i stree
+Docker Hub	devops	docker hub	docker hubb
+Docker Desktop	devops	docker desktop	docker desk top
+devcontainer	devops	dev container	death container
+devcontainer.json	devops	dev container jason	death container jason
+RegExr	devops	regexr	redgex er
+Kubernetes	devops	kube control|kubernetes	kube cuddle|koobernetes
+k8s	devops	k eight s|kates	kay eight ess|kates
+kubectl	devops	kube control	kube cuddle|cube control
+kubectl get pods	devops	kube control get pods	kube cuddle get pots
+kubectl apply -f	devops	kube control apply dash f	kube control a ply dash eff|kube cuddle apply dash eff
+kubectl describe	devops	kube control describe	kube cuddle de scribe
+kubectl logs	devops	kube control logs	kube control locks
+kubectl exec -it	devops	kube control exec	i t	kube control ex ec it
+helm install	devops	helm install	hell m in stall
+kubeconfig	devops	kube config	cube config
+kubelet	devops	kubelet	cube let
+kube-proxy	devops	kube proxy	cube proxies
+namespace	devops	name space	name space
+pod	devops	pod	pot
+deployment	devops	deployment	de ploy mint
+statefulset	devops	stateful set	state full set
+daemonset	devops	daemon set	demon set
+replicaset	devops	replica set	replika set
+configmap	devops	config map	con fig map
+secret	devops	secret	secrete
+service mesh	devops	service mesh	servus mesh
+istio	devops	istio	is tee oh
+linkerd	devops	linkerd	link er d
+envoy	devops	envoy	en voy
+ingress	devops	ingress	in gress
+nginx ingress	devops	engine x ingress	n gin x in gress
+cert-manager	devops	cert manager	sert manager
+metrics-server	devops	metrics server	metrics saver
+vertical pod autoscaler	devops	vertical pod autoscaler	vertical pot autoscaler
+horizontal pod autoscaler	devops	horizontal pod autoscaler	horizontal pot autoscaler
+node affinity	devops	node affinity	note affinity
+taint	devops	taint	tant
+toleration	devops	toleration	toleration
+sidecar	devops	sidecar	side car
+kube-system	devops	kube system	cube system
+Control Plane	devops	control plane	control plain
+Jenkins	ci	jenkins	jen kins
+Jenkinsfile	ci	jenkins file	jen kins file
+GitHub Actions	ci	git hub actions	git hub actions
+workflow file	ci	workflow file	work flow file
+runner	ci	runner	run er
+self-hosted runner	ci	self hosted runner	self hosted run er
+cache hit	ci	cache hit	cash hit
+matrix build	ci	matrix build	may trix billed
+artifact upload	ci	artifact upload	artefact upload
+Buildkite	ci	build kite	build kite
+CircleCI	ci	circle c i	circle see eye
+Travis	ci	travis	travis
+TeamCity	ci	team city	team city
+Drone	ci	drone	drown
+Tekton	ci	tekton	tech ton
+bazel build	ci	bazel build	basil billed
+Prometheus	observability	prometheus	pro metheus
+Grafana	observability	grafana	gra fana|gra fan a
+Loki	observability	loki	low key
+Datadog	observability	data dog	data dog
+New Relic	observability	new relic	new rellick
+Dynatrace	observability	dynatrace	dyna trace
+Sentry	observability	sentry	sen tree
+OpenTelemetry	observability	open telemetry	open tell em a tree
+Jaeger	observability	jaeger	yay ger
+Zipkin	observability	zipkin	zip kin
+Kibana	observability	kibana	kuh ban a
+Elasticsearch	observability	elastic search	elastic search
+Logstash	observability	log stash	log stash
+ELK stack	observability	e l k stack	elk stack
+Splunk	observability	splunk	splunk
+PagerDuty	observability	pager duty	page er duty
+Opsgenie	observability	ops genie	ops genie
+incident	observability	incident	in si dent
+postmortem	observability	postmortem	post mortem
+SLO	observability	s l o	ess el oh
+SLA	observability	s l a	ess el ay
+SLI	observability	s l i	ess el eye
+error budget	observability	error budget	air or budget
+golden signals	observability	golden signals	golden signals
+dashboards	observability	dashboards	dash boards
+alerting	observability	alerting	a lerting
+on-call	observability	on call	own call
+runbook	observability	runbook	run book
+load balancer	devops	load balancer	lode balancer
+reverse proxy	devops	reverse proxy	re verse proxies
+Traefik	devops	traefik	traffic
+HAProxy	devops	h a proxy	aitch ay proxies
+Varnish	devops	varnish	varnish
+CDN	devops	c d n	see dee en
+Cloudflare Workers	devops	cloud flare workers	cloud flare work ers
+Vercel	devops	vercel	versel
+Netlify	devops	net li fy	net li fy
+Heroku	devops	heroku	hero koo
+Railway	devops	railway	rail way
+Render	devops	render	rendered
+Fly.io	devops	fly io	fly io
+DigitalOcean	devops	digital ocean	digital ocean
+Linode	devops	linode	lie node
+Hetzner	devops	hetzner	hets ner
+Cloudflare Pages	devops	cloud flare pages	cloud flare padges
+SST	devops	s s t	ess ess tee
+Serverless Framework	devops	serverless framework	server less frame work

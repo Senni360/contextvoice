@@ -1,0 +1,166 @@
+# React / Next / Vue / Svelte APIs, hooks and concepts.
+# term	category	spoken|spoken	misheard|misheard
+useState	react-api	use state|use state hook	you state|you state hook|use stayed|used state
+useEffect	react-api	use effect|use a fact	you effect|use the fact|you a fact|used effect
+useContext	react-api	use context	you context|use con text|used context
+useReducer	react-api	use reducer	you reducer|use re dooser|used reducer
+useRef	react-api	use ref	you ref|use rough|use reef
+useMemo	react-api	use memo	you memo|use memory|use memmo
+useCallback	react-api	use callback	you callback|use call back|used callback
+useLayoutEffect	react-api	use layout effect	you layout effect|use layout affect
+useImperativeHandle	react-api	use imperative handle	you imperative handle|use imperative handel
+useDebugValue	react-api	use debug value	use the bug value|you debug value
+useDeferredValue	react-api	use deferred value	use the furred value|use deferred val you
+useTransition	react-api	use transition	you transition|use trans mission
+useId	react-api	use id|use i d	you id|use eyed
+useSyncExternalStore	react-api	use sync external store	use sink external store|you sync external store
+useInsertionEffect	react-api	use insertion effect	use in sertion affect
+useOptimistic	react-api	use optimistic	you optimistic|use optimistic
+useActionState	react-api	use action state	you action state|use action stayed
+useFormStatus	react-api	use form status	you form status|use form stayed us
+use	react-api	use	use
+useServer	react-api	use server	you server|use saver
+React	react	react	react
+react-dom	react	react dom	react dumb
+react-dom/client	react	react dom client	react dumb clint
+ReactDOM	react	react dom	react dumb
+createRoot	react-api	create root	create route
+hydrateRoot	react-api	hydrate root	hydrate route
+createElement	react-api	create element	create elements
+cloneElement	react-api	clone element	clown element
+isValidElement	react-api	is valid element	is valid elements
+Children	react-api	children	children
+Fragment	react-api	fragment	fragged mint
+StrictMode	react-api	strict mode	strict mood
+Suspense	react-api	suspense	suspends
+lazy	react-api	lazy	lasey
+memo	react-api	memo	memory
+forwardRef	react-api	forward ref	for word ref
+createContext	react-api	create context	create con text
+Provider	react-api	provider	providor|provide her
+Consumer	react-api	consumer	consum er
+props	react-api	props	prop|praps
+state	react-api	state	stayed|status
+setState	react-api	set state	said state|set stayed
+render	react-api	render	renter
+re-render	react-api	re render	re enter|we render
+ref	react-api	ref	rough|wreath
+refs	react-api	refs	roughs
+component	react-api	component	complement
+functional component	react-api	functional component	functional complement
+class component	react-api	class component	clash complement
+higher order component	react-api	higher order component	higher ordure complement
+controlled component	react-api	controlled component	control complement
+uncontrolled component	react-api	uncontrolled component	un control complement
+key prop	react-api	key prop	quay prop
+conditional rendering	react-api	conditional rendering	conditional rent herring
+lifting state up	react-api	lifting state up	lifting stayed up
+prop drilling	react-api	prop drilling	prop drelling
+error boundary	react-api	error boundary	air or boundary
+portal	react-api	portal	port al
+event handler	react-api	event handler	event hand ler
+onClick	react-api	on click	on clique|and click
+onChange	react-api	on change	on chain j
+onSubmit	react-api	on submit	on sub mitt
+onBlur	react-api	on blur	own blur
+onFocus	react-api	on focus	on focuss
+useReactId	react-api	use react id	you react id
+ReactNode	react-api	react node	react note
+ReactElement	react-api	react element	react elements
+ReactElement type	react-api	react element type	react element tape
+JSX	react	jsx|j s x	j s ex|jasex|chests
+TSX	react	tsx|t s x	t s ex|tease ex
+jsx runtime	react	jsx runtime	j s x run time
+PropTypes	react-api	prop types	prop tapes
+defaultProps	react-api	default props	default praps
+context provider	react-api	context provider	con text providor
+context consumer	react-api	context consumer	con text consum er
+NextJs	next	next js	next jazz|next j s
+next.js	next	next js	next jazz|next j s
+next.config.js	next	next config js	next config j s|next config jazz
+create-next-app	next	create next app	create next ep
+app router	next	app router	app rooter|apple router
+pages router	next	pages router	pages rooter
+layout.tsx	next	layout t s x	layout t s ex|layout tsx
+page.tsx	next	page t s x	page t s ex
+loading.tsx	next	loading t s x	loading t s ex
+error.tsx	next	error t s x	air or t s ex
+route.ts	next	route t s	root t s|route tea s
+middleware.ts	next	middleware t s	middle ware t s
+useRouter	next	use router	you router|use rooter
+usePathname	next	use path name	you path name|use pass name
+useSearchParams	next	use search params	you search params|use search param's
+useParams	next	use params	you params|use param's
+useServerInsertedHTML	next	use server inserted html	you server inserted h t m l
+getServerSideProps	next	get server side props	git server side props|get server side praps
+getStaticProps	next	get static props	git static props|get static praps
+getStaticPaths	next	get static paths	git static paths
+generateMetadata	next	generate metadata	gen erate metadata
+generateStaticParams	next	generate static params	gen erate static params
+revalidate	next	revalidate	re validate|reval a date
+revalidatePath	next	revalidate path	re validate path
+server component	next	server component	saver complement
+client component	next	client component	clint complement
+dynamic import	next	dynamic import	die namic import
+dynamic route	next	dynamic route	die namic root
+route group	next	route group	root group
+parallel routes	next	parallel routes	parallel roots
+intercepting routes	next	intercepting routes	intercepting roots
+streaming ssr	next	streaming s s r	streaming s s are
+ISR	next	isr|i s r	i s are|izer
+SSG	next	ssg|s s g	s s gee|ess ess gee
+SSR	next	ssr|s s r	s s are|ess ess are
+RSC	next	rsc|r s c	r s see
+server actions	next	server actions	saver actions
+Image component	next	image component	im a ge complement
+next/image	next	next image	next im a ge
+next/link	next	next link	next lynx
+next/font	next	next font	next fonte
+Vue	vue	vue	view|vew|v
+VueJs	vue	vue js	view jazz|view j s
+vue.js	vue	vue js	view jazz
+ref reactive	vue	ref reactive	rough reactive
+reactive	vue	reactive	re active|reacked
+computed	vue	computed	comp you ted
+watch	vue	watch	wotch
+watchEffect	vue	watch effect	watch affect|wotch effect
+defineComponent	vue	define component	de fine component
+defineProps	vue	define props	de fine props|the fine praps
+defineEmits	vue	define emits	de fine emits|the fine emits
+defineExpose	vue	define expose	de fine expose
+defineModel	vue	define model	de fine modal
+setup	vue	setup	set up
+onMounted	vue	on mounted	on mount ed
+onUnmounted	vue	on unmounted	on un mounted
+onUpdated	vue	on updated	on up dated
+nextTick	vue	next tick	next take
+provide inject	vue	provide inject	providor inject
+Pinia	vue	pinia	pee nee a|pina
+Vuex	vue	vuex	view x|vue x
+useStore	vue	use store	you store|use stoor
+router-view	vue	router view	rooter view
+nuxt	nuxt	nuxt	nux|next
+NuxtJs	nuxt	nuxt js	nuxt jazz|nux jazz
+NuxtPage	nuxt	nuxt page	nuxt padge
+useAsyncData	nuxt	use async data	use a sink data|you async data
+useFetch	nuxt	use fetch	you fetch|use fitch
+useState nuxt	nuxt	use state	you state|use stayed
+useHead	nuxt	use head	you head|use heed
+useRuntimeConfig	nuxt	use runtime config	you run time config
+svelte	Svelte	svelte	svelt
+SvelteKit	Svelte	svelte kit	svelt kit
+onMount	svelte	on mount	on mounted
+createEventDispatcher	svelte	create event dispatcher	create event dispatch er
+store writable	svelte	store writable	store write able
+derived store	svelte	derived store	the rived store
+runes	svelte	runes	rooms|runs
+$state	Svelte	dollar state	dollar stayed
+$derived	Svelte	dollar derived	dollar the rived
+$effect	Svelte	dollar effect	dollar affect
+Angular	angular	angular	angle ar
+ngModel	angular	n g model	n g modal|engine model
+ngFor	angular	n g for	engine for
+ngIf	angular	n g if	engine if
+Observable	angular	observable	observ able
+RxJs	angular	rx js	r x jazz|arx jazz
+singleton service	angular	singleton service	singleton servus
