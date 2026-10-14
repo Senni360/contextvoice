@@ -8,7 +8,7 @@ planned `errtax.md` (not yet on `w/s3-an-errtax`; stand-in E2–E8 from PROPOSAL
 SPRINT3 targets, tokens context-bloat findings). Drafted five candidate SYSTEM strings plus
 context budgets; no API calls. Artifacts (2026-10-14):
 `D:\contextvoice-data\analytics\promptlab-offline\candidates.json`,
-`eval_plan_s4.md`. S4 run order: P2 → P3 → P5 → P1 → P4.
+`eval_plan_s4.md`, and per-prompt `prompts/P1–P5*.system.txt`. S4 run order: P2 → P3 → P5 → P1 → P4.
 
 ## Error buckets targeted (errtax stand-in)
 
