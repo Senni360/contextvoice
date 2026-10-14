@@ -60,9 +60,10 @@ def audit(root: Path, *, budget_root: Path | None = None, max_gb: float = 30,
         raise ValueError("max_gb_must_be_positive")
     root = root.resolve()
     manifest = root / "manifest.jsonl"
+    manifest_hash = digest(manifest)
     counters = {key: Counter() for key in ("split", "source", "language", "condition",
                                            "label_provenance", "audio_qa")}
-    identifiers, families, texts, audios = set(), {}, {}, set()
+    identifiers, families, sources, texts, audios = set(), {}, {}, {}, set()
     hashes, rates = {}, Counter()
     samples = target_count = trap_count = audio_bytes = 0
     duration = 0.0
@@ -89,6 +90,11 @@ def audit(root: Path, *, budget_root: Path | None = None, max_gb: float = 30,
             if family in families and families[family] != split:
                 raise ValueError("source_family_crosses_splits")
             families[family] = split
+            source_id = row.get("source_id")
+            if source_id:
+                if source_id in sources and sources[source_id] != split:
+                    raise ValueError("source_id_crosses_splits")
+                sources[source_id] = split
             for value in (text, spoken):
                 key = canonical(value)
                 if key in texts and texts[key] != split:
@@ -97,7 +103,8 @@ def audit(root: Path, *, budget_root: Path | None = None, max_gb: float = 30,
             provenance = row.get("label_provenance")
             if not provenance:
                 raise ValueError(f"row_{line_number}_missing_label_provenance")
-            if "gold" in str(provenance).casefold() and not row.get("user_review_id"):
+            kind = provenance.get("kind", "") if isinstance(provenance, dict) else provenance
+            if "gold" in str(kind).casefold() and not row.get("user_review_id"):
                 raise ValueError("gold_requires_explicit_user_review_id")
             targets, traps = row.get("target_terms", []), row.get("trap_terms", [])
             for terms in (targets, traps):
@@ -137,6 +144,8 @@ def audit(root: Path, *, budget_root: Path | None = None, max_gb: float = 30,
                 hashes[path.relative_to(root).as_posix()] = digest(path)
     if not samples:
         raise ValueError("empty_package")
+    if digest(manifest) != manifest_hash:
+        raise ValueError("manifest_changed_during_audit_retry_after_generation")
     budget_root = (budget_root or root.parent).resolve()
     if not root.is_relative_to(budget_root):
         raise ValueError("package_must_be_inside_budget_root")
@@ -148,7 +157,7 @@ def audit(root: Path, *, budget_root: Path | None = None, max_gb: float = 30,
         "purpose": "local_user_voice_eval_and_training_only",
         "privacy": "private_audio_text_and_embeddings_do_not_upload_or_commit",
         "label_limit": "intended_synthetic_text_not_user_gold_or_listening_verified",
-        "manifest_sha256": digest(manifest), "samples": samples,
+        "manifest_sha256": manifest_hash, "samples": samples,
         "families": len(families), "distinct_written_or_spoken_texts": len(texts),
         "target_terms": target_count, "trap_terms": trap_count,
         "audio_seconds": round(duration, 3), "audio_bytes": audio_bytes,

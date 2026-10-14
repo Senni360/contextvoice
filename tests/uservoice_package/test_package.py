@@ -73,3 +73,24 @@ def test_group_budget_includes_models_outside_audio(tmp_path):
     (tmp_path / "model.bin").write_bytes(b"x" * 1000)
     with pytest.raises(ValueError, match="storage_budget"):
         package.audit(root, budget_root=tmp_path, max_gb=0.000001)
+
+
+def test_source_identity_cannot_bypass_family_split_check(tmp_path):
+    root = tmp_path / "dataset"
+    rows = fixture(root)
+    rows[0]["source_id"] = "origin-1"
+    other = {**rows[0], "id": "clip-2", "audio": "two.wav", "split": "train",
+             "family_id": "other-family", "text": "Other instruction.",
+             "spoken": "Other instruction.", "target_terms": []}
+    fixture(root, rows + [other])
+    with pytest.raises(ValueError, match="source_id_crosses_splits"):
+        package.audit(root)
+
+
+def test_source_gold_provenance_does_not_claim_generated_gold(tmp_path):
+    root = tmp_path / "dataset"
+    rows = fixture(root)
+    rows[0]["label_provenance"] = {"kind": "intended_source", "origin": "old_gold_text",
+                                    "audio_verified": False}
+    fixture(root, rows)
+    assert package.audit(root)["samples"] == 1
