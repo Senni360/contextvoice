@@ -87,6 +87,11 @@ points at this worker's src. Unintegrated APIs otherwise skip explicitly.
 
 - Offline contract and actual worker API regressions: **79 passed**, no skips,
   using the optional read-only sibling-source loader. Ruff and diff checks pass.
+- Integrated review worktree full offline run: **2,992 passed, 3 skipped,
+  54 subtests passed**, 410.88 s, `-m 'not gpu and not network'`. This run used
+  authorized main merge `222464c` and collected the earlier 73 focused checks;
+  the final six added checks passed in the subsequent 79-check focused run.
+  Log: `D:\contextvoice-data\runs\s3-quality\offline-full-01.log`.
 - Published real corpus metadata: **716 rows**, **683 Handy**, **33 Spokenly**;
   frozen date split **639 dev / 77 test**. All 716 references remain pending.
   The 676 Handy database rows are not the audio-corpus count; orphan/unreadable
@@ -104,6 +109,9 @@ points at this worker's src. Unintegrated APIs otherwise skip explicitly.
 - In-flight saved-output snapshot: **109 records / 7 arms**, **108 successful /
   1 failed**, no metadata contradiction. This is an unfinished sweep, not a
   complete cohort, frozen-test result, or accuracy measurement.
+- Provisional dev silver overlay: **11 silver / 5 pending** labels out of 16,
+  **0 provenance contradictions / 0 missing-evidence warnings**. This checks
+  the global overlay metadata, not leave-family-out source-engine accuracy.
 - Real-corpus accuracy, user-gold wrong changes, and Stop-to-editable latency:
   **not measured** by this worker. Language and control flags are not listened
   gold, and passing metadata checks cannot prove transcript truth.
