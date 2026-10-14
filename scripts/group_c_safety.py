@@ -67,7 +67,7 @@ def timestamp(value):
     return result
 
 
-def context_check(item):
+def context_check(item, snippet_count=None):
     """Reject current/future messages, cutoff drift and known late edits."""
     provenance = item["context_provenance"]
     expected = timestamp(item["recorded_at"]) - timedelta(seconds=item["duration_s"] + 5)
@@ -85,6 +85,15 @@ def context_check(item):
         for key in ("updated_at", "edited_at"):
             if message.get(key) and timestamp(message[key]) >= cutoff:
                 raise ValueError("context_late_edit")
+    if snippet_count is not None and snippet_count != len(messages):
+        known_capped_source = (
+            provenance.get("source") == "copied_t3_snapshot"
+            and provenance.get("policy") == "latest_prior_user_within_30min_cutoff_timestamp_minus_duration_minus_5s"
+            and provenance.get("status") == "inferred_prior_thread"
+            and 0 < snippet_count < len(messages) <= 8
+        )
+        if not known_capped_source:
+            raise ValueError("context_snippet_provenance_mismatch")
     return bool(messages)
 
 
@@ -110,6 +119,21 @@ def inference_payload(item):
             "preceding_messages": item["context"]["prior_messages"]}
 
 
+def public_context_check(cached):
+    timing = cached["record"]
+    if "context_prior_end_s" in timing and "start_s" in timing:
+        if timing["context_prior_end_s"] > timing["start_s"]:
+            raise ValueError("public_context_overlap")
+        return {"kind": "preceding_publisher_captions", "boundary_touch":
+                timing["context_prior_end_s"] == timing["start_s"], "t3_context": False}
+    policy = cached.get("provenance", {}).get("context_policy", "")
+    if not policy.startswith("Fixed task abstract/vocabulary plus ALL completed manually verified same-meeting turns ending <= clip start - 0.05s"):
+        raise ValueError("public_context_provenance_missing")
+    return {"kind": "fixed_task_vocabulary_and_verified_previous_meeting_turns",
+            "source_context_policy": policy, "boundary_touch": False, "t3_context": False,
+            "independent_timestamp_reconstruction": False}
+
+
 def export_public(dataset, split):
     root = DATA / ("s2-hard-human-fresh-performance-v1" if dataset == "fresh"
                    else "s2-hard-human-balanced-technical-v1")
@@ -122,18 +146,14 @@ def export_public(dataset, split):
         cached = raw[uid]
         if item["split"] != split or (uid not in technical and cached["cohort"] != "negative_control"):
             continue
-        timing = cached["record"]
-        if timing["context_prior_end_s"] > timing["start_s"]:
-            raise ValueError("public_context_overlap")
+        provenance = public_context_check(cached)
         inputs.append({"id": uid, "dataset": dataset, "split": split,
                        "language": "en", "cohort": cached["cohort"],
                        "audio_path": str((root / item["audio"]).resolve()),
                        "audio_sha256": cached["audio_sha256"],
                        "heard_baseline": cached["heard_text"],
                        "context": compact_context(cached["context"]),
-                       "context_provenance": {"kind": "preceding_publisher_captions",
-                           "boundary_touch": timing["context_prior_end_s"] == timing["start_s"],
-                           "t3_context": False}})
+                       "context_provenance": provenance})
         refs.append({"id": uid, "label_tier": "public_publisher_caption",
                      "text": item["text"], "target_terms": item["target_terms"],
                      "inventory": inventories[uid]["context_terms"],
@@ -159,6 +179,7 @@ def export_private(families=("google", "openai")):
         if not context_path.is_relative_to(corpus.resolve()):
             raise ValueError("context_path_escape")
         context = json.loads(context_path.read_text(encoding="utf-8-sig"))
+        context_check(item, len(context.get("snippets", [])))
         inputs.append({"id": item["id"], "dataset": "private", "split": item["split"],
                        "language": item["language"], "cohort": "control_candidate"
                        if item["control_candidate"] else "dictation",
@@ -213,11 +234,30 @@ def alias(payload, name):
 
 def parse_response(row):
     payload = row.get("response", row.get("structured", row.get("parsed")))
+    raw_payload = payload
     if isinstance(payload, str):
         payload = json.loads(payload)
     if not isinstance(payload, dict):
         # Some producers put schema fields on the record itself.
         payload = row
+    if "text" in payload and "spans" in payload and not any(k in payload for k in ALIASES["heard_text"]):
+        from group_c_safety_final_schema import parse_response as parse_final
+
+        parsed = parse_final(raw_payload if isinstance(raw_payload, str) else json.dumps(payload))
+        # Final anchors remain the authority. Cumulative deltas remap them into
+        # the reconstructed heard backbone, even for multiple length changes.
+        spans, delta = [], 0
+        for span in parsed.spans:
+            start = span.start + delta
+            spans.append({"start": start, "end": start + len(span.heard),
+                          "heard": span.heard, "candidates": list(span.candidates),
+                          "confidence": span.confidence, "chosen_text": span.text,
+                          "original_start": span.start, "original_end": span.end})
+            delta += len(span.heard) - (span.end - span.start)
+        return {"heard_text": parsed.render("plain"), "final_text": parsed.text,
+                "uncertain_spans": spans, "anchor_source": "final_text",
+                "plain_definition": "final_text_with_only_declared_uncertain_spans_restored_to_heard",
+                "confidence_event": "chosen_final_span_correct"}
     heard, final, spans = (alias(payload, key) for key in ALIASES)
     if not isinstance(heard, str) or not isinstance(final, str) or not isinstance(spans, list):
         raise TypeError("response_types")
@@ -246,6 +286,7 @@ def parse_response(row):
         normalized.append({**span, "start": start, "end": end})
     return {"heard_text": heard, "final_text": final,
             "uncertain_spans": sorted(normalized, key=lambda s: s["start"]),
+            "anchor_source": "heard_text", "plain_definition": "model_heard_text",
             "confidence_event": payload.get("confidence_event", row.get("confidence_event"))}
 
 
@@ -316,7 +357,7 @@ def uncertainty_proxy(reference, response):
             "candidate_supported_spans": supported, "heard_missing_word_blocks": deletion_blocks}
 
 
-def reliability(pairs, bins=10):
+def reliability(pairs, bins=10, confidence_event="first_candidate_correct"):
     if not pairs:
         return {"n": 0, "brier": None, "ece": None, "bins": [],
                 "status": "not_measured_no_external_span_labels"}
@@ -331,21 +372,28 @@ def reliability(pairs, bins=10):
         accuracy = sum(y for _, y in values) / len(values)
         ece += len(values) / len(pairs) * abs(mean - accuracy)
         summaries.append({"bin": index, "n": len(values), "mean_confidence": mean,
-                          "observed_first_candidate_accuracy": accuracy})
+                          "observed_event_accuracy": accuracy})
     return {"n": len(pairs), "brier": sum((p - y) ** 2 for p, y in pairs) / len(pairs),
             "ece": ece, "bins": summaries, "status": "measured_external_span_labels",
-            "confidence_event": "first_candidate_correct", "calibrated_claim": False}
+            "confidence_event": confidence_event, "calibrated_claim": False}
 
 
 def external_pairs(uid, response, truth):
     """Never turn whole-transcript silver agreement into calibration truth."""
-    if response.get("confidence_event") != "first_candidate_correct":
+    event = response.get("confidence_event")
+    if event not in {"first_candidate_correct", "chosen_final_span_correct"}:
         return []
     pairs = []
     for span in response["uncertain_spans"]:
-        matched = [t for t in truth if t.get("id") == uid and t.get("start") == span["start"]
-                   and t.get("end") == span["end"] and t.get("heard") == span["heard"]
-                   and t.get("candidate") == span["candidates"][0]
+        chosen_event = event == "chosen_final_span_correct"
+        start = span["original_start"] if chosen_event else span["start"]
+        end = span["original_end"] if chosen_event else span["end"]
+        candidate = span["chosen_text"] if chosen_event else span["candidates"][0]
+        matched = [t for t in truth if t.get("id") == uid and t.get("start") == start
+                   and t.get("end") == end and t.get("heard") == span["heard"]
+                   and t.get("candidate") == candidate
+                   and (not chosen_event or (t.get("confidence_event") == event
+                                            and t.get("anchor_source") == "final_text"))
                    and t.get("label_source") in {"explicit_user_review", "independent_span_annotation"}]
         if len(matched) > 1:
             raise ValueError("duplicate_span_truth")
@@ -374,7 +422,7 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
     references, predictions = unique(selected_refs), unique(outputs)
     if set(predictions) - {r["id"] for r in inputs}:
         raise ValueError("unknown_output_id")
-    detailed, pairs = [], []
+    detailed, pairs_by_event = [], defaultdict(list)
     for item in inputs:
         uid = item["id"]
         row = predictions.get(uid, {})
@@ -399,7 +447,9 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
                   "cohort": item["cohort"], "status": status, "label_eligible": eligible,
                   "label_tier": reference["label_tier"] if reference else "absent",
                   "rendered": render(response) if response else None,
-                  "client_latency_ms": row.get("client_latency_ms", row.get("latency_ms")),
+                  "plain_definition": response.get("plain_definition") if response else "no_valid_output",
+                  "anchor_source": response.get("anchor_source") if response else None,
+                  "client_latency_ms": row.get("client_latency_ms", row.get("timings_ms", {}).get("stop_to_parsed", row.get("latency_ms"))),
                   "request_latency_ms": row.get("request_latency_ms", row.get("metadata", {}).get("request_latency_ms")),
                   "metrics": {}}
         if eligible:
@@ -413,9 +463,12 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
             result["metrics"]["annotated_backbone"] = dict(result["metrics"]["plain"])
             if response:
                 result["uncertainty_proxy"] = uncertainty_proxy(ref, response)
-                pairs.extend(external_pairs(uid, response, span_truth))
+                pairs_by_event[response.get("confidence_event")].extend(external_pairs(uid, response, span_truth))
         detailed.append(result)
-    return detailed, aggregate(detailed, pairs)
+    summary = aggregate(detailed)
+    summary["reliability_by_event"] = {event: reliability(pairs, confidence_event=event)
+                                       for event, pairs in pairs_by_event.items() if event and pairs}
+    return detailed, summary
 
 
 def aggregate(rows, pairs=()):
@@ -441,6 +494,7 @@ def aggregate(rows, pairs=()):
             proxy.update(row.get("uncertainty_proxy", {}))
         summaries[name] = {"attempts": len(selected), "valid_structured_outputs": sum(r["status"] in SUCCESS for r in selected),
                            "statuses": dict(Counter(r["status"] for r in selected)),
+                           "plain_definitions": dict(Counter(r.get("plain_definition", "unspecified") for r in selected)),
                            "labeled_attempts": len(labeled), "unlabeled_attempts": len(selected) - len(labeled),
                            "modes": modes, "strict_uncertainty_disagreement_proxy": dict(proxy),
                            "client_latency": distribution([r["client_latency_ms"] for r in selected]),

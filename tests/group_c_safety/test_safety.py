@@ -186,3 +186,78 @@ def test_output_storage_refuses_checkout(tmp_path):
 def test_timing_absence_not_zero():
     assert safety.distribution([None, float("nan")])["p50_ms"] is None
     assert safety.distribution([10, 20])["p50_ms"] == 15
+
+
+def final_payload():
+    return {"text": "useState and AuthProvider", "spans": [
+        {"start": 0, "end": 8, "text": "useState", "heard": "use state",
+         "candidates": ["use state", "useState"], "confidence": .8},
+        {"start": 13, "end": 25, "text": "AuthProvider", "heard": "auth provider",
+         "candidates": ["AuthProvider"], "confidence": .6}]}
+
+
+def test_final_anchors_remap_two_variable_length_replacements():
+    parsed = safety.parse_response({"response": final_payload()})
+    assert parsed["heard_text"] == "use state and auth provider"
+    assert [(s["start"], s["end"]) for s in parsed["uncertain_spans"]] == [(0, 9), (14, 27)]
+    assert [parsed["heard_text"][s["start"]:s["end"]] for s in parsed["uncertain_spans"]] == ["use state", "auth provider"]
+    rendered = safety.render(parsed)
+    assert rendered["corrected"] == "useState and AuthProvider"
+    assert rendered["annotated"] == 'use state [maybe: "use state" | "useState"] and auth provider [maybe: "AuthProvider"]'
+
+
+def test_final_confidence_is_chosen_span_not_first_candidate():
+    parsed = safety.parse_response({"response": final_payload()})
+    assert parsed["confidence_event"] == "chosen_final_span_correct"
+    truth = [{"id": "fixture", "start": 0, "end": 8, "heard": "use state",
+              "candidate": "useState", "correct": True, "label_source": "explicit_user_review",
+              "confidence_event": "chosen_final_span_correct", "anchor_source": "final_text"}]
+    assert safety.external_pairs("fixture", parsed, truth) == [(.8, True)]
+    truth[0]["candidate"] = "use state"
+    assert safety.external_pairs("fixture", parsed, truth) == []
+    truth[0]["candidate"] = "useState"
+    truth[0]["confidence_event"] = "first_candidate_correct"
+    assert safety.external_pairs("fixture", parsed, truth) == []
+
+
+def test_final_schema_invalid_anchor_and_duplicate_json_rejected():
+    payload = final_payload()
+    payload["spans"][1]["start"] = 12
+    with pytest.raises(ValueError):
+        safety.parse_response({"response": payload})
+    with pytest.raises(ValueError):
+        safety.parse_response({"response": '{"text":"a","text":"b","spans":[]}'})
+
+
+def test_nested_model_stop_to_parsed_latency():
+    row = {"id": "fixture", "status": "ok", "response": {"text": "rust on the bike", "spans": []},
+           "timings_ms": {"stop_to_parsed": 1234, "client": 1000}}
+    rows, summary = safety.evaluate([item()], [reference()], [row], family="google")
+    assert rows[0]["client_latency_ms"] == 1234
+    assert summary["strata"]["all"]["client_latency"]["p50_ms"] == 1234
+
+
+def test_public_meeting_policy_and_unknown_policy():
+    known = {"record": {}, "provenance": {"context_policy": "Fixed task abstract/vocabulary plus ALL completed manually verified same-meeting turns ending <= clip start - 0.05s; names require prior mention."}}
+    assert safety.public_context_check(known)["kind"] == "fixed_task_vocabulary_and_verified_previous_meeting_turns"
+    known["provenance"]["context_policy"] = "unknown"
+    with pytest.raises(ValueError, match="provenance_missing"):
+        safety.public_context_check(known)
+    with pytest.raises(ValueError, match="overlap"):
+        safety.public_context_check({"record": {"start_s": 10, "context_prior_end_s": 11}})
+
+
+def test_known_capped_private_collector_can_have_fewer_snippets():
+    source = timestamp_item()
+    provenance = source["context_provenance"]
+    provenance.update(source="copied_t3_snapshot", status="inferred_prior_thread",
+                      policy="latest_prior_user_within_30min_cutoff_timestamp_minus_duration_minus_5s",
+                      message_count=8)
+    provenance["messages"] *= 8
+    assert safety.context_check(source, 7)
+    provenance["source"] = "unknown"
+    with pytest.raises(ValueError, match="snippet_provenance_mismatch"):
+        safety.context_check(source, 7)
+    provenance["source"] = "copied_t3_snapshot"
+    with pytest.raises(ValueError, match="snippet_provenance_mismatch"):
+        safety.context_check(source, 9)
