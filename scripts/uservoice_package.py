@@ -8,6 +8,7 @@ import json
 import math
 import re
 import wave
+from array import array
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
@@ -67,6 +68,7 @@ def audit(root: Path, *, budget_root: Path | None = None, max_gb: float = 30,
     hashes, rates = {}, Counter()
     samples = target_count = trap_count = audio_bytes = 0
     duration = 0.0
+    quality = Counter()
     with manifest.open(encoding="utf-8-sig") as stream:
         for line_number, line in enumerate(stream, 1):
             if not line.strip():
@@ -127,8 +129,14 @@ def audit(root: Path, *, budget_root: Path | None = None, max_gb: float = 30,
                 if audio.getcomptype() != "NONE":
                     raise ValueError("compressed_wav_not_supported")
                 # Reading the declared frames detects truncated synthesis output.
-                if len(audio.readframes(frames)) != frames * 2:
+                pcm = audio.readframes(frames)
+                if len(pcm) != frames * 2:
                     raise ValueError("truncated_audio")
+                values = array("h", pcm)
+                if not any(values):
+                    raise ValueError("silent_audio_requires_synthesis_retry")
+                if any(abs(value) >= 32760 for value in values):
+                    quality["clips_with_full_scale_samples"] += 1
             duration += frames / rate
             audio_bytes += path.stat().st_size
             rates[str(rate)] += 1
@@ -163,6 +171,7 @@ def audit(root: Path, *, budget_root: Path | None = None, max_gb: float = 30,
         "audio_seconds": round(duration, 3), "audio_bytes": audio_bytes,
         "group_storage_bytes": total_bytes, "storage_limit_bytes": int(max_gb * 1_000_000_000),
         "sample_rates": dict(rates), **{key: dict(value) for key, value in counters.items()},
+        "signal_quality": dict(quality),
         "audio_sha256": hashes,
     }
 

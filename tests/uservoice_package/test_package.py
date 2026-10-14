@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import wave
+from array import array
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,7 @@ def fixture(root, rows=None):
     for row in rows:
         with wave.open(str(root / row["audio"]), "wb") as audio:
             audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
-            audio.writeframes(b"\0\0" * 160)
+            audio.writeframes(array("h", [0, 1200, 0, -1200] * 40).tobytes())
     (root / "manifest.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
     return rows
 
@@ -94,3 +95,13 @@ def test_source_gold_provenance_does_not_claim_generated_gold(tmp_path):
                                     "audio_verified": False}
     fixture(root, rows)
     assert package.audit(root)["samples"] == 1
+
+
+def test_empty_signal_requires_synthesis_retry(tmp_path):
+    root = tmp_path / "dataset"
+    fixture(root)
+    with wave.open(str(root / "one.wav"), "wb") as audio:
+        audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        audio.writeframes(b"\0\0" * 160)
+    with pytest.raises(ValueError, match="silent_audio"):
+        package.audit(root)
