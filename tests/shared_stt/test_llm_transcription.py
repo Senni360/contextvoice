@@ -203,3 +203,39 @@ def test_unknown_chat_audio_tariff_stays_blocked(isolated, monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda *a, **kw: pytest.fail("unknown audio uploaded"))
     with pytest.raises(llm.BudgetExceeded, match="audio pricing"):
         llm.chat(messages(), "unknown/audio", tag="shared-stt-test")
+
+
+def test_pinned_fast_provider_uses_endpoint_tariff_for_cap_and_routing(isolated, monkeypatch):
+    monkeypatch.setattr(llm, "_pricing", lambda model: {
+        "prompt": .000000037, "completion": .00000017, "request": 0})
+    selected = {"prompt": .00000035, "completion": .00000075, "request": 0}
+    monkeypatch.setattr(llm, "_selected_provider_prices", lambda model, providers: selected)
+    calls = []
+
+    def send(url, **kwargs):
+        calls.append(kwargs["json"])
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "choices": [{"message": {"content": "offline"}, "finish_reason": "stop"}],
+            "usage": {"cost": .001}, "provider": "Cerebras"})
+
+    monkeypatch.setattr(httpx, "post", send)
+    data = [{"role": "user", "content": "offline prefix"}]
+    result = llm.chat(data, "openai/gpt-oss-120b", tag="shared-stt-test",
+                      provider_preferences={"only": ["cerebras/fp16"], "allow_fallbacks": False})
+    assert result.provider == "Cerebras"
+    assert calls[0]["provider"]["max_price"]["prompt"] == pytest.approx(.7)
+    assert calls[0]["provider"]["max_price"]["completion"] == pytest.approx(1.5)
+    assert calls[0]["provider"]["only"] == ["cerebras/fp16"]
+
+
+def test_provider_price_selection_reads_matching_endpoint_only(isolated, monkeypatch):
+    monkeypatch.setattr(llm, "RUNS_DIR", isolated)
+    metadata = {"data": {"endpoints": [
+        {"tag": "cheap", "provider_name": "Cheap", "pricing": {"prompt": .00000001, "completion": .00000001}},
+        {"tag": "cerebras/fp16", "provider_name": "Cerebras", "pricing": {"prompt": .00000035, "completion": .00000075}},
+    ]}}
+    monkeypatch.setattr(httpx, "get", lambda url, **kw: httpx.Response(
+        200, request=httpx.Request("GET", url), json=metadata))
+    assert llm._selected_provider_prices("openai/gpt-oss-120b", ["cerebras/fp16"])["prompt"] == .00000035
+    with pytest.raises(llm.BudgetExceeded, match="unavailable"):
+        llm._selected_provider_prices("openai/gpt-oss-120b", ["unlisted"])

@@ -254,6 +254,46 @@ def _audio_endpoint_prices(model: str, structured: bool) -> tuple[dict, list[str
             sorted({tag for tag, _ in accepted}))
 
 
+def _selected_provider_prices(model: str, requested: list[str]) -> dict[str, float]:
+    """Bound explicit fast-provider routing using its own tariff, not catalog minimum."""
+    cache = RUNS_DIR / ("openrouter-provider-" + hashlib.sha256(model.encode()).hexdigest()[:16] + ".json")
+    data = None
+    if cache.exists() and time.time() - cache.stat().st_mtime < 3600:
+        try:
+            data = json.loads(cache.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            pass
+    if not isinstance(data, dict):
+        response = httpx.get(f"https://openrouter.ai/api/v1/models/{model}/endpoints", timeout=30)
+        response.raise_for_status()
+        data = response.json()["data"]
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        temporary = cache.with_suffix(f".{uuid.uuid4().hex}.tmp")
+        temporary.write_text(json.dumps(data), encoding="utf-8")
+        temporary.replace(cache)
+    chosen = {value.casefold() for value in requested}
+    accepted = []
+    for endpoint in data.get("endpoints", []):
+        tag = str(endpoint.get("tag", "")).casefold()
+        name = str(endpoint.get("provider_name", "")).casefold()
+        if not (tag in chosen or name in chosen or tag.split("/")[0] in chosen):
+            continue
+        pricing = endpoint.get("pricing")
+        if not isinstance(pricing, dict) or not {"prompt", "completion"} <= pricing.keys():
+            raise BudgetExceeded("Requested provider has missing pricing")
+        try:
+            values = _tier_prices([pricing, *pricing.get("overrides", [])], pricing,
+                                  ["prompt", "completion", "request"])
+        except (TypeError, ValueError, AttributeError):
+            raise BudgetExceeded("Requested provider has invalid pricing") from None
+        if any(not math.isfinite(value) or value < 0 for value in values.values()):
+            raise BudgetExceeded("Requested provider has invalid pricing")
+        accepted.append(values)
+    if not accepted:
+        raise BudgetExceeded("Requested provider pricing is unavailable")
+    return {key: max(prices[key] for prices in accepted) for key in accepted[0]}
+
+
 def chat(
     messages: list[dict],
     model: str,
@@ -355,8 +395,11 @@ def chat(
     # Reserve atomically before dispatch. Outstanding reservations count against
     # both caps; provider inference does not need to hold the ledger lock.
     t0 = time.perf_counter()
+    selected_prices = (_selected_provider_prices(model, provider_preferences["only"])
+                       if provider_preferences and provider_preferences.get("only") else {})
     with _LEDGER_LOCK:
         prices = _pricing(model)
+        prices = {key: max(value, selected_prices.get(key, 0)) for key, value in prices.items()}
         if response_schema is not None:
             parameters = _model_metadata(model).get("supported_parameters")
             if isinstance(parameters, list) and "temperature" not in parameters:
