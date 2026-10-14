@@ -130,7 +130,8 @@ paid correction calls; this snippet is an integration contract.
 
 ## Verification and measurement status
 
-Offline synthetic timestamp fixtures: 24 tests passed. They exercise real owner
+Offline synthetic timestamp fixtures: 29 streaming tests passed; combined with
+V-fast's existing 23 tests, 52 passed. Ruff checks pass. They exercise real owner
 thread inference, stable agreement, tail-window truncation, timestamp drift,
 correction seams, coalescing, audio/context validation, timeout/cancel stale-result
 suppression, GPU-session thread ownership, idle release and privacy-safe errors.
@@ -141,7 +142,47 @@ $env:CONTEXTVOICE_ENV='C:\Users\senni\contextvoice\.env'
 & D:\contextvoice-data\venv\Scripts\python.exe -m pytest tests/streaming -q --basetemp D:\contextvoice-data\tmp\s3-v-stream-tests
 ```
 
-Real corpus paced replay, physical microphone latency, full Stop-to-editable UI
-latency and transcript accuracy: not measured at this initial API commit. Replay
-results will be recorded explicitly as component measurements. User-gold genuine
-wrong counts are unavailable until the review pack is completed.
+## Measured real DEV replay
+
+Saved aggregates: `D:\contextvoice-data\runs\s3-v-stream\dev-auto-v2\summary.json`.
+Private transcripts remain in that directory's `records.jsonl`, never in git.
+Frozen R DEV date split, ID-order selection within language strata, duration
+12–45 seconds, at most two clips per stratum: five clips qualified (two English,
+two Dutch/mixed, one uncertain). Selection does not use transcript accuracy or
+silver confidence. Configuration stayed at chunk 3 s / holdback 1 s / overlap
+0.6 s. All five completed without issue codes, 38 real incremental/final window
+decodes, zero cloud calls. The session captures copied real audio at 100 ms pacing
+with actual background CUDA Whisper; nothing mocks ASR or inserts an ASR delay.
+
+Actual Stop-to-returned-local-text wall time, successful clips, numpy linear
+percentiles (small cohorts; no population claim):
+
+| Baseline-heuristic stratum | n | p50 seconds | p95 seconds |
+|---|---:|---:|---:|
+| Overall | 5 | 0.643 | 1.132 |
+| English | 2 | 0.620 | 0.640 |
+| Dutch/mixed | 2 | 1.051 | 1.173 |
+| Uncertain | 1 | 0.610 | 0.610 |
+
+Whisper detected `en` on 22 windows and `nl` on 16. This is provider/model
+language evidence, not human language/dialect gold. The uncertain clip's five
+windows selected English. No clip was English-forced. Median final ASR window
+was 5.05 seconds of audio including boundary overlap; median committed fraction
+immediately before Stop was 65.7%. In-flight incremental work can commit more
+words while Stop waits, and its time is included in the measured Stop wall time.
+All streams drained and the owner model released. Cohort wall time including
+startup was 131.932 seconds; explicit model warmup was 23.667 seconds.
+
+These **raw local ASR component** times exclude correction, physical microphone
+capture, audio encoding/upload/HTTP (absent in this local path), and composer
+delivery. They do not establish full Stop-to-editable product latency. The four
+earlier cold DEV failures remain in `dev-auto-v1`: two acquisition failures and
+two Stop timeouts; one stream had not drained at its bounded wait boundary, and
+its owned process subsequently exited. Do not combine warm successes with cold
+failures into a success-only product claim.
+
+Held-out TEST replay, correction-enabled end-to-end latency, physical microphone,
+composer delivery, TermAcc/WER, genuine wrong changes and gold accuracy are **not
+measured**. No app output, T3 sent message or same-family ASR result is used as a
+reference. Existing U-eval gold rescoring can consume `dev-auto-v2\records.jsonl`
+after the user review pack is completed, retaining family exclusions and failures.
