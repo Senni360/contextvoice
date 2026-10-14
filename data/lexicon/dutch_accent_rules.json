@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "description": "Dutch-accented English and Dutch/English code-switching for candidate generation. English ASR keys are the mishearings of a Dutch accent. Dutch ASR keys are Dutch spellings of English tech terms inside Dutch sentences. Inflection forms are explicit so real Dutch words are never stripped to a tech stem.",
+  "phenomena": [
+    "th_stopping",
+    "final_devoicing",
+    "wv_confusion",
+    "guttural_g",
+    "short_vowel_shift",
+    "long_vowel_shift",
+    "dutch_orthography",
+    "dutch_asr_respelling",
+    "dutch_verb_inflection",
+    "code_switch_compounds"
+  ],
+  "th_stopping": {
+    "replacements": ["d", "t"],
+    "note": "Dental fricative becomes a stop: the→de/te, thread→dread/tread."
+  },
+  "final_devoicing": {
+    "map": {"b": "p", "d": "t", "g": "k", "v": "f", "z": "s"},
+    "before_silent_e": {"b": "p", "d": "t", "v": "f", "z": "s"},
+    "note": "Word-final voiced obstruents devoice: load→loat, node→note, bug→buk. g before silent e is left alone."
+  },
+  "wv_confusion": {
+    "initial_v": "w",
+    "initial_w": "v",
+    "skip_initial_prefixes": ["wh"],
+    "medial": true,
+    "note": "Dutch /ʋ/ sits between English v and w: view→wiew, vite→wite, server→serwer."
+  },
+  "guttural_g": {
+    "initial": ["ch", "gh", "h"],
+    "final": "ch",
+    "skip_prefixes": ["gh"],
+    "min_length": 3,
+    "note": "Dutch g is /x/ or /ɣ/. English ASR writes ch, gh, or h: git→chit, log→loch."
+  },
+  "vowel_shifts": [
+    {"op": "replace_once", "src": "oo", "dst": "oe", "kind": "long", "note": "goose vowel, Dutch oe: loop→loep, hook→hoek"},
+    {"op": "replace_once", "src": "ee", "dst": "ie", "kind": "long", "note": "fleece vowel: see→sie"},
+    {"op": "replace_once", "src": "oa", "dst": "oo", "kind": "long", "note": "goat spelling: load→lood"},
+    {"op": "replace_once", "src": "ea", "dst": "ie", "kind": "long", "note": "fleece/face spelling"},
+    {"op": "trap_a", "kind": "short", "note": "TRAP /æ/ → e when a is the only vowel: branch→brench"},
+    {"op": "kit_i", "kind": "short", "max_len": 4, "note": "KIT i → ie in a short closed syllable: git→giet"},
+    {"op": "magic_e", "kind": "long", "map": {"a": "ee", "i": "ie", "o": "oo"}, "note": "silent-e lengthening: state→steet, code→coat, node→nood"}
+  ],
+  "dutch_orthography": [
+    {"op": "replace_prefix", "src": "sch", "dst": "sk", "note": "schema→skema"},
+    {"op": "replace", "src": "queue", "dst": "kjoe"},
+    {"op": "replace", "src": "sh", "dst": "sj"},
+    {"op": "replace", "src": "ch", "dst": "sj", "note": "branch→bransj"},
+    {"op": "replace", "src": "ck", "dst": "k"},
+    {"op": "replace", "src": "ph", "dst": "f"},
+    {"op": "replace", "src": "que", "dst": "kwe", "note": "request→rekwest"},
+    {"op": "replace", "src": "qu", "dst": "kw"},
+    {"op": "replace", "src": "x", "dst": "ks", "note": "fix→fiks"},
+    {"op": "replace_c", "note": "c not before h becomes k: commit→kommit, config→konfig"},
+    {"op": "replace", "src": "oo", "dst": "oe"},
+    {"op": "replace", "src": "ee", "dst": "ie"},
+    {"op": "replace", "src": "oa", "dst": "oo"},
+    {"op": "replace_suffix", "src": "y", "dst": "ie", "note": "query→kwerie after que→kwe"},
+    {"op": "replace", "src": "usj", "dst": "oesj", "note": "push→poesj"}
+  ],
+  "inflection_patterns": {
+    "infinitive_suffix": "en",
+    "participle_prefix": "ge",
+    "participle_suffixes": ["t", "d", "ed"],
+    "note": "Patterns describe the paradigm. Only the explicit verb forms below are matched, so geven/werken/merken do not become tech stems."
+  },
+  "verbs": [
+    {
+      "stem": "commit",
+      "spellings": ["kommit"],
+      "infinitives": ["committen", "kommitten"],
+      "participles": ["gecommit", "gekommit"],
+      "other": ["committe"]
+    },
+    {
+      "stem": "push",
+      "spellings": ["poesj", "pusj"],
+      "infinitives": ["puschen", "pushen", "poesjen"],
+      "participles": ["gepusht", "gepushed"],
+      "other": []
+    },
+    {
+      "stem": "deploy",
+      "spellings": ["diplooi"],
+      "infinitives": ["deployen"],
+      "participles": ["gedeployed", "gedeployd"],
+      "other": ["deployde"]
+    },
+    {
+      "stem": "pull",
+      "spellings": [],
+      "infinitives": ["pullen"],
+      "participles": ["gepullt", "gepulld"],
+      "other": []
+    },
+    {
+      "stem": "merge",
+      "spellings": ["merdj"],
+      "infinitives": ["mergen"],
+      "participles": ["gemerged", "gemergd"],
+      "other": []
+    },
+    {
+      "stem": "fix",
+      "spellings": ["fiks"],
+      "infinitives": ["fixen", "fiksen"],
+      "participles": ["gefixt", "gefixd"],
+      "other": []
+    },
+    {
+      "stem": "refactor",
+      "spellings": [],
+      "infinitives": ["refactoren"],
+      "participles": ["gerefactord", "gerefactort"],
+      "other": []
+    },
+    {
+      "stem": "rebase",
+      "spellings": [],
+      "infinitives": ["rebasen"],
+      "participles": ["gerebased"],
+      "other": []
+    },
+    {
+      "stem": "stash",
+      "spellings": ["stesj"],
+      "infinitives": ["stashen"],
+      "participles": ["gestasht"],
+      "other": []
+    },
+    {
+      "stem": "fetch",
+      "spellings": ["fetsj"],
+      "infinitives": ["fetchen"],
+      "participles": ["gefetcht"],
+      "other": []
+    },
+    {
+      "stem": "clone",
+      "spellings": [],
+      "infinitives": ["clonen"],
+      "participles": ["gecloned"],
+      "other": []
+    },
+    {
+      "stem": "fork",
+      "spellings": [],
+      "infinitives": ["forken"],
+      "participles": ["geforkt"],
+      "other": []
+    },
+    {
+      "stem": "lint",
+      "spellings": [],
+      "infinitives": ["linten"],
+      "participles": ["gelint"],
+      "other": []
+    },
+    {
+      "stem": "debug",
+      "spellings": [],
+      "infinitives": ["debuggen"],
+      "participles": ["gedebugd"],
+      "other": []
+    },
+    {
+      "stem": "revert",
+      "spellings": [],
+      "infinitives": ["reverten"],
+      "participles": ["gereverted"],
+      "other": []
+    },
+    {
+      "stem": "squash",
+      "spellings": ["skwosj"],
+      "infinitives": ["squashen"],
+      "participles": ["gesquasht"],
+      "other": []
+    },
+    {
+      "stem": "cherry-pick",
+      "spellings": [],
+      "infinitives": ["cherry-picken"],
+      "participles": ["gecherry-picked"],
+      "other": []
+    }
+  ],
+  "terms": {
+    "the": ["de", "te"],
+    "thread": ["tread", "dread", "tred"],
+    "node": ["note", "nood", "noot"],
+    "load": ["loat", "lood"],
+    "view": ["wiew", "vieuw"],
+    "vite": ["wide", "wite", "veet"],
+    "cache": ["kesj", "kasj"],
+    "async": ["esink", "asink"],
+    "await": ["eweet"],
+    "null": ["nul"],
+    "use state": ["useState-hook", "usestate-hook", "joesteet", "joesteet-hook", "yousteet"],
+    "pull request": ["pull rekwest", "pullen rekwest", "poel rekwest"],
+    "git": ["giet", "chit", "ghit"]
+  },
+  "aliases": {
+    "usestate": "use state",
+    "useState": "use state",
+    "use-state": "use state",
+    "useState-hook": "use state",
+    "usestate-hook": "use state"
+  },
+  "index_blocklist": [
+    "de", "het", "een", "van", "voor", "met", "naar", "op", "te", "dat", "die", "dit", "deze",
+    "niet", "wel", "maar", "ook", "nog", "dan", "als", "of", "om", "tot", "bij", "uit", "aan",
+    "over", "onder", "tussen", "zonder", "en", "ik", "je", "jij", "u", "we", "wij", "ze", "zij",
+    "hij", "hun", "haar", "zijn", "mijn", "jouw", "ons", "er", "zo", "al", "na", "per", "geen",
+    "welk", "welke", "wat", "hoe", "waar", "wanneer", "waarom", "wie", "hem", "hen", "me", "mij",
+    "jou", "nou", "toch", "eens", "even", "juist", "bijna", "heel", "erg", "veel", "meer",
+    "minder", "alleen", "zelf", "andere", "ander", "alles", "niets", "iemand", "niemand", "iets",
+    "geven", "gegeven", "werkt", "werken", "gewerkt", "merken", "gemerkt", "komen", "komt",
+    "gekomen", "maken", "gemaakt", "kijken", "gekeken", "denken", "gedacht", "zeggen", "gezegd",
+    "lopen", "gelopen", "kopen", "gekocht", "hopen", "weten", "zien", "gezien", "staan", "vragen",
+    "vinden", "gevonden", "noemen", "gebruiken", "gebruikt", "proberen", "gebeuren", "gebeurd",
+    "schrijven", "geschreven", "lezen", "horen", "blijven", "krijgen", "nemen", "genomen", "doen",
+    "gedaan", "gaan", "gegaan", "hebben", "heeft", "gehad", "worden", "wordt", "geworden",
+    "kunnen", "kan", "moeten", "moet", "willen", "wil", "zullen", "mogen", "mag", "betekenen",
+    "vertellen", "bellen", "stellen", "melden", "gelden", "liggen", "leggen", "zetten", "zitten",
+    "praten", "spreken", "begrijpen", "vergeten", "beginnen", "winnen", "brengen", "dragen",
+    "houden", "volgen", "voelen", "kiezen", "leren", "helpen", "lijken", "bestaan", "gewoon",
+    "geweest", "noten", "boten", "boeken", "woorden", "woord", "hoofd", "goed", "groot", "brood",
+    "rood", "dood", "nood", "noot", "lood", "hoek", "map", "nul", "bestand", "venster", "scherm",
+    "toets", "muis", "toetsenbord", "programma", "functie", "variabele", "lijst", "waarde", "fout",
+    "boot", "pad", "man", "kant", "land", "hand", "stad", "tijd", "jaar", "dag", "naam", "nummer",
+    "taal", "regel", "huis", "water", "geld", "werk", "leven", "wereld", "kind", "kinderen",
+    "vrouw", "vriend", "idee", "groep", "deel", "stap", "uur", "maand", "morgen", "avond",
+    "vandaag", "gisteren", "altijd", "nooit", "soms", "vaak", "weer", "nieuw", "oud", "lang",
+    "hoog", "laag", "snel", "open", "dicht", "klaar", "samen", "tegen", "tijdens", "binnen",
+    "buiten", "kasje", "branche", "klonen", "neem", "giet", "gieten", "boom", "kat", "hond", "vis", "boek",
+    "tafel", "stoel", "deur", "raam", "stad", "dorp", "straat", "plein", "brug", "kerk",
+    "school", "les", "klas", "vraag", "antwoord", "probleem", "voorbeeld", "gebruiker",
+    "onderdeel", "systeem", "letter", "zin", "punt", "lijn", "vak", "baan", "mens", "mensen",
+    "heer", "reden", "geval", "soort", "eind", "begin", "rest", "beurt", "minuut", "week",
+    "keer", "plaats", "nacht", "straks", "best", "lekker", "mooi", "kort", "laat", "vroeg",
+    "druk", "lastig", "belangrijk", "mogelijk", "nodig", "duidelijk", "eigen", "vol", "leeg",
+    "af", "weg", "terug", "sinds", "vanwege", "boven", "links", "rechts", "voet", "voeten",
+    "doeken", "hoeken", "bot", "bos", "dak", "muur", "vloer", "lamp", "fiets", "auto", "trein",
+    "bus", "weg", "zon", "maan", "ster", "lucht", "zee", "berg", "gras", "bloem", "dier"
+  ]
+}
