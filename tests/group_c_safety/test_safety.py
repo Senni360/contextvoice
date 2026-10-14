@@ -364,3 +364,31 @@ def test_canonical_overlay_requires_exact_family_exclusion_and_consistency():
     overlay["provenance"]["t3_sent_text_used_as_label"] = True
     with pytest.raises(ValueError, match="unverified_family"):
         safety.family_excluded_overlay([overlay], "fixture", "openai")
+
+
+def test_final_offset_remap_handles_different_signed_length_deltas():
+    payload = final_payload()
+    payload["spans"][0]["heard"] = "use the state"  # +5 characters
+    payload["spans"][1]["heard"] = "auth"  # -8 characters
+    parsed = safety.parse_response({"response": payload})
+    assert parsed["heard_text"] == "use the state and auth"
+    assert [(s["start"], s["end"]) for s in parsed["uncertain_spans"]] == [(0, 13), (18, 22)]
+    assert safety.render(parsed)["corrected"] == "useState and AuthProvider"
+
+
+def test_candidate_oracle_is_separate_from_committed_false_insertions():
+    parsed = safety.parse_response({"response": {"heard_text": "use state", "final_text": "use state",
+        "uncertain_spans": [{"heard": "use state", "start": 0, "end": 9,
+                             "candidates": ["useState", "Rust"], "confidence": .7}]}})
+    result = safety.candidate_oracle("useState", ["useState"], ["useState", "Rust"], parsed)
+    assert result["final_target_hits"] == 0
+    assert result["final_or_valid_candidate_oracle_hits"] == 1
+    assert result["candidate_false_inventory_suggestions"] == 1
+    assert result["additional_false_inventory_suggestions_not_committed"] == 1
+
+
+def test_failed_output_gets_no_raw_candidate_oracle_credit():
+    result = safety.candidate_oracle("useState", ["useState"], ["Rust"], None)
+    assert result["target_count"] == 1
+    assert result["final_or_valid_candidate_oracle_hits"] == 0
+    assert result["candidate_strings"] == 0

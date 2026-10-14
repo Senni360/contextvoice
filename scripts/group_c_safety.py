@@ -360,6 +360,28 @@ def strict_counts(reference, output):
             "strict_reference_tokens": len(ref)}
 
 
+def candidate_oracle(reference, targets, inventory, response):
+    """Potential alternative containment, never accuracy or agent intent.
+
+    Called only after local schema/anchor validation. Failed output receives no
+    raw-response/candidate credit and keeps every reference target denominator.
+    """
+    final = response["final_text"] if response else ""
+    candidates = [c for span in response["uncertain_spans"] for c in span["candidates"]] if response else []
+    final_hits = sum(contains_term(final, term) for term in targets)
+    oracle_hits = sum(contains_term(final, term) or any(contains_term(c, term) for c in candidates)
+                      for term in targets)
+    suggested_false = [term for term in dict.fromkeys(inventory)
+                       if not contains_term(reference, term) and any(contains_term(c, term) for c in candidates)]
+    return {"target_count": len(targets), "final_target_hits": final_hits,
+            "final_or_valid_candidate_oracle_hits": oracle_hits,
+            "additional_candidate_oracle_hits": oracle_hits - final_hits,
+            "candidate_strings": len(candidates),
+            "candidate_false_inventory_suggestions": len(suggested_false),
+            "additional_false_inventory_suggestions_not_committed": sum(not contains_term(final, t) for t in suggested_false),
+            "outputs_with_candidate_false_inventory_suggestions": int(bool(suggested_false))}
+
+
 def uncertainty_proxy(reference, response):
     """Strict reference-disagreement coverage, not human uncertainty truth.
 
@@ -561,6 +583,7 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
                 raise ValueError("dependent_silver_reference")
         result = {"id": uid, "split": item["split"], "language": item["language"],
                   "cohort": item["cohort"], "status": status, "label_eligible": eligible,
+                  "output_validity": "valid" if response else "no_valid_output",
                   "label_tier": reference["label_tier"] if reference else "absent",
                   "rendered": render(response) if response else None,
                   "plain_definition": response.get("plain_definition") if response else "no_valid_output",
@@ -586,6 +609,7 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
             result["target_gains_vs_heard"] = sum(contains_term(final, t) and not contains_term(heard, t) for t in targets)
             result["target_losses_vs_heard"] = sum(contains_term(heard, t) and not contains_term(final, t) for t in targets)
             result["final_annotation_disagreement"] = final_disagreement_coverage(ref, response)
+            result["candidate_oracle"] = candidate_oracle(ref, targets, inventory, response)
             if response:
                 result["uncertainty_proxy"] = uncertainty_proxy(ref, response)
                 proxy_kind = "caption" if reference["label_tier"] == "public_publisher_caption" else "silver"
@@ -602,7 +626,7 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
 def aggregate(rows, pairs=()):
     summaries = {}
     strata = {"all": rows}
-    for axis in ("split", "language", "cohort", "label_tier"):
+    for axis in ("split", "language", "cohort", "label_tier", "output_validity"):
         for value in sorted({r[axis] for r in rows}):
             strata[axis + ":" + value] = [r for r in rows if r[axis] == value]
     metric_keys = ("target_hits", "target_count", "term_fa", "word_errors", "reference_words",
@@ -619,9 +643,11 @@ def aggregate(rows, pairs=()):
                            if sums["reference_words"] else None}
         proxy = Counter()
         final_proxy = Counter()
+        oracle = Counter()
         for row in labeled:
             proxy.update(row.get("uncertainty_proxy", {}))
             final_proxy.update(row.get("final_annotation_disagreement", {}))
+            oracle.update(row.get("candidate_oracle", {}))
         confidences = [c for r in selected for c in r.get("self_report_confidences", [])]
         summaries[name] = {"attempts": len(selected), "valid_structured_outputs": sum(r["status"] in SUCCESS for r in selected),
                            "statuses": dict(Counter(r["status"] for r in selected)),
@@ -633,6 +659,10 @@ def aggregate(rows, pairs=()):
                                if final_proxy["final_error_units_including_missing"] else None},
                            "caption_alignment_proxy": summarize_alignment_proxy([r["caption_alignment_proxy"] for r in labeled if "caption_alignment_proxy" in r], "caption"),
                            "silver_alignment_proxy": summarize_alignment_proxy([r["silver_alignment_proxy"] for r in labeled if "silver_alignment_proxy" in r], "silver"),
+                           "candidate_oracle": {**dict(oracle),
+                               "potential_coverage": oracle["final_or_valid_candidate_oracle_hits"] / oracle["target_count"]
+                               if oracle["target_count"] else None,
+                               "interpretation": "Potential exact-case target containment in final text OR valid anchored alternatives; NOT TermAcc or agent intent. False suggestions are NOT committed insertions; inventory-limited distinct terms per utterance."},
                            "strict_uncertainty_proxy_rates": {
                                "heard_disagreement_coverage": proxy["covered_disagreement_tokens"] / proxy["heard_disagreement_tokens"]
                                if proxy["heard_disagreement_tokens"] else None,

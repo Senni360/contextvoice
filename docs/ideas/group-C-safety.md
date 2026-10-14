@@ -1,4 +1,4 @@
-# Group C safety and provenance
+# Group C safety: frozen primary audit
 
 Worker `w/s3-gc-safety`; no paid calls, GPU, model imports, shared-file changes,
 product defaults, or UI integration. Lead owns model continuation and freeze.
@@ -84,7 +84,69 @@ remain n=0. Final-token disagreement coverage includes unflagged errors and
 reference-only missing tokens, so confidence/annotation suppression cannot hide
 omitted words from the coverage denominator.
 
-## DEV snapshot, 20:20 CEST (selection only)
+## Frozen full primary TEST
+
+Lead selected GPT audio mini, 16 ranked terms, temperature0, unique literal span
+anchors locally converted to final offsets, max_tokens1024, timeout35s. Exact
+candidate deduplication preserves case and option sets. Freeze preceded all full
+TEST calls; audit verifies parameter and inference-source hashes against it.
+All **320 planned clips** complete: fresh239, balanced65, private16. Public
+producer scores reproduce with **zero mismatches**. Seven failed fresh hard JSON
+outputs remain empty and retain every target/reference-word denominator.
+
+| Cohort | Valid/attempts | Hits | Strict inventory FA | Word errors | Successful client p50/p95 s |
+|---|---:|---:|---:|---:|---:|
+| Fresh hard |212/219|165/237|18|633/4904 (12.91%)|1.993/3.147|
+| Fresh controls |20/20|24/24|1|16/437|1.737/2.542|
+| Balanced hard |55/55|43/58|1|178/1121 (15.88%)|1.724/2.658|
+| Balanced controls |10/10|10/10|0|5/184|1.806/2.216|
+| Private contextual TEST |16/16|unmeasured|unmeasured|unmeasured|1.990/3.150|
+
+Strict case-only reference differences: fresh hard38/controls0; balanced hard9/
+controls2. These include benign caption-format differences and are not human-gold
+wrong-change counts. The controls still acquire ordinary word errors and one
+inventory false insertion. Inventory FA is case-sensitive and incomplete outside
+the supplied terms. Private TEST has **0/16 independent silver references**, not
+zero errors: source-family votes cover DEV only, and no eligible TEST overlay or
+user gold exists. All private attempts retain validity/timing counts.
+
+**No primary default promotion.** Historical opt-in Sol gets225/237 fresh, FA4,
+WER192/4904; Mini loses60 targets and adds14 inventory FA. Balanced Sol gets46/58,
+FA0, WER136/1121; Mini loses3 targets and adds one FA. Mini is faster than the
+historical Sol text stage, but these are not newly paired product timings and
+Mini's medians exceed1.5s. Composer delivery and user intent remain unmeasured.
+
+Caption-alignment proxy, chosen uncertain final spans only:
+
+| Cohort | Compatible/n | Mean self-confidence | Brier proxy | ECE proxy | Covered/all strict final error units |
+|---|---:|---:|---:|---:|---:|
+| Fresh hard |137/373|.985|.6092|.6175|516/963|
+| Fresh controls |19/32|.983|.3921|.3891|17/32|
+| Balanced hard |19/87|.984|.7528|.7659|188/277|
+| Balanced controls |8/13|.998|.3816|.3823|8/16|
+
+Confidence is far above compatibility with this narrow strict caption event.
+Captions are not listened gold; punctuation, written-form alternatives and
+repeated-word alignment affect it. Spans are correlated within clips and selected
+by the model, so this is neither all-word nor acoustic/user-gold calibration.
+Formal external/gold reliability remains **n=0, Brier/ECE unmeasured**. Coverage
+includes unflagged disagreements and missing reference tokens; valid-only strata
+are available separately from failures. Do not suppress annotation by treating
+these self-reports as calibrated probabilities.
+
+Candidate-assisted oracle coverage adds **zero targets**: fresh165/237,
+balanced43/58; controls retain24/24 and10/10. Valid alternatives suggest18 false
+inventory terms on fresh hard, one on balanced hard, one on fresh controls, zero
+on balanced controls; none add a false suggestion beyond already committed text.
+Suggestions are not committed insertions; oracle containment is not TermAcc or
+agent-intent accuracy. Invalid raw candidates receive zero credit.
+
+Full handoff: `coordination/safety-final-models.json`; per-run private/public
+audits: `safety/audits/models/final-*/summary.json`. The separate frozen speed
+context experiment is pending; its small subset cannot establish global default
+promotion over the complete primary failure.
+
+## DEV selection and immutable replay provenance
 
 The recovered eight-clip balanced pilots each contain six hard clips/seven targets
 and two controls. Lite: 4/7 hard hits, FA0, WER12/108, successful client p50 16.95s.
@@ -93,7 +155,7 @@ p50 1.72s. All three produce 8/8 valid outputs. Pro's six attempts time out and
 score full deletions; they are not successful safety preservation. Earlier
 memory/preparation-failed pilots and cancelled speed attempts remain separate.
 Producer public metrics reproduce with zero mismatches. No default recommendation
-can follow from these small DEV pilots; the frozen full evaluation is pending.
+can follow from these small DEV pilots alone.
 
 Private DEV original calls (nine each) initially validate messages4/9 and terms6/9.
 The lead traced failures to exact repeated candidate strings and made an OFFLINE
@@ -103,7 +165,9 @@ terms-only has16 errors (5.26%) versus messages20 (6.58%); both inventoryFA0 and
 five strict case-only reference differences. Two clips lack silver, and there
 are zero independently supported target terms. DEV preference: terms-only.
 Replays have no fresh client timing; original calls/failures/producer hashes remain
-immutable. Detailed aggregates are in coordination's `*-dedup-replay.json`/`.md`.
+immutable. The active pointer is `coordination/safety-private-dev-current.json`,
+which links `safety-private-dev-comparison-dedup-replay.json`/`.md`; the legacy
+original-invalid-arm comparison is preserved and is not the freeze rationale.
 
 The producer's generic `digest()` LF-normalizes even binary audio bytes. The audit
 verifies the raw current source hash and the producer's legacy normalized digest,
@@ -118,12 +182,13 @@ $python='D:/contextvoice-data/venv/Scripts/python.exe'
 & $python scripts/group_c_safety.py prepare
 & $python scripts/group_c_safety.py audit-models
 & $python scripts/group_c_safety.py audit-speed
+& $python scripts/group_c_safety.py audit-speed-recovery
 & $python scripts/group_c_safety.py compare-private-dev --replay
 & $python scripts/group_c_safety.py controls
 & $python -m pytest tests/group_c_safety/test_safety.py -q --basetemp D:/contextvoice-data/sprint3-groups/C/safety/pytest-final
 ```
 
-Run one Python process at a time and wait for exit. Focused verification: **36
+Run one Python process at a time and wait for exit. Focused verification: **42
 tests pass**, scoped Ruff passes. New dependencies: none. Shared-file requests:
-none. Full-model and private TEST conclusions will replace this DEV snapshot when
-saved runs and independent references land; scoring does not change a freeze.
+none. Private TEST accuracy awaits independent references or explicit user gold;
+scoring never changes a freeze or retries a paid request.
