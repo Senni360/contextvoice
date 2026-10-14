@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import time
 from collections import Counter
 from dataclasses import asdict
@@ -17,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from contextvoice.app.streaming import StreamingConfig, StreamingSession
+from contextvoice.app.streaming import StreamingConfig, StreamingModelWorker, StreamingSession
 from contextvoice.asr.whisper import WhisperEngine
 from contextvoice.types import SAMPLE_RATE, as_mono16k
 
@@ -161,6 +162,8 @@ def main():
     parser.add_argument("--chunk-seconds", type=float, default=3)
     parser.add_argument("--capture-chunk-seconds", type=float, default=0.1)
     parser.add_argument("--stop-timeout", type=float, default=20)
+    parser.add_argument("--warm-timeout", type=float, default=90)
+    parser.add_argument("--wall-budget", type=float, default=180)
     parser.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
     parser.add_argument("--language", choices=["auto", "en", "nl"], default="auto")
     args = parser.parse_args()
@@ -171,6 +174,8 @@ def main():
         args.max_seconds,
         args.capture_chunk_seconds,
         args.stop_timeout,
+        args.warm_timeout,
+        args.wall_budget,
     ):
         if not math.isfinite(value) or value <= 0:
             parser.error("time limits must be finite and positive")
@@ -187,7 +192,27 @@ def main():
     if args.language == "en":
         rows = [r for r in rows if r["replay_language_group"] == "english"]
     results = []
-    with (out / "records.jsonl").open("w", encoding="utf-8") as destination:
+    cohort_started = time.perf_counter()
+    engine = ReplayWhisper(
+        device=args.device,
+        language=None if args.language == "auto" else args.language,
+        local_files_only=True,
+        lock_timeout=10,
+    )
+    process_path = out / "process.json"
+    process_path.write_text(
+        json.dumps({"pid": os.getpid(), "stage": "warming", "owned_gpu_session": True}),
+        encoding="utf-8",
+    )
+    with (
+        StreamingModelWorker(engine) as warm_owner,
+        (out / "records.jsonl").open("w", encoding="utf-8") as destination,
+    ):
+        startup = warm_owner.warmup(args.warm_timeout)
+        process_path.write_text(
+            json.dumps({"pid": os.getpid(), "stage": "measuring", "owned_gpu_session": True}),
+            encoding="utf-8",
+        )
         for row in rows:
             record = {
                 "id": row["id"],
@@ -203,17 +228,22 @@ def main():
                 "label_kind": "none_latency_only",
             }
             try:
+                if (
+                    time.perf_counter() - cohort_started + row["duration_s"] + args.stop_timeout
+                    > args.wall_budget
+                ):
+                    record.update(
+                        status="skipped", issue="slot_wall_budget", native_worker_closed=True
+                    )
+                    destination.write(json.dumps(record) + "\n")
+                    results.append(record)
+                    continue
                 audio_path = on_data_drive(manifest.parent / row["audio"])
                 raw, sr = sf.read(audio_path, dtype="float32")
                 samples = as_mono16k(raw, sr)
-                engine = ReplayWhisper(
-                    device=args.device,
-                    language=None if args.language == "auto" else args.language,
-                    local_files_only=True,
-                    lock_timeout=30,
-                )
+                engine.detected_languages.clear()
                 result, snap, stop_ms, lag_ms, closed = replay(
-                    samples, engine, config, args.capture_chunk_seconds, args.stop_timeout
+                    samples, warm_owner, config, args.capture_chunk_seconds, args.stop_timeout
                 )
                 record.update(
                     status="ok" if result.status == "complete" else "failed",
@@ -232,7 +262,7 @@ def main():
                     final_audio_s=result.metrics["final_audio_s"],
                     metrics=result.metrics,
                     issues=result.issues,
-                    window_languages=engine.detected_languages,
+                    window_languages=list(engine.detected_languages),
                 )
             except Exception as error:  # noqa: BLE001 - aggregate code only, private errors stay hidden
                 record.update(status="failed", issue="replay_error:" + type(error).__name__)
@@ -251,6 +281,18 @@ def main():
             )
             if record.get("native_worker_closed") is False:
                 break  # Do not create a second GPU owner while native inference drains.
+    model_closed = warm_owner.close(args.warm_timeout)
+    process_path.write_text(
+        json.dumps(
+            {
+                "pid": os.getpid(),
+                "stage": "finished",
+                "owned_gpu_session": False,
+                "model_worker_closed": model_closed,
+            }
+        ),
+        encoding="utf-8",
+    )
     summary = {
         "measurement": "real_recording_paced_replay_component_last_sample_to_local_text",
         "physical_microphone": "not_measured",
@@ -258,6 +300,10 @@ def main():
         "correction": "none",
         "cloud_calls": 0,
         "concurrency": 1,
+        "startup": startup,
+        "cohort_wall_s": time.perf_counter() - cohort_started,
+        "model_worker_closed_after_cohort": model_closed,
+        "selected_count": len(rows),
         "language": args.language,
         "config": asdict(config),
         "split": args.split,

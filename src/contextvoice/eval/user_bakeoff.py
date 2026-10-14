@@ -460,6 +460,35 @@ def summarize(
             and math.isfinite(r["client_latency_ms"])
             and r["client_latency_ms"] >= 0
         ]
+        attempt_latencies = [
+            float(r["client_latency_ms"])
+            for r in saved
+            if isinstance(r.get("client_latency_ms"), (int, float))
+            and math.isfinite(r["client_latency_ms"])
+            and r["client_latency_ms"] >= 0
+        ]
+        timing_stages = {}
+        for stage in (
+            "encoding_ms",
+            "local_preparation_ms",
+            "shared_call_wall_ms",
+            "request_latency_ms",
+            "client_wall_ms",
+        ):
+            values = [
+                float(r["metadata"][stage])
+                for r in saved
+                if r.get("status") in SUCCESS
+                and isinstance(r.get("metadata"), dict)
+                and isinstance(r["metadata"].get(stage), (int, float))
+                and math.isfinite(r["metadata"][stage])
+                and r["metadata"][stage] >= 0
+            ]
+            timing_stages[stage] = {
+                "n": len(values),
+                "p50": _percentile(values, 0.5),
+                "p95": _percentile(values, 0.95),
+            }
         return {
             "eligible_items": len(eligible_ids),
             "saved_items": len(saved),
@@ -496,6 +525,10 @@ def summarize(
             "latency_success_count": len(success_latencies),
             "client_latency_ms_p50": _percentile(success_latencies, 0.5),
             "client_latency_ms_p95": _percentile(success_latencies, 0.95),
+            "latency_attempt_count": len(attempt_latencies),
+            "attempt_wall_ms_p50": _percentile(attempt_latencies, 0.5),
+            "attempt_wall_ms_p95": _percentile(attempt_latencies, 0.95),
+            "timing_stages_ms": timing_stages,
             "latency_kinds": sorted({r.get("latency_kind", "unspecified") for r in saved}),
             "connection_policies": sorted(
                 {r.get("connection_policy", "not_recorded") for r in saved}
@@ -943,6 +976,8 @@ def _run_arms(
                                     "hint_status",
                                     "streaming_supported",
                                     "hints_sent",
+                                    "hints_requested",
+                                    "hint_effectiveness_measured",
                                     "hint_kind",
                                     "hint_provider",
                                     "keyterm_count",
@@ -951,6 +986,8 @@ def _run_arms(
                                     "shared_call_wall_ms",
                                     "client_wall_ms",
                                     "language_hint",
+                                    "audio_seconds",
+                                    "size_policy_bound",
                                 )
                                 if isinstance(metadata, dict)
                                 and key in metadata
