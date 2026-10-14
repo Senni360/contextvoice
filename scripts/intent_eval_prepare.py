@@ -5,19 +5,29 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 
+from intent_eval_common import (
+    BUDGET_USD,
+    TAG,
+    build_messages,
+    digest,
+    language_group,
+    private_path,
+    read_json,
+    read_jsonl,
+    validate_prior_context,
+    write_json,
+    write_jsonl,
+)
+
 from contextvoice.resolve.generative import GenerativeConfig, GenerativeResolver
 from contextvoice.resolve.proposal_gate import gate
 from contextvoice.types import ContextBundle, Term, Transcript
 
-from intent_eval_common import (
-    BUDGET_USD, TAG, build_messages, digest, language_group, private_path, read_json,
-    read_jsonl, validate_prior_context, write_json, write_jsonl,
-)
-
 
 def correction_chat(messages, model, **kwargs):
-    from contextvoice import llm
     import json
+
+    from contextvoice import llm
 
     messages = [dict(m) for m in messages]
     messages[0]["content"] += "\nPreserve the spoken language, including Dutch and code switching; never translate to English."
@@ -59,9 +69,9 @@ def select_cohort(rows, dev_n, test_n):
                                key=lambda r: (r["duration_s"], r["recorded_at"], r["id"]))
                  for group in ("english", "dutch", "mixed", "unknown")}
         while len([r for r in selected if r["split"] == split]) < limit and any(pools.values()):
-            for group in pools:
-                if pools[group] and len([r for r in selected if r["split"] == split]) < limit:
-                    selected.append(pools[group].pop(0))
+            for pool in pools.values():
+                if pool and len([r for r in selected if r["split"] == split]) < limit:
+                    selected.append(pool.pop(0))
     return selected
 
 
@@ -72,6 +82,7 @@ def main():
     parser.add_argument("--dev-n", type=int, default=4)
     parser.add_argument("--test-n", type=int, default=6)
     parser.add_argument("--max-duration", type=float, default=45)
+    parser.add_argument("--ids-from", help="Restrict to a previously frozen shared JSONL cohort (e.g. U items.jsonl)")
     parser.add_argument("--correction-model", default="openai/gpt-6.1-sol")
     parser.add_argument("--allow-cloud", action="store_true")
     parser.add_argument("--select-only", action="store_true")
@@ -80,13 +91,17 @@ def main():
     if args.dev_n < 0 or args.test_n < 0 or args.dev_n + args.test_n > 40:
         raise ValueError("cohort size must be between 0 and 40")
     output.mkdir(parents=True, exist_ok=True)
-    candidates, exclusions = prepare_candidates(read_jsonl(manifest_path), manifest_path.parent,
+    manifest = read_jsonl(manifest_path)
+    ids = {r["id"] for r in read_jsonl(args.ids_from)} if args.ids_from else None
+    candidates, exclusions = prepare_candidates([r for r in manifest if ids is None or r["id"] in ids], manifest_path.parent,
                                                 max_duration=args.max_duration)
     selected = select_cohort(candidates, args.dev_n, args.test_n)
     policy = {"format": "cv-agent-v1", "selection": "shortest-per-language-round-robin-prior-only-v1",
               "manifest_sha256": digest(read_jsonl(manifest_path)), "ids": [r["id"] for r in selected],
               "dev_n": args.dev_n, "test_n": args.test_n, "max_duration": args.max_duration,
               "correction_model": args.correction_model, "source_arm": "app-raw-unchecked"}
+    if ids is not None:
+        policy["shared_cohort_ids_digest"] = digest(sorted(ids))
     freeze_path = output / "cohort-freeze.json"
     if freeze_path.exists() and read_json(freeze_path) != policy:
         raise ValueError("cohort freeze mismatch; use a new output directory")
@@ -134,5 +149,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception:  # noqa: BLE001 - prevent private payloads in CLI tracebacks
         raise SystemExit("intent preparation failed; details suppressed to protect private inputs") from None

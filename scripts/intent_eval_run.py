@@ -5,9 +5,18 @@ from __future__ import annotations
 import argparse
 import json
 
-from contextvoice.resolve.agent_output import FORMAT_VERSION, OUTPUT_MODES
+from intent_eval_common import (
+    append_jsonl,
+    digest,
+    infer,
+    private_path,
+    read_json,
+    read_jsonl,
+    score,
+    write_json,
+)
 
-from intent_eval_common import append_jsonl, digest, infer, private_path, read_json, read_jsonl, score, write_json
+from contextvoice.resolve.agent_output import FORMAT_VERSION, OUTPUT_MODES
 
 
 def main():
@@ -51,11 +60,13 @@ def main():
                     keys.add(key)
     summary = score(rows, records, models=args.models)
     write_json(output / "summary.json", summary)
-    print(json.dumps(summary))
+    print(json.dumps({"records_n": len(records), "success_n": sum(r["status"] == "ok" for r in records),
+                      "split": args.split, "label_tier": summary["label_tier"],
+                      "scored_clip_n_per_arm": sorted({r["scored_n"] for r in summary["results"] if r["language_group"] == "all"})}))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception:  # noqa: BLE001 - prevent private payloads in CLI tracebacks
         raise SystemExit("intent run failed; details suppressed to protect private inputs") from None

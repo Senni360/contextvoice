@@ -13,7 +13,12 @@ from pathlib import Path
 from time import perf_counter
 
 from contextvoice.eval.metrics import contains_term
-from contextvoice.resolve.agent_output import AGENT_INSTRUCTION, FORMAT_VERSION, OUTPUT_MODES, render_output
+from contextvoice.resolve.agent_output import (
+    AGENT_INSTRUCTION,
+    FORMAT_VERSION,
+    OUTPUT_MODES,
+    render_output,
+)
 
 TAG = "s3-w-intent"
 BUDGET_USD = 4.0
@@ -73,7 +78,7 @@ def digest(value):
 
 def timestamp(value):
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
         if parsed.tzinfo is None:
             raise ValueError
         return parsed.timestamp()
@@ -176,7 +181,7 @@ def infer(row, mode, model, *, chat_fn=None):
         record.update(identifiers=list(dict.fromkeys(identifiers)), status="ok", text="\n".join(dict.fromkeys(identifiers)),
                       request_latency_ms=getattr(reply, "request_latency_ms", None),
                       provider=getattr(reply, "provider", None))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - provider errors may echo private inputs
         # Provider/JSON errors can echo private input. Store categories only.
         record["error_kind"] = "budget" if isinstance(exc, llm.BudgetExceeded) else (
             "invalid_or_oversize" if isinstance(exc, (ValueError, TypeError)) else "provider_failure")
@@ -236,8 +241,8 @@ def score(rows, records, *, models, gold_reviews=None):
     for (split, model, mode, stratum), cohort in sorted(groups.items()):
         counters = {"attempted_n": len(cohort), "scored_n": 0, "success_n": 0, "failure_n": 0,
                     "target_hits": 0, "target_count": 0, "identifier_set_matches": 0,
-                    "extra_identifier_disagreements": 0, "negative_controls_n": 0,
-                    "negative_controls_set_matches": 0, "english_forced_excluded_n": 0}
+                    "extra_identifier_disagreements": 0, "zero_target_items_n": 0,
+                    "zero_target_set_matches": 0, "english_forced_excluded_n": 0}
         latencies = []
         for row in cohort:
             record = index.get((row["id"], model, mode), {})
@@ -256,8 +261,8 @@ def score(rows, records, *, models, gold_reviews=None):
             counters["target_count"] += len(target_set)
             counters["identifier_set_matches"] += int(success and identifiers == target_set)
             counters["extra_identifier_disagreements"] += len(identifiers - target_set)
-            counters["negative_controls_n"] += int(not targets)
-            counters["negative_controls_set_matches"] += int(success and not identifiers and not targets)
+            counters["zero_target_items_n"] += int(not targets)
+            counters["zero_target_set_matches"] += int(success and not identifiers and not targets)
         n, denominator = counters["scored_n"], counters["target_count"]
         results.append({"split": split, "model": model, "mode": mode, "language_group": stratum, **counters,
                         "target_recall": counters["target_hits"] / denominator if denominator else None,
@@ -286,7 +291,9 @@ def score(rows, records, *, models, gold_reviews=None):
         if n:
             agreement["identifier_set_agreement"] = agreement["identifier_set_matches"] / n
             agreement["normalized_transcript_agreement"] = agreement["normalized_transcript_matches"] / n
-    return {"format_version": FORMAT_VERSION, "label_tier": "user_gold" if gold_reviews is not None else "silver",
+    scored = any(r["scored_n"] for r in results)
+    tier = ("user_gold" if scored else "pending_user_gold") if gold_reviews is not None else ("silver" if scored else "pending_silver")
+    return {"format_version": FORMAT_VERSION, "label_tier": tier,
             "metric_kind": "identifier_agreement_proxy_not_full_task_success", "results": results,
             "genuine_wrong_changes": None, "silver_to_gold": agreement if gold_reviews is not None else None,
             "gold_scope": "literal identifier recall within frozen inventory; review transcript is not an executable intent specification"}

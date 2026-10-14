@@ -30,11 +30,13 @@ def main():
         raise ValueError("unsupported review schema")
     summary = score(rows, records, models=models, gold_reviews=reviews)
     write_json(private_path(args.output), summary)
-    print(json.dumps(summary))
+    print(json.dumps({"records_n": len(records), "label_tier": summary["label_tier"],
+                      "scored_clip_n_per_arm": sorted({r["scored_n"] for r in summary["results"] if r["language_group"] == "all"}),
+                      "silver_to_gold": summary["silver_to_gold"]}))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception:  # noqa: BLE001 - prevent private payloads in CLI tracebacks
         raise SystemExit("intent rescore failed; details suppressed to protect private inputs") from None

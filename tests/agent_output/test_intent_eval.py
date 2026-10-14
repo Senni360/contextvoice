@@ -9,11 +9,18 @@ from types import SimpleNamespace
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from intent_eval_common import (  # noqa: E402
-    TAG, build_messages, english_forced, infer, language_group, private_path,
-    reference_terms, score, validate_prior_context,
+from intent_eval_common import (
+    TAG,
+    build_messages,
+    english_forced,
+    infer,
+    language_group,
+    private_path,
+    reference_terms,
+    score,
+    validate_prior_context,
 )
-from intent_eval_prepare import prepare_candidates, select_cohort  # noqa: E402
+from intent_eval_prepare import select_cohort
 
 
 def item():
@@ -141,7 +148,7 @@ def test_missing_and_failed_calls_stay_in_denominator_even_controls():
     assert raw["failure_n"] == 1 and raw["target_hits"] == raw["target_count"] == 1
     assert raw["identifier_set_matches"] == 0
     assert raw["extra_identifier_disagreements"] == 1
-    assert raw["negative_controls_n"] == 1 and raw["negative_controls_set_matches"] == 0
+    assert raw["zero_target_items_n"] == 1 and raw["zero_target_set_matches"] == 0
     assert raw["latency_success_n"] == 1
     missing = next(r for r in report["results"] if r["mode"] == "agent" and r["language_group"] == "all")
     assert missing["failure_n"] == 2 and missing["target_hits"] == 0
@@ -152,6 +159,7 @@ def test_gold_only_completed_nonempty_and_silver_gold_agreement():
     row = item()
     reviews = {"reviews": {row["id"]: {"completed": False, "actual_said": "rename useState"}}}
     assert reference_terms(row, gold_reviews=reviews) is None
+    assert score([row], [], models=["openai/test"], gold_reviews=reviews)["label_tier"] == "pending_user_gold"
     reviews["reviews"][row["id"]]["completed"] = True
     records = [{"id": row["id"], "model": "openai/test", "mode": m, "status": "ok", "identifiers": ["useState"]}
                for m in ("raw", "corrected", "agent")]

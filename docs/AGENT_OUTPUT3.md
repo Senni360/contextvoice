@@ -40,7 +40,7 @@ utterance. Agent mode never derives alternatives from an ungated corrected strin
 
 ## Validation and measurements
 
-Offline format/evaluator tests: **47 passed**, including raw-offset reconstruction,
+Offline format/evaluator tests: **48 passed**, including raw-offset reconstruction,
 mixed accepted/rejected spans, Unicode/quotes/protocol literals, insert/delete,
 malformed evidence, payload-free errors, label-blind prompts, timestamp checks,
 family exclusions, language handling, retained failure denominators and later
@@ -60,10 +60,10 @@ Run from this worktree with the environment above:
 
 ```powershell
 # Freeze a short, language-balanced cohort. --select-only avoids all model calls.
-& D:\contextvoice-data\venv\Scripts\python.exe scripts/intent_eval_prepare.py --manifest D:\contextvoice-data\datasets\user-dictation-s3\manifest.jsonl --output D:\contextvoice-data\runs\s3-w-intent\real-v1 --allow-cloud
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/intent_eval_prepare.py --manifest D:\contextvoice-data\datasets\user-dictation-s3\manifest.jsonl --ids-from D:\contextvoice-data\runs\s3-u-eval\items.jsonl --dev-n 6 --test-n 8 --output D:\contextvoice-data\runs\s3-w-intent\real-u-v1 --allow-cloud
 # Complete DEV first; reuse the identical frozen format/policy on TEST.
-& D:\contextvoice-data\venv\Scripts\python.exe scripts/intent_eval_run.py --prepared D:\contextvoice-data\runs\s3-w-intent\real-v1\prepared.jsonl --output D:\contextvoice-data\runs\s3-w-intent\real-v1\dev --split dev --models openai/gpt-6.1-sol anthropic/claude-sonnet-5.5 --allow-cloud
-& D:\contextvoice-data\venv\Scripts\python.exe scripts/intent_eval_run.py --prepared D:\contextvoice-data\runs\s3-w-intent\real-v1\prepared.jsonl --output D:\contextvoice-data\runs\s3-w-intent\real-v1\test --split test --models openai/gpt-6.1-sol anthropic/claude-sonnet-5.5 --allow-cloud
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/intent_eval_run.py --prepared D:\contextvoice-data\runs\s3-w-intent\real-u-v1\prepared.jsonl --output D:\contextvoice-data\runs\s3-w-intent\real-u-v1\dev --split dev --models openai/gpt-6.1-sol anthropic/claude-sonnet-5.5 --allow-cloud
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/intent_eval_run.py --prepared D:\contextvoice-data\runs\s3-w-intent\real-u-v1\prepared.jsonl --output D:\contextvoice-data\runs\s3-w-intent\real-u-v1\test --split test --models openai/gpt-6.1-sol anthropic/claude-sonnet-5.5 --allow-cloud
 ```
 
 This pilot uses Handy `transcription_text` as the **unchecked raw input**; the
@@ -100,8 +100,16 @@ future user review can score them. No winner is declared without held-out labels
 
 ## Saved-output rescore (one command, no network)
 
+Build the common-reference overlay using the reviewed U agreement policy:
+
 ```powershell
-& D:\contextvoice-data\venv\Scripts\python.exe scripts/intent_eval_rescore.py --prepared D:\contextvoice-data\runs\s3-w-intent\real-v1\prepared.jsonl --records D:\contextvoice-data\runs\s3-w-intent\real-v1\dev\records.jsonl D:\contextvoice-data\runs\s3-w-intent\real-v1\test\records.jsonl --silver D:\contextvoice-data\runs\s3-u-eval\silver.jsonl --reviews D:\contextvoice-data\user-review\reviews.json --output D:\contextvoice-data\runs\s3-w-intent\real-v1\gold-summary.json
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/intent_eval_silver.py --prepared D:\contextvoice-data\runs\s3-w-intent\real-u-v1\prepared.jsonl --source-records D:\contextvoice-data\runs\s3-u-eval\records.jsonl --output D:\contextvoice-data\runs\s3-w-intent\real-u-v1\silver.jsonl
+```
+
+After the user completes the pack, one command re-scores saved predictions:
+
+```powershell
+& D:\contextvoice-data\venv\Scripts\python.exe scripts/intent_eval_rescore.py --prepared D:\contextvoice-data\runs\s3-w-intent\real-u-v1\prepared.jsonl --records D:\contextvoice-data\runs\s3-w-intent\real-u-v1\dev\records.jsonl D:\contextvoice-data\runs\s3-w-intent\real-u-v1\test\records.jsonl --silver D:\contextvoice-data\runs\s3-w-intent\real-u-v1\silver.jsonl --reviews D:\contextvoice-data\user-review\reviews.json --output D:\contextvoice-data\runs\s3-w-intent\real-u-v1\gold-summary.json
 ```
 
 Omit `--reviews` for silver scoring; omit `--silver` if none exists. Only
@@ -119,7 +127,12 @@ payload-free categories. Runs resume saved predictions without automatic retries
 
 Current corpus inspection: 716 recordings; 396 prior-context associations
 (362 DEV/34 TEST). Under fixed duration/provenance/byte limits, 304 eligible
-(279 DEV/25 TEST). Frozen pilot: DEV4 (English2/Dutch1/unknown1), TEST6
-(English3/unknown3). There are no Dutch/mixed contextual TEST clips in this
-corpus; held-out Dutch intent accuracy is **not measured**. Live agent accuracy
-and gold are pending; genuine wrong counts remain **not measured**.
+(279 DEV/25 TEST). Initial diagnostic pilot `real-v1`: DEV4
+(English2/Dutch1/unknown1), TEST6 (English3/unknown3), 24/24 DEV agent calls
+successful; no accuracy labels yet. The primary `real-u-v1` cohort restricts
+selection to U's frozen real-ASR items: DEV6 (English3/Dutch3), TEST8
+(English4/unknown4). All 14 guarded correction calls succeeded, generating six
+changed proposals and three rejected spans. There are no Dutch/mixed contextual
+TEST clips in this corpus; held-out Dutch intent accuracy is **not measured**.
+Live agent accuracy and gold are pending; genuine wrong counts remain
+**not measured**. No mode wins without independent held-out labels.
