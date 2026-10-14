@@ -46,6 +46,10 @@ $env:CONTEXTVOICE_ENV='C:\Users\senni\contextvoice\.env'
 Optional switches: `--records <records.jsonl>`, `--frozen-ids <ids.json>` (a JSON
 list of the expected selected IDs), `--pack <pack.json> --reviews <reviews.json>`,
 and `--memory-events <events.jsonl>`. All paths must stay in the D: data root.
+When checking scored rows, add `--source-records <records.jsonl>` to join actual
+engine family and upstream dependencies instead of relying on arm names. Only
+use `--frozen-ids` on a completed uniform cohort (for example a filtered test
+arm), not an in-flight dev sweep or deliberately excluded reference cohort.
 `--silver <silver.jsonl>` accepts U-eval's published family provenance overlay;
 `--timing-evidence <evidence.json>` checks measured concurrency/boundaries.
 
@@ -81,7 +85,7 @@ points at this worker's src. Unintegrated APIs otherwise skip explicitly.
 
 ## Results and limits
 
-- Offline contract and actual worker API regressions: **73 passed**, no skips,
+- Offline contract and actual worker API regressions: **79 passed**, no skips,
   using the optional read-only sibling-source loader. Ruff and diff checks pass.
 - Published real corpus metadata: **716 rows**, **683 Handy**, **33 Spokenly**;
   frozen date split **639 dev / 77 test**. All 716 references remain pending.
@@ -92,6 +96,8 @@ points at this worker's src. Unintegrated APIs otherwise skip explicitly.
   **396 context-bearing** items with strictly prior timestamp evidence,
   **320 no-context** items; all **683 Handy** rows retain raw/post separately.
   Context-thread associations remain timestamp-inferred and unverified.
+  Prior context is available for **362 dev / 34 test** clips; all 396 context
+  records report available edit-history checks.
 - Initial local review pack: **40 clips / 5 provisional easy controls**. Answers
   are blank; `user_gold_pending` is expected. Selection code uses disagreement
   and term density without reading silver confidence.
@@ -107,6 +113,24 @@ points at this worker's src. Unintegrated APIs otherwise skip explicitly.
   published contract keeps defaults unchanged; gold safety is not established.
 - Lead is requested to run the complete offline suite on merged main. A passing
   review worktree suite cannot substitute for post-integration validation.
+
+## Owner follow-up
+
+- U-eval's factory originally omitted cloud consent. Its current implementation
+  propagates explicit consent and language autodetection; regression verified.
+- Global gold discovery originally admitted W identifier lists as transcripts.
+  U-eval now excludes `output_kind=agent_identifiers`; regression verified. W's
+  intent rescore remains a separate metric and must be included in the final
+  documented review workflow.
+- Transport encoding/preparation/shared-call/total timing was initially dropped
+  from saved metadata. U-eval's current whitelist retains those component fields.
+- Product must consume language-safe acoustic follow-up `165dbe6` and pass known
+  language to its callback. English-only acoustic scoring abstains on Dutch,
+  mixed, and undetermined audio. No default promotion follows from abstentions.
+- S's frozen private61 diagnostic retains 44/85 synthetic written targets versus
+  55/85 ungated and two of twelve inherited diagnosed events. The recall target
+  is not met, and survival of inherited events is not genuine-wrong measurement
+  on real recordings. Threshold provenance and this limitation are documented.
 
 Progress and subsequent aggregate findings:
 `D:\contextvoice-data\sprint3-coordination\s3-quality.json`.

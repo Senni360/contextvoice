@@ -241,9 +241,17 @@ def audit_manifest(rows: list[dict], findings: Findings, *, root: Path | None = 
         findings.warning("corpus_empty")
 
 
-def audit_records(rows: list[dict], findings: Findings, *, expected_ids: set[str] | None = None):
+def audit_records(rows: list[dict], findings: Findings, *, expected_ids: set[str] | None = None,
+                  source_rows: list[dict] | None = None):
+    sources = {(row.get("id"), row.get("arm")): row for row in source_rows or []}
     arm_ids: dict[str, set[str]] = defaultdict(set)
     for row in rows:
+        if source_rows is not None:
+            source = sources.get((row.get("id"), row.get("arm")))
+            if source is None:
+                findings.warning("scored_output_source_missing")
+            else:
+                row = {**source, **row}
         findings.counts["output_rows"] += 1
         ident, arm = row.get("id"), row.get("arm", row.get("engine"))
         if not isinstance(ident, str) or not isinstance(arm, str):
@@ -259,6 +267,11 @@ def audit_records(rows: list[dict], findings: Findings, *, expected_ids: set[str
         if not isinstance(metrics, dict):
             findings.error("output_metrics_invalid")
             metrics = {}
+        if row.get("output_kind") == "agent_identifiers":
+            if any(metrics.get(key) is not None for key in ("reference_words", "word_errors", "wer")):
+                findings.error("agent_intent_scored_as_transcript_wer")
+            else:
+                findings.warning("agent_intent_requires_separate_gold_rescore")
         if tier(row) != "gold" and any(
             metrics.get(key) is not None or row.get(key) is not None
             for key in ("genuine_wrong", "genuine_wrong_changes", "genuine_false_alarms")
@@ -415,6 +428,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest")
     parser.add_argument("--records")
+    parser.add_argument("--source-records", help="Join scored rows to saved engine/dependency identity")
     parser.add_argument("--frozen-ids", help="JSON list of selected item IDs; never printed")
     parser.add_argument("--pack")
     parser.add_argument("--reviews")
@@ -445,7 +459,9 @@ def main(argv=None) -> int:
             audit_manifest(rows, findings, root=manifest.parent, contexts=contexts)
         if args.records:
             expected = set(read_json(private_path(args.frozen_ids))) if args.frozen_ids else None
-            audit_records(read_rows(private_path(args.records)), findings, expected_ids=expected)
+            sources = read_rows(private_path(args.source_records)) if args.source_records else None
+            audit_records(read_rows(private_path(args.records)), findings,
+                          expected_ids=expected, source_rows=sources)
         if bool(args.pack) != bool(args.reviews):
             findings.error("review_pack_and_answers_required_together")
         elif args.pack:

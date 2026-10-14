@@ -334,3 +334,18 @@ def test_batch_latency_wall_components_and_silver_gold_agreement_required():
     assert "asr_wall_encoding_evidence_missing" in findings.warnings
     assert "asr_wall_upload_evidence_missing" in findings.warnings
     assert "silver_to_gold_agreement_missing" in findings.warnings
+
+
+def test_agent_identifiers_never_count_as_transcript_wer():
+    row = output(output_kind="agent_identifiers", text="useState\nAuthProvider")
+    assert "agent_intent_scored_as_transcript_wer" in errors(review.audit_records, [row]).errors
+
+
+def test_scored_rows_join_actual_upstream_family_identity():
+    scored = output()
+    source = {"id": scored["id"], "arm": scored["arm"], "engine_family": "family/b",
+              "reference_exclude_families": ["family/b"]}
+    scored["reference_provenance"].update(agreeing_families=["family/b", "family/c"],
+                                          excluded_families=["family/a"])
+    findings = errors(review.audit_records, [scored], source_rows=[source])
+    assert "silver_reference_contains_scored_or_upstream_family" in findings.errors

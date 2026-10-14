@@ -7,6 +7,7 @@ read-only source loading; PYTHONPATH stays on the reviewer's own src directory.
 
 import importlib
 import importlib.util
+import json
 import os
 import sys
 from pathlib import Path
@@ -42,6 +43,22 @@ def module(name):
     spec = importlib.util.spec_from_file_location(name, source)
     loaded = importlib.util.module_from_spec(spec)
     sys.modules[name] = loaded
+    spec.loader.exec_module(loaded)
+    return loaded
+
+
+def gold_script():
+    module("contextvoice.eval.user_bakeoff")
+    source = Path(__file__).resolve().parents[2] / "scripts" / "eval_user_bakeoff_gold.py"
+    if not source.is_file():
+        root = os.environ.get("CONTEXTVOICE_REVIEW_WORKTREES")
+        if not root:
+            pytest.skip("gold workflow not integrated")
+        source = Path(root) / "s3-u-eval" / "scripts" / "eval_user_bakeoff_gold.py"
+    if not source.is_file():
+        pytest.skip("gold workflow not yet published")
+    spec = importlib.util.spec_from_file_location("sprint3_review_gold_workflow", source)
+    loaded = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(loaded)
     return loaded
 
@@ -222,3 +239,74 @@ def test_transport_autodetect_omits_english_hint_and_includes_encoding(monkeypat
     assert result.metadata["language_hint"] is None
     assert result.metadata["client_wall_ms"] >= result.metadata["encoding_ms"]
     assert result.metadata["mode"] == "batch" and not result.metadata["streaming_supported"]
+
+
+def test_actual_bakeoff_factory_propagates_consent_and_autodetection():
+    module("contextvoice.asr.openrouter_transcribe")
+    bakeoff = module("contextvoice.eval.user_bakeoff")
+    engine = bakeoff.make_engine({"transport": "openrouter", "model": "microsoft/mai-1",
+                                  "hints": False, "options": {}})
+    assert engine.allow_cloud is True
+    assert engine.language is None
+    assert engine.tag == "s3-u-eval"
+
+
+def test_actual_multilingual_bakeoff_rejects_forced_english_policy():
+    bakeoff = module("contextvoice.eval.user_bakeoff")
+    arm = {"name": "fixture", "transport": "openrouter", "family": "fixture",
+           "reference_vote": True, "hints": False, "options": {"language": "en"}}
+    with pytest.raises(ValueError, match="autodetection"):
+        bakeoff.validate_arms([arm])
+
+
+def test_gold_discovery_keeps_agent_intent_out_of_transcript_wer(tmp_path):
+    script = gold_script()
+    records = tmp_path / "mixed-output-kinds.jsonl"
+    transcript = vote("a")
+    intent = vote("coding-model", "useState", arm="agent-mode", output_kind="agent_identifiers",
+                  identifiers=["useState"])
+    records.write_text(json.dumps(transcript) + "\n" + json.dumps(intent) + "\n", encoding="utf-8")
+    loaded = script.load_saved_outputs([records], {"fixture"})
+    assert [r["arm"] for r in loaded] == ["a"]
+
+
+def test_one_command_gold_rescore_all_saved_paths_and_memory_use_synthetic_gold(tmp_path):
+    script = gold_script()
+    at = "2026-10-14T16:00:00Z"
+    manifest = tmp_path / "manifest.jsonl"
+    item = {"id": "fixture", "split": "test", "language": "en", "context_id": "fixture",
+            "original_text": "rename you state", "transcription_text": "rename you state"}
+    manifest.write_text(json.dumps(item) + "\n", encoding="utf-8")
+    contexts = tmp_path / "contexts"
+    contexts.mkdir()
+    (contexts / "fixture.json").write_text(json.dumps({
+        "summary": "", "snippets": [], "terms": [{"text": "useState"}],
+    }), encoding="utf-8")
+    pack = {"schema_version": 1, "pack_id": "synthetic-fixture", "created_at": at,
+            "clips": [{"id": "fixture", "original_text": "rename you state", "variants": []}]}
+    reviews = {"schema_version": 1, "pack_id": "synthetic-fixture", "revision": 1,
+               "updated_at": at, "events": [], "reviews": {"fixture": {
+                   "completed": True, "actual_said": "rename useState", "decisions": {},
+               }}}
+    pack_file, reviews_file, records_file = (tmp_path / n for n in ("pack.json", "reviews.json", "records.jsonl"))
+    pack_file.write_text(json.dumps(pack), encoding="utf-8")
+    reviews_file.write_text(json.dumps(reviews), encoding="utf-8")
+    records_file.write_text("".join(json.dumps(r) + "\n" for r in [
+        vote("a"), vote("b"), vote("c", "", status="failed"),
+    ]), encoding="utf-8")
+    output, memory_path = tmp_path / "gold-output", tmp_path / "gold-memory.sqlite3"
+    assert script.main([
+        "--manifest", str(manifest), "--pack", str(pack_file), "--reviews", str(reviews_file),
+        "--records", str(records_file), "--output", str(output), "--memory-path", str(memory_path),
+        "--frozen", str(tmp_path / "absent-freeze.json"),
+    ]) == 0
+    summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+    assert summary["completed_gold_items"] == 1
+    assert {"a", "b", "c"} <= set(summary["arms"])
+    failed = summary["arms"]["c"]["all_references"]
+    assert failed["target_count"] == 1 and failed["target_hits"] == 0
+    assert failed["word_errors"] == failed["reference_words"] == 2
+    assert summary["silver_to_gold_agreement"] is not None
+    assert summary["memory_ingestion"]["status"] == "ingested"
+    memory_api = module("contextvoice.context.personal_memory")
+    assert memory_api.PersonalMemory(memory_path).lookup("you state")
