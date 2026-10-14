@@ -1,5 +1,6 @@
 # Daily ContextVoice launcher. Flags match `contextvoice serve/desktop --help`
-# on main f9e662a (2026-10-14). This file never prints secrets.
+# on main aa0b70d (2026-10-14). Local start leaves --asr-spend-tag and
+# --asr-budget-usd at their defaults. This file never prints secrets.
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [ValidateSet('start', 'desktop', 'mic-fork', 'review', 'stop')]

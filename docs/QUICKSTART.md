@@ -117,7 +117,8 @@ corrected` or `agent`, `--proposal-gate phonetic` or `--proposal-gate
 acoustic` (a rejected edit keeps what was heard), `--resolver generative`
 with `--allow-cloud`, and `--asr-hints`. `--acoustic-verify` is experimental
 and can invent terms. Anything with `--allow-cloud` sends audio or context
-off this PC.
+off this PC. Cloud audio also uses `--asr-spend-tag` (default `app-asr`) and
+`--asr-budget-usd` (default 2, and no higher than 2).
 
 ## Reviewing and teaching it
 
