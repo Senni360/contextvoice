@@ -29,6 +29,7 @@ LEDGER = RUNS_DIR / "spend.jsonl"
 _LEDGER_LOCK = FileLock(str(LOCKS_DIR / "spend.lock"))
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_TRANSCRIPTIONS_URL = "https://openrouter.ai/api/v1/audio/transcriptions"
 OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
 
 
@@ -255,6 +256,8 @@ def chat(
     reasoning: dict | None = None,
     timeout: float = 120,
     budget_usd: float | None = None,
+    endpoint: str = "chat/completions",
+    transcription_options: dict | None = None,
 ) -> ChatResult:
     """model: "ollama/<name>" for local, anything else is an OpenRouter model id.
 
@@ -263,6 +266,9 @@ def chat(
     over json_mode). Callers must still validate output locally. Inline input_audio
     supports validated PCM WAV on Gemini models only. No input or response text
     is written to the spend ledger. reasoning is an optional OpenRouter preference.
+    endpoint="audio/transcriptions" selects dedicated STT with one PCM WAV.
+    transcription_options supplies language/format/provider-specific hints; text
+    message parts are not implicitly forwarded to this endpoint.
     """
     if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or max_tokens <= 0:
         raise ValueError("max_tokens must be a positive integer")
@@ -278,6 +284,16 @@ def chat(
         raise ValueError("invalid reasoning preferences")
     if budget_usd is not None and (not math.isfinite(budget_usd) or budget_usd < 0):
         raise ValueError("budget_usd must be finite and nonnegative")
+    if endpoint not in {"chat/completions", "audio/transcriptions"}:
+        raise ValueError("unsupported OpenRouter endpoint")
+    if endpoint == "audio/transcriptions":
+        if json_mode or response_schema is not None or reasoning is not None:
+            raise ValueError("chat output controls are unsupported for transcription")
+        return _transcription(messages, accounting, audio_seconds, model, tag=tag,
+                              temperature=temperature, options=transcription_options,
+                              timeout=timeout, budget_usd=budget_usd)
+    if transcription_options is not None:
+        raise ValueError("transcription_options requires the transcription endpoint")
     if model.startswith("ollama/"):
         if audio_seconds:
             raise ValueError("Ollama chat supports text only")
@@ -396,6 +412,171 @@ def chat(
                       usage=usage, finish_reason=finish_reason, request_latency_ms=request_ms,
                       provider=safe_label(data.get("provider")),
                       service_tier=safe_label(data.get("service_tier")))
+
+
+# The STT catalog uses seconds for these duration models, but hours for MAI.
+# Units are pinned from the official model pages; unknown units fail closed.
+_STT_SECONDS = {
+    "elevenlabs/scribe-v2", "elevenlabs/scribe-v2-medical",
+    "fish-audio/transcribe-1", "fish-audio/transcribe-1-pro",
+    "assemblyai/universal-3-5-pro", "meta/muse-voice-transcribe-1.0",
+    "nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b",
+    "mistralai/voxtral-small-24b-2507-stt", "mistralai/voxtral-mini-3b-2507",
+    "mistralai/voxtral-mini-transcribe", "qwen/qwen3-asr-1.7b", "qwen/qwen3-asr-0.6b",
+    "openai/gpt-transcribe", "x-ai/grok-stt-1.0", "deepgram/nova-3",
+    "nvidia/parakeet-tdt-0.6b-v3", "google/chirp-3", "openai/whisper-large-v3",
+    "openai/whisper-large-v3-turbo", "openai/whisper-1",
+}
+_STT_HOURS = {"microsoft/mai-transcribe-1.5", "microsoft/mai-transcribe-2"}
+_STT_TOKENS = {"google/gemini-3.5-transcribe", "openai/gpt-4o-mini-transcribe",
+               "openai/gpt-4o-transcribe"}
+
+
+def _stt_metadata(model: str) -> dict:
+    """Separate public catalog: the ordinary models list omits STT models."""
+    cache = RUNS_DIR / "openrouter-transcription-pricing.json"
+    rows = None
+    if cache.exists() and time.time() - cache.stat().st_mtime < 3600:
+        try:
+            rows = json.loads(cache.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            pass
+    if not isinstance(rows, list) or not rows:
+        response = httpx.get("https://openrouter.ai/api/v1/models",
+                             params={"output_modalities": "transcription"}, timeout=30)
+        response.raise_for_status()
+        rows = response.json()["data"]
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        temporary = cache.with_suffix(f".{uuid.uuid4().hex}.tmp")
+        temporary.write_text(json.dumps(rows), encoding="utf-8")
+        temporary.replace(cache)
+    match = next((row for row in rows if isinstance(row, dict) and row.get("id") == model), None)
+    if not match or "transcription" not in match.get("architecture", {}).get("output_modalities", []):
+        raise BudgetExceeded("Model is absent from the transcription catalog")
+    return match
+
+
+def _stt_reserve(model: str, seconds: float, option_bytes: int) -> float:
+    metadata = _stt_metadata(model)
+    pricing = metadata.get("pricing")
+    if not isinstance(pricing, dict) or not {"prompt", "completion"} <= pricing.keys():
+        raise BudgetExceeded("Missing transcription pricing")
+    try:
+        prices = _tier_prices([pricing, *pricing.get("overrides", [])], pricing,
+                              ["prompt", "completion", "request"])
+    except (TypeError, ValueError, AttributeError):
+        raise BudgetExceeded("Invalid transcription pricing") from None
+    if any(not math.isfinite(v) or v < 0 for v in prices.values()):
+        raise BudgetExceeded("Invalid transcription pricing")
+    if model in _STT_SECONDS | _STT_HOURS:
+        if prices["completion"] != 0:
+            raise BudgetExceeded("Duration transcription tariff changed; review required")
+        units = max(1.0, seconds + 1.0) / (3600 if model in _STT_HOURS else 1)
+        cost = units * prices["prompt"] + prices["request"]
+    elif model in _STT_TOKENS:
+        # A conservative bound for speech audio and text output; STT has no
+        # max_tokens parameter. This is a reservation, never a billed-cost claim.
+        bound = math.ceil(seconds * 256) + option_bytes + 2048
+        cost = bound * (prices["prompt"] + prices["completion"]) + prices["request"]
+    else:
+        raise BudgetExceeded("Unknown transcription billing unit; review required")
+    return max(0.000001, 2 * cost)
+
+
+def _transcription(messages, accounting, seconds, model, *, tag, temperature, options,
+                   timeout, budget_usd) -> ChatResult:
+    """Guarded OpenRouter-only STT; inputs and provider errors never reach the ledger."""
+    parts = [part["input_audio"] for message in messages
+             if isinstance(message["content"], list) for part in message["content"]
+             if part.get("type") == "input_audio"]
+    if len(parts) != 1 or not 0 < seconds <= 120:
+        raise ValueError("transcription requires exactly one PCM WAV, at most 120 seconds")
+    if options is None:
+        options = {}
+    if not isinstance(options, dict) or set(options) - {
+        "language", "response_format", "timestamp_granularities", "provider"
+    }:
+        raise ValueError("unsupported transcription options")
+    if "language" in options and (not isinstance(options["language"], str)
+                                    or not re.fullmatch(r"[a-z]{2,3}", options["language"])):
+        raise ValueError("invalid transcription language")
+    if options.get("response_format", "json") not in {"json", "verbose_json"}:
+        raise ValueError("unsupported transcription response_format")
+    granularities = options.get("timestamp_granularities")
+    if granularities is not None and (not isinstance(granularities, list)
+                                     or any(x not in {"word", "segment"} for x in granularities)):
+        raise ValueError("invalid transcription timestamp_granularities")
+    provider = options.get("provider")
+    if provider is not None and (not isinstance(provider, dict) or set(provider) != {"options"}
+                                 or not isinstance(provider["options"], dict)):
+        raise ValueError("transcription provider supports only provider.options")
+    try:
+        option_bytes = len(json.dumps(options, allow_nan=False).encode("utf-8"))
+    except (TypeError, ValueError):
+        raise ValueError("invalid transcription options") from None
+    if option_bytes > 16_000:
+        raise ValueError("transcription context exceeds request limit")
+    if temperature is not None and (not isinstance(temperature, (int, float))
+                                    or not math.isfinite(temperature) or not 0 <= temperature <= 1):
+        raise ValueError("invalid transcription temperature")
+    key = secret("OPENROUTER_API_KEY")
+    if not key:
+        raise RuntimeError("OPENROUTER_API_KEY missing from .env")
+    # Public metadata fetch happens before acquiring the spend lock, so one slow
+    # catalog request cannot serialize other workers' inference or settlement.
+    t0 = time.perf_counter()
+    reserve = _stt_reserve(model, seconds, option_bytes)
+    common = {"tag": tag, "model": model, "request_id": uuid.uuid4().hex,
+              "endpoint": "audio/transcriptions"}
+    with _LEDGER_LOCK:
+        if _spent_unlocked() + reserve > OPENROUTER_BUDGET_USD:
+            raise BudgetExceeded(f"OpenRouter budget ${OPENROUTER_BUDGET_USD} would be exceeded")
+        if budget_usd is not None and _spent_unlocked(tag) + reserve > budget_usd:
+            raise BudgetExceeded(f"Tag {tag} budget ${budget_usd} would be exceeded")
+        _append({**common, "status": "reserved", "cost_usd": reserve})
+    body = {"model": model, "input_audio": parts[0], **options}
+    if temperature is not None:
+        body["temperature"] = temperature
+    request_started = time.perf_counter()
+    try:
+        response = httpx.post(OPENROUTER_TRANSCRIPTIONS_URL,
+                              headers={"Authorization": f"Bearer {key}", "X-Title": "ContextVoice"},
+                              json=body, timeout=timeout)
+        request_ms = (time.perf_counter() - request_started) * 1000
+        response.raise_for_status()
+        data = response.json()
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        if 400 <= code < 500:
+            with _LEDGER_LOCK:
+                _append({**common, "status": "rejected", "cost_usd": -reserve})
+        raise RuntimeError(f"OpenRouter transcription rejected (HTTP {code})") from None
+    except httpx.TimeoutException:
+        raise RuntimeError("OpenRouter transcription timed out; reservation retained") from None
+    except (httpx.RequestError, ValueError):
+        raise RuntimeError("OpenRouter transcription failed; reservation retained") from None
+    if not isinstance(data, dict):
+        raise RuntimeError("Invalid transcription response; reservation retained")
+    usage = data.get("usage") or {}
+    if not isinstance(usage, dict):
+        raise RuntimeError("Invalid transcription usage; reservation retained")
+    reported = usage.get("cost")
+    if reported is not None and (type(reported) not in (int, float)
+                                  or not math.isfinite(reported) or reported < 0):
+        raise BudgetExceeded("Invalid transcription cost; reservation retained")
+    cost = reserve if reported is None else float(reported)
+    with _LEDGER_LOCK:
+        _append({**common, "status": "settled", "cost_usd": cost - reserve,
+                 "actual_cost_usd": cost, "estimated": reported is None,
+                 "usage": {k: v for k, v in usage.items()
+                           if k in {"seconds", "input_tokens", "output_tokens", "total_tokens", "cost"}
+                           and type(v) in (int, float) and math.isfinite(v)}})
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip() or data.get("error"):
+        raise RuntimeError("OpenRouter transcription returned no complete text")
+    return ChatResult(text=text, model=model, cost_usd=cost,
+                      latency_ms=(time.perf_counter() - t0) * 1000,
+                      request_latency_ms=request_ms, usage=usage, finish_reason="stop")
 
 
 def _ollama(messages, model, temperature, max_tokens, json_mode, timeout, response_schema=None) -> ChatResult:
