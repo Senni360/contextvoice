@@ -18,6 +18,10 @@ class Engine:
     def transcribe(self, audio, ctx=None):
         return Transcript("rename use state")
 
+    def session(self):
+        from contextlib import nullcontext
+        return nullcontext(self)
+
 
 def resolver(rich, ctx, model):
     return "rename useState"
@@ -28,7 +32,7 @@ def fake_components(monkeypatch, *, fail_gate=False):
     decision = {"span": {"start": 7, "end": 16, "heard": "use state", "proposed": "useState"},
                 "accepted": False, "reason": "synthetic_rejection"}
 
-    def gate(raw, proposed, ctx, acoustic=None):
+    def gate(raw, proposed, ctx, acoustic=None, config=None):
         if fail_gate:
             raise RuntimeError("private provider input must not reach logs")
         assert isinstance(raw, Transcript)
@@ -112,5 +116,105 @@ def test_new_modes_cli_and_conservative_defaults():
     parser = build_parser()
     args = parser.parse_args(["serve"])
     assert args.output_mode == "plain" and args.proposal_gate == "none" and not args.allow_cloud
+    assert args.asr_language == "auto"
     args = parser.parse_args(["desktop", "--output", "agent", "--proposal-gate", "phonetic", "--resolver", "llm"])
     assert args.output == "agent" and args.proposal_gate == "phonetic"
+
+
+def test_real_worker_gate_agent_api_preserves_rejected_rewrite():
+    from contextvoice.resolve.agent_output import heard_text
+    pipeline = Pipeline(Engine(), resolver=lambda **kwargs: "rename pineapple", use_gpu_lock=False,
+                        auto_context=False, options=PipelineOptions(resolver="llm", proposal_gate="phonetic"))
+    result = pipeline.transcribe(np.zeros(1600, dtype=np.float32))
+    assert result.corrected == result.raw_text
+    assert heard_text(result.agent) == result.raw_text
+    assert any(not row["accepted"] for row in result.proposals)
+
+
+def test_review_memory_records_only_explicit_server_bound_choices(tmp_path):
+    from contextvoice.context.personal_memory import PersonalMemory
+    from contextvoice.types import Candidate, RichTranscript, Span
+    path = tmp_path / "review-memory.sqlite3"
+
+    def fusion(transcript, phones, ctx):
+        return RichTranscript([Span("rename use state", 0, 0.1,
+                              [Candidate("rename use state", 1), Candidate("rename useState", .7)])], transcript)
+
+    options = PipelineOptions(personal_memory=str(path))
+    pipeline = Pipeline(Engine(), fusion=fusion, use_gpu_lock=False, auto_context=False, options=options)
+    body = io.BytesIO()
+    sf.write(body, np.zeros(1600, dtype=np.float32), 16000, format="WAV")
+    with TestClient(create_app(pipeline), base_url="http://127.0.0.1:18765") as client:
+        result = client.post("/transcribe?repo=synthetic-repo", content=body.getvalue(),
+                             headers={"content-type": "audio/wav"}).json()
+        memory = PersonalMemory(path)
+        assert memory.stats()["events"] == 0
+        payload = {"result_id": result["review_result_id"], "event_id": "synthetic-action-1",
+                   "span_kind": "rich", "span_index": 0, "candidate_index": 1, "action": "accept"}
+        assert client.post("/review/actions", json=payload).json()["inserted"] == 1
+        assert client.post("/review/actions", json=payload).json()["duplicates"] == 1
+        assert memory.lookup("rename use state", context={"repo": "synthetic-repo"})[0].intended == "rename useState"
+        assert memory.lookup("rename use state", context={"repo": "other-repo"}) == []
+        payload.update(action="reject", event_id="synthetic-action-2")
+        assert client.post("/review/actions", json=payload).status_code == 200
+        assert memory.lookup("rename use state", context={"repo": "synthetic-repo"}) == []
+        payload.update(event_id="synthetic-action-3", candidate_index=55)
+        assert client.post("/review/actions", json=payload).status_code == 422
+        assert memory.stats()["events"] == 2
+
+
+def test_memory_reject_vetoes_otherwise_accepted_gate(tmp_path):
+    from contextvoice.context.personal_memory import PersonalMemory, ReviewAction
+    memory = PersonalMemory(tmp_path / "reject.sqlite3")
+    memory.ingest([ReviewAction("synthetic-reject", "review_panel", "reject", "use state", "useState",
+                                "2026-10-14T16:00:00Z", {"repo": "fixture"})])
+    pipeline = Pipeline(Engine(), resolver=resolver, use_gpu_lock=False, auto_context=False,
+                        options=PipelineOptions(resolver="llm", proposal_gate="phonetic", asr_language="en",
+                                                personal_memory=str(memory.path)))
+    result = pipeline.transcribe(np.zeros(1600, dtype=np.float32), memory_context={"repo": "fixture"})
+    assert result.text == result.raw_text
+    assert result.proposals[0]["reason"] == "explicit_user_reject"
+
+
+def test_incremental_routes_order_stop_and_batch_exclusion(monkeypatch):
+    original = module._symbol
+    class Local(Engine):
+        def __init__(self, **kwargs):
+            assert kwargs["language"] is None
+            assert kwargs["lock_timeout"] == 30
+    monkeypatch.setattr(module, "_symbol", lambda targets: Local if targets[0].endswith("WhisperEngine") else original(targets))
+    pipeline = Pipeline(Engine(), use_gpu_lock=False, auto_context=False,
+                        options=PipelineOptions(incremental_asr=True, device="cpu"))
+    with TestClient(create_app(pipeline), base_url="http://127.0.0.1:18765") as client:
+        opened = client.post("/stream/start", json={})
+        assert opened.status_code == 200
+        identifier = opened.json()["stream_id"]
+        assert client.get("/health").json()["busy"] is True
+        assert client.post("/stream/start", json={}).status_code == 409
+        assert client.post(f"/stream/{identifier}/audio?sequence=1", content=np.zeros(1600, dtype='<f4').tobytes(),
+                           headers={"content-type": "application/x-contextvoice-f32"}).status_code == 422
+        assert client.post(f"/stream/{identifier}/audio?sequence=0", content=np.zeros(1600, dtype='<f4').tobytes(),
+                           headers={"content-type": "application/x-contextvoice-f32"}).status_code == 200
+        result = client.post(f"/stream/{identifier}/stop")
+        assert result.status_code == 200
+        assert result.json()["text"] == "rename use state"
+        assert result.json()["stage_status"]["asr"] == "local_chunked"
+        assert client.get("/health").json()["busy"] is False
+
+
+def test_jev_requires_cloud_and_uses_uncalibrated_ask_policy(monkeypatch):
+    from contextvoice.decision.contracts import Proposal
+    from contextvoice.types import Candidate, RichTranscript, Span
+    with pytest.raises(CloudNotAllowed):
+        PipelineOptions(decision="jev").validate()
+    class Backend:
+        backend_id = "synthetic-typesafe"
+        def propose(self, span, options, ctx):
+            return Proposal(index=1, score=1.0, reason="synthetic_uncalibrated")
+    original = module._symbol
+    monkeypatch.setattr(module, "_symbol", lambda targets: Backend if targets == ["contextvoice.decision.typesafe:TypeSafeBackend"] else original(targets))
+    pipeline = Pipeline(Engine(), fusion=lambda t, p, c: RichTranscript([Span(t.text, 0, .1,
+                        [Candidate(t.text, 1), Candidate("rename useState", .8)])], t), use_gpu_lock=False,
+                        auto_context=False, options=PipelineOptions(decision="jev", allow_cloud=True))
+    result = pipeline.transcribe(np.zeros(1600, dtype=np.float32))
+    assert result.text == "rename use state" and result.decisions[0]["action"] == "ask"

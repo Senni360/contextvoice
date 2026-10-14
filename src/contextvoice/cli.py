@@ -14,6 +14,9 @@ def _engines(parser: argparse.ArgumentParser) -> None:
         help="whisper, parakeet, hybrid, gemini-audio, gemini-lite, openrouter, or module:EngineClass",
     )
     parser.add_argument("--asr-model", help="OpenRouter audio model id; separate from correction --model")
+    parser.add_argument("--asr-language", choices=["auto", "en", "nl"], default="auto",
+                        help="Preserve spoken language; auto omits forced English/Dutch ASR hints")
+    parser.add_argument("--incremental-asr", action="store_true", help="Local chunked Whisper while recording; session owns GPU until Stop/cancel")
     parser.add_argument("--output-mode", choices=["plain", "raw", "corrected", "agent"], default="plain",
                         help="Default delivery mode; current conservative plain mode remains the default")
     parser.add_argument("--proposal-gate", choices=["none", "phonetic", "acoustic"], default="none",
@@ -42,7 +45,7 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--decoder", default="none", help="none, rescore, decode, or module:function"
     )
-    parser.add_argument("--resolver", default="none", help="none, llm (candidate-only), generative (experimental), or module:function")
+    parser.add_argument("--resolver", default="none", help="none, llm, generative, incremental (OpenRouter stable-tail correction), or module:function")
     parser.add_argument(
         "--generative-mode", choices=["full", "spans"], default="full",
         help="Opted-in generative correction: whole transcript or frozen uncertain windows",

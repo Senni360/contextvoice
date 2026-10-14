@@ -675,6 +675,7 @@ def create_app(
             yield
         finally:
             try:
+                await streams.close()
                 await run_in_threadpool(prepared.close)
             finally:
                 try:
@@ -707,6 +708,18 @@ def create_app(
         context_session_store = context_session_store or ContextSessionStore()
         install_context_session_routes(app, context_session_store)
     app.state.context_session_store = context_session_store
+    from .review_memory import ReviewTickets, install_review_routes
+
+    memory = pipeline.personal_memory() if pipeline.options.personal_memory is not None else None
+    reviews = ReviewTickets(memory)
+    install_review_routes(app, reviews)
+    app.state.review_tickets = reviews
+    from .product_stream import StreamManager, install_stream_routes
+
+    streams = StreamManager(pipeline, gate, max_duration_seconds)
+    install_stream_routes(app, streams, worker=worker, sessions=context_session_store,
+                          reviews=reviews, prepared=prepared, max_bytes=max_audio_bytes)
+    app.state.stream_manager = streams
 
     @app.middleware("http")
     async def local_access(request: Request, call_next):
@@ -752,7 +765,8 @@ def create_app(
         return response
 
     @app.get("/health")
-    def health():
+    async def health():
+        await streams.reap()
         return {
             "status": "ok",
             "local_only": not pipeline.options.allow_cloud
@@ -762,6 +776,10 @@ def create_app(
             "asr_residency": worker.residency,
             "context_metadata": prepared.status(default_key),
             "context_sessions_available": context_session_store is not None,
+            "review_memory_enabled": memory is not None,
+            "label_status": "user_gold_pending",
+            "asr_language_policy": pipeline.options.asr_language,
+            "incremental_asr_enabled": streams.enabled,
         }
 
     @app.get("/context/status")
@@ -894,6 +912,15 @@ def create_app(
                     if key is not None:
                         bundle, metadata = prepared.consume(key, refresh=refresh_context)
                         kwargs["ctx"] = bundle
+                memory_scope = {}
+                selected_repo = (metadata or {}).get("project_path") or repo
+                selected_thread = (metadata or {}).get("thread_id") or t3_thread
+                if selected_repo:
+                    memory_scope["repo"] = str(selected_repo)
+                if selected_thread:
+                    memory_scope["thread"] = str(selected_thread)
+                if memory is not None:
+                    kwargs["memory_context"] = memory_scope
                 result = await worker.acall(
                     "transcribe",
                     audio,
@@ -918,9 +945,10 @@ def create_app(
                     500, "Transcription failed; inspect the selected component locally"
                 ) from None
             if output == "json":
-                return JSONResponse(
-                    t3_result_payload(result, metadata) if metadata else result.to_dict()
-                )
+                payload = t3_result_payload(result, metadata) if metadata else result.to_dict()
+                payload["review_result_id"] = reviews.issue(result, memory_scope)
+                payload["review_memory_enabled"] = memory is not None
+                return JSONResponse(payload)
             headers = {}
             if metadata:
                 # No raw IDs in headers: collectors may use arbitrary Unicode thread IDs.

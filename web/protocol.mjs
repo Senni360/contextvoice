@@ -9,7 +9,7 @@ export function apiPath(route, repo = '') {
   return route + (params.size ? `?${params}` : '');
 }
 
-export async function requestJSON(route, { signal, method = 'GET', body, timeoutMs = 120000 } = {}) {
+export async function requestJSON(route, { signal, method = 'GET', body, contentType = 'audio/wav', timeoutMs = 120000 } = {}) {
   const timer = new AbortController();
   const timeout = setTimeout(() => timer.abort(new DOMException('Request timed out.', 'TimeoutError')), timeoutMs);
   try {
@@ -19,7 +19,7 @@ export async function requestJSON(route, { signal, method = 'GET', body, timeout
       signal: signal ? AbortSignal.any([signal, timer.signal]) : timer.signal,
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'audio/wav' } : {}) },
+      headers: { Accept: 'application/json', ...(body ? { 'Content-Type': contentType } : {}) },
     });
     let data;
     try { data = await response.json(); }
@@ -73,6 +73,8 @@ export function outputText(result, format, selections = new Map()) {
   if (!result) return '';
   if (format === 'annotated') return result.annotated;
   if (format === 'resolved') return typeof result.resolved === 'string' ? result.resolved : '';
+  if (format === 'raw') return typeof result.raw === 'string' ? result.raw : result.rich?.base?.text ?? '';
+  if (format === 'agent') return typeof result.agent === 'string' ? result.agent : '';
   return selectedPlain(result, selections);
 }
 
