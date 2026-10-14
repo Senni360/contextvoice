@@ -8,9 +8,11 @@ requests enter this bridge. Text-bearing state never appears in repr/summary.
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import islice
 from threading import RLock
 from time import perf_counter
 
@@ -23,6 +25,29 @@ from contextvoice.util import gpu_lock
 from .scorer import ForcedWhisperScorer, pair_evidence
 
 POLICY_ID = "s3-proposal-acoustic-engineering-v1"
+
+
+def language_stratum(text: str, hint: str | None = None) -> str:
+    """Conservative text heuristic when no corpus language hint is supplied.
+
+    Neither text heuristics nor app transcripts establish spoken-language gold.
+    Non-English/unknown strata abstain in this English-only forced scorer.
+    """
+    if hint is not None:
+        return {"en": "en", "english": "en", "en-us": "en", "en-gb": "en",
+                "nl": "nl", "dutch": "nl", "nl-nl": "nl", "mixed": "mixed"}.get(
+                    hint.casefold(), "undetermined")
+    words = re.findall(r"[a-z]+", text.casefold())
+    nl = set("de het een ik jij je hij zij wij jullie niet wel maar ook nog naar van voor dat dit deze die zijn hebben heeft heb wordt worden als om met mijn jouw onze graag kunnen kun kan moet doen dus even alleen helemaal eigenlijk gewoon iets niets wat hoe waar wanneer waarom welke bijvoorbeeld volgende zouden zullen omdat dan laten zelf meer minder alles altijd nooit hier daar nu geen goed nieuwe veel tegen over door weer uit aan bij tot zo ze vind weten weet misschien al eens onzin bedankt alsjeblieft".split())
+    en = set("the a an i you he she they their your my our and or but not please would should could can will do does this these those that with from for what how why when which want need make change update use then now just about also only have has had been some all every more most very".split())
+    dutch, english = sum(w in nl for w in words), sum(w in en for w in words)
+    if dutch >= 2 and english >= 2 and min(dutch, english) / max(dutch, english) >= 0.35:
+        return "mixed"
+    if dutch >= 2 and dutch > english:
+        return "nl"
+    if english >= 1 and dutch == 0 or english >= 2 and english > dutch:
+        return "en"
+    return "undetermined"
 
 
 @dataclass(frozen=True)
@@ -68,11 +93,12 @@ class ProposalAcousticScorer:
     here. Use once per utterance, outside network calls. A busy GPU abstains.
     """
 
-    def __init__(self, audio, raw: Transcript | str, local_engine, *, config=None):
+    def __init__(self, audio, raw: Transcript | str, local_engine, *, config=None, language=None):
         self.config = config or ProposalAcousticConfig()
         self._raw = raw.text if isinstance(raw, Transcript) else raw
         if not isinstance(self._raw, str):
             raise TypeError("raw must be a string or Transcript")
+        self.language = language_stratum(self._raw, language)
         self._engine = local_engine
         self._audio = np.asarray(audio).copy()
         self._cache = {}
@@ -80,6 +106,8 @@ class ProposalAcousticScorer:
         self._batches = 0
         self._latency_ms = 0.0
         self._scoring_ms = 0.0
+        self._session_setup_ms = 0.0
+        self._session_release_ms = 0.0
         self._initial_status = None
         if (self._audio.ndim != 1 or self._audio.dtype.kind != "f"
                 or not self._audio.size or not np.isfinite(self._audio).all()):
@@ -88,6 +116,8 @@ class ProposalAcousticScorer:
             self._initial_status = "unsupported:audio_over_30s"
         elif not self._raw.strip() or len(self._raw) > self.config.max_text_chars:
             self._initial_status = "unsupported:forced_text"
+        elif self.language != "en":
+            self._initial_status = "unsupported:language_" + self.language
 
     def __repr__(self):
         return f"ProposalAcousticScorer({self.summary()!r})"
@@ -121,7 +151,7 @@ class ProposalAcousticScorer:
         with self._mutex:
             pending = []
             remaining = self.config.max_proposals - len(self._cache)
-            for span in spans:
+            for span in islice(spans, self.config.max_proposals):
                 if remaining <= 0:
                     break
                 key = self._key(span)
@@ -160,8 +190,12 @@ class ProposalAcousticScorer:
                 # Preserve LazyEngine's mutex -> GPU lock order. Its GPU guard
                 # reenters this same process-wide lock inside session().
                 with self._engine._mutex, gpu_lock(timeout=self.config.lock_timeout):
+                    session_tick = perf_counter()
                     with self._engine.session():
+                        self._session_setup_ms += (perf_counter() - session_tick) * 1000
                         scored, status = self._borrow_score(texts)
+                        release_tick = perf_counter()
+                    self._session_release_ms += (perf_counter() - release_tick) * 1000
             if scored is None:
                 for key in pending:
                     self._cache[key] = _abstain(status)
@@ -207,19 +241,21 @@ class ProposalAcousticScorer:
         """Aggregate-only diagnostic metadata; total includes model/lock/session."""
         with self._mutex:
             return {
-                "policy_id": POLICY_ID, "proposals": len(self._cache),
+                "policy_id": POLICY_ID, "language": self.language, "proposals": len(self._cache),
                 "measured": sum(v["measured"] for v in self._cache.values()),
                 "supported": sum(v["accepted"] is True for v in self._cache.values()),
                 "vetoed": sum(v["accepted"] is False for v in self._cache.values()),
                 "statuses": dict(Counter(v["status"] for v in self._cache.values())),
                 "batches": self._batches, "total_ms": self._latency_ms,
                 "scoring_ms": self._scoring_ms,
+                "session_setup_ms": self._session_setup_ms,
+                "session_release_ms": self._session_release_ms,
             }
 
 
-def make_proposal_callback(audio, raw, local_engine, *, spans=None, config=None):
+def make_proposal_callback(audio, raw, local_engine, *, spans=None, config=None, language=None):
     """Construct a gate-compatible callable, optionally preparing one batch."""
-    callback = ProposalAcousticScorer(audio, raw, local_engine, config=config)
+    callback = ProposalAcousticScorer(audio, raw, local_engine, config=config, language=language)
     if spans is not None:
         callback.prepare(spans)
     return callback

@@ -40,6 +40,8 @@ def test_case_identifier_and_sentence_format(heard, proposed):
     ("1.2", "12"), ("a-b", "ab"), ("foo/bar", "foobar"),
     ("../file", "file"), ("can't", "cant"), ("a+b", "ab"),
     ("a;b", "ab"), ("foo.ts", "foots"),
+    ("1 2", "12"), ("call(a,b)", "call(a b)"),
+    ("call(a b)", "call(a,b)"),
 ])
 def test_code_structure_is_not_sound_support(monkeypatch, heard, proposed):
     monkeypatch.setattr(pg, "_distance", lambda *args: 0.0)
@@ -153,3 +155,28 @@ def test_real_public_g2p_smoke():
     result = pg.gate("you state", "useState", ContextBundle(terms=[Term("useState", ["use state"])]))
     assert result.text == "useState"
     assert result.decisions[0].phonetic_distance is not None
+
+
+@pytest.mark.parametrize("text,language", [
+    ("please change the parser", "en"), ("ik wil dit met de parser", "nl"),
+    ("ik wil the parser", "mixed"), ("JSONParser", "unknown"),
+])
+def test_language_heuristic(text, language):
+    assert pg.detect_clip_language(text) == language
+
+
+def test_dutch_auto_uses_dutch_g2p(monkeypatch):
+    languages = []
+    def distance(heard, forms, language):
+        languages.append(language)
+        return 0.05
+    monkeypatch.setattr(pg, "_distance", distance)
+    result = pg.gate("ik wil flauw", "ik wil Flow", config=pg.GateConfig(language="auto"))
+    assert result.text == "ik wil Flow"
+    assert languages == ["nl"]
+
+
+def test_mixed_auto_abstains_on_semantic_edits():
+    result = pg.gate("ik wil the cloud", "ik wil the Claude", config=pg.GateConfig(language="auto"))
+    assert result.text == "ik wil the cloud"
+    assert result.rejected[0].reason == "language_abstain"
