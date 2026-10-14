@@ -74,6 +74,16 @@ uncalibrated self-report. Final-schema confidence concerns the chosen final span
 which need not be the first candidate. Brier/ECE require external span truth
 matching that event and anchor; current calibration is **not measured**.
 
+A separate **caption alignment proxy** computes n/Brier/ECE only for declared
+chosen spans at canonical final offsets. All strict Unicode tokens must align
+equal and contiguously to the corresponding publisher-reference tokens under
+SequenceMatcher. An elsewhere substring cannot substitute for this alignment.
+The same diagnostic against family-excluded silver is reported separately.
+Neither field is formal external-span, acoustic, or user-gold calibration; those
+remain n=0. Final-token disagreement coverage includes unflagged errors and
+reference-only missing tokens, so confidence/annotation suppression cannot hide
+omitted words from the coverage denominator.
+
 ## DEV snapshot, 20:20 CEST (selection only)
 
 The recovered eight-clip balanced pilots each contain six hard clips/seven targets
@@ -84,6 +94,16 @@ score full deletions; they are not successful safety preservation. Earlier
 memory/preparation-failed pilots and cancelled speed attempts remain separate.
 Producer public metrics reproduce with zero mismatches. No default recommendation
 can follow from these small DEV pilots; the frozen full evaluation is pending.
+
+Private DEV original calls (nine each) initially validate messages4/9 and terms6/9.
+The lead traced failures to exact repeated candidate strings and made an OFFLINE
+dedup replay without changing text, heard wording, anchors or option sets. Both
+replays validate9/9. On the same seven OpenAI-excluded silver labels/304 words,
+terms-only has16 errors (5.26%) versus messages20 (6.58%); both inventoryFA0 and
+five strict case-only reference differences. Two clips lack silver, and there
+are zero independently supported target terms. DEV preference: terms-only.
+Replays have no fresh client timing; original calls/failures/producer hashes remain
+immutable. Detailed aggregates are in coordination's `*-dedup-replay.json`/`.md`.
 
 The producer's generic `digest()` LF-normalizes even binary audio bytes. The audit
 verifies the raw current source hash and the producer's legacy normalized digest,
@@ -98,11 +118,12 @@ $python='D:/contextvoice-data/venv/Scripts/python.exe'
 & $python scripts/group_c_safety.py prepare
 & $python scripts/group_c_safety.py audit-models
 & $python scripts/group_c_safety.py audit-speed
+& $python scripts/group_c_safety.py compare-private-dev --replay
 & $python scripts/group_c_safety.py controls
 & $python -m pytest tests/group_c_safety/test_safety.py -q --basetemp D:/contextvoice-data/sprint3-groups/C/safety/pytest-final
 ```
 
-Run one Python process at a time and wait for exit. Focused verification: **31
+Run one Python process at a time and wait for exit. Focused verification: **36
 tests pass**, scoped Ruff passes. New dependencies: none. Shared-file requests:
 none. Full-model and private TEST conclusions will replace this DEV snapshot when
 saved runs and independent references land; scoring does not change a freeze.

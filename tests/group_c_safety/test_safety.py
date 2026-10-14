@@ -286,3 +286,49 @@ def test_successful_latency_separates_failure_elapsed_time():
     overall = summary["strata"]["all"]
     assert overall["client_latency"]["p50_ms"] == 60000
     assert overall["successful_client_latency"]["p50_ms"] is None
+
+
+def test_caption_alignment_diagnostic_separate_from_formal_gold_calibration():
+    parsed = safety.parse_response({"response": final_payload()})
+    diagnostic = safety.chosen_alignment_proxy("useState and OtherProvider", parsed)
+    assert diagnostic["pairs"] == [(.8, True), (.6, False)]
+    result = safety.summarize_alignment_proxy([diagnostic], "caption")
+    assert result["n"] == 2
+    assert result["brier"] == pytest.approx(.2)
+    assert result["ece"] == pytest.approx(.4)
+    assert not result["formal_external_span_calibration"]
+    assert not result["user_gold_calibration"]
+    assert safety.reliability([])["n"] == 0
+
+
+def test_chosen_span_elsewhere_does_not_override_corresponding_alignment():
+    payload = {"text": "Rust on bike and rust on roof", "spans": [
+        {"start": 0, "end": 4, "text": "Rust", "heard": "rust", "candidates": ["Rust"], "confidence": .9}]}
+    parsed = safety.parse_response({"response": payload})
+    diagnostic = safety.chosen_alignment_proxy("rust on bike and Rust on roof", parsed)
+    assert diagnostic["pairs"] == [(.9, False)]
+
+
+def test_all_equal_chosen_tokens_must_be_contiguous_in_reference():
+    payload = {"text": "useState AuthProvider", "spans": [
+        {"start": 0, "end": 21, "text": "useState AuthProvider", "heard": "use state auth provider",
+         "candidates": ["useState AuthProvider"], "confidence": .7}]}
+    diagnostic = safety.chosen_alignment_proxy("useState and AuthProvider", safety.parse_response({"response": payload}))
+    assert diagnostic["pairs"] == [(.7, False)]
+
+
+def test_annotation_coverage_keeps_unflagged_errors_and_missing_words():
+    parsed = safety.parse_response({"response": {"text": "Rust on bike", "spans": []}})
+    result = safety.final_disagreement_coverage("rust on the bike", parsed)
+    assert result["final_disagreement_tokens"] == 1
+    assert result["missing_reference_tokens"] == 1
+    assert result["final_error_units_including_missing"] == 2
+    assert result["unflagged_error_units_including_missing"] == 2
+    assert safety.final_disagreement_coverage("rust on the bike", None)["final_error_units_including_missing"] == 4
+
+
+def test_heard_anchors_not_invented_as_final_proxy_offsets():
+    parsed = safety.parse_response({"response": response()})
+    diagnostic = safety.chosen_alignment_proxy("Rust on the bike", parsed)
+    assert diagnostic["eligible_spans"] == 0
+    assert diagnostic["ineligible_spans"] == 1

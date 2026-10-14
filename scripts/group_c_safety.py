@@ -359,6 +359,82 @@ def uncertainty_proxy(reference, response):
             "candidate_supported_spans": supported, "heard_missing_word_blocks": deletion_blocks}
 
 
+def chosen_alignment_proxy(reference, response):
+    """Caption/silver diagnostic only; never external-span or acoustic truth.
+
+    Only canonical final offsets qualify. Each chosen span token must belong to
+    an equal SequenceMatcher block, and mapped reference indices must be a single
+    contiguous range. Finding its spelling elsewhere is deliberately irrelevant.
+    """
+    if response.get("anchor_source") != "final_text":
+        return {"pairs": [], "declared_spans": len(response["uncertain_spans"]),
+                "eligible_spans": 0, "ineligible_spans": len(response["uncertain_spans"])}
+    tokens = list(TOKEN.finditer(response["final_text"]))
+    ref = TOKEN.findall(reference)
+    equal_map = {}
+    for op, i, j, a, _ in SequenceMatcher(None, [m.group() for m in tokens], ref, autojunk=False).get_opcodes():
+        if op == "equal":
+            equal_map.update((index, a + index - i) for index in range(i, j))
+    pairs, ineligible = [], 0
+    for span in response["uncertain_spans"]:
+        start, end = span["original_start"], span["original_end"]
+        indices = [i for i, token in enumerate(tokens) if token.start() < end and token.end() > start]
+        if not indices or any(tokens[i].start() < start or tokens[i].end() > end for i in indices):
+            ineligible += 1
+            continue
+        mapped = [equal_map.get(i) for i in indices]
+        compatible = (all(i is not None for i in mapped)
+                      and mapped == list(range(mapped[0], mapped[0] + len(mapped))))
+        pairs.append((span["confidence"], bool(compatible)))
+    return {"pairs": pairs, "declared_spans": len(response["uncertain_spans"]),
+            "eligible_spans": len(pairs), "ineligible_spans": ineligible}
+
+
+def final_disagreement_coverage(reference, response):
+    """Strict final-token error coverage, including unflagged/missing words.
+
+    Reference-only tokens cannot be covered by output spans. They stay in the
+    error-unit denominator. Empty failed outputs therefore remain full deletions.
+    """
+    final = response["final_text"] if response else ""
+    tokens = list(TOKEN.finditer(final))
+    errors, missing = set(), 0
+    for op, i, j, a, b in SequenceMatcher(None, [m.group() for m in tokens], TOKEN.findall(reference), autojunk=False).get_opcodes():
+        if op != "equal":
+            errors.update(range(i, j))
+            missing += max(0, b - a - (j - i))
+    flagged = set()
+    if response and response.get("anchor_source") == "final_text":
+        for span in response["uncertain_spans"]:
+            flagged.update(i for i, token in enumerate(tokens)
+                           if token.start() < span["original_end"] and token.end() > span["original_start"])
+    covered = len(errors & flagged)
+    return {"final_disagreement_tokens": len(errors), "covered_final_disagreement_tokens": covered,
+            "unflagged_final_disagreement_tokens": len(errors - flagged),
+            "missing_reference_tokens": missing, "final_error_units_including_missing": len(errors) + missing,
+            "unflagged_error_units_including_missing": len(errors) - covered + missing,
+            "canonical_final_anchor_outputs": int(bool(response and response.get("anchor_source") == "final_text"))}
+
+
+def summarize_alignment_proxy(diagnostics, label_kind):
+    pairs = [tuple(pair) for d in diagnostics for pair in d["pairs"]]
+    result = reliability(pairs, confidence_event="strict_contiguous_chosen_span_reference_alignment")
+    result.update(kind=label_kind + " alignment proxy", formal_external_span_calibration=False,
+                  acoustic_confidence_calibration=False, user_gold_calibration=False,
+                  status="measured_alignment_proxy" if pairs else "not_measured_no_eligible_declared_spans",
+                  declared_spans=sum(d["declared_spans"] for d in diagnostics),
+                  eligible_spans=sum(d["eligible_spans"] for d in diagnostics),
+                  ineligible_spans=sum(d["ineligible_spans"] for d in diagnostics),
+                  compatible_spans=sum(y for _, y in pairs),
+                  event="All chosen-span strict Unicode tokens align equal and contiguously to corresponding reference tokens using canonical final offsets.",
+                  limitations=["Conditioned on model-declared uncertain spans; not all-word confidence.",
+                               "Strict token alignment is deterministic but repeated words and valid alternate renderings affect it.",
+                               "Publisher captions are not listened gold." if label_kind == "caption"
+                               else "Family-excluded silver is provisional engine agreement, not user truth.",
+                               "No claim that self-reported confidence is acoustically or user-gold calibrated."])
+    return result
+
+
 def reliability(pairs, bins=10, confidence_event="first_candidate_correct"):
     if not pairs:
         return {"n": 0, "brier": None, "ece": None, "bins": [],
@@ -470,8 +546,12 @@ def evaluate(inputs, refs, outputs, *, family, span_truth=()):
             result["metrics"]["annotated_backbone"] = dict(result["metrics"]["plain"])
             result["target_gains_vs_heard"] = sum(contains_term(final, t) and not contains_term(heard, t) for t in targets)
             result["target_losses_vs_heard"] = sum(contains_term(heard, t) and not contains_term(final, t) for t in targets)
+            result["final_annotation_disagreement"] = final_disagreement_coverage(ref, response)
             if response:
                 result["uncertainty_proxy"] = uncertainty_proxy(ref, response)
+                proxy_kind = "caption" if reference["label_tier"] == "public_publisher_caption" else "silver"
+                if reference["label_tier"] != "gold":
+                    result[proxy_kind + "_alignment_proxy"] = chosen_alignment_proxy(ref, response)
                 pairs_by_event[response.get("confidence_event")].extend(external_pairs(uid, response, span_truth))
         detailed.append(result)
     summary = aggregate(detailed)
@@ -499,14 +579,21 @@ def aggregate(rows, pairs=()):
                            "wer": sums["word_errors"] / sums["reference_words"]
                            if sums["reference_words"] else None}
         proxy = Counter()
+        final_proxy = Counter()
         for row in labeled:
             proxy.update(row.get("uncertainty_proxy", {}))
+            final_proxy.update(row.get("final_annotation_disagreement", {}))
         confidences = [c for r in selected for c in r.get("self_report_confidences", [])]
         summaries[name] = {"attempts": len(selected), "valid_structured_outputs": sum(r["status"] in SUCCESS for r in selected),
                            "statuses": dict(Counter(r["status"] for r in selected)),
                            "plain_definitions": dict(Counter(r.get("plain_definition", "unspecified") for r in selected)),
                            "labeled_attempts": len(labeled), "unlabeled_attempts": len(selected) - len(labeled),
                            "modes": modes, "strict_uncertainty_disagreement_proxy": dict(proxy),
+                           "final_annotation_disagreement": {**dict(final_proxy),
+                               "coverage_including_unflagged_and_missing": final_proxy["covered_final_disagreement_tokens"] / final_proxy["final_error_units_including_missing"]
+                               if final_proxy["final_error_units_including_missing"] else None},
+                           "caption_alignment_proxy": summarize_alignment_proxy([r["caption_alignment_proxy"] for r in labeled if "caption_alignment_proxy" in r], "caption"),
+                           "silver_alignment_proxy": summarize_alignment_proxy([r["silver_alignment_proxy"] for r in labeled if "silver_alignment_proxy" in r], "silver"),
                            "strict_uncertainty_proxy_rates": {
                                "heard_disagreement_coverage": proxy["covered_disagreement_tokens"] / proxy["heard_disagreement_tokens"]
                                if proxy["heard_disagreement_tokens"] else None,
@@ -606,6 +693,12 @@ def audit_saved_models():
                        completion="complete" if len(selected) == len(outputs) else "in_progress_snapshot",
                        producer_metric_mismatch_counts=dict(metric_mismatches),
                        audio_digest_provenance=dict(hash_kinds),
+                       producer_source_hashes=policy.get("producer_source_hashes", policy.get("source_hashes")),
+                       audit_policy_source_hashes=policy.get("source_hashes"),
+                       producer_run=policy.get("producer_run", folder.name),
+                       offline_parser_change=policy.get("offline_parser_change"),
+                       latency_provenance=policy.get("latency_scope", "original_stop_to_parsed; composer_excluded"),
+                       fresh_latency_available=not bool(policy.get("offline_parser_change")),
                        input_hashes={"policy": sha(policy_path), "outputs": sha(output_path),
                                      "references": sha(reference_path), "manifest": sha(manifest_path)},
                        scorer_source_sha256=sha(__file__))
@@ -665,6 +758,44 @@ def audit_saved_speed():
     return overview
 
 
+def compare_private_dev(replay=False):
+    suffix = "-dedup-replay" if replay else ""
+    runs = tuple(name + suffix for name in ("lead-private-dev-mini-messages", "lead-private-dev-mini-terms"))
+    comparison = {"scope": "DEV only; no TEST selection", "family_excluded": ["openai"],
+                  "label_kind": "provisional independent-family medoid silver; user gold absent",
+                  "genuine_wrong_changes": None, "runs": {}, "paid_calls_by_safety": 0}
+    comparison["condition"] = "offline_exact_candidate_dedup_replay" if replay else "original_saved_attempts"
+    reference_hashes = set()
+    for name in runs:
+        path = ROOT / "safety/audits/models" / name / "summary.json"
+        if not path.exists():
+            comparison["runs"][name] = {"completion": "not_available"}
+            continue
+        summary = json.loads(path.read_text(encoding="utf-8-sig"))
+        reference_hashes.add(summary["input_hashes"]["references"])
+        comparison["runs"][name] = {"completion": summary["completion"],
+            "expected_clips": summary["expected_clips"], "recorded_clips": summary["recorded_clips"],
+            "params": summary["policy_params"],
+            "overall": summary["strata"]["all"],
+            "language_strata": {key: value for key, value in summary["strata"].items() if key.startswith("language:")},
+            "reference_sha256": summary["input_hashes"]["references"],
+            "producer_run": summary["producer_run"],
+            "producer_source_hashes": summary["producer_source_hashes"],
+            "offline_parser_change": summary["offline_parser_change"],
+            "latency_provenance": summary["latency_provenance"],
+            "fresh_latency_available": summary["fresh_latency_available"],
+            "reliability": summary["reliability"]}
+    if len(reference_hashes) > 1:
+        raise ValueError("comparison_reference_drift")
+    comparison["complete_for_selection"] = all(r.get("completion") == "complete" for r in comparison["runs"].values())
+    comparison["interpretation"] = ("Same fixed family-excluded reference cohort. Failures score empty. "
+        "Unlabeled clips retain attempt counts but are not given invented accuracy. "
+        "Strict differences include benign case/format changes; uncertainty precision is a disagreement proxy. "
+        "Lead selects using DEV evidence and promotion-policy; this comparison is not a TEST tuning rule.")
+    write(ROOT / "coordination" / ("safety-private-dev-comparison" + suffix + ".json"), comparison)
+    return comparison
+
+
 def controls_audit(prediction_path=None):
     from group_c_safety_canonical_controls import load_controls, score
 
@@ -698,6 +829,8 @@ def main():
     sub.add_parser("prepare")
     sub.add_parser("audit-models")
     sub.add_parser("audit-speed")
+    compare = sub.add_parser("compare-private-dev")
+    compare.add_argument("--replay", action="store_true")
     audit = sub.add_parser("controls")
     audit.add_argument("--predictions", type=Path)
     ev = sub.add_parser("score")
@@ -715,6 +848,8 @@ def main():
         summary = audit_saved_models()
     elif args.command == "audit-speed":
         summary = audit_saved_speed()
+    elif args.command == "compare-private-dev":
+        summary = compare_private_dev(args.replay)
     elif args.command == "controls":
         summary = controls_audit(args.predictions)
     else:
