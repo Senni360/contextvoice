@@ -10,7 +10,7 @@ import secrets
 import threading
 import time
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 class ReviewTickets:
@@ -75,7 +75,7 @@ class ReviewTickets:
                 return self.memory.ingest([previous[1]])
             event = ReviewAction(event_id=payload["event_id"], source="review_panel",
                                  action=payload["action"], heard=heard, intended=intended,
-                                 reviewed_at=datetime.now(timezone.utc).isoformat(),
+                                 reviewed_at=datetime.now(UTC).isoformat(),
                                  context=ticket[2], review_id=slot)
             ticket[3][payload["event_id"]] = (signature, event)
             if len(ticket[3]) > 256:
@@ -101,7 +101,7 @@ def install_review_routes(app, tickets):
             raise HTTPException(409, "Review memory disabled or result expired") from None
         except (ValueError, TypeError):
             raise HTTPException(422, "Invalid explicit review action") from None
-        except Exception:
+        except Exception:  # noqa: BLE001 - provider/native payloads may contain private inputs
             raise HTTPException(500, "Unable to save review action") from None
         return {"status": "saved", **report}
 

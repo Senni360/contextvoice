@@ -489,7 +489,7 @@ async function refreshContext() {
 }
 
 async function copyText() {
-  const text = outputText(state.result, format(), state.selections);
+  const text = outputText(state.result, format(), state.selections) ? $('transcript').textContent : '';
   if (!text) return;
   const version = copyVersion;
   const copiedFormat = format();
@@ -523,6 +523,14 @@ function dispose() {
 }
 
 $('endpoint').textContent = `${location.origin}/health`;
+if (new URLSearchParams(location.search).get('replay') === '1') {
+  document.addEventListener('contextvoice-replay-result', event => {
+    displayResult(verifyResult(event.detail), '');
+    document.querySelector('input[name="format"][value="resolved"]').checked = typeof event.detail.resolved === 'string';
+    if (typeof event.detail.resolved !== 'string') document.querySelector('input[name="format"][value="plain"]').checked = true;
+    displayOutput();
+  });
+}
 $('audio-file').addEventListener('change', () => { void loadFile(); });
 $('record').addEventListener('click', () => { void record(); });
 $('stop').addEventListener('click', () => { void stopRecording(); });
@@ -534,6 +542,11 @@ $('refresh-context').addEventListener('click', () => { void refreshContext(); })
 $('repo').addEventListener('input', () => { $('context-status').textContent = 'Path changed · refresh when ready'; });
 $('check-health').addEventListener('click', () => { void checkHealth(true); });
 $('copy').addEventListener('click', () => { void copyText(); });
+$('transcript').addEventListener('input', () => {
+  $('format-note').textContent = 'Your edit is ready to copy. Manual edits do not update personal memory.';
+  $('copy').disabled = !$('transcript').textContent?.trim();
+  copyVersion++;
+});
 $('review-next').addEventListener('click', focusPending);
 $('keep-pending').addEventListener('click', () => {
   if (state.disposed || !state.result) return;

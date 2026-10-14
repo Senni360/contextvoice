@@ -1,6 +1,6 @@
 """Synthetic integration fixtures: no private text, network, audio models or GPU."""
-from types import SimpleNamespace
 import io
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -8,10 +8,16 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 from contextvoice.app import pipeline as module
-from contextvoice.app.pipeline import CloudNotAllowed, ConfigurationError, Pipeline, PipelineOptions, create_pipeline
+from contextvoice.app.pipeline import (
+    CloudNotAllowed,
+    ConfigurationError,
+    Pipeline,
+    PipelineOptions,
+    create_pipeline,
+)
 from contextvoice.app.server import create_app
 from contextvoice.cli import build_parser
-from contextvoice.types import ContextBundle, Transcript
+from contextvoice.types import Transcript
 
 
 class Engine:
@@ -108,7 +114,11 @@ def test_http_modes_are_selectable_without_changing_engine(monkeypatch, output):
         response = client.post("/transcribe", params={"output": output}, content=body.getvalue(),
                                headers={"content-type": "audio/wav"})
         assert response.status_code == 200
-        assert response.text == ("rename useState" if output == "corrected" else "rename use state")
+        if output == "agent":
+            from contextvoice.resolve.agent_output import AGENT_INSTRUCTION
+            assert response.text == AGENT_INSTRUCTION + "\n\nrename use state"
+        else:
+            assert response.text == ("rename useState" if output == "corrected" else "rename use state")
         assert client.get("/health").json()["engines"]["allow_cloud"] is False
 
 
@@ -127,7 +137,7 @@ def test_real_worker_gate_agent_api_preserves_rejected_rewrite():
                         auto_context=False, options=PipelineOptions(resolver="llm", proposal_gate="phonetic"))
     result = pipeline.transcribe(np.zeros(1600, dtype=np.float32))
     assert result.corrected == result.raw_text
-    assert heard_text(result.agent) == result.raw_text
+    assert heard_text(result.agent.split("\n\n", 1)[1]) == result.raw_text
     assert any(not row["accepted"] for row in result.proposals)
 
 
@@ -218,3 +228,72 @@ def test_jev_requires_cloud_and_uses_uncalibrated_ask_policy(monkeypatch):
                         auto_context=False, options=PipelineOptions(decision="jev", allow_cloud=True))
     result = pipeline.transcribe(np.zeros(1600, dtype=np.float32))
     assert result.text == "rename use state" and result.decisions[0]["action"] == "ask"
+
+
+def test_all_cloud_asr_with_cloud_text_correction_bypass_gpu(monkeypatch):
+    class Cloud(Engine):
+        is_cloud = True
+        def __init__(self, **kwargs):
+            assert kwargs["language"] is None and kwargs["allow_cloud"] is True
+    original = module._symbol
+    monkeypatch.setattr(module, "_symbol", lambda targets: Cloud if targets[0].endswith(("OpenRouterTranscribeEngine", "CloudChunkEngine")) else original(targets))
+    for choice in ("openrouter", "cloud-chunks"):
+        pipeline = create_pipeline(PipelineOptions(asr=choice, asr_model="example/audio", allow_cloud=True,
+                                                   resolver="generative", model="example/text", fusion="none"))
+        assert pipeline.use_gpu_lock is False
+
+
+def test_acoustic_forwards_language_and_batches_exact_proposals(monkeypatch):
+    calls = []
+    original = module._symbol
+    def make(audio, raw, owner, *, spans, config, language):
+        calls.append((language, len(spans)))
+        return lambda span: {"accepted": False, "measured": True}
+    def symbol(targets):
+        if targets == ["contextvoice.acoustic_verify.proposal_bridge:make_proposal_callback"]:
+            return make
+        return original(targets)
+    monkeypatch.setattr(module, "_symbol", symbol)
+    pipeline = Pipeline(Engine(), resolver=resolver, use_gpu_lock=False, auto_context=False,
+                        options=PipelineOptions(resolver="llm", proposal_gate="acoustic", asr_language="nl"))
+    result = pipeline.transcribe(np.zeros(1600, dtype=np.float32))
+    assert calls == [("nl", 1)] and result.stage_status["proposal_gate"] == "ok"
+
+
+def test_failed_http_stream_start_closes_owned_resolver_and_sanitizes_503(monkeypatch):
+    from contextvoice.app import product_stream, streaming
+    from contextvoice.resolve import incremental
+    closed = []
+    class Resolver:
+        def __init__(self, *args, **kwargs):
+            pass
+        def close(self):
+            closed.append("resolver")
+    def failure(*args, **kwargs):
+        raise RuntimeError("private input must never be echoed")
+    monkeypatch.setattr(incremental, "IncrementalResolver", Resolver)
+    monkeypatch.setattr(streaming, "StreamingSession", failure)
+    options = PipelineOptions(device="cpu", incremental_asr=True, resolver="incremental", model="example/text", allow_cloud=True)
+    monkeypatch.setattr(product_stream, "create_pipeline", lambda options: Pipeline(Engine(), options=options, use_gpu_lock=False, auto_context=False))
+    pipeline = Pipeline(Engine(), options=options, use_gpu_lock=False, auto_context=False)
+    with TestClient(create_app(pipeline), base_url="http://127.0.0.1:18765") as client:
+        result = client.post("/stream/start", json={})
+        assert result.status_code == 503 and "private input" not in result.text
+        assert closed == ["resolver"] and client.get("/health").json()["busy"] is False
+
+
+def test_reaper_never_closes_correction_client_before_native_worker_drains():
+    import asyncio
+
+    from contextvoice.app.product_stream import StreamManager
+    closed = []
+    session = SimpleNamespace(wait_closed=lambda timeout: False)
+    pipeline = Pipeline(Engine(), use_gpu_lock=False, auto_context=False)
+    manager = StreamManager(pipeline, asyncio.Lock(), 30, None)
+    manager.current = {"session": session, "owner": None,
+                       "correction": SimpleNamespace(resolver=SimpleNamespace(close=lambda: closed.append(True)))}
+    asyncio.run(manager.reap())
+    assert closed == []
+    session.wait_closed = lambda timeout: True
+    asyncio.run(manager.reap())
+    assert closed == [True] and manager.current is None
