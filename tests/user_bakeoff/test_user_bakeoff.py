@@ -439,3 +439,74 @@ def test_context_ablations_use_only_genuine_context_not_missing_asr_failures():
     assert schedule["raw"] == {"one", "two"}
     summary, _ = summarize(items, [record("hinted")], scheduled_ids=schedule)
     assert summary["arms"]["hinted"]["context_strata"]["no_prior_context"]["eligible_items"] == 0
+
+
+def test_gold_intent_overlay_excludes_intent_and_correction_families(tmp_path, monkeypatch):
+    scripts = Path(__file__).parents[2] / "scripts"
+    monkeypatch.syspath_prepend(str(scripts))
+    spec = importlib.util.spec_from_file_location(
+        "bakeoff_intent_overlay", scripts / "eval_user_bakeoff_gold.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    cohort = tmp_path / "intent-cohort"
+    (cohort / "dev").mkdir(parents=True)
+    prepared = {
+        **item(language="en"),
+        "term_inventory": ["useState"],
+        "reference_exclude_families": ["openai"],
+        "reference": {"label_tier": "pending_silver"},
+        "language_group": "en",
+    }
+    (cohort / "prepared.jsonl").write_text(json.dumps(prepared))
+    records = [
+        {
+            "id": "one",
+            "model": "openai/gpt-6.1-sol",
+            "mode": mode,
+            "output_kind": "agent_identifiers",
+            "identifiers": ["useState"],
+            "status": "ok",
+            "reference_exclude_families": ["openai"],
+        }
+        for mode in ("raw", "corrected", "agent")
+    ]
+    path = cohort / "dev" / "records.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in records))
+    reviews = {"reviews": {"one": {"completed": True, "actual_said": "call useState"}}}
+    result = module.rescore_saved_intent(
+        [path],
+        reviews,
+        {"one"},
+        tmp_path / "gold",
+        items=[item(language="en")],
+        source_records=[record("openai", "wrong"), record("google"), record("microsoft")],
+        policy="independent-family-normalized-exact-v1",
+    )
+    assert result["status"] == "rescored"
+    summary = Path(result["groups"][0]["summary"])
+    overlay = read_jsonl(summary.parent / "silver-overlay.jsonl")
+    assert overlay[0]["provenance"]["available_families"] == ["google", "microsoft"]
+    assert json.loads(summary.read_text())["silver_to_gold"]["independent_silver_n"] == 1
+
+
+def test_paid_failures_open_circuit_without_retry_or_denominator_loss(tmp_path):
+    sf.write(tmp_path / "one.wav", np.zeros(1600, dtype="float32"), 16000)
+    items = [item(str(i), audio="one.wav") for i in range(7)]
+    arm = {"name": "bounded", "transport": "openrouter", "family": "google", "hints": False}
+    calls = []
+
+    def factory(_):
+        def transcribe(*_args):
+            calls.append(1)
+            raise RuntimeError("private echo")
+
+        return SimpleNamespace(transcribe=transcribe)
+
+    run_arms(items, [arm], tmp_path, tmp_path / "out", allow_cloud=True, engine_factory=factory)
+    records = [r for r in read_jsonl(tmp_path / "out" / "records.jsonl") if r["arm"] == "bounded"]
+    assert len(calls) == 3
+    assert len(records) == 7
+    assert sum(r.get("error_kind") == "ConsecutiveFailureCircuit" for r in records) == 4
+    run_arms(items, [arm], tmp_path, tmp_path / "out", allow_cloud=True, engine_factory=factory)
+    assert len(calls) == 3

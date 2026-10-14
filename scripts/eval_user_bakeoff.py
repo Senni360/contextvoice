@@ -189,6 +189,10 @@ def main(argv=None) -> int:
     write_json(output / f"summary.{policy}.json", summary)
     write_jsonl(output / "scored.jsonl", scored)
     write_jsonl(
+        output / "silver-source-records.jsonl",
+        [r for r in records if r.get("reference_vote") is True],
+    )
+    write_jsonl(
         output / "silver.jsonl", [silver_reference(i, records, policy=policy) for i in items]
     )
     # Each source arm receives a different, independent reference. Publish these too.
