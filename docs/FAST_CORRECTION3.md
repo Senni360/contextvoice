@@ -4,6 +4,13 @@
 the streaming worker. It requires `allow_cloud=True`; run it off the UI thread.
 No ASR, GPU, app data access, network on import, or new dependencies.
 
+For the V-stream chunk callback, use
+`StreamingCorrector(ctx, allow_cloud=True, config=...)` directly as
+`StreamingSession(..., correct=corrector)`. It implements
+`(transcript, ctx, stable_prefix, final) -> corrected_chunk_only`; the later
+callback ctx is ignored because the constructor already froze prior context.
+`corrector.last_result` provides the call's proposal, timings and status.
+
 ```python
 from contextvoice.resolve.incremental import IncrementalConfig, IncrementalResolver
 

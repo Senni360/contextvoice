@@ -221,3 +221,32 @@ class IncrementalResolver:
             latency_ms=(perf_counter() - started) * 1000, request_latency_ms=request_ms,
             provider=provider, model=model, prompt_tokens=prompt_tokens, cached_tokens=cached_tokens,
         )
+
+
+class StreamingCorrector:
+    """Adapter for ``StreamingSession(..., correct=callback)``.
+
+    The stream already owns stable chunks, so each callback corrects exactly its
+    supplied Transcript. The stream's corrected prefix is read-only context.
+    Construct one adapter per utterance with strictly prior frozen ``ctx``.
+    The later callback ``ctx`` argument is deliberately ignored. ``last_result``
+    exposes timings/proposal/fallback status; its text includes the read-only
+    prefix, whereas this callback returns ONLY the new corrected chunk.
+    """
+
+    def __init__(self, ctx=None, *, allow_cloud=False, config=None, chat_fn=None, gate_fn=None):
+        self._template = IncrementalResolver(ctx, allow_cloud=allow_cloud, config=config,
+                                             chat_fn=chat_fn, gate_fn=gate_fn)
+        self.last_result = None
+
+    def __call__(self, transcript, ctx, stable_prefix: str, final: bool) -> str:
+        if not isinstance(stable_prefix, str):
+            raise TypeError("stable_prefix must be str")
+        session = IncrementalResolver(self._template._ctx, allow_cloud=True,
+                                      config=self._template.config, chat_fn=self._template._chat,
+                                      gate_fn=self._template._gate)
+        # The stream, rather than this adapter, owns seam joining and raw-prefix
+        # revision detection. Prefix is only used as bounded read-only context.
+        session._stable_text = stable_prefix
+        self.last_result = session.update(transcript.text, final=True)
+        return self.last_result.text[len(stable_prefix):]

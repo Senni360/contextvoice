@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from contextvoice.resolve.incremental import IncrementalConfig, IncrementalResolver
-from contextvoice.types import ContextBundle, Term
+from contextvoice.resolve.incremental import IncrementalConfig, IncrementalResolver, StreamingCorrector
+from contextvoice.types import ContextBundle, Term, Transcript
 
 
 def reply(text):
@@ -115,6 +115,19 @@ def test_boundary_cannot_move_backwards():
 def test_requires_explicit_cloud_opt_in():
     with pytest.raises(ValueError, match="allow_cloud"):
         IncrementalResolver()
+
+
+def test_streaming_callback_corrects_only_chunk_and_ignores_late_context():
+    calls = []
+    def chat(messages, *args, **kwargs):
+        calls.append(messages)
+        return reply("AuthProvider")
+    correct = StreamingCorrector(ContextBundle(snippets=["strictly prior"]), allow_cloud=True, chat_fn=chat)
+    output = correct(Transcript("off provider"), ContextBundle(snippets=["future secret"]), "rename useState in", True)
+    assert output == "AuthProvider"
+    assert json.loads(calls[0][-1]["content"]) == {"left_context": "rename useState in", "tail": "off provider"}
+    assert "future secret" not in str(calls)
+    assert correct.last_result.status == "ok"
 
 
 @pytest.mark.parametrize("kwargs", [{"timeout": 0}, {"budget_usd": -1}, {"output_tokens": 2000}, {"max_request_bytes": 9000}, {"left_context_chars": -1}])
