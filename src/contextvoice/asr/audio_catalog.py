@@ -50,6 +50,7 @@ class AudioModel:
     supported_parameters: tuple[str, ...]
     provider_endpoints: tuple[dict, ...]
     hints: HintPolicy
+    language_support: dict
     streaming_audio_input: str = "not_documented_on_openrouter"
     request_text_limit_chars: int = 3000
     request_audio_limit_seconds: int = 60
@@ -109,6 +110,27 @@ def pricing_basis(model_id: str, endpoint: str) -> tuple[str, str]:
     return ("per_audio_second" if model_id in seconds else "unknown"), source
 
 
+def language_support(model_id: str, endpoint: str) -> dict:
+    """Document interface autodetection separately from per-language accuracy.
+
+    Multilingual marketing language counts do not verify a particular language
+    or code-switching. Only MAI2's OpenRouter page explicitly documents mixed
+    speech here. Caller must retain spoken language and stratify English/Dutch.
+    """
+    stt = endpoint == "audio/transcriptions"
+    mai2 = model_id == "microsoft/mai-transcribe-2"
+    return {
+        "language_parameter": "optional ISO-639-1; omit for autodetection" if stt else "text instruction only",
+        "autodetect": "documented_interface" if stt else "not_verified",
+        "autodetect_source": STT_DOCS if stt else AUDIO_DOCS,
+        "code_switching": "documented" if mai2 else "not_verified",
+        "code_switching_source": "https://openrouter.ai/microsoft/mai-transcribe-2" if mai2 else None,
+        "english_accuracy": "not_measured", "dutch_accuracy": "not_measured",
+        "dutch_support": "not_verified", "mixed_accuracy": "not_measured",
+        "evaluation_policy": "language=None; separate en/nl/mixed/unknown strata; no English-forced Dutch term misses",
+    }
+
+
 def _rows(data):
     rows = data.get("data") if isinstance(data, dict) else data
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
@@ -146,6 +168,7 @@ def build_catalog(default_data, transcription_data, endpoint_data=None) -> list[
             pricing_basis=basis, pricing_source=source,
             supported_parameters=tuple(row.get("supported_parameters") or []),
             provider_endpoints=providers, hints=select_hint_policy(model_id, tags, endpoint=endpoint),
+            language_support=language_support(model_id, endpoint),
         ))
     return result
 
