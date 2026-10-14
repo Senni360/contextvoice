@@ -40,7 +40,7 @@ Outputs (private, on D: only):
 | Dictations | 704 (676 Handy, 28 Spokenly, 0 Wispr History in copy) |
 | Distinct mined terms | 279 |
 | Misrecognition candidate pairs | 342 |
-| Language | en 533, mixed 100, nl 69, empty 2 |
+| Language | en 536, mixed 97, nl 69, empty 2 |
 | Words total | 39 325 |
 | Utterance length (words) p50 / p95 | 29 / 195 |
 | Filler rate | 2.8% |
