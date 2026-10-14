@@ -55,7 +55,7 @@ class HintPolicy:
     def __post_init__(self):
         if not re.fullmatch(r"[a-z0-9_-]{1,80}", self.provider_tag):
             raise ValueError("invalid hint provider tag")
-        if self.field not in {"prompt", "keyterms", "phraseList.phrases"}:
+        if self.field not in {"prompt", "keyterms", "keyterms_prompt", "phraseList.phrases"}:
             raise ValueError("unsupported documented hint field")
         if not isinstance(self.source_url, str) or not self.source_url.startswith("https://"):
             raise ValueError("hint policy requires a public HTTPS documentation source")
