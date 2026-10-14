@@ -10,7 +10,7 @@ import math
 import re
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -62,6 +62,8 @@ class PhonemeEngine(Protocol):
 @dataclass(frozen=True)
 class PipelineOptions:
     asr: str = "whisper"
+    asr_model: str | None = None
+    asr_language: str = "auto"
     phonetic: str = "none"
     fusion: str = "auto"
     decoder: str = "none"
@@ -77,8 +79,56 @@ class PipelineOptions:
     acoustic_verify: bool = False
     decision: str = "none"
     decision_model: str | None = None
+    output_mode: str = "plain"
+    proposal_gate: str = "none"
+    project_lexicon: bool = False
+    personal_memory: str | None = None
+    incremental_asr: bool = False
 
     def validate(self) -> None:
+        if self.asr_language not in {"auto", "en", "nl"}:
+            raise ConfigurationError("asr_language must be auto, en, or nl")
+        if not isinstance(self.incremental_asr, bool):
+            raise ConfigurationError("incremental_asr must be a boolean")
+        if self.incremental_asr and self.asr != "whisper":
+            raise ConfigurationError("Incremental ASR currently supports local Whisper only")
+        if self.incremental_asr and self.keep_model_loaded:
+            raise ConfigurationError("Incremental sessions own their GPU lease; remove --warm-model")
+        if self.incremental_asr and (self.acoustic_verify or self.proposal_gate == "acoustic"):
+            raise ConfigurationError("Incremental audio does not support batch acoustic verification")
+        if self.incremental_asr and (self.decoder != "none" or self.decision != "none"):
+            raise ConfigurationError("Incremental audio supports raw or incremental resolver modes")
+        if self.incremental_asr and self.resolver not in {"none", "incremental"}:
+            raise ConfigurationError("Incremental ASR correction requires --resolver incremental")
+        if self.resolver == "incremental" and (not self.allow_cloud or self.model.startswith("ollama/")):
+            raise CloudNotAllowed("Incremental correction requires --allow-cloud and an explicit OpenRouter model")
+        if self.output_mode not in {"plain", "raw", "corrected", "agent"}:
+            raise ConfigurationError("output_mode must be plain, raw, corrected, or agent")
+        if self.proposal_gate not in {"none", "phonetic", "acoustic"}:
+            raise ConfigurationError("proposal_gate must be none, phonetic, or acoustic")
+        if self.proposal_gate != "none" and self.resolver == "none":
+            raise ConfigurationError("proposal gate requires a resolver")
+        if self.proposal_gate == "acoustic" and self.asr != "whisper":
+            raise ConfigurationError("acoustic proposal gate requires local Whisper")
+        if self.proposal_gate != "none" and self.acoustic_verify:
+            raise ConfigurationError("Choose proposal gate or legacy acoustic verification")
+        if not isinstance(self.project_lexicon, bool):
+            raise ConfigurationError("project_lexicon must be a boolean")
+        if self.asr == "openrouter" and (not self.asr_model or "/" not in self.asr_model):
+            raise ConfigurationError("OpenRouter ASR requires --asr-model provider/model")
+        if self.asr_model is not None and self.asr != "openrouter":
+            raise ConfigurationError("asr_model is only supported with openrouter ASR")
+        if self.personal_memory is not None:
+            from contextvoice.config import DATA_ROOT
+
+            if not Path(self.personal_memory).resolve().is_relative_to(DATA_ROOT.resolve()):
+                raise ConfigurationError("personal memory must be under the data root")
+        if self.asr == "openai-transcribe":
+            if not self.allow_cloud:
+                raise CloudNotAllowed("Cloud ASR requires explicit --allow-cloud / allow_cloud=true.")
+            if self.keep_model_loaded:
+                raise ConfigurationError("Cloud ASR does not support --warm-model")
+            raise ConfigurationError("Direct-provider ASR is disabled; use --asr openrouter --asr-model provider/model")
         if self.generative_mode not in {"full", "spans"}:
             raise ConfigurationError("generative_mode must be full or spans")
         if self.generative_mode != "full" and self.resolver != "generative":
@@ -107,14 +157,14 @@ class PipelineOptions:
                 raise ConfigurationError(
                     "trained decision model must be under the configured data root"
                 )
-        if self.decision == "llm":
+        if self.decision in {"llm", "jev"}:
             if self.allow_cloud is not True:
-                raise CloudNotAllowed("LLM decisions require explicit allow_cloud=true.")
-            if self.model.startswith("ollama/"):
+                raise CloudNotAllowed("Cloud decisions require explicit allow_cloud=true.")
+            if self.decision == "llm" and self.model.startswith("ollama/"):
                 raise ConfigurationError("LLM decisions require an explicit cloud options.model")
-        if self.asr in {"hybrid", "gemini-lite", "gemini-audio", "openai-transcribe"} and self.allow_cloud is not True:
+        if self.asr in {"hybrid", "gemini-lite", "gemini-audio", "openrouter"} and self.allow_cloud is not True:
             raise CloudNotAllowed("Cloud ASR requires explicit --allow-cloud / allow_cloud=true.")
-        if self.keep_model_loaded and self.asr in {"hybrid", "gemini-lite", "gemini-audio", "openai-transcribe"}:
+        if self.keep_model_loaded and self.asr in {"hybrid", "gemini-lite", "gemini-audio", "openrouter"}:
             raise PipelineError(
                 "Cloud ASR does not support --warm-model; use a local session-backed engine."
             )
@@ -133,7 +183,7 @@ class PipelineOptions:
         ):
             raise CloudNotAllowed("Cloud model requires explicit --allow-cloud / allow_cloud=true.")
         if (
-            self.fusion not in {"none", "auto", "phonetic", "suggestions", "code-suggestions"}
+            self.fusion not in {"none", "auto", "phonetic", "suggestions", "code-suggestions", "lexicon"}
             and ":" not in self.fusion
         ):
             raise PipelineError(
@@ -150,10 +200,28 @@ class PipelineResult:
     resolved: str | None = None
     stage_status: dict[str, str] = field(default_factory=dict)
     decisions: list[dict[str, Any]] = field(default_factory=list)
+    raw: str | None = None
+    agent: str | None = None
+    proposals: list[dict[str, Any]] = field(default_factory=list)
+    output_mode: str = "plain"
+
+    @property
+    def corrected(self) -> str:
+        return self.resolved if self.resolved is not None else self.rich.plain()
+
+    @property
+    def raw_text(self) -> str:
+        if self.raw is not None:
+            return self.raw
+        return self.rich.base.text if self.rich.base is not None else "".join(s.heard for s in self.rich.spans)
 
     @property
     def text(self) -> str:
-        return self.resolved if self.resolved is not None else self.rich.plain()
+        if self.output_mode == "raw":
+            return self.raw_text
+        if self.output_mode == "agent":
+            return self.agent if self.agent is not None else self.corrected
+        return self.corrected
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -168,6 +236,11 @@ class PipelineResult:
             "warnings": self.warnings,
             "stage_status": self.stage_status,
             "decisions": self.decisions,
+            "raw": self.raw_text,
+            "corrected": self.corrected,
+            "agent": self.agent,
+            "proposals": self.proposals,
+            "output_mode": self.output_mode,
         }
 
     def format(self, output: str = "plain") -> str:
@@ -175,6 +248,18 @@ class PipelineResult:
             return self.text
         if output == "annotated":
             return self.rich.annotated()
+        if output == "raw":
+            return self.raw_text
+        if output == "corrected":
+            return self.corrected
+        if output == "agent":
+            if self.agent is None:
+                try:
+                    from contextvoice.resolve.agent_output import render_agent_output as render
+                except ImportError:
+                    raise ComponentUnavailable("Agent output module unavailable") from None
+                self.agent = render(self.raw_text, decisions=self.proposals)
+            return self.agent
         if output == "json":
             import json
 
@@ -300,7 +385,8 @@ def _invoke_decoder(function: Callable, values: dict[str, Any]) -> Any:
 class _LazyEngine:
     def __init__(
         self, targets: list[str], device: str, *, allow_cloud=False, cloud=False, model=None,
-        needs_context_for_routing=False, owns_gpu_lock=False, acoustic_verify=False
+        needs_context_for_routing=False, owns_gpu_lock=False, acoustic_verify=False,
+        language="auto"
     ) -> None:
         self.targets = targets
         self.device = device
@@ -311,11 +397,13 @@ class _LazyEngine:
         self.needs_context_for_routing = needs_context_for_routing
         self.owns_gpu_lock = owns_gpu_lock
         self.acoustic_verify = acoustic_verify
+        self.language = language
 
     def _get(self) -> Any:
         if self.instance is None:
             constructor = _symbol(self.targets)
-            values = {"device": self.device}
+            values = {"device": self.device, "language": None if self.language == "auto" else self.language,
+                      "lock_timeout": 30}
             if self.acoustic_verify and self.needs_context_for_routing:
                 values.update(
                     verifier=_symbol(["contextvoice.acoustic_verify.bridge:hybrid_verifier"]),
@@ -441,6 +529,8 @@ class Pipeline:
         self.context_ranker = context_ranker
         self._rank_cache = ContextCache(self.options.context_max_age)
         self._before_asr: Callable | None = None
+        self._project_collector: Callable | None = None
+        self._memory = None
         self._decision = _DecisionStage(self.options) if self.options.decision != "none" else None
         if self._decision is not None and resolver is not None:
             raise ConfigurationError("An injected resolver cannot override the decision stage.")
@@ -458,6 +548,14 @@ class Pipeline:
     def clear_context(self) -> None:
         self.context_cache.clear()
         self._rank_cache.clear()
+
+    def personal_memory(self):
+        if self.options.personal_memory is None:
+            return None
+        if self._memory is None:
+            constructor = _symbol(["contextvoice.context.personal_memory:PersonalMemory"])
+            self._memory = constructor(self.options.personal_memory)
+        return self._memory
 
     def prepare_context(
         self,
@@ -481,6 +579,17 @@ class Pipeline:
             except ComponentUnavailable as exc:
                 if warnings is not None:
                     warnings.append(str(exc) + " Using empty context.")
+        if self.options.project_lexicon:
+            if self._project_collector is None:
+                base_collector = collector
+
+                def collect_project(**inputs):
+                    prior = _invoke(base_collector, inputs) if base_collector else ContextBundle()
+                    build = _symbol(["contextvoice.context.project_lexicon:build_project_lexicon"])
+                    return build(repo=inputs.get("repo"), prior_context=prior)
+
+                self._project_collector = collect_project
+            collector = self._project_collector
         if collector is None:
             return ContextBundle(), "empty"
         values = {
@@ -625,6 +734,7 @@ class Pipeline:
         context_files=None,
         context_query=None,
         context_top_k=64,
+        memory_context: dict[str, str] | None = None,
     ) -> PipelineResult:
         started = time.perf_counter()
         timings: dict[str, float] = {}
@@ -658,6 +768,12 @@ class Pipeline:
             stage_status["context"] = "provided"
         if not isinstance(ctx, ContextBundle):
             raise PipelineError("Context collector must return ContextBundle")
+        memory = self.personal_memory()
+        memory_scope = memory_context if memory_context is not None else ({"repo": str(repo)} if repo else {})
+        if memory is not None:
+            remembered = stage("personal_memory", lambda: memory.terms(context=memory_scope))
+            ctx = ContextBundle(terms=[*ctx.terms, *remembered], snippets=list(ctx.snippets), summary=ctx.summary)
+            stage_status["personal_memory"] = "explicit_review_only"
         if self.use_gpu_lock:
             from contextvoice.util import gpu_lock
 
@@ -801,7 +917,7 @@ class Pipeline:
                 )
 
             # Text-only generation needs no GPU lease while the provider runs.
-            generative = isinstance(self.resolver, _GenerativeStage)
+            generative = isinstance(self.resolver, (_GenerativeStage, _IncrementalStage))
             resolved = resolve_transcript() if self.resolver and not generative else None
             if resolved is not None and not isinstance(resolved, str):
                 raise PipelineError("Resolver must return str")
@@ -809,7 +925,9 @@ class Pipeline:
             resolved = resolve_transcript()
             if not isinstance(resolved, str):
                 raise PipelineError("Resolver must return str")
-            report = self.resolver.last_result
+            report = getattr(self.resolver, "last_result", None)
+            if report is None:
+                report = type("ResolverStatus", (), {"status": "ok"})()
             stage_status["resolver"] = report.status
             if report.status.startswith("fallback:"):
                 warnings.append("Generative correction unavailable; previous text was kept.")
@@ -889,8 +1007,57 @@ class Pipeline:
                     resolved = verified.text
                 if verified.status.startswith(("fallback:", "unsupported:")):
                     warnings.append("Acoustic verification unavailable; previous text was kept.")
+        proposals = []
+        if self.options.proposal_gate != "none":
+            proposed = resolved if resolved is not None else rich.plain()
+
+            def gate_proposals():
+                gate = _symbol(["contextvoice.resolve.proposal_gate:gate"])
+                acoustic = None
+                if self.options.proposal_gate == "acoustic":
+                    make = _symbol(["contextvoice.acoustic_verify.proposal_bridge:make_proposal_callback"])
+                    owner = self.asr._get() if isinstance(self.asr, _LazyEngine) else self.asr
+                    acoustic = make(samples, raw_transcript, owner)
+                config_type = _symbol(["contextvoice.resolve.proposal_gate:GateConfig"])
+                # Auto ASR is not evidence of the spoken language. Preserve non-format
+                # proposals if no explicit English/Dutch phonetic policy was selected.
+                language = {"en": "en-us", "nl": "nl"}.get(self.options.asr_language, "und")
+                return gate(raw_transcript, proposed, ctx, acoustic=acoustic,
+                            config=config_type(language=language))
+
+            try:
+                gated = stage("proposal_gate", gate_proposals)
+                if not isinstance(gated.text, str):
+                    raise PipelineError("Proposal gate must return text")
+                if memory is not None:
+                    vetoed = []
+                    for decision in gated.decisions:
+                        matches = memory.lookup(decision.span.heard, context=memory_scope, include_suppressed=True)
+                        rejected = any(m.intended == decision.span.proposed and m.suppressed for m in matches)
+                        vetoed.append(replace(decision, accepted=False, reason="explicit_user_reject") if rejected else decision)
+                    gated.decisions = vetoed
+                    gated.text = raw_transcript.text
+                    for decision in reversed(vetoed):
+                        if decision.accepted:
+                            span = decision.span
+                            gated.text = gated.text[:span.start] + span.proposed + gated.text[span.end:]
+                proposals = gated.to_dict()["decisions"]
+                resolved = gated.text
+                stage_status["proposal_gate"] = "ok"
+            except Exception:  # Provider/acoustic errors can contain private payloads.
+                resolved = raw_transcript.text
+                stage_status["proposal_gate"] = "fallback:heard"
+                warnings.append("Proposal verification unavailable; heard text was kept.")
         timings["total"] = (time.perf_counter() - started) * 1000
-        return PipelineResult(rich, ctx, timings, warnings, resolved, stage_status, decisions)
+        result = PipelineResult(rich, ctx, timings, warnings, resolved, stage_status, decisions,
+                                raw=raw_transcript.text, proposals=proposals,
+                                output_mode=self.options.output_mode)
+        try:
+            result.format("agent")
+        except ComponentUnavailable:
+            if self.options.output_mode == "agent":
+                raise
+        return result
 
     def close(self) -> None:
         self.clear_context()
@@ -944,6 +1111,21 @@ class _GenerativeStage:
         return rich.plain() if self.last_result.status.startswith("fallback:") else self.last_result.text
 
 
+class _IncrementalStage:
+    """Batch fallback for a server configured for incremental correction."""
+    def __init__(self, options):
+        self.options = options
+        self.last_result = None
+
+    def __call__(self, rich, ctx, model, raw_transcript=None):
+        from contextvoice.resolve.incremental import IncrementalConfig, IncrementalResolver
+        raw = raw_transcript or rich.base or Transcript("".join(s.heard for s in rich.spans))
+        resolver = IncrementalResolver(ctx, allow_cloud=self.options.allow_cloud,
+                                       config=IncrementalConfig(model=model, tag="app-incremental", budget_usd=2))
+        self.last_result = resolver.update(raw.text, final=True)
+        return self.last_result.text
+
+
 class _DecisionStage:
     """Load an explicitly selected decider once; leave the default path untouched."""
 
@@ -964,8 +1146,9 @@ class _DecisionStage:
             elif mode == "llm":
                 self.decider = _symbol(["contextvoice.decision:llm"])(self.options.model)
             else:
-                backend = _symbol(["contextvoice.decision:JevBackend"])()
-                self.decider = _symbol(["contextvoice.decision:Decider"])(backend)
+                backend = _symbol(["contextvoice.decision.typesafe:TypeSafeBackend"])()
+                thresholds = _symbol(["contextvoice.decision:Thresholds"])(auto_substitute=False, show_uncalibrated=True)
+                self.decider = _symbol(["contextvoice.decision:Decider"])(backend, thresholds=thresholds)
         return self.decider
 
     def __call__(self, rich, ctx, metadata):
@@ -1041,7 +1224,7 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         "whisper": ["contextvoice.asr:WhisperEngine", "contextvoice.asr.whisper:WhisperEngine"],
         "parakeet": ["contextvoice.asr:ParakeetEngine", "contextvoice.asr.parakeet:ParakeetEngine"],
         "gemini-audio": ["contextvoice.asr.cloud:GeminiAudioEngine"],
-        "openai-transcribe": ["contextvoice.asr.cloud:OpenAITranscribeEngine"],
+        "openrouter": ["contextvoice.asr.openrouter_transcribe:OpenRouterTranscribeEngine"],
         "hybrid": ["contextvoice.asr.hybrid:WhisperHybridEngine"],
         "gemini-lite": ["contextvoice.asr.fast_audio:FastAudioEngine"],
     }
@@ -1069,12 +1252,14 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
         fusion = lambda transcript, phones, ctx: _builtin_fusion(
             transcript, phones, ctx, mode=options.fusion_mode
         )
-    elif options.fusion in {"suggestions", "code-suggestions"} or ":" in options.fusion:
+    elif options.fusion in {"suggestions", "code-suggestions", "lexicon"} or ":" in options.fusion:
         target = (
             "contextvoice.fusion.suggestions:suggest"
             if options.fusion == "suggestions"
             else "contextvoice.fusion.code_suggestions:suggest"
             if options.fusion == "code-suggestions"
+            else "contextvoice.fusion.lexicon_candidates:suggest"
+            if options.fusion == "lexicon"
             else options.fusion
         )
         lazy_fusion = _lazy_function([target])
@@ -1099,6 +1284,8 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
     resolver = None
     if options.resolver == "generative":
         resolver = _GenerativeStage(options)
+    elif options.resolver == "incremental":
+        resolver = _IncrementalStage(options)
     elif options.resolver != "none":
         if options.resolver in {"llm", "resolve"}:
             resolver_targets = [
@@ -1115,14 +1302,15 @@ def create_pipeline(options: PipelineOptions | None = None) -> Pipeline:
             targets,
             options.device,
             allow_cloud=options.allow_cloud,
-            cloud=options.asr in {"hybrid", "gemini-lite", "gemini-audio", "openai-transcribe"},
-            model=options.model
+            cloud=options.asr in {"hybrid", "gemini-lite", "gemini-audio", "openrouter"},
+            model=options.asr_model if options.asr == "openrouter" else options.model
             if options.asr in {"hybrid", "gemini-lite", "gemini-audio"} and options.model.startswith("google/gemini-")
             else "google/gemini-3.1-flash-lite-preview" if options.asr == "gemini-lite"
             else None,
             needs_context_for_routing=options.asr == "hybrid",
             owns_gpu_lock=options.asr == "hybrid",
             acoustic_verify=options.acoustic_verify,
+            language=options.asr_language,
         ),
         phonetic=phonetic,
         fusion=fusion,

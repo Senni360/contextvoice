@@ -487,6 +487,7 @@ meter::-moz-meter-bar {
   justify-content:space-between;
   gap:16px;
   padding:19px 24px;
+  flex-wrap:wrap;
 }
 
 .format-switch {
@@ -497,7 +498,10 @@ meter::-moz-meter-bar {
   padding:3px;
   margin:0;
   border-radius:3px;
+  flex-wrap:wrap;
 }
+
+#incremental-record { width:auto; margin-right:6px; }
 
 .format-switch label {
   position:relative;

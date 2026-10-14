@@ -166,7 +166,7 @@ class ClipboardPaster:
 
 
 class MicrophoneRecorder:
-    def __init__(self, *, device: str | int | None = None, max_seconds: float = 30) -> None:
+    def __init__(self, *, device: str | int | None = None, max_seconds: float = 30, on_audio=None) -> None:
         validate_duration_limit(max_seconds, name="max_seconds")
         self.device = device
         self.max_frames = int(max_seconds * SAMPLE_RATE)
@@ -174,6 +174,7 @@ class MicrophoneRecorder:
         self.frames = 0
         self.chunks: list[np.ndarray] = []
         self.error: str | None = None
+        self.on_audio = on_audio
 
     def start(self) -> None:
         try:
@@ -192,6 +193,11 @@ class MicrophoneRecorder:
                 chunk = indata[:remaining, 0].copy()
                 self.chunks.append(chunk)
                 self.frames += len(chunk)
+                if self.on_audio is not None:
+                    try:
+                        self.on_audio(chunk)
+                    except Exception:
+                        self.error = "Incremental audio queue failed; recording discarded"
 
         self.stream = sd.InputStream(
             samplerate=SAMPLE_RATE,
@@ -311,9 +317,11 @@ class PushToTalk:
             else:
                 text = result.text if hasattr(result, "text") else str(result)
             if self.include_system_note and text.strip():
-                from contextvoice.resolve import RICH_SYSTEM_NOTE
-
-                text = RICH_SYSTEM_NOTE.rstrip() + "\n\n" + text
+                if self.output == "agent":
+                    from contextvoice.resolve.agent_output import AGENT_INSTRUCTION as note
+                else:
+                    from contextvoice.resolve import RICH_SYSTEM_NOTE as note
+                text = note.rstrip() + "\n\n" + text
             with self._lock:
                 if self._closing.is_set() or self._closed:
                     return
@@ -355,10 +363,10 @@ class PushToTalk:
 
 
 def _validate_output(output: str, include_system_note: bool = False) -> None:
-    if output not in {"plain", "annotated"}:
-        raise PipelineError("Desktop output must be plain or annotated")
-    if include_system_note and output != "annotated":
-        raise PipelineError("--include-system-note requires --output annotated")
+    if output not in {"plain", "annotated", "raw", "corrected", "agent"}:
+        raise PipelineError("Desktop output must be plain, annotated, raw, corrected, or agent")
+    if include_system_note and output not in {"annotated", "agent"}:
+        raise PipelineError("--include-system-note requires --output annotated or agent")
 
 
 class RemoteTranscriber:
@@ -456,7 +464,7 @@ class RemoteTranscriber:
                 text = (
                     payload.get("text", payload.get("plain"))
                     if self.output == "plain"
-                    else payload.get("annotated")
+                    else payload.get(self.output)
                 )
             except (ValueError, AttributeError) as exc:
                 raise PipelineError("Transcription server returned invalid JSON") from exc
@@ -501,6 +509,10 @@ def run_desktop(
     )
     if server_url and options and options.keep_model_loaded:
         raise PipelineError("With --server-url, enable --warm-model on contextvoice serve instead.")
+    if options and options.incremental_asr and not server_url:
+        raise PipelineError("Incremental desktop recording requires a local --server-url running --incremental-asr")
+    if options and options.incremental_asr and (markdown or chat):
+        raise PipelineError("Incremental desktop context supports --repo or prior T3 selection")
     if server_url and warmup:
         raise PipelineError("With --server-url, enable --warmup on contextvoice serve instead.")
     if warmup and not (options and options.keep_model_loaded):
@@ -606,8 +618,13 @@ def run_desktop(
             # Canonical tracking collapses left/right modifiers; verify physical state too.
             return not pressed and windows_modifiers_released()
 
+    recorder = MicrophoneRecorder(device=device, max_seconds=max_seconds)
+    if options and options.incremental_asr:
+        from .desktop_stream import StreamingMicrophone
+        recorder = StreamingMicrophone(recorder, transcribe)
+        transcribe = lambda audio, sample_rate: recorder.result
     controller = PushToTalk(
-        MicrophoneRecorder(device=device, max_seconds=max_seconds),
+        recorder,
         transcribe,
         paster=ClipboardPaster(keys_released=keys_released) if paste else None,
         max_seconds=max_seconds,
