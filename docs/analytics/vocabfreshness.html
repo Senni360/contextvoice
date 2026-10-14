@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocabulary freshness — ContextVoice sprint 3</title>
+<style>
+  :root{--bg:#0f1115;--pan:#171a21;--ink:#e7e9ee;--mut:#9aa3b2;--a:#5b8def;--b:#f2994a;--c:#57cc99;--d:#eb5757}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+  main{max-width:1040px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--mut);margin-bottom:22px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--pan);border:1px solid #232733;border-radius:12px;padding:16px}
+  .card h2{font-size:14px;margin:0 0 10px;font-weight:600}
+  .card p{margin:8px 0 0;color:var(--mut);font-size:12.5px}
+  svg{width:100%;height:auto;display:block}
+  .kpis{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0 6px}
+  .kpi{background:var(--pan);border:1px solid #232733;border-radius:12px;padding:12px 16px;min-width:150px}
+  .kpi b{display:block;font-size:22px}
+  .kpi span{color:var(--mut);font-size:12px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{text-align:right;padding:4px 8px;border-bottom:1px solid #232733}
+  th:first-child,td:first-child{text-align:left}
+  .lg{color:var(--mut);font-size:11.5px;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Vocabulary freshness</h1>
+  <div class="sub">704 dictations · 2026-08-19 → 2026-10-14 (8 weeks) · 279 distinct terms · aggregate, non-identifying numbers only</div>
+
+  <div class="kpis">
+    <div class="kpi"><b>31.7</b><span>new terms / week (mature, wks 3–8)</span></div>
+    <div class="kpi"><b>40</b><span>new terms / 100 dictations</span></div>
+    <div class="kpi"><b>41%</b><span>occurrences that are first appearances (miss floor)</span></div>
+    <div class="kpi"><b>39%</b><span>cold-start distinct coverage from prior history</span></div>
+    <div class="kpi"><b>79%</b><span>terms seen in only one week</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>New terms per week (vs dictation volume)</h2>
+      <svg viewBox="0 0 480 240" role="img" aria-label="New terms and dictations per week">
+        <!-- bars: new terms scale 0..70 over plot height 170 (y from 190 up) -->
+        <line x1="40" y1="190" x2="470" y2="190" stroke="#2b3140"/>
+        <g fill="var(--a)">
+          <rect x="58"  y="52"  width="26" height="138"/><!-- 57 -->
+          <rect x="110" y="113" width="26" height="77"/><!-- 32 -->
+          <rect x="162" y="45"  width="26" height="145"/><!-- 60 -->
+          <rect x="214" y="113" width="26" height="77"/><!-- 32 -->
+          <rect x="266" y="21"  width="26" height="169"/><!-- 70 -->
+          <rect x="318" y="139" width="26" height="51"/><!-- 21 -->
+          <rect x="370" y="188" width="26" height="2"/><!-- 1 -->
+          <rect x="422" y="175" width="26" height="15"/><!-- 6 -->
+        </g>
+        <g fill="var(--b)" opacity="0.85">
+          <rect x="86"  y="160" width="10" height="30" rx="1"/><!-- 116 dict -->
+          <rect x="138" y="160" width="10" height="30"/>
+          <rect x="190" y="149" width="10" height="41"/><!-- 159 -->
+          <rect x="242" y="175" width="10" height="15"/><!-- 58 -->
+          <rect x="294" y="146" width="10" height="44"/><!-- 170 -->
+          <rect x="346" y="175" width="10" height="15"/><!-- 56 -->
+          <rect x="398" y="189" width="10" height="1"/><!-- 2 -->
+          <rect x="450" y="183" width="10" height="7"/><!-- 26 -->
+        </g>
+        <text x="40" y="16" fill="var(--mut)" font-size="10">70</text>
+        <text x="40" y="52" fill="var(--mut)" font-size="10">57</text>
+        <g fill="var(--mut)" font-size="9" text-anchor="middle">
+          <text x="71" y="204">08-17</text><text x="123" y="204">08-24</text>
+          <text x="175" y="204">08-31</text><text x="227" y="204">09-07</text>
+          <text x="279" y="204">09-14</text><text x="331" y="204">09-21</text>
+          <text x="383" y="204">10-05</text><text x="435" y="204">10-12</text>
+        </g>
+      </svg>
+      <div class="lg"><span style="color:var(--a)">■</span> new terms &nbsp; <span style="color:var(--b)">■</span> dictations (scaled) — r = 0.95, arrival is activity-driven, not decaying</div>
+    </div>
+
+    <div class="card">
+      <h2>Miss rate by lexicon refresh interval</h2>
+      <table>
+        <tr><th>Refresh</th><th>Miss rate</th><th>Dictations w/ miss</th></tr>
+        <tr><td>every dictation (floor)</td><td>41.3%</td><td>29.6%</td></tr>
+        <tr><td>1 day</td><td>48.2%</td><td>29.6%</td></tr>
+        <tr><td>3 days</td><td>49.9%</td><td>30.4%</td></tr>
+        <tr><td><b>7 days (weekly)</b></td><td><b>56.5%</b></td><td>33.7%</td></tr>
+        <tr><td>14 days</td><td>65.8%</td><td>38.1%</td></tr>
+        <tr><td>28 days</td><td>82.0%</td><td>42.6%</td></tr>
+      </table>
+      <p>Most misses are first appearances no refresh can fix. Weekly captures ~85% of the benefit of daily.</p>
+    </div>
+
+    <div class="card">
+      <h2>Cumulative distinct terms</h2>
+      <svg viewBox="0 0 480 220" role="img" aria-label="Cumulative distinct terms">
+        <line x1="40" y1="180" x2="470" y2="180" stroke="#2b3140"/>
+        <polyline fill="none" stroke="var(--c)" stroke-width="2.5"
+          points="58,146 110,124 162,86 214,66 266,21 318,7 370,6 422,0"/>
+        <g fill="var(--c)">
+          <circle cx="58" cy="146" r="3"/><circle cx="110" cy="124" r="3"/>
+          <circle cx="162" cy="86" r="3"/><circle cx="214" cy="66" r="3"/>
+          <circle cx="266" cy="21" r="3"/><circle cx="318" cy="7" r="3"/>
+          <circle cx="370" cy="6" r="3"/><circle cx="422" cy="0" r="3"/>
+        </g>
+        <text x="40" y="16" fill="var(--mut)" font-size="10">279</text>
+        <text x="430" y="14" fill="var(--c)" font-size="10" text-anchor="end">279 total</text>
+        <g fill="var(--mut)" font-size="9" text-anchor="middle">
+          <text x="58" y="196">w1</text><text x="110" y="196">w2</text><text x="162" y="196">w3</text>
+          <text x="214" y="196">w4</text><text x="266" y="196">w5</text><text x="318" y="196">w6</text>
+          <text x="370" y="196">w7</text><text x="422" y="196">w8</text>
+        </g>
+      </svg>
+      <div class="lg">Steep through week 5, then flattens only because October has almost no dictation.</div>
+    </div>
+
+    <div class="card">
+      <h2>Cold-start coverage by term kind (weeks 2–8)</h2>
+      <svg viewBox="0 0 480 200" role="img" aria-label="Coverage by kind">
+        <g font-size="11" fill="var(--ink)">
+          <text x="10" y="34">identifiers</text><rect x="120" y="22" width="270" height="16" rx="3" fill="#232733"/>
+          <rect x="120" y="22" width="132" height="16" rx="3" fill="var(--a)"/><text x="400" y="34" fill="var(--mut)">49%</text>
+          <text x="10" y="74">proper nouns</text><rect x="120" y="62" width="270" height="16" rx="3" fill="#232733"/>
+          <rect x="120" y="62" width="73" height="16" rx="3" fill="var(--b)"/><text x="400" y="74" fill="var(--mut)">27%</text>
+          <text x="10" y="114">files</text><rect x="120" y="102" width="270" height="16" rx="3" fill="#232733"/>
+          <rect x="120" y="102" width="19" height="16" rx="3" fill="var(--d)"/><text x="400" y="114" fill="var(--mut)">7%</text>
+          <text x="10" y="154">jargon</text><rect x="120" y="142" width="270" height="16" rx="3" fill="#232733"/>
+          <rect x="120" y="142" width="10" height="16" rx="3" fill="var(--d)"/><text x="400" y="154" fill="var(--mut)">4%</text>
+        </g>
+      </svg>
+      <p>Prior personal history supplies about half of a new project's terms; repo-specific
+      identifiers, filenames and jargon must come from live project context.</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>
