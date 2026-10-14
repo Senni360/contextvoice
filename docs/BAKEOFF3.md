@@ -25,7 +25,12 @@ $py='D:\contextvoice-data\venv\Scripts\python.exe'
 The arms JSON is a list with `name`, `transport=openrouter|whisper`, `model`,
 `family`, `hints`, `reference_vote`, and optional `options`. Only documented
 OpenRouter hint policies are allowed. All arms explicitly use language=None
-(autodetection), including local Whisper, whose library default is English.
+(omit the language hint), including local Whisper, whose library default is English.
+Provider autodetection is not inferred from omission. AssemblyAI's integration
+[documents an English default](https://www.assemblyai.com/blog/aai-on-openrouter);
+until forwarding for detection is verified, its Dutch/mixed/uncertain outputs
+are retained but excluded from scoring and silver votes. Other explicitly
+English-forced saved arms likewise score only the English stratum.
 Hints run only on clips with actual prior context; unhinted ASR includes clips
 without context. Selection keeps R's frozen date splits, caps duration, and
 includes provisional controls without using transcript text as truth.
@@ -113,7 +118,12 @@ performs only rescoring.
 
 ## Validation and results
 
-Current offline suite: 24 passed using synthetic fixtures, no network/GPU.
+Current offline suite: 25 passed using synthetic fixtures, no network/GPU;
+Ruff checks pass. The actual 40-clip review pack ran through the offline gold
+command with 0 completed answers: 0 gold labels, 66 saved arms discovered across
+41 files in that in-flight snapshot, and empty review evidence synced to memory.
+W intent rescoring reported unavailable because its evaluator had not yet been
+merged into that checkout; transcript WER correctly excluded its identifiers.
 Real-recording metrics are pending execution; no gold or Stop-to-editable result
 has been measured by this worker yet. Results will be appended after the run.
 No added dependencies or requested shared-file edits.

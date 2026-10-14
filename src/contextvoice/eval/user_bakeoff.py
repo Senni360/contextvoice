@@ -132,6 +132,28 @@ def language_stratum(item: dict) -> str:
     return "unknown"
 
 
+def language_score_supported(item: dict, row: dict) -> bool:
+    """Omitting a language hint does not prove a provider defaults to detection.
+
+    AssemblyAI's OpenRouter integration explicitly documents an English default;
+    verified autodetection forwarding is not currently available in this runner.
+    Preserve all its outputs/timings, but only score/vote on heuristic English.
+    """
+    assembly = (
+        str(row.get("model", "")).startswith("assemblyai/")
+        or row.get("engine_family") == "assemblyai"
+        or str(row.get("proposal_arm", "")).startswith("assemblyai/")
+    )
+    metadata = row.get("metadata", {})
+    english_forced = (
+        row.get("english_forced") is True
+        or row.get("asr_language") == "en"
+        or isinstance(metadata, dict)
+        and metadata.get("language_hint") == "en"
+    )
+    return not (assembly or english_forced) or language_stratum(item) == "en"
+
+
 def _terms(item: dict) -> list[str]:
     values = item.get("context_terms", item.get("target_terms", []))
     return list(dict.fromkeys(t if isinstance(t, str) else t["text"] for t in values if t))
@@ -203,6 +225,7 @@ def silver_reference(
             or row.get("derived", False)
             or not isinstance(row.get("text"), str)
             or not normalize_words(row["text"])
+            or not language_score_supported(item, row)
         ):
             continue
         eligible[family].append(row)
@@ -367,6 +390,8 @@ def summarize(
             if scheduled_ids is not None and item_id not in scheduled_ids.get(arm, set()):
                 continue
             row = index.get((item_id, arm))
+            if row is not None and not language_score_supported(item, row):
+                continue
             cache_key = (item_id, tuple(sorted(exclude)))
             if gold is not None:
                 ref = gold.get(item_id)
@@ -446,6 +471,9 @@ def summarize(
             - sum(r.get("status") in SUCCESS for r in saved),
             "scored_items": len(selected),
             "reference_excluded_items": len(eligible_ids) - len(selected),
+            "language_capability_excluded_items": sum(
+                not language_score_supported(by_id[str(r["id"])], r) for r in saved
+            ),
             "scored_failures": sum(s["status"] not in SUCCESS for s in selected),
             **dict(totals),
             "term_acc": totals["target_hits"] / totals["target_count"]
@@ -490,7 +518,7 @@ def summarize(
             "Failures/missing outputs retain denominators wherever a reference exists.",
             "Client ASR batch timing is not end-to-end Stop-to-editable latency.",
         ],
-        "language_detection": "manifest language flag or unchecked-app-text function-word heuristic; not human language gold; all ASR autodetects",
+        "language_detection": "manifest language flag or unchecked-app-text heuristic; requests omit language hint, provider autodetection not implied; AssemblyAI English-default arm scored/voted only on en",
         "cohort": {
             "items": len(items),
             "language": dict(Counter(language_stratum(i) for i in items)),
@@ -763,6 +791,26 @@ def run_arms(
     allow_cloud: bool = False,
     engine_factory: Callable = make_engine,
 ) -> dict:
+    """A second process must not duplicate the same paid pending calls."""
+    from filelock import FileLock
+
+    target = private_path(output)
+    target.mkdir(parents=True, exist_ok=True)
+    with FileLock(str(target / "runner.lock"), timeout=0):
+        return _run_arms(
+            items, arms, corpus_root, target, allow_cloud=allow_cloud, engine_factory=engine_factory
+        )
+
+
+def _run_arms(
+    items: list[dict],
+    arms: list[dict],
+    corpus_root: Path,
+    output: Path,
+    *,
+    allow_cloud: bool = False,
+    engine_factory: Callable = make_engine,
+) -> dict:
     """Resume append-only saved calls. No automatic retries and no raw exceptions."""
     from contextlib import ExitStack, nullcontext
 
@@ -844,7 +892,10 @@ def run_arms(
                     "model": arm.get("model", "local-whisper"),
                     "hints": arm.get("hints", False),
                     "language": language_stratum(item),
-                    "language_mode": "autodetect",
+                    "language_mode": "language_hint_omitted",
+                    "provider_language_policy": "english_default_autodetect_unverified"
+                    if arm.get("model", "").startswith("assemblyai/")
+                    else "autodetect_requested_not_human_verified",
                     "provider_detected_language": None,
                     "connection_policy": "caller_owned_warm_client_per_arm"
                     if arm["transport"] == "openrouter"

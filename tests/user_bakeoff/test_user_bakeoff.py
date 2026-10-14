@@ -416,3 +416,15 @@ def test_saved_silver_gold_audit_does_not_rebuild_silver_with_gold_time_outputs(
     saved = {"one": {"label_tier": "silver", "text": "call useState"}}
     stats = silver_gold_agreement([item()], [], gold, saved_references=saved)
     assert stats["overall"]["wer"] == 0.5
+
+
+def test_english_default_assemblyai_preserves_outputs_but_dutch_is_not_term_miss():
+    clip = item(language="nl")
+    assembly = record("assemblyai", "translated into English")
+    assert silver_reference(clip, [assembly, record("other")])["label_tier"] == "pending_silver"
+    summary, _ = summarize([clip], [assembly, record("a"), record("b")])
+    metrics = summary["arms"]["assemblyai"]["all_references"]
+    assert metrics["successes"] == 1
+    assert metrics["scored_items"] == 0
+    assert metrics["language_capability_excluded_items"] == 1
+    assert metrics["term_acc"] is None
