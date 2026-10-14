@@ -18,6 +18,8 @@ def item(**changes):
         "split": "dev", "date": "2026-10-01", "recorded_at": "2026-10-01T12:00:00Z",
         "label_tier": "pending_silver", "text": "", "reference_text": "",
         "original_text": "unchecked synthetic baseline", "target_terms": [],
+        "transcription_text": "unchecked synthetic baseline", "post_processed_text": "synthetic post",
+        "language": "en",
         "context_id": "fixture-context", "context_provenance": {"message_count": 0},
         "reference_provenance": {"source": "pending_silver"},
     }
@@ -257,3 +259,78 @@ def test_parse_exception_never_echoes_input(tmp_path, monkeypatch, capsys):
     stdout = capsys.readouterr().out
     assert marker not in stdout
     assert "private_evidence_read_or_write_failed" in stdout
+
+
+def test_handy_raw_and_post_are_retained_as_separate_unchecked_baselines():
+    row = item()
+    del row["post_processed_text"]
+    assert "handy_raw_post_baselines_not_separate" in errors(review.audit_manifest, [row]).errors
+    assert not errors(review.audit_manifest, [item()]).errors
+
+
+@pytest.mark.parametrize("language", ["nl", "mixed"])
+def test_english_forced_dutch_is_not_a_term_miss(language):
+    row = output(language=language, metadata={"language_hint": "en"})
+    findings = errors(review.audit_records, [row])
+    assert "dutch_or_mixed_clip_forced_english" in findings.errors
+    assert "english_forced_dutch_scored_as_term_miss" in findings.errors
+    row["metadata"]["language_hint"] = None
+    assert not errors(review.audit_records, [row]).errors
+
+
+def test_languages_and_context_coverage_are_reported_separately():
+    rows = [item(), item(id="fixture-b", audio="audio/b.wav", language="nl")]
+    findings = errors(review.audit_manifest, rows)
+    assert findings.counts["language_en"] == 1
+    assert findings.counts["language_nl"] == 1
+    assert findings.counts["no_context_items"] == 2
+
+
+def test_family_exclusion_handles_same_engine_other_arm_and_upstream_sources():
+    row = output(engine_family="family/a", reference_exclude_families=["family/b"])
+    row["reference_provenance"].update(
+        agreeing_families=["family/b", "family/c"], excluded_families=["family/a"]
+    )
+    assert "silver_reference_contains_scored_or_upstream_family" in errors(
+        review.audit_records, [row]
+    ).errors
+
+
+def test_context_conservative_cutoff_is_checked_not_only_recording_timestamp():
+    row = item(context_provenance={"cutoff_at": "2026-10-01T11:59:30Z",
+                                  "latest_message_at": "2026-10-01T11:59:31Z"})
+    assert "context_not_strictly_prior" in errors(review.audit_context, row, {}).errors
+
+
+def test_pack_forty_disagreements_and_five_controls_independent_of_confidence():
+    clips = [{"id": str(i), "selection_reasons": ["easy_control_provisional"] if i < 5
+              else ["engine_disagreement", "term_density"]} for i in range(40)]
+    pack = {"pack_id": "fixture", "clips": clips,
+            "selection_provenance": {"uses_silver_confidence": False}}
+    reviews = {"pack_id": "fixture", "reviews": {}}
+    findings = errors(review.audit_reviews, pack, reviews)
+    assert findings.counts["review_pack_easy_controls"] == 5
+    assert not findings.errors
+    pack["selection_provenance"]["uses_silver_confidence"] = True
+    assert "review_pack_selection_depends_on_silver_confidence" in errors(
+        review.audit_reviews, pack, reviews
+    ).errors
+
+
+def test_actual_timing_intervals_limit_three_overlapping_clips():
+    evidence = {"max_concurrent_clips": 3, "intervals": [
+        {"started_at": "2026-10-14T16:00:00Z", "finished_at": "2026-10-14T16:00:02Z"}
+        for _ in range(4)
+    ]}
+    assert "observed_timed_clip_concurrency_above_three" in errors(
+        review.audit_timing, evidence
+    ).errors
+
+
+def test_batch_latency_wall_components_and_silver_gold_agreement_required():
+    evidence = {"max_concurrent_clips": 1, "cloud_asr_measured": True,
+                "wall_includes_http": True, "completed_gold_items": 1}
+    findings = errors(review.audit_timing, evidence)
+    assert "asr_wall_encoding_evidence_missing" in findings.warnings
+    assert "asr_wall_upload_evidence_missing" in findings.warnings
+    assert "silver_to_gold_agreement_missing" in findings.warnings

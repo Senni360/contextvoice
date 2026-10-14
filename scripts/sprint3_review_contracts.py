@@ -21,7 +21,9 @@ REVIEW_SOURCES = {"review_panel", "review_pack", "user_review_pack", "user_revie
 LATENCY_SCOPES = {
     "batch_upload_to_text", "streaming_last_chunk_to_final", "stop_to_editable",
     "paced_replay_stop_to_editable", "resolver_client", "cpu_replay",
+    "batch_validation_encoding_guard_upload_http_return", "local_asr_component",
 }
+LANGUAGES = {"en", "nl", "mixed", "undetermined", "unknown"}
 
 
 class Findings:
@@ -72,7 +74,7 @@ def reference(row: dict) -> str:
 
 
 def provenance(row: dict) -> dict:
-    result = row.get("reference_provenance", {})
+    result = row.get("reference_provenance", row.get("provenance", {}))
     return result if isinstance(result, dict) else {}
 
 
@@ -102,15 +104,16 @@ def audit_label(row: dict, findings: Findings):
         if len(source_engines(row)) < 2:
             findings.error("silver_requires_multiple_engines")
         # Two context/no-context arms of one engine do not establish independence.
-        families = prov.get("engine_families")
+        families = prov.get("engine_families", prov.get("agreeing_families"))
         if families is None:
             findings.warning("silver_engine_family_evidence_missing")
         elif not isinstance(families, list) or len(set(families)) < 2:
             findings.error("silver_engines_not_independent")
-        if not prov.get("agreement_policy"):
+        if not prov.get("agreement_policy", prov.get("policy")):
             findings.warning("silver_agreement_policy_missing")
     else:
-        if origin not in REVIEW_SOURCES or prov.get("explicit_user_review") is not True:
+        completed_pack = origin == "explicit_completed_review_pack" and bool(prov.get("pack_id"))
+        if not completed_pack and (origin not in REVIEW_SOURCES or prov.get("explicit_user_review") is not True):
             findings.error("gold_requires_explicit_user_review")
         if not reference(row):
             findings.error("gold_reference_empty")
@@ -128,6 +131,11 @@ def audit_context(row: dict, context: dict | None, findings: Findings):
     if cutoff is None:
         findings.error("recording_timestamp_invalid")
         return
+    guarded_cutoff = timestamp(prov.get("cutoff_at"))
+    if guarded_cutoff is not None:
+        if guarded_cutoff >= cutoff:
+            findings.error("context_cutoff_not_before_recording")
+        cutoff = min(cutoff, guarded_cutoff)
     if prov.get("includes_current_or_future") is True:
         findings.error("context_current_or_future_leakage")
     values = []
@@ -156,6 +164,7 @@ def audit_context(row: dict, context: dict | None, findings: Findings):
         elif when >= cutoff:
             findings.error("context_not_strictly_prior")
     findings.counts["contexts_with_timestamp_evidence"] += bool(values)
+    findings.counts["context_bearing_items" if has_context else "no_context_items"] += 1
 
 
 def contained(root: Path, relative: Any) -> Path | None:
@@ -194,6 +203,21 @@ def audit_manifest(rows: list[dict], findings: Findings, *, root: Path | None = 
                 findings.error("manifest_audio_file_missing")
         if row.get("source") in {"synth-kokoro", "private61", "private-synthetic", "t3-synthetic"}:
             findings.error("synthetic_voice_in_real_corpus")
+        language = row.get("language")
+        if language not in LANGUAGES:
+            findings.warning("clip_language_stratum_missing")
+        else:
+            findings.counts["language_" + language] += 1
+        language_prov = row.get("language_heuristic", {})
+        if language in {"nl", "mixed"} and language_prov.get("asr_language_hint") == "en":
+            findings.error("dutch_or_mixed_clip_forced_english")
+        if row.get("source") == "handy":
+            if "transcription_text" not in row or "post_processed_text" not in row:
+                findings.error("handy_raw_post_baselines_not_separate")
+            elif row.get("original_text") != row.get("transcription_text"):
+                findings.error("handy_original_baseline_is_not_raw")
+            else:
+                findings.counts["handy_separate_raw_post_items"] += 1
         split = row.get("split")
         date = row.get("date")
         recorded = timestamp(row.get("recorded_at"))
@@ -231,7 +255,7 @@ def audit_records(rows: list[dict], findings: Findings, *, expected_ids: set[str
         status = row.get("status")
         failed = status not in {"ok", "success", "skipped_no_uncertainty"}
         findings.counts["failed_output_rows" if failed else "successful_output_rows"] += 1
-        metrics = row.get("metrics", {})
+        metrics = row.get("metrics", row.get("counts", {}))
         if not isinstance(metrics, dict):
             findings.error("output_metrics_invalid")
             metrics = {}
@@ -244,6 +268,17 @@ def audit_records(rows: list[dict], findings: Findings, *, expected_ids: set[str
             used = source_engines(row)
             # Scored model identity should be explicit when arms include settings.
             engine = row.get("engine_id", row.get("model", arm))
+            prov = provenance(row)
+            family = row.get("engine_family")
+            used_families = set(prov.get("agreeing_families", prov.get("engine_families", [])))
+            excluded_families = set(prov.get("excluded_families", []))
+            dependencies = set(row.get("reference_exclude_families", []))
+            if family:
+                dependencies.add(family)
+            if dependencies & used_families:
+                findings.error("silver_reference_contains_scored_or_upstream_family")
+            if dependencies and used_families and not dependencies <= excluded_families:
+                findings.warning("leave_family_out_exclusion_evidence_missing")
             if not used:
                 findings.warning("scored_silver_reference_engines_missing")
             elif engine in used:
@@ -251,7 +286,7 @@ def audit_records(rows: list[dict], findings: Findings, *, expected_ids: set[str
             elif len(used) < 2:
                 findings.error("leave_one_out_reference_insufficient_engines")
             excluded = provenance(row).get("excluded_engines", [])
-            if used and engine not in excluded:
+            if used and engine not in excluded and not excluded_families:
                 findings.warning("leave_one_out_exclusion_evidence_missing")
             if failed and metrics.get("reference_words") is None:
                 findings.warning("failure_reference_denominator_missing")
@@ -260,11 +295,20 @@ def audit_records(rows: list[dict], findings: Findings, *, expected_ids: set[str
             if (isinstance(latency, bool) or not isinstance(latency, (int, float))
                     or not math.isfinite(latency) or latency < 0):
                 findings.error("latency_invalid")
-            scope = row.get("latency_scope", row.get("latency_boundary"))
+            scope = row.get("latency_scope", row.get("latency_boundary", row.get("latency_kind")))
             if scope not in LATENCY_SCOPES:
                 findings.warning("latency_boundary_evidence_missing")
             if scope == "stop_to_editable" and row.get("measurement_kind") != "end_to_end":
                 findings.error("component_latency_claimed_as_stop_editable")
+        metadata = row.get("metadata", {})
+        language = row.get("language", metadata.get("language"))
+        hint = metadata.get("language_hint", row.get("language_hint"))
+        if language in {"nl", "mixed"} and hint == "en":
+            findings.error("dutch_or_mixed_clip_forced_english")
+            if metrics.get("target_count", 0):
+                findings.error("english_forced_dutch_scored_as_term_miss")
+        if row.get("evaluation_scope") == "contextual" and row.get("has_context") is False:
+            findings.error("contextual_evaluation_without_prior_context")
     if expected_ids is not None:
         for found in arm_ids.values():
             findings.counts["missing_output_rows"] += len(expected_ids - found)
@@ -284,6 +328,13 @@ def audit_reviews(pack: dict, reviews: dict, findings: Findings):
     if len(clips) < 40:
         findings.warning("review_pack_below_forty_clips")
     clip_ids = {clip.get("id") for clip in clips}
+    controls = sum("easy_control_provisional" in clip.get("selection_reasons", []) for clip in clips)
+    findings.counts["review_pack_easy_controls"] = controls
+    if len(clips) >= 35 and controls < 4:
+        findings.warning("review_pack_about_five_controls_missing")
+    selection = pack.get("selection_provenance", {})
+    if selection.get("uses_silver_confidence") is True:
+        findings.error("review_pack_selection_depends_on_silver_confidence")
     for ident, answer in reviews.get("reviews", {}).items():
         if ident not in clip_ids:
             findings.error("review_answer_unknown_clip")
@@ -313,6 +364,37 @@ def audit_memory(events: list[dict], findings: Findings):
             findings.error("memory_review_timestamp_invalid")
 
 
+def audit_timing(evidence: dict, findings: Findings):
+    """Review aggregate measured boundaries, with optional actual call intervals."""
+    maximum = evidence.get("max_concurrent_clips")
+    if maximum is None:
+        findings.warning("timed_clip_concurrency_evidence_missing")
+    elif type(maximum) is not int or maximum < 1 or maximum > 3:
+        findings.error("timed_clip_concurrency_above_three_or_invalid")
+    intervals = evidence.get("intervals", [])
+    events = []
+    for interval in intervals:
+        start, end = timestamp(interval.get("started_at")), timestamp(interval.get("finished_at"))
+        if start is None or end is None or end < start:
+            findings.error("timing_interval_invalid")
+        elif end > start:
+            events.extend(((start, 1), (end, -1)))
+    active, observed = 0, 0
+    # Ending calls release before simultaneous new starts.
+    for _, delta in sorted(events):
+        active += delta
+        observed = max(observed, active)
+    findings.counts["observed_timed_clip_concurrency"] = observed
+    if observed > 3:
+        findings.error("observed_timed_clip_concurrency_above_three")
+    if evidence.get("cloud_asr_measured") is True:
+        for component in ("encoding", "upload", "http", "return"):
+            if evidence.get("wall_includes_" + component) is not True:
+                findings.warning("asr_wall_" + component + "_evidence_missing")
+    if evidence.get("completed_gold_items", 0) and evidence.get("silver_to_gold_agreement") is None:
+        findings.warning("silver_to_gold_agreement_missing")
+
+
 def private_path(value: str) -> Path:
     path = Path(value).resolve()
     if not path.is_relative_to(PRIVATE_ROOT.resolve()):
@@ -337,6 +419,8 @@ def main(argv=None) -> int:
     parser.add_argument("--pack")
     parser.add_argument("--reviews")
     parser.add_argument("--memory-events")
+    parser.add_argument("--silver", help="U-eval silver.jsonl provenance contract")
+    parser.add_argument("--timing-evidence", help="Aggregate timing/concurrency evidence JSON")
     parser.add_argument("--output", required=True)
     args = parser.parse_args(argv)
     findings = Findings()
@@ -369,7 +453,12 @@ def main(argv=None) -> int:
                           findings)
         if args.memory_events:
             audit_memory(read_rows(private_path(args.memory_events)), findings)
-        if not any((args.manifest, args.records, args.pack, args.memory_events)):
+        if args.silver:
+            for row in read_rows(private_path(args.silver)):
+                audit_label(row, findings)
+        if args.timing_evidence:
+            audit_timing(read_json(private_path(args.timing_evidence)), findings)
+        if not any((args.manifest, args.records, args.pack, args.memory_events, args.silver, args.timing_evidence)):
             findings.warning("no_evidence_supplied")
     except (OSError, ValueError, TypeError, AttributeError, KeyError):
         # Provider/parse/filesystem exceptions can contain private inputs or paths.

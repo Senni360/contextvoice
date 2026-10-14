@@ -19,6 +19,15 @@ GPU, installed-app inspection, shared-file changes, or new dependencies.
 - Personal memory may ingest explicit accept/reject/clear review actions only;
   it may not learn from sent-message diffs, implicit edits, or silver agreement.
 - Cloud ASR must use OpenRouter; direct-provider keys/adapters are outside scope.
+- Language strata must separate English, Dutch/mixed, and undetermined flags.
+  These flags are unchecked-text heuristics; Dutch must not be forced to English.
+- Handy raw `transcription_text` and current-app `post_processed_text` remain
+  separate unchecked baselines. Contextual S/T/W scoring uses genuine prior
+  context only; ASR comparison retains no-context recordings.
+- Review selection uses disagreement/term density independently of silver
+  confidence, with about five easy controls. Gold rescoring must also report
+  silver-to-gold agreement. Timed clips have at most three concurrent calls;
+  batch wall timing includes encoding/upload/HTTP/return.
 
 ## Runnable checks
 
@@ -37,6 +46,8 @@ $env:CONTEXTVOICE_ENV='C:\Users\senni\contextvoice\.env'
 Optional switches: `--records <records.jsonl>`, `--frozen-ids <ids.json>` (a JSON
 list of the expected selected IDs), `--pack <pack.json> --reviews <reviews.json>`,
 and `--memory-events <events.jsonl>`. All paths must stay in the D: data root.
+`--silver <silver.jsonl>` accepts U-eval's published family provenance overlay;
+`--timing-evidence <evidence.json>` checks measured concurrency/boundaries.
 
 The checker validates pending-reference isolation, label provenance, source
 engine independence, strictly preceding timestamp evidence, UTC date holdout,
@@ -55,11 +66,41 @@ uses `latency_scope`; component timings must not claim `stop_to_editable`.
 These are reviewer evidence fields, not changes to the shared production types.
 Adapters will follow the committed worker schemas where names differ.
 
+The optional timing evidence JSON contains `max_concurrent_clips`,
+`cloud_asr_measured`, `wall_includes_encoding`, `wall_includes_upload`,
+`wall_includes_http`, `wall_includes_return`, and optional timestamped `intervals`
+(`started_at`, `finished_at`). Overlapping intervals are checked independently
+against the limit of three, without exposing clip identity. If gold is populated,
+include `completed_gold_items` and `silver_to_gold_agreement`.
+
+`tests/sprint3_review/test_worker_regressions.py` exercises actual worker APIs
+with synthetic fixtures, no HTTP or GPU. After merges it imports normally. For
+read-only pre-integration checks set
+`CONTEXTVOICE_REVIEW_WORKTREES=C:\Users\senni\contextvoice-wt`; PYTHONPATH still
+points at this worker's src. Unintegrated APIs otherwise skip explicitly.
+
 ## Results and limits
 
-- Synthetic contract regression: 47 passed offline (initial run).
-- Real-corpus quality, user-gold wrong changes, and Stop-to-editable latency:
-  **not measured** by this worker; corpus publication is pending at first commit.
+- Offline contract and actual worker API regressions: **73 passed**, no skips,
+  using the optional read-only sibling-source loader. Ruff and diff checks pass.
+- Published real corpus metadata: **716 rows**, **683 Handy**, **33 Spokenly**;
+  frozen date split **639 dev / 77 test**. All 716 references remain pending.
+  The 676 Handy database rows are not the audio-corpus count; orphan/unreadable
+  files are distinguished by the data worker's inventory.
+- Independent metadata check found **0 contradictions / 0 missing evidence**:
+  **590 English**, **62 Dutch**, **0 mixed**, **64 undetermined** heuristic flags;
+  **396 context-bearing** items with strictly prior timestamp evidence,
+  **320 no-context** items; all **683 Handy** rows retain raw/post separately.
+  Context-thread associations remain timestamp-inferred and unverified.
+- Initial local review pack: **40 clips / 5 provisional easy controls**. Answers
+  are blank; `user_gold_pending` is expected. Selection code uses disagreement
+  and term density without reading silver confidence.
+- In-flight saved-output snapshot: **109 records / 7 arms**, **108 successful /
+  1 failed**, no metadata contradiction. This is an unfinished sweep, not a
+  complete cohort, frozen-test result, or accuracy measurement.
+- Real-corpus accuracy, user-gold wrong changes, and Stop-to-editable latency:
+  **not measured** by this worker. Language and control flags are not listened
+  gold, and passing metadata checks cannot prove transcript truth.
 - Proposal thresholds must be frozen before private/test replay, with tuning
   sources named. A retrospective gain cannot establish held-out tuning safety.
 - Default promotion requires actual evidence and explicit safeguards. Product's
