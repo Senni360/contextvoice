@@ -239,3 +239,26 @@ def test_provider_price_selection_reads_matching_endpoint_only(isolated, monkeyp
     assert llm._selected_provider_prices("openai/gpt-oss-120b", ["cerebras/fp16"])["prompt"] == .00000035
     with pytest.raises(llm.BudgetExceeded, match="unavailable"):
         llm._selected_provider_prices("openai/gpt-oss-120b", ["unlisted"])
+
+
+def test_verbose_timestamps_are_private_result_metadata_not_ledger(isolated, monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: httpx.Response(
+        200, request=httpx.Request("POST", url), json={
+            "text": "offline", "language": "eng", "duration": 1,
+            "words": [{"word": "private-word-marker", "start": 0, "end": .5,
+                       "confidence": .8, "arbitrary_private": "do-not-retain"}],
+            "usage": {"cost": .0001}}))
+    result = call(transcription_options={"response_format": "verbose_json",
+                                       "timestamp_granularities": ["word"]})
+    assert result.audio_metadata["language"] == "eng"
+    assert result.audio_metadata["words"][0]["confidence"] == .8
+    assert "arbitrary_private" not in result.audio_metadata["words"][0]
+    assert "private-word-marker" not in repr(result)
+    assert "private-word-marker" not in llm.LEDGER.read_text()
+
+
+def test_invalid_timestamp_array_does_not_become_fake_alignment(isolated, monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: httpx.Response(
+        200, request=httpx.Request("POST", url), json={"text": "offline", "usage": {"cost": .0001},
+            "words": [{"word": "offline", "start": .8, "end": .2}]}))
+    assert "words" not in call().audio_metadata

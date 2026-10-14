@@ -18,7 +18,7 @@ import struct
 import time
 import uuid
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 from filelock import FileLock
@@ -48,6 +48,7 @@ class ChatResult:
     request_latency_ms: float | None = None
     provider: str | None = None
     service_tier: str | None = None
+    audio_metadata: dict = field(default_factory=dict, repr=False)
 
 
 def spent_usd() -> float:
@@ -661,9 +662,38 @@ def _transcription(messages, accounting, seconds, model, *, tag, temperature, op
     text = data.get("text")
     if not isinstance(text, str) or not text.strip() or data.get("error"):
         raise RuntimeError("OpenRouter transcription returned no complete text")
+    metadata = {}
+    language = data.get("language")
+    if isinstance(language, str) and re.fullmatch(r"[a-z]{2,3}(?:-[A-Za-z]{2})?", language):
+        metadata["language"] = language
+    duration = data.get("duration")
+    if type(duration) in (int, float) and math.isfinite(duration) and 0 <= duration <= 3600:
+        metadata["duration"] = duration
+    words = data.get("words")
+    if isinstance(words, list) and len(words) <= 8192:
+        cleaned = []
+        for word in words:
+            if not isinstance(word, dict):
+                cleaned = []
+                break
+            token, start, end = word.get("word", word.get("text")), word.get("start"), word.get("end")
+            if (not isinstance(token, str) or len(token) > 1024
+                    or type(start) not in (int, float) or type(end) not in (int, float)
+                    or not math.isfinite(start) or not math.isfinite(end)
+                    or not 0 <= start <= end <= seconds + 1):
+                cleaned = []
+                break
+            item = {"word": token, "start": start, "end": end}
+            confidence = word.get("confidence")
+            if type(confidence) in (int, float) and math.isfinite(confidence) and 0 <= confidence <= 1:
+                item["confidence"] = confidence
+            cleaned.append(item)
+        if cleaned:
+            metadata["words"] = cleaned
     return ChatResult(text=text, model=model, cost_usd=cost,
                       latency_ms=(time.perf_counter() - t0) * 1000,
-                      request_latency_ms=request_ms, usage=usage, finish_reason="stop")
+                      request_latency_ms=request_ms, usage=usage, finish_reason="stop",
+                      audio_metadata=metadata)
 
 
 def _ollama(messages, model, temperature, max_tokens, json_mode, timeout, response_schema=None) -> ChatResult:
