@@ -1,0 +1,207 @@
+# Identifier shapes, naming conventions, symbols and common code vocabulary.
+camelCase	identifier	camel case	camel cased|camel cays
+PascalCase	identifier	pascal case	paschal case|pas cal case
+snake_case	identifier	snake case	snakecase|snake cased
+SCREAMING_SNAKE_CASE	identifier	screaming snake case	screaming snake case
+kebab-case	identifier	kebab case	kabob case|kay bab case
+dot.notation	identifier	dot notation	dot no tation
+bracket notation	identifier	bracket notation	brak it no tation
+uppercase	identifier	upper case	upper cased
+lowercase	identifier	lower case	lower cased
+capitalize	identifier	capitalize	capital eyes
+truncate	identifier	truncate	trunk ate
+sanitize	identifier	sanitize	sanit eyes
+normalize	identifier	normalize	normal eyes
+slugify	identifier	slug ify	slug a fy
+handleChange	identifier	handle change	handel change
+handleSubmit	identifier	handle submit	handel submit
+handleClick	identifier	handle click	handel clique
+handleKeyDown	identifier	handle key down	handel quay down
+handleKeyUp	identifier	handle key up	handel quay up
+handleBlur	identifier	handle blur	handel blur
+handleFocus	identifier	handle focus	handel focuss
+handleError	identifier	handle error	handel air or
+handleClose	identifier	handle close	handel close
+handleOpen	identifier	handle open	handel open
+handleSuccess	identifier	handle success	handel success
+handleFailure	identifier	handle failure	handel fail your
+onSubmit	identifier	on submit	on sub mitt
+onChange	identifier	on change	on chain j
+onClick	identifier	on click	on clique
+onKeyPress	identifier	on key press	on quay press
+onMouseEnter	identifier	on mouse enter	on mouse enter
+onMouseLeave	identifier	on mouse leave	on mouse leave
+onScroll	identifier	on scroll	on scrol
+onError	identifier	on error	on air or
+onLoad	identifier	on load	on lode
+onMount	identifier	on mount	on mount
+onUnmount	identifier	on unmount	on un mount
+isLoading	identifier	is loading	is low ding
+isOpen	identifier	is open	is open
+isVisible	identifier	is visible	is visible
+isDisabled	identifier	is disabled	is disabled
+isValid	identifier	is valid	is valid
+isAuthenticated	identifier	is authenticated	is authentic ated
+isAdmin	identifier	is admin	is admin
+hasError	identifier	has error	has air or
+hasPermission	identifier	has permission	has per mission
+hasChildren	identifier	has children	has children
+shouldRender	identifier	should render	should rendered
+shouldUpdate	identifier	should update	should up date
+canEdit	identifier	can edit	can ed it
+canDelete	identifier	can delete	can the leet
+getUserById	identifier	get user by id	git user by id
+getUserByEmail	identifier	get user by email	git user by email
+getAllUsers	identifier	get all users	git all users
+getCurrentUser	identifier	get current user	git current user
+setIsOpen	identifier	set is open	set is open
+setUser	identifier	set user	set usher
+setState	identifier	set state	set stayed|said state
+setError	identifier	set error	set air or
+setLoading	identifier	set loading	set low ding
+updateProfile	identifier	update profile	up date profile
+deleteAccount	identifier	delete account	the leet account
+createPost	identifier	create post	crate post
+fetchData	identifier	fetch data	fitch data
+loadData	identifier	load data	lode data
+saveData	identifier	save data	save data
+sendMessage	identifier	send message	send message
+queryDatabase	identifier	query database	quarry database
+parseResponse	identifier	parse response	pars re sponse
+buildPayload	identifier	build payload	billed pay load
+validateInput	identifier	validate input	valley date input
+formatDate	identifier	format date	for mat date
+parseDate	identifier	parse date	pars date
+toISOString	identifier	to i s o string	to iso string
+toString	identifier	to string	to sting
+valueOf	identifier	value of	val you of
+equals	identifier	equals	e quals
+hashCode	identifier	hash code	hash code
+compareTo	identifier	compare to	com pair to
+userId	identifier	user id	user eyed|you sir id
+userID	identifier	user i d	user id
+user_id	identifier	user id	user eyed
+id	identifier	id	eyed
+uuid	identifier	u u i d	you you eye dee
+createdAt	identifier	created at	crated at
+updatedAt	identifier	updated at	up dated at
+deletedAt	identifier	deleted at	the leeted at
+expiresAt	identifier	expires at	ex pires at
+timestamp	identifier	timestamp	time stamp
+timezone	identifier	timezone	time zone
+created_by	identifier	created by	crated by
+updated_by	identifier	updated by	up dated by
+firstName	identifier	first name	firs name
+lastName	identifier	last name	last name
+fullName	identifier	full name	full name
+displayName	identifier	display name	display name
+avatarUrl	identifier	avatar u r l	avatar you are el
+profilePicture	identifier	profile picture	pro file picture
+phoneNumber	identifier	phone number	fone number
+zipCode	identifier	zip code	zip coat
+postalCode	identifier	postal code	postal coat
+countryCode	identifier	country code	country coat
+currencyCode	identifier	currency code	currency coat
+accessToken	identifier	access token	axis toe can
+refreshToken	identifier	refresh token	re fresh toe can
+apiKey	identifier	a p i key	appy quay
+secretKey	identifier	secret key	secrete quay
+clientId	identifier	client id	clint id
+clientSecret	identifier	client secret	clint secret
+baseUrl	identifier	base u r l	base you are el
+endpointUrl	identifier	endpoint u r l	end point you are el
+callbackUrl	identifier	callback u r l	call back you are el
+redirectUri	identifier	redirect u r i	re direct you are eye
+statusCode	identifier	status code	staydus code
+errorMessage	identifier	error message	air or message
+errorCode	identifier	error code	air or coat
+stackTrace	identifier	stack trace	stak trace
+requestId	identifier	request id	re quest id
+correlationId	identifier	correlation id	co rellation id
+traceId	identifier	trace id	trays id
+spanId	identifier	span id	span id
+parentId	identifier	parent id	parent id
+sortOrder	identifier	sort order	short order
+pageSize	identifier	page size	padge size
+pageNumber	identifier	page number	padge number
+totalCount	identifier	total count	total count
+itemsPerPage	identifier	items per page	i tems per page
+hasNextPage	identifier	has next page	has next padge
+hasPreviousPage	identifier	has previous page	has pree vious page
+import statement	identifier	import statement	im port statement
+export default	identifier	export default	ex port default
+spread operator	identifier	spread operator	spread opperator
+rest parameter	identifier	rest parameter	wrest parameter
+nullish coalescing	identifier	nullish coalescing	null ish coalescing
+optional chaining	identifier	optional chaining	op shun al chaining
+ternary operator	identifier	ternary operator	turn ary operator
+arrow function	identifier	arrow function	a row function
+anonymous function	identifier	anonymous function	a nonymous function
+callback function	identifier	callback function	call back function
+higher order function	identifier	higher order function	higher ordure function
+pure function	identifier	pure function	pure function
+side effect	identifier	side effect	side affect
+immutable	identifier	immutable	im mute able
+mutation	identifier	mutation	mu tation
+deep clone	identifier	deep clone	deep clown
+shallow copy	identifier	shallow copy	shall oh copy
+type guard	identifier	type guard	tape guard
+type assertion	identifier	type assertion	tape a sertion
+generics	identifier	generics	gen erics
+interface	identifier	interface	inter face
+abstract class	identifier	abstract class	abs tract clash
+constructor	identifier	constructor	con structor
+destructor	identifier	destructor	de structor
+getter	identifier	getter	get er
+setter	identifier	setter	set er
+static method	identifier	static method	static method
+instance method	identifier	instance method	in stance method
+property	identifier	property	prop erty
+attribute	identifier	attribute	a tribute
+parameter	identifier	parameter	pa rameter
+argument	identifier	argument	arg you ment
+return type	identifier	return type	re turn tape
+void	identifier	void	avoid
+nullable	identifier	nullable	null able
+undefined	identifier	undefined	un de fined
+null pointer	identifier	null pointer	null poynter
+truthy	identifier	truthy	true thee
+falsy	identifier	falsy	false ee
+coercion	identifier	coercion	co ercion
+hoisting	identifier	hoisting	hoysting
+closure	identifier	closure	closer
+recursion	identifier	recursion	re cursion
+tail call	identifier	tail call	tale coal
+stack overflow	identifier	stack overflow	stak overflo
+heap allocation	identifier	heap allocation	heep al o cation
+memory leak	identifier	memory leak	memory leek
+garbage collection	identifier	garbage collection	garbage collect shun
+race condition	identifier	race condition	raise condition
+deadlock	identifier	deadlock	dead lock
+starvation	identifier	starvation	star vation
+livelock	identifier	livelock	live lock
+semaphore	identifier	semaphore	sema fore
+mutex	identifier	mutex	mute ex
+barrier	identifier	barrier	barry er
+atomic operation	identifier	atomic operation	a tomic operation
+critical section	identifier	critical section	cri tical section
+thread safety	identifier	thread safety	tread safety
+lock contention	identifier	lock contention	lock con tention
+backpressure	identifier	backpressure	back pressure
+retry with jitter	identifier	retry with jitter	re try with jidd er
+exponential backoff	identifier	exponential backoff	expo nential back off
+circuit breaker	identifier	circuit breaker	circuit break er
+bulkhead	identifier	bulkhead	bulk head
+fallback	identifier	fallback	fall back
+feature toggle	identifier	feature toggle	feature toggel
+kill switch	identifier	kill switch	kill switch
+graceful shutdown	identifier	graceful shutdown	grace full shut down
+hot reload	identifier	hot reload	hot re load
+cold start	identifier	cold start	cold stat
+warm start	identifier	warm start	warm stat
+idle timeout	identifier	idle timeout	idle time out
+keepalive	identifier	keep alive	keep a live
+heartbeat	identifier	heartbeat	heart beat
+healthcheck	identifier	health check	health cheque
+readiness probe	identifier	readiness probe	read in ess probe
+liveness probe	identifier	liveness probe	live ness probe
