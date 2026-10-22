@@ -71,12 +71,14 @@ servers cannot share port 8765.
 .\scripts\cv.ps1 mic-fork
 ```
 
-`mic-fork` runs `scripts\t3_mic.ps1 -Action Server` (Whisper, `--device cuda`,
-`--asr-hints`, `--fusion code-suggestions`, `--warm-model`, `--warmup`) and
-then `-Action Dev`. Open the pairing URL the dev runner prints. Click the
-mic, speak, click Stop, and edit the text it inserted. It does not send the
-message. The first dev startup can take several minutes. Allow the microphone
-in Helium when it asks.
+`mic-fork` runs `scripts\t3_mic.ps1 -Action Server`, then `-Action Dev`.
+The default server is Whisper on `--device cuda` with `--asr-hints`,
+`--fusion code-suggestions`, `--warm-model`, `--warmup`, `--acoustic-verify`,
+`--asr-language auto`, and `--proposal-gate none`. `-OutputMode` is passed
+through as `--output-mode`. Open the pairing URL the dev runner prints. Click
+the mic, speak, click Stop, and edit the text it inserted. It does not send
+the message. Allow the microphone in Helium. The first dev startup can take
+several minutes.
 
 ## Output modes
 
@@ -96,10 +98,10 @@ rename [[cv:{"heard":"you State","maybe":["useState"]}]] in AuthProvider
 
 The heard words stay. `maybe` is a suggestion the program did not apply. Use
 plain when you trust the line, corrected when you want the rewrite, and
-annotated or agent when a coding agent should see the doubt. `cv.ps1 start
--OutputMode agent` and `cv.ps1 desktop -Output agent` select it. Annotated is
-a desktop `--output` value; the server's `--output-mode` choices are `plain`,
-`raw`, `corrected`, and `agent`.
+annotated or agent when a coding agent should see the doubt. `start` and
+`mic-fork` take `-OutputMode`; `desktop` takes `-Output`. Annotated is a
+desktop `--output` value. Server `--output-mode` is `plain`, `raw`,
+`corrected`, or `agent`.
 
 ## Speed versus accuracy
 
