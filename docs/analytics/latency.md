@@ -1,6 +1,6 @@
 # Latency analytics (agent: latency)
 
-Generated UTC: 2026-10-29T08:45:57Z
+Generated UTC: 2026-10-29T08:47:49Z
 
 ## Question
 Can ContextVoice reach **Stop → editable text ≤ 1.5 s p50** on real dictation paths?
@@ -53,6 +53,7 @@ Aggregate sprint 1–3 public artifacts: `D:/contextvoice-data/runs`, `sprint3-c
 
 ## Recent w/s3-* latency commits
 
+- `51e09a0` Refresh latency dashboard timestamp and w/s3 commit index.
 - `9265cf2` Refresh latency dashboard timestamp and w/s3 commit index.
 - `a6dc725` Refresh latency dashboard timestamp and w/s3 commit index.
 - `31eee6c` Refresh latency dashboard timestamp and w/s3 commit index.
@@ -60,7 +61,6 @@ Aggregate sprint 1–3 public artifacts: `D:/contextvoice-data/runs`, `sprint3-c
 - `cb5d6d0` Refresh latency dashboard timestamp and w/s3 commit index.
 - `8830556` Refresh latency dashboard timestamp and w/s3 commit index.
 - `604c844` Refresh latency dashboard timestamp and w/s3 commit index.
-- `37dfe8c` Refresh latency dashboard timestamp and w/s3 commit index.
 
 ## Product meaning
 Streaming local ASR already meets the stop tail budget in replay, but integrated Stop→editable is still ~1.25–2.5 s on paced product paths once HTTP + DOM are included. Full-quality cloud correction remains >2 s p50.
