@@ -1,14 +1,63 @@
-"""Choose a config default from bounded Git metadata without loading env files.
+"""Choose config defaults without importing config or loading env files.
 
-Only the exact source layout and a standard linked-worktree layout are supported.
-No config imports, environment reads, subprocesses, logging or directory searches.
+``default_repo_main`` reads bounded Git metadata; only the exact source layout and a
+standard linked-worktree layout are supported. ``default_data_root`` reads only the
+mapping it is given. No config imports, subprocesses, logging or directory searches.
 """
 
 from __future__ import annotations
 
+import os
+import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 _METADATA_LIMIT = 4096
+# Original development layout; still honoured when it already exists.
+LEGACY_DATA_ROOT = Path(r"D:\contextvoice-data")
+
+
+def default_data_root(
+    environ: Mapping[str, str] | None = None,
+    *,
+    platform: str | None = None,
+    home: Path | None = None,
+    legacy: Path = LEGACY_DATA_ROOT,
+) -> Path:
+    """Return where models, datasets, caches and runs live.
+
+    Order: ``CONTEXTVOICE_DATA``; an existing legacy ``D:\\contextvoice-data`` on
+    Windows; then the per-user data directory (``%LOCALAPPDATA%\\contextvoice``,
+    ``~/Library/Application Support/contextvoice`` or ``$XDG_DATA_HOME/contextvoice``).
+    """
+    environ = os.environ if environ is None else environ
+    platform = sys.platform if platform is None else platform
+    explicit = environ.get("CONTEXTVOICE_DATA", "").strip()
+    if explicit:
+        return Path(explicit).expanduser()
+    if platform == "win32":
+        try:
+            if legacy.is_dir():
+                return legacy
+        except OSError:
+            pass
+    home = Path.home() if home is None else home
+    if platform == "win32":
+        base = environ.get("LOCALAPPDATA", "").strip()
+        root = Path(base) if base else home / "AppData" / "Local"
+    elif platform == "darwin":
+        root = home / "Library" / "Application Support"
+    else:
+        base = environ.get("XDG_DATA_HOME", "").strip()
+        root = Path(base) if base else home / ".local" / "share"
+    return root / "contextvoice"
+
+
+def data_root() -> Path:
+    """The configured data root, after loading config (and therefore ``.env``)."""
+    from contextvoice.config import DATA_ROOT
+
+    return DATA_ROOT
 
 
 def _metadata(path: Path) -> str:

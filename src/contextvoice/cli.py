@@ -24,7 +24,7 @@ def _engines(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--proposal-gate", choices=["none", "phonetic", "acoustic"], default="none",
                         help="Treat resolver edits as proposals; rejected edits keep heard wording")
     parser.add_argument("--project-lexicon", action="store_true", help="Collect project symbols and spoken forms")
-    parser.add_argument("--personal-memory", help="Explicit user-review memory SQLite file under D: data root")
+    parser.add_argument("--personal-memory", help="Explicit user-review memory SQLite file under the data root (CONTEXTVOICE_DATA)")
     parser.add_argument(
         "--asr-hints",
         action=argparse.BooleanOptionalAction,
@@ -63,7 +63,7 @@ def _engines(parser: argparse.ArgumentParser) -> None:
         help="Experimental frozen Whisper teacher-forced correction; may introduce false terms",
     )
     parser.add_argument(
-        "--decision-model", help="Local trained-decision artifact path (store artifacts on D:)"
+        "--decision-model", help="Local trained-decision artifact path (must be under the data root)"
     )
     parser.add_argument(
         "--model",

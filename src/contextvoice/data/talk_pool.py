@@ -17,6 +17,7 @@ import shutil
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from contextvoice.config_paths import default_data_root
 from contextvoice.data.public import atomic_build, file_hash, write_json, write_jsonl
 from contextvoice.eval.manifest import load_context, load_manifest
 from contextvoice.eval.metrics import contains_term
@@ -26,7 +27,7 @@ REPO = "facebook/voxpopuli"
 PRIMARY = "https://github.com/facebookresearch/voxpopuli"
 LICENSE_URL = PRIMARY + "#license"
 ANNOTATIONS_URL = "https://dl.fbaipublicfiles.com/voxpopuli/annotations/asr/asr_en.tsv.gz"
-DATA_ROOT = Path("D:/contextvoice-data")
+DATA_ROOT = default_data_root()
 # Extraction rules operate on prior material, never a current scoring reference.
 WORD = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:['’-][A-Za-z0-9]+)*")
 COMMON_CAPITALS = frozenset(
@@ -128,7 +129,7 @@ def digest(value: dict) -> str:
 def require_d(path: Path) -> Path:
     resolved = path.resolve()
     if not resolved.is_relative_to(DATA_ROOT.resolve()):
-        raise ValueError("All datasets, sources and run outputs must be under D:/contextvoice-data")
+        raise ValueError(f"All datasets, sources and run outputs must be under {DATA_ROOT}")
     return resolved
 
 

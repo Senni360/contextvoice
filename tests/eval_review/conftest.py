@@ -9,12 +9,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from contextvoice.config_paths import default_data_root
 from contextvoice.eval import load_manifest
 
 
 @pytest.fixture
 def review_root():
-    parent = Path(r"D:\contextvoice-data\runs\review-eval-data2\test-tmp")
+    parent = default_data_root() / "runs/review-eval-data2/test-tmp"
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=parent) as directory:
         root = Path(directory)

@@ -1,7 +1,7 @@
 """Private dictation bakeoff: independent silver agreement and later user gold.
 
 No app/T3 output is a reference. Pure scoring functions accept synthetic objects;
-CLI storage guards keep all private records on D:. Provider errors are never saved.
+CLI storage guards keep all private records under the data root. Provider errors are never saved.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from contextvoice.config_paths import default_data_root
 from contextvoice.eval.metrics import contains_term, edit_distance, normalize_words
 
 SCHEMA_VERSION = 1
@@ -30,9 +31,9 @@ SUCCESS = {"ok", "success"}
 def private_path(path: str | Path) -> Path:
     """Resolve a private artifact path and refuse the repo/installed-app drives."""
     result = Path(path).resolve()
-    root = Path(r"D:\contextvoice-data").resolve()
+    root = default_data_root().resolve()
     if not result.is_relative_to(root):
-        raise ValueError("private artifacts must stay under D:/contextvoice-data")
+        raise ValueError(f"private artifacts must stay under {root}")
     return result
 
 

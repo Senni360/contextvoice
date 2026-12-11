@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import sqlite3
 import unicodedata
@@ -16,7 +15,7 @@ from typing import Iterable, Iterator, Mapping
 
 from contextvoice.types import Term
 
-DEFAULT_MEMORY_PATH = Path("D:/contextvoice-data/personal-memory/corrections.sqlite3")
+MEMORY_SUBPATH = "personal-memory/corrections.sqlite3"
 _SOURCES = {"review_panel", "review_pack"}
 _ACTIONS = {"accept", "reject", "clear"}
 _CONTEXT_KEYS = {"project", "repo", "thread"}
@@ -97,18 +96,19 @@ class MemoryMatch:
 
 
 class PersonalMemory:
-    """SQLite evidence on D:, transactional writes and read-only query results.
+    """SQLite evidence under the data root, transactional writes and read-only query results.
 
     Suggestions are evidence for T/S/product, never permission to auto-substitute.
     Only matching project/repo/thread scopes and explicit global evidence apply.
     """
 
     def __init__(self, path: str | Path | None = None):
-        self.path = Path(path) if path is not None else DEFAULT_MEMORY_PATH
-        if os.name == "nt":
-            root = Path("D:/contextvoice-data").resolve()
-            if not self.path.resolve().is_relative_to(root):
-                raise ValueError("personal memory must stay under D:/contextvoice-data")
+        from contextvoice.config_paths import data_root
+
+        root = data_root()
+        self.path = Path(path) if path is not None else root / MEMORY_SUBPATH
+        if not self.path.resolve().is_relative_to(root.resolve()):
+            raise ValueError("personal memory must stay under the data root")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.executescript("""

@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
+from contextvoice.config_paths import default_data_root
 from contextvoice.eval import (
     PipelineOutput,
     aggregate_reports,
@@ -19,7 +20,7 @@ from contextvoice.eval import (
 )
 from contextvoice.eval.__main__ import main
 
-TEMP_ROOT = Path(r"D:\contextvoice-data\runs\eval\test-tmp")
+TEMP_ROOT = default_data_root() / "runs/eval/test-tmp"
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
 HAS_AUDIO = HAS_NUMPY and importlib.util.find_spec("soundfile") is not None

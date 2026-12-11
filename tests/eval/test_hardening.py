@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from contextvoice.config_paths import default_data_root
 from contextvoice.eval import (
     PipelineOutput,
     aggregate_reports,
@@ -18,7 +19,7 @@ from contextvoice.eval.__main__ import main
 
 @pytest.fixture
 def corpus():
-    root = Path("D:/contextvoice-data/runs/eval-hardening/test-tmp")
+    root = default_data_root() / "runs/eval-hardening/test-tmp"
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root) as folder:
         path = Path(folder)

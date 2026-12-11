@@ -152,7 +152,7 @@ def test_build_publish_and_refuse_overwrite(tmp_path, monkeypatch):
 
 def test_storage_and_limits_fail_before_build(tmp_path, monkeypatch):
     monkeypatch.setattr(pool, "DATA_ROOT", tmp_path / "allowed")
-    with pytest.raises(ValueError, match="under D"):
+    with pytest.raises(ValueError, match="must be under"):
         pool.build_talk_pool(tmp_path / "outside", [], Path("missing"), limit=2)
     with pytest.raises(ValueError, match="even integer"):
         pool.build_talk_pool(

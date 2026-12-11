@@ -8,13 +8,14 @@ import pytest
 
 from contextvoice.asr import WhisperEngine
 from contextvoice.asr.whisper import budgeted_context_hints
+from contextvoice.config_paths import default_data_root
 from contextvoice.types import ContextBundle, Term
 
 
 @pytest.fixture(scope="module")
 def tokenizer():
     tokenizers = pytest.importorskip("tokenizers")
-    path = Path(r"D:\contextvoice-data\models\whisper\large-v3-turbo\tokenizer.json")
+    path = default_data_root() / "models/whisper/large-v3-turbo/tokenizer.json"
     if not path.is_file():
         pytest.skip("Optional local tokenizer cache; never download for review")
     return tokenizers.Tokenizer.from_file(str(path))

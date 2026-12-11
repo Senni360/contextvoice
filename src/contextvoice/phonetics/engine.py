@@ -109,7 +109,7 @@ class PhonemeEngine:
     def _load(self):
         if self._model is not None:
             return
-        # Import config before transformers/HF so downloads always live on D:.
+        # Import config before transformers/HF so downloads always live under the data root.
         from contextvoice.config import MODELS_DIR
 
         try:

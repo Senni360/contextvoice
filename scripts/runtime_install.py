@@ -21,7 +21,10 @@ def read_pins(project: Path) -> str:
         dependencies = tomllib.load(stream)["project"]["dependencies"]
     pins = {}
     for dep in dependencies:
-        match = re.fullmatch(r"(onnxruntime(?:-gpu)?)\s*==\s*(\d+\.\d+\.\d+)", dep)
+        # An environment marker may follow the pin; this installer targets Windows x64.
+        match = re.fullmatch(
+            r"(onnxruntime(?:-gpu)?)\s*==\s*(\d+\.\d+\.\d+)\s*(?:;.*)?", dep
+        )
         if match:
             if match[1] in pins:
                 raise ValueError("Duplicate runtime dependency pin")

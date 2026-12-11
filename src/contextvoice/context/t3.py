@@ -233,10 +233,11 @@ class T3ContextProvider:
             raise ValueError("snapshot_timeout must be finite and positive, or None")
         self.root = Path(root).expanduser() if root is not None else Path.home() / ".t3"
         self.thread_id = thread_id
-        data = Path(os.environ.get("CONTEXTVOICE_DATA", r"D:\contextvoice-data"))
-        self.snapshot_dir = (
-            Path(snapshot_dir) if snapshot_dir is not None else data / "runs/s2-t3/snapshots"
-        )
+        if snapshot_dir is None:
+            from contextvoice.config_paths import data_root
+
+            snapshot_dir = data_root() / "runs/s2-t3/snapshots"
+        self.snapshot_dir = Path(snapshot_dir)
         self.max_messages = max_messages
         self.max_message_chars = max_message_chars
         self.max_total_message_chars = max_total_message_chars

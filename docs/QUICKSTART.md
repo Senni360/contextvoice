@@ -1,4 +1,8 @@
-# Windows quickstart
+# Windows quickstart (original development machine)
+
+> This is the runbook for the shared development setup on the author's machine
+> (D: drive, shared venv, worker checkouts). For a normal install, follow the
+> [README](../README.md). The flags and safety notes below still apply.
 
 This alpha runs from source using the shared **Python 3.12** environment at
 `D:\contextvoice-data\venv\Scripts\python.exe`. **D: is required for this Windows
