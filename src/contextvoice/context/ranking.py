@@ -26,7 +26,15 @@ from contextvoice.types import ContextBundle, Term
 
 MODEL_ID = "google/embeddinggemma-2"
 MODEL_REVISION = "914f7f89142e33e77833254d9c9b90c3cef7303b"
-DEFAULT_MODEL_PATH = Path("D:/contextvoice-data/models/embeddinggemma-2")
+MODEL_SUBDIR = "models/embeddinggemma-2"
+
+
+def default_model_path() -> Path:
+    from contextvoice.config_paths import data_root
+
+    return data_root() / MODEL_SUBDIR
+
+
 _WORDS = re.compile(r"[A-Z]+(?=[A-Z][a-z]|\b)|[A-Z]?[a-z]+|\d+", re.ASCII)
 _STOP = frozenset(
     [
@@ -122,7 +130,7 @@ class EmbeddingGemmaEncoder:
 
     def __init__(
         self,
-        model_path: str | Path = DEFAULT_MODEL_PATH,
+        model_path: str | Path | None = None,
         *,
         device: str = "cpu",
         batch_size: int = 32,
@@ -133,7 +141,7 @@ class EmbeddingGemmaEncoder:
             raise ValueError("device must be cpu or cuda")
         if batch_size < 1 or max_length < 1:
             raise ValueError("batch_size and max_length must be positive")
-        self.model_path = Path(model_path)
+        self.model_path = Path(model_path) if model_path is not None else default_model_path()
         self.device = device
         self.batch_size = batch_size
         self.max_length = max_length
@@ -217,7 +225,7 @@ class ContextRanker:
         self,
         *,
         backend: str = "auto",
-        model_path: str | Path = DEFAULT_MODEL_PATH,
+        model_path: str | Path | None = None,
         device: str = "cpu",
         encoder: TextEncoder | None = None,
         cache_size: int = 8192,
@@ -243,8 +251,6 @@ class ContextRanker:
         self._db = None
         if cache_path is not None:
             path = Path(cache_path).resolve()
-            if path.drive.casefold() != "d:":
-                raise ValueError("persistent embedding cache must be on D:")
             path.parent.mkdir(parents=True, exist_ok=True)
             self._db = sqlite3.connect(path, check_same_thread=False)
             self._db.execute(
@@ -252,7 +258,7 @@ class ContextRanker:
                 "(namespace TEXT, key TEXT, vector BLOB, updated INTEGER, "
                 "PRIMARY KEY(namespace, key))"
             )
-        path = Path(model_path)
+        path = Path(model_path) if model_path is not None else default_model_path()
         config = path / "config.json"
         weights = path / "model.safetensors"
         identity = (

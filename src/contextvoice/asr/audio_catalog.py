@@ -8,11 +8,11 @@ audio uploads are supported by OpenRouter.
 
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-import json
 from pathlib import Path
-import re
 from typing import Callable
 
 import httpx
@@ -233,8 +233,6 @@ def fetch_catalog(*, get: Callable = httpx.get, include_endpoints=True) -> dict:
 
 def save_catalog(catalog: dict, path: Path) -> None:
     path = Path(path).resolve()
-    if path.drive.upper() != "D:":
-        raise ValueError("Catalog output must be on D:")
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(catalog, ensure_ascii=True, indent=2), encoding="utf-8")

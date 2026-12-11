@@ -12,6 +12,8 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
+from contextvoice.config_paths import default_data_root
+
 from .controls_corpus import (
     ABLATIONS,
     MANIFEST_FIELDS,
@@ -21,9 +23,9 @@ from .controls_corpus import (
     definition_hash,
 )
 
-DEFAULT_ROOT = Path("D:/contextvoice-data/datasets/coding-controls")
-DEFAULT_MODELS = Path("D:/contextvoice-data/models/kokoro")
-DEFAULT_RUN = Path("D:/contextvoice-data/runs/data-controls")
+DEFAULT_ROOT = default_data_root() / "datasets/coding-controls"
+DEFAULT_MODELS = default_data_root() / "models/kokoro"
+DEFAULT_RUN = default_data_root() / "runs/data-controls"
 SEED = 20261012
 SNR_DB = 18.0
 

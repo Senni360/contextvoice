@@ -1,0 +1,181 @@
+# Editors, IDEs, extensions, terminals and developer tooling.
+VS Code	editor	v s code	vee ess code|visual studio code
+Visual Studio Code	editor	visual studio code	viz you al studio code
+Visual Studio	ide	visual studio	viz you al studio
+VS Code Insiders	editor	v s code insiders	vee ess code insiders
+Cursor	editor	cursor	curser
+Windsurf	editor	windsurf	wind surf
+Zed	editor	zed	zed
+Sublime Text	editor	sublime text	sub lime text
+Atom	editor	atom	adam
+Notepad++	editor	notepad plus plus	note pad plus plus
+Notepad	editor	note pad	note pad
+Vim	editor	vim	veem
+Neovim	editor	neo vim	nee oh vim
+LazyVim	editor	lazy vim	lazy veem
+NvChad	editor	n v chad	en vee chad
+LunarVim	editor	lunar vim	lunar veem
+Emacs	editor	emacs	ee max
+Spacemacs	editor	spacemacs	space max
+Doom Emacs	editor	doom emacs	doom ee max
+Helix	editor	helix	hee lix
+Kakoune	editor	kakoune	ka koon
+Micro	editor	micro	micro
+Nano	editor	nano	nah no
+JetBrains	ide	jet brains	jet brains
+IntelliJ IDEA	ide	intelli j idea	in tel league idea
+PyCharm	ide	pie charm	pie charm|py charm
+WebStorm	ide	web storm	web storm
+GoLand	ide	go land	go land
+Rider	ide	rider	ride er
+CLion	ide	c lion	see lion
+RubyMine	ide	ruby mine	roo bee mine
+DataGrip	ide	data grip	data grip
+PhpStorm	ide	p h p storm	pee aitch pee storm
+Android Studio	ide	android studio	android studio
+Xcode	ide	x code	ex code
+Eclipse	ide	eclipse	ee clipse
+NetBeans	ide	net beans	net beans
+Code::Blocks	ide	code blocks	code blocks
+Dev-C++	ide	dev c plus plus	death c plus plus
+Qt Creator	ide	q t creator	cue tea creator
+CodeLite	ide	code lite	code light
+RAD Studio	ide	rad studio	rad studio
+Delphi IDE	ide	delphi	del fi
+Lazarus	ide	lazarus	laz arus
+BlueJ	ide	blue j	blue jay
+DrRacket	ide	doctor racket	doctor rack it
+RStudio	ide	r studio	are studio
+Spyder	ide	spyder	spider
+Jupyter Lab	ide	jupyter lab	jupiter lab
+Jupyter Notebook	ide	jupyter notebook	jupiter note book
+Google Colab	ide	google colab	google co lab
+Kaggle	ide	kaggle	kaggle
+Marimo	ide	marimo	mary mo
+Positron	ide	positron	posit ron
+Cursor Tab	editor	cursor tab	curser tab
+Copilot Chat	editor	copilot chat	co pilot chat
+Continue Dev	editor	continue dev	con tin you death
+Sourcegraph	editor	sourcegraph	sauce graph
+Cody	editor	cody	code ee
+Tabnine	editor	tab nine	tab nine
+Supermaven	editor	super maven	super may ven
+Codeium	editor	codeium	code ee um
+Amazon Q	editor	amazon q	amazon cue
+Bito	editor	bito	bee toe
+CodeWhisperer	editor	code whisperer	code whisper er
+Ghostwriter	editor	ghostwriter	ghost writer
+Blackbox AI	editor	black box	black box
+AskCodi	editor	ask cody	ask code ee
+Pieces	editor	pieces	peace is
+Snippets	editor	snippets	snip pets
+Emmet	editor	emmet	em it
+Vim motions	editor	vim motions	veem motions
+keybinding	editor	key binding	quay binding
+Command Palette	editor	command palette	command palett
+command pallette	editor	command palette	command palett
+Settings Sync	editor	settings sync	settings sink
+workspace settings	editor	workspace settings	work space settings
+Extensibility API	editor	extensibility a p i	ex tens ability appy
+extension marketplace	editor	extension marketplace	ex tension marketplace
+debugger	editor	debugger	de bugger
+breakpoint	editor	breakpoint	brake point
+watch expression	editor	watch expression	wotch expression
+call stack	editor	call stack	coal stack
+variable pane	editor	variable pane	variable pain
+debug console	editor	debug console	the bug console
+launch.json	config	launch jason	launch jason
+tasks.json	config	tasks jason	tasks jason
+settings.json	config	settings jason	settings jason
+keybindings.json	config	keybindings jason	quay bindings jason
+extensions.json	config	extensions jason	ex tensions jason
+.vscode	config	dot v s code	dot vee ess code
+.idea	config	dot idea	dot idea
+.editorconfig	config	editor config	editor con fig
+prettier config	config	prettier config	pretty er config
+eslint config	config	eslint config	is lint config
+biome	editor	biome	by ohm
+rome tooling	editor	rome	rome
+deno fmt	editor	deno format	dee no for mat
+gofmt	editor	go format	go for mat
+rustfmt	editor	rust format	rest for mat
+black formatter	editor	black	black
+clang-format	editor	clang format	klang for mat
+prettier	editor	prettier	pretty er
+dprint	editor	d print	dee print
+yapf	editor	yapf	yap eff
+autopep8	editor	auto pep eight	auto pep ate
+terminal	editor	terminal	term in al
+iTerm2	editor	i term two	eye term two
+Windows Terminal	editor	windows terminal	windows term in al
+Alacritty	editor	alacritty	alacrity
+Kitty	editor	kitty	kiddy
+WezTerm	editor	wez term	wez term
+Tabby	editor	tabby	tabby
+Hyper	editor	hyper	hyper
+Oh My Zsh	editor	oh my z shell	oh my zee shell
+Starship	editor	starship	star ship
+Powerlevel10k	editor	power level ten k	power level ten kay
+Nerd Fonts	editor	nerd fonts	nerd fonts
+fzf	editor	f z f	eff zed eff
+delta diff	editor	delta	delter
+bat	editor	bat	bad
+eza	editor	eza	ez a
+zoxide	editor	zoxide	zee oxide
+atuin	editor	atuin	a twin
+direnv	editor	dir env	dur env
+mise	editor	mise	meez
+asdf	editor	a s d f	as deaf
+MobaXterm	editor	moba xterm	moba ex term
+Bitvise	editor	bitvise	bit vise
+FileZilla	editor	file zilla	file zilla
+WinSCP	editor	win s c p	win s c p
+Postman	editor	postman	post man
+Insomnia	editor	insomnia	in somnia
+Bruno	editor	bruno	brew no
+Hoppscotch	editor	hop scotch	hop scotch
+Thunder Client	editor	thunder client	thunder clint
+Swagger UI	editor	swagger u i	swag er you eye
+Apifox	editor	api fox	appy fox
+Fiddler	editor	fiddler	fid ler
+Charles Proxy	editor	charles proxy	charles proxies
+Wireshark	editor	wireshark	wire shark
+mitmproxy	editor	mitm proxy	mit m proxies
+Proxyman	editor	proxyman	proxies man
+TablePlus	editor	table plus	table plus
+DBeaver	editor	d beaver	dee beaver
+HeidiSQL	editor	heidi sequel	high dee s q l
+Sequel Ace	editor	sequel ace	sequel ays
+DataGrip IDE	editor	data grip	data grip
+pgAdmin	editor	p g admin	pee gee admin
+Robo 3T	editor	robo three t	robo three tea
+Compass MongoDB	editor	compass	compass
+Redis Insight	editor	redis insight	rediss in sight
+Another Redis Desktop	editor	another redis desktop	a nother rediss desk top
+pgcli	editor	p g c l i	pee gee see el eye
+mycli	editor	my c l i	my see el eye
+litecli	editor	lite c l i	light see el eye
+usql	editor	u sql	you sequel
+Amp	editor	amp	amp
+Marp	editor	marp	marp
+Slides.com	editor	slides	slights
+Excalidraw	editor	excalidraw	ex cali draw
+draw.io	editor	draw io	draw io
+Figma	design	figma	fig ma
+FigJam	design	fig jam	fig jam
+Sketch	design	sketch	sketch
+Adobe XD	design	adobe x d	adobe ex dee
+InVision	design	in vision	in vision
+Penpot	design	penpot	pen pot
+Framer	design	framer	frame er
+Canva	design	canva	canva
+Lottie	design	lottie	lot ee
+Rive	design	rive	rye v
+Spline	design	spline	spline
+Blender	design	blender	blend er
+Maya	design	maya	my a
+Cinema 4D	design	cinema four d	sinema four dee
+Unity	design	unity	you nity
+Unreal Engine	design	unreal engine	un real engine
+Godot	design	godot	go dot|go doh
+GDevelop	design	g develop	gee develop

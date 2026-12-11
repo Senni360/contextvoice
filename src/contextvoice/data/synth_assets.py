@@ -1,4 +1,4 @@
-"""Network preparation, pinned provenance, and all large storage on D:."""
+"""Network preparation, pinned provenance, and all large storage under the data root."""
 from __future__ import annotations
 
 import hashlib

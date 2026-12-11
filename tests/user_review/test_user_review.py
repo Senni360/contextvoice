@@ -223,7 +223,7 @@ def test_reviewed_pack_cannot_be_regenerated(pack, corpus):
 
 
 def test_private_path_boundary(tmp_path, corpus):
-    with pytest.raises(ValueError, match="D:/contextvoice-data"):
+    with pytest.raises(ValueError, match="must be under"):
         build_pack(corpus[0], output_dir=Path("C:/unapproved-review"), count=4)
 
 

@@ -29,7 +29,6 @@ from contextvoice.util import gpu_lock
 from .spoken_candidates import proxy_distance
 
 TOKEN = re.compile(r"[^\W_]+(?:[.'’/_-][^\W_]+)*", re.UNICODE)
-MODEL_PATH = Path("D:/contextvoice-data/models/embeddinggemma-2")
 
 
 @dataclass(frozen=True)
@@ -217,8 +216,12 @@ def union_proposals(*groups):
 class AudioTermRetriever:
     """Warm CPU residency; every CUDA operation occurs in a bounded shared lease."""
 
-    def __init__(self, config=None, model_path=MODEL_PATH):
+    def __init__(self, config=None, model_path=None):
         self.config = config or AudioProposalConfig()
+        if model_path is None:
+            from .ranking import default_model_path
+
+            model_path = default_model_path()
         self.model_path = Path(model_path)
         self._model = self._tokenizer = self._features = None
         self.vectors = {}

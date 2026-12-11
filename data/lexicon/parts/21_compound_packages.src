@@ -1,0 +1,95 @@
+# Compound package names that need explicit spoken forms (bulk derivation would join them).
+djangorestframework	py-package	django rest framework	jango rest frame work|django rest for mat work
+django-filter	py-package	django filter	jango filtre
+django-cors-headers	py-package	django cores headers	jango cores head ers
+django-celery-beat	py-package	django celery beat	jango seller ee beat
+django-allauth	py-package	django all auth	jango all oath
+django-debug-toolbar	py-package	django debug toolbar	jango the bug tool bar
+django-redis	py-package	django redis	jango rediss
+django-channels	py-package	django channels	jango chain nels
+fastapi-users	py-package	fast api users	fast appy users
+fastapi-sqlalchemy	py-package	fast api sql alchemy	fast appy sequel alchemy
+sqlalchemy-utils	py-package	sql alchemy utils	sequel alchemy you tils
+pydantic-settings	py-package	pydantic settings	pie dantic settings
+python-dotenv	py-package	python dot env	pie thon dot envy
+python-dateutil	py-package	python date util	pie thon date you till
+python-slugify	py-package	python slugify	pie thon slug a fy
+python-jose	py-package	python jose	pie thon ho zay
+python-multipart	py-package	python multipart	pie thon multi part
+python-telegram-bot	py-package	python telegram bot	pie thon telegram bot
+google-generativeai	py-package	google generative ai	google gen erative eye
+google-cloud-storage	py-package	google cloud storage	google cloud storridge
+azure-storage-blob	py-package	azure storage blob	as you're storridge blob
+azure-identity	py-package	azure identity	as you're identity
+boto3	py-package	boto three	boh toe three
+scikit-learn	py-package	scikit learn	sci kit learn
+scikit-image	py-package	scikit image	sci kit im a ge
+sentence-transformers	py-package	sentence transformers	sentence trans formers
+text-generation-inference	py-package	text generation inference	text gen eration in ference
+torchvision	py-package	torch vision	torch viz you al
+torchaudio	py-package	torch audio	torch aw dee oh
+torchmetrics	py-package	torch metrics	torch met ricks
+pytorch-lightning	py-package	py torch lightning	pie torch light ning
+pytorch-geometric	py-package	py torch geometric	pie torch geo metric
+langchain-core	py-package	lang chain core	lang chain corps
+langchain-community	py-package	lang chain community	lang chain com you nity
+llama-index	py-package	llama index	lama in dex
+llama-cpp-python	py-package	llama c p p python	lama c p p pie thon
+faster-whisper	py-package	faster whisper	faster wisp er
+openai-whisper	py-package	open ai whisper	open eye wisp er
+sentencepiece	py-package	sentence piece	sentence peace
+bitsandbytes	py-package	bits and bytes	bits and bites
+segment-anything	py-package	segment anything	seg mint anything
+faiss-cpu	py-package	faiss c p u	faze c p u
+hnswlib	py-package	h n s w lib	aitch en ess double u lib
+qdrant-client	py-package	qdrant client	cue drant clint
+weaviate-client	py-package	weaviate client	weave ee ate clint
+pinecone-client	py-package	pinecone client	pine cone clint
+opentelemetry-sdk	py-package	open telemetry s d k	open tell em a tree ess dee kay
+prometheus-client	py-package	prometheus client	pro metheus clint
+grafana-api	py-package	grafana api	gra fana appy
+elasticsearch-py	py-package	elastic search py	elastic search pie
+psycopg	py-package	psycho p g	syco pee gee
+sqlmodel	py-package	sql model	sequel modal
+clickhouse-connect	py-package	click house connect	clique house connect
+djangorestframework-simplejwt	py-package	django rest framework simple j w t	jango rest frame work simple jay double u tee
+rest-framework	py-package	rest framework	wrest frame work
+react-hook-form	js-package	react hook form	react huck form
+react-router-dom	js-package	react router dom	react rooter dom
+react-error-boundary	js-package	react error boundary	react air or boundary
+react-intersection-observer	js-package	react intersection observer	react intersection observer
+react-dropzone	js-package	react dropzone	react drop zone
+react-select	js-package	react select	react se lect
+react-virtualized	js-package	react virtualized	react virt you alized
+react-window	js-package	react window	react window
+react-dnd	js-package	react d n d	react dee en dee
+react-markdown	js-package	react markdown	react mark down
+react-pdf	js-package	react p d f	react pee dee eff
+react-helmet-async	js-package	react helmet async	react hell met a sink
+react-use	js-package	react use	react use
+react-i18next	js-package	react i eighteen next	react eye eighteen next
+react-hot-toast	js-package	react hot toast	react hot toast
+react-popper	js-package	react popper	react pop er
+react-syntax-highlighter	js-package	react syntax highlighter	react sin tax high light er
+react-testing-library	js-package	react testing library	react texting library
+angular-material	js-package	angular material	angle ar material
+vue-router	js-package	vue router	view rooter
+vuex-store	js-package	vuex store	view x stoor
+nuxt-auth	js-package	nuxt auth	nuxt oath
+svelte-store	js-package	svelte store	svelt stoor
+solid-router	js-package	solid router	solid rooter
+next-intl	js-package	next intl	next in tel
+next-seo	js-package	next s e o	next ess ee oh
+next-sitemap	js-package	next sitemap	next site map
+next-pwa	js-package	next p w a	next pee double u ay
+nprogress	js-package	n progress	en progress
+nanostores	js-package	nano stores	nano stoor's
+preact-signals	js-package	preact signals	pre act signals
+fast-glob	js-package	fast glob	fast globe
+tiny-invariant	js-package	tiny invariant	tiny in variant
+type-fest	js-package	type fest	tape fest
+ts-pattern	js-package	t s pattern	t s pattern
+ts-reset	js-package	t s reset	t s re set
+ts-essentials	js-package	t s essentials	t s essentials
+just-validate	js-package	just validate	jest validate
+isomorphic-dompurify	js-package	isomorphic dom purify	iso morphic dom pure if eye

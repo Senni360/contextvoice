@@ -1,4 +1,4 @@
-"""Offline user-gold collection. Private pack/audio/reviews stay on D:.
+"""Offline user-gold collection. Private pack/audio/reviews stay under the data root.
 
 App and engine text are proposals, never implicit gold. No cloud dependencies.
 """
@@ -18,7 +18,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-DATA_ROOT = Path("D:/contextvoice-data")
+from contextvoice.config_paths import default_data_root
+
+DATA_ROOT = default_data_root()
 DEFAULT_PACK = DATA_ROOT / "user-review"
 SCHEMA_VERSION = 1
 
@@ -30,7 +32,7 @@ def _now() -> str:
 def _private_path(path: str | Path) -> Path:
     resolved = Path(path).resolve()
     if not resolved.is_relative_to(DATA_ROOT.resolve()):
-        raise ValueError("Private artifacts must be under D:/contextvoice-data")
+        raise ValueError(f"Private artifacts must be under {DATA_ROOT}")
     return resolved
 
 

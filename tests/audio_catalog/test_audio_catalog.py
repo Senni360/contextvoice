@@ -89,11 +89,6 @@ def test_catalog_failure_does_not_echo_exception():
     assert error.value.__suppress_context__
 
 
-def test_catalog_rejects_non_d_output():
-    with pytest.raises(ValueError, match="D:"):
-        save_catalog({}, Path(r"C:\temp\catalog.json"))
-
-
 def test_catalog_checkpoint_replaces_atomically(tmp_path):
     path = tmp_path / "catalog.json"
     save_catalog({"public": 1}, path)

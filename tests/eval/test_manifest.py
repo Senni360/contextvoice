@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from contextvoice.config_paths import default_data_root
 from contextvoice.eval.manifest import (
     ManifestError,
     load_context,
@@ -13,7 +14,7 @@ from contextvoice.eval.manifest import (
     safe_relative_path,
 )
 
-TEMP_ROOT = Path(r"D:\contextvoice-data\runs\eval\test-tmp")
+TEMP_ROOT = default_data_root() / "runs/eval/test-tmp"
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 
 

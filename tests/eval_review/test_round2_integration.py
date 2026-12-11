@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from contextvoice.config_paths import default_data_root
 from contextvoice.eval import PipelineOutput, aggregate_results, evaluate
 
 
@@ -148,7 +149,7 @@ def test_companion_explicit_scripted_run_has_correct_lexical_score(
 
 def test_companion_actual_source_inventory_retains_groups_and_case_policy():
     scorer = module("benchmark_pairs_run")
-    root = Path("D:/contextvoice-data/datasets")
+    root = default_data_root() / "datasets"
     if not (root / "hearincontext-english/manifest.jsonl").exists():
         pytest.skip("Public data absent; source-inventory check needs local artifacts")
     hear, info = scorer.load_dataset(root / "hearincontext-english", "hearincontext")

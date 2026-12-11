@@ -7,12 +7,13 @@ dependencies = [
   "numpy<2.3",
   "soundfile",
   "librosa",
-  "torch",
-  "torchaudio",
+  "torch==2.11.*",
+  "torchaudio==2.11.*",
   "transformers>=4.45",
   "faster-whisper",
-  "onnx-asr[gpu,hub]",
-  "onnxruntime-gpu==1.24.4",
+  "onnx-asr[hub]",
+  # CUDA ORT exists only for x86-64 Windows/Linux; elsewhere the CPU build is used.
+  "onnxruntime-gpu==1.24.4; sys_platform != 'darwin' and (platform_machine == 'x86_64' or platform_machine == 'AMD64')",
   "onnxruntime==1.24.4",
   "phonemizer",
   "espeakng-loader",
@@ -53,9 +54,10 @@ packages = ["src/contextvoice"]
 [tool.hatch.build.targets.wheel.force-include]
 "web" = "contextvoice/web"
 
+# CUDA 12.8 torch on Windows/Linux; macOS uses the default PyPI build.
 [tool.uv.sources]
-torch = [{ index = "pytorch-cu128" }]
-torchaudio = [{ index = "pytorch-cu128" }]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }]
+torchaudio = [{ index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"

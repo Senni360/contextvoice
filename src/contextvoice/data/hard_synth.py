@@ -9,14 +9,16 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from contextvoice.config_paths import default_data_root
+
 from .synth_assets import json_write, sha256
 from .synth_audio import VOICES, KokoroCPU
 from .synth_context import spoken_form, term_pattern
 
 VERSION = "hard-synth-v1"
 SEED = 20261013
-DEFAULT_ROOT = Path("D:/contextvoice-data/datasets/s2-hard-synth")
-DEFAULT_MODELS = Path("D:/contextvoice-data/models/kokoro")
+DEFAULT_ROOT = default_data_root() / "datasets/s2-hard-synth"
+DEFAULT_MODELS = default_data_root() / "models/kokoro"
 MODES = ("rate", "noise", "reverb", "noise-reverb")
 
 # Inventories are defined once per fictional project, before authoring requests.

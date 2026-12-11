@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-TEST_TEMP = Path("D:/contextvoice-data/runs/test-temp")
+from contextvoice.config_paths import default_data_root
+
+TEST_TEMP = default_data_root() / "runs/test-temp"
 HARNESS = Path(__file__).resolve().parents[1] / "conftest.py"
 
 

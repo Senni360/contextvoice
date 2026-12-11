@@ -1,12 +1,12 @@
 """Private real recordings: copied inputs only, conservative labels, date freeze."""
 from __future__ import annotations
 
-import json
-import sqlite3
 import hashlib
+import json
 import math
 import re
 import shutil
+import sqlite3
 from bisect import bisect_left
 from collections import Counter
 from contextlib import closing
@@ -14,16 +14,17 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from contextvoice.config_paths import default_data_root
 from contextvoice.context.t3 import _sanitize
 from contextvoice.context.t3_terms import collect_t3_messages
 
-COPY_ROOT = Path("D:/contextvoice-data/user-dictation")
+COPY_ROOT = default_data_root() / "user-dictation"
 
 
 def private_path(path: Path) -> Path:
     path = path.resolve()
-    if path.drive.lower() != "d:":
-        raise ValueError("private_artifacts_require_D_drive")
+    if not path.is_relative_to(default_data_root().resolve()):
+        raise ValueError("private_artifacts_require_data_root")
     return path
 
 

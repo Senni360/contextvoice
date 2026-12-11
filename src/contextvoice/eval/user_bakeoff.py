@@ -1,7 +1,7 @@
 """Private dictation bakeoff: independent silver agreement and later user gold.
 
 No app/T3 output is a reference. Pure scoring functions accept synthetic objects;
-CLI storage guards keep all private records on D:. Provider errors are never saved.
+CLI storage guards keep all private records under the data root. Provider errors are never saved.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from contextvoice.config_paths import default_data_root
 from contextvoice.eval.metrics import contains_term, edit_distance, normalize_words
 
 SCHEMA_VERSION = 1
@@ -30,9 +31,9 @@ SUCCESS = {"ok", "success"}
 def private_path(path: str | Path) -> Path:
     """Resolve a private artifact path and refuse the repo/installed-app drives."""
     result = Path(path).resolve()
-    root = Path(r"D:\contextvoice-data").resolve()
+    root = default_data_root().resolve()
     if not result.is_relative_to(root):
-        raise ValueError("private artifacts must stay under D:/contextvoice-data")
+        raise ValueError(f"private artifacts must stay under {root}")
     return result
 
 
@@ -773,6 +774,11 @@ def validate_arms(arms: list[dict]) -> None:
     for arm in arms:
         if arm.get("transport") not in {"openrouter", "whisper"}:
             raise ValueError("only OpenRouter cloud and local Whisper transports are permitted")
+        if (
+            type(arm.get("max_consecutive_failures", 3)) is not int
+            or not 1 <= arm.get("max_consecutive_failures", 3) <= 5
+        ):
+            raise ValueError("failure circuit must be an integer in [1,5]")
         if not arm.get("family") or arm["family"] in {"app", "unknown"}:
             raise ValueError("explicit independent engine family required")
         if arm.get("reference_vote") and arm.get("hints") is not False:
@@ -923,6 +929,19 @@ def _run_arms(
         pending = [item for item in items if (str(item["id"]), arm["name"]) not in index]
         if not pending:
             continue
+        consecutive_failures = 0
+        failure_limit = arm.get("max_consecutive_failures", 3)
+        for previous in items:
+            prior = index.get((str(previous["id"]), arm["name"]))
+            if prior is None:
+                break
+            if prior["status"] in SUCCESS:
+                consecutive_failures = 0
+            elif (
+                prior["status"] == "failed"
+                or prior.get("error_kind") == "ConsecutiveFailureCircuit"
+            ):
+                consecutive_failures += 1
         # GPU lock covers model creation, warm-up and every use; release afterward.
         with ExitStack() as stack:
             stack.enter_context(gpu_lock() if arm["transport"] == "whisper" else nullcontext())
@@ -970,6 +989,7 @@ def _run_arms(
                     "streaming": "not_measured",
                     "client_latency_ms": None,
                     "created_at": utc_now(),
+                    "max_consecutive_failures": failure_limit,
                 }
                 started = None
                 try:
@@ -977,12 +997,14 @@ def _run_arms(
                         row.update(status="skipped", error_kind=init_error)
                     elif arm.get("hints") and not item.get("has_prior_context"):
                         row.update(status="skipped", error_kind="NoPriorContext")
+                    elif consecutive_failures >= failure_limit:
+                        row.update(status="skipped", error_kind="ConsecutiveFailureCircuit")
                     else:
+                        started = time.perf_counter()
                         audio_path = private_path(corpus_root / item["audio"])
                         audio, rate = sf.read(audio_path, dtype="float32", always_2d=False)
                         audio = as_mono16k(audio, rate)
                         context = load_item_context(item, corpus_root) if arm.get("hints") else None
-                        started = time.perf_counter()
                         transcript = engine.transcribe(audio, context)
                         row["client_latency_ms"] = (time.perf_counter() - started) * 1000
                         if not isinstance(transcript.text, str) or not transcript.text.strip():
@@ -1025,6 +1047,10 @@ def _run_arms(
                     row["error_kind"] = type(exc).__name__  # never str(exc), response or traceback
                     if started is not None:
                         row["client_latency_ms"] = (time.perf_counter() - started) * 1000
+                if row["status"] in SUCCESS:
+                    consecutive_failures = 0
+                elif row["status"] == "failed":
+                    consecutive_failures += 1
                 append(row)
             if engine is not None and hasattr(engine, "close"):
                 engine.close()

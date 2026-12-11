@@ -14,15 +14,17 @@ from pathlib import Path
 
 from proposal_gate_replay import ROOT, read, rows, storage, write
 from contextvoice.eval.metrics import contains_term, normalize_words, score_text
+from contextvoice.eval.user_bakeoff import language_score_supported
 
 
-def independent_reference(source_records, excluded, terms):
+def independent_reference(source_records, excluded, terms, item):
     families = defaultdict(list)
     for row in source_records:
         family = row.get("engine_family", "unknown")
         if (family in excluded or family in {"app", "unknown"} or row.get("status") not in {"ok", "success"}
                 or row.get("hints") is not False or row.get("reference_vote") is not True
-                or not isinstance(row.get("text"), str) or not row["text"].strip()):
+                or not isinstance(row.get("text"), str) or not row["text"].strip()
+                or not language_score_supported(item, row)):
             continue
         families[family].append(row)
     # Variants of one family never give multiple independent votes. Conflict abstains.
@@ -69,7 +71,7 @@ def score(items, source_records, gated_records, term_loader):
             key = (output.get("split", "unknown"), output.get("language_stratum", "unknown"))
             counts = strata[key]
             counts["eligible_outputs"] += 1
-            reference = independent_reference(source_by_id[identifier], excluded, terms)
+            reference = independent_reference(source_by_id[identifier], excluded, terms, item)
             if reference is None:
                 counts["reference_excluded_outputs"] += 1
                 continue

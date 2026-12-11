@@ -1,0 +1,119 @@
+# Languages, runtimes and platform terms.
+JavaScript	language	java script	java script|jawa script|java scribe
+TypeScript	language	type script	tape script|type scribe
+ECMAScript	language	e c m a script	ecma script|ekma script
+Node.js	language	node js	node jazz|node j s
+NodeJS	language	node js	node jazz|node j s
+Python	language	python	pie thon|pie thong
+CPython	language	c python	see python
+PyPy	language	pie pie	py py
+Rust	language	rust	rest
+Go	language	go	go
+Golang	language	go lang	go long|go lung
+Ruby	language	ruby	roo bee
+PHP	language	p h p	pee aitch pee
+Java	language	java	jawa|javva
+Kotlin	language	kotlin	cot lin|kot lynn
+Swift	language	swift	swift
+Objective-C	language	objective c	objective see
+C	language	c	see
+C++	language	c plus plus	see plus plus|c plus plus
+C#	language	c sharp	see sharp|c hash
+F#	language	f sharp	eff sharp
+.NET	language	dot net	dot net
+VB.NET	language	v b dot net	vee bee dot net
+Perl	language	perl	purl
+Lua	language	loo a	lou a|lew a
+R	language	r	are
+Scala	language	scala	skala
+Elixir	language	elixir	e licks er
+Erlang	language	erlang	ur lang|ear lang
+Haskell	language	haskell	haskel
+Clojure	language	clojure	closure
+OCaml	language	o camel	oh camel|camel
+F# language	language	f sharp	eff sharp
+Zig	language	zig	zig
+Nim	language	nim	nim
+Crystal	language	crystal	cristal
+Dart	language	dart	dart
+Julia	language	julia	jewel ya
+MATLAB	language	matlab	mat lab
+Fortran	language	fortran	for tran
+COBOL	language	cobol	coal bowl|ko bol
+Assembly	language	assembly	a semblee
+WebAssembly	language	web assembly	web a semblee
+WASM	language	wasm|w a s m	wazum|w a s m
+Solidity	language	solidity	so lid ity
+Vyper	language	vyper	viper
+Move language	language	move	move
+GDScript	language	g d script	gee dee script
+GDShader	language	g d shader	gee dee shader
+Bash script	language	bash script	bash skript
+Shell script	language	shell script	shell skript
+PowerShell script	language	power shell script	powers hell script
+SQL	language	sequel	s q l|seek well
+PL/SQL	language	p l sequel	p l s q l
+T-SQL	language	t sequel	tea sequel
+GraphQL	language	graph q l	graph cool|graph cuel
+RegExp	language	regex	redgex
+Regex	language	regex	redgex
+Markdown	language	mark down	mark down
+LaTeX	language	la tech	lay tech|latex
+HTML	language	h t m l	aitch tee em el
+CSS	language	c s s	see ess ess
+SCSS	language	s c s s	ess see ess ess
+Sass	language	sass	sass
+Less	language	less	less
+XML	language	x m l	ex em el
+YAML	language	yaml	yam el|yammel
+TOML	language	toml	tom el|tommel
+JSON	language	jason|j s o n	j s o n|jayson
+JSON5	language	jason five	jason fife
+CSV	language	c s v	see ess vee
+TSV	language	t s v	tee ess vee
+Protobuf	language	protocol buffer	protocol buffer|proto buff
+Protocol Buffers	language	protocol buffers	protocol buffers
+gRPC	language	g r p c	gee are pee see|grpc
+Thrift	language	thrift	thrift
+Avro	language	avro	av roe
+Parquet	language	parquet	par kay|par quet
+Dockerfile language	language	docker file	docker file
+Terraform HCL	language	h c l	aitch see el
+HCL	language	h c l	aitch see el
+Nix language	language	nix	nix
+Racket	language	racket	rack it
+Scheme	language	scheme	skeem
+Prolog	language	prolog	pro log
+Smalltalk	language	small talk	small talk
+Pascal	language	pascal	paskal
+Ada	language	ada	aida
+Delphi	language	delphi	delf eye
+VBA	language	v b a	vee bee ay
+Applescript	language	apple script	apple skript
+Powershell ISE	language	power shell i s e	power shell eyes
+Node package manager	language	node package manager	note pack age manager
+V8	language	v eight	vee eight
+JIT	language	j i t	jit|jay eye tee
+AOT	language	a o t	ay oh tee
+Interpreter	language	interpreter	in terpreter
+Compiler	language	compiler	come piler
+Transpiler	language	transpiler	trans piler
+Garbage collector	language	garbage collector	garbage collect er
+Type checker	language	type checker	tape checker
+Linter	language	linter	lender
+Formatter	language	formatter	for matter
+Source map	language	source map	sauce map
+Abstract syntax tree	language	abstract syntax tree	abstract sin tax tree
+AST	language	a s t	ay ess tee|asked
+Bytecode	language	bytecode	bite code
+Opcode	language	opcode	op code
+Runtime	language	runtime	run time
+Standard library	language	standard library	standard libary
+Package manager	language	package manager	pack age manager
+Lockfile	language	lockfile	lock file
+Semver	language	semver	sem ver
+Monorepo	language	monorepo	mono reppo
+Polyrepo	language	polyrepo	poly reppo
+Workspace	language	workspace	work space
+SSR framework	language	s s r framework	s s are frame work
+Metadata	language	metadata	meta data

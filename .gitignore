@@ -5,3 +5,8 @@ models/
 data/raw/
 *.wav
 *.flac
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/

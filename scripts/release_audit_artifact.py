@@ -56,9 +56,19 @@ def source_contract(project: Path) -> dict:
     )
     deps = spec["dependencies"]
     for name in ("onnxruntime", "onnxruntime-gpu"):
-        require(f"{name}==1.24.4" in deps, "Missing matching exact ORT pin")
-    packages = {item["name"]: item for item in lock["package"]}
+        # A platform marker may follow the pin (GPU ORT only exists for x86-64 Win/Linux).
+        require(
+            any(dep.split(";")[0].strip() == f"{name}==1.24.4" for dep in deps),
+            "Missing matching exact ORT pin",
+        )
+    packages = {}
+    for item in lock["package"]:
+        # torch is locked twice: CUDA 12.8 for Windows/Linux, PyPI for macOS.
+        if item["name"] in packages and not item["version"].endswith("+cu128"):
+            continue
+        packages[item["name"]] = item
     locked = {}
+    cuda_marker = "sys_platform != 'darwin'"
     for name in ("torch", "torchaudio"):
         item = packages[name]
         require(item["version"].endswith("+cu128"), "Torch lock is not CUDA 12.8")
@@ -67,7 +77,8 @@ def source_contract(project: Path) -> dict:
             "Torch lock uses a different index",
         )
         require(
-            config["tool"]["uv"]["sources"][name] == [{"index": "pytorch-cu128"}],
+            config["tool"]["uv"]["sources"][name]
+            == [{"index": "pytorch-cu128", "marker": cuda_marker}],
             "Torch source mapping changed",
         )
         locked[name] = item["version"]
@@ -153,7 +164,10 @@ def audit_wheel(wheel: Path, project: Path, *, require_assets: bool = True) -> d
         )
         requirements = metadata.get_all("Requires-Dist", [])
         for runtime in ("onnxruntime", "onnxruntime-gpu"):
-            require(f"{runtime}==1.24.4" in requirements, "Wheel ORT pin missing")
+            require(
+                any(req.split(";")[0].strip() == f"{runtime}==1.24.4" for req in requirements),
+                "Wheel ORT pin missing",
+            )
         require("research" in metadata.get_all("Provides-Extra", []), "Research extra missing")
         require(
             any(

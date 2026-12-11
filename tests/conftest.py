@@ -11,7 +11,16 @@ from pathlib import Path
 import pytest
 from filelock import FileLock
 
-TEST_TEMP = Path("D:/contextvoice-data/runs/test-temp")
+from contextvoice.config_paths import default_data_root
+
+TEST_TEMP = default_data_root() / "runs/test-temp"
+
+
+def pytest_configure(config):
+    # Private-artifact guards only accept paths under the data root, so tmp_path
+    # must live there too. pytest owns and prunes this dedicated directory.
+    if config.option.basetemp is None:
+        config.option.basetemp = str(default_data_root() / "runs" / "pytest-tmp")
 
 
 class _IsolatedLockLoader:

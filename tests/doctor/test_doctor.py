@@ -20,7 +20,7 @@ def unavailable(name):
 
 def fake_probes(**overrides):
     values = {
-        "environ": {},
+        "environ": {"CONTEXTVOICE_DATA": r"C:\cv-data"},
         "version": missing,
         "importer": unavailable,
         "stat": lambda path: {"exists": False, "is_file": False},
@@ -29,8 +29,8 @@ def fake_probes(**overrides):
         "read_text": lambda path: pytest.fail("Unexpected file read"),
         "which": lambda name: None,
         "now": lambda: 100000,
-        "executable": doctor.SHARED_PYTHON,
-        "prefix": r"D:\contextvoice-data\venv",
+        "executable": r"C:\project\.venv\Scripts\python.exe",
+        "prefix": r"C:\project\.venv",
         "system": "Windows",
         "python_version": "3.12.13",
     }
@@ -97,29 +97,22 @@ def test_cpu_gpu_and_ort_are_availability_only(gpu):
     assert report["pipeline"]["model_readiness"] == "NOT_TESTED"
 
 
-@pytest.mark.parametrize(
-    "path, expected",
-    [
-        (r"D:\contextvoice-data\hf_cache", True),
-        ("d:/models", True),
-        (r"C:\Users\worker\cache", False),
-        (r"\\server\share", False),
-        ("relative", False),
-    ],
-)
-def test_windows_drive_policy(path, expected):
-    assert doctor._on_d(path) is expected
+def test_data_root_comes_from_environment(tmp_path):
+    probes = fake_probes(environ={"CONTEXTVOICE_DATA": str(tmp_path)})
+    report = doctor.collect_report(probes, runtime=False)
+    assert report["storage"]["data"]["path"] == str(tmp_path)
+    assert report["storage"]["data"]["source"] == "PROCESS_ENVIRONMENT"
+    assert report["storage"]["HF_HOME"]["under_data_root"]
 
 
-def test_shared_interpreter_case_and_cache_drift():
+def test_cache_outside_data_root_is_reported(tmp_path):
     probes = fake_probes(
-        executable="d:/CONTEXTVOICE-DATA/venv/Scripts/PYTHON.exe",
-        environ={"HF_HOME": "C:/wrong-cache"},
+        environ={"CONTEXTVOICE_DATA": str(tmp_path / "data"), "HF_HOME": str(tmp_path / "hf")}
     )
     report = doctor.collect_report(probes, runtime=False)
-    assert report["shared_venv"]["active"]
-    assert not report["storage"]["HF_HOME"]["on_d_drive"]
-    assert any("outside D:" in issue for issue in report["issues"])
+    assert not report["storage"]["HF_HOME"]["under_data_root"]
+    assert report["storage"]["models"]["under_data_root"]
+    assert any("outside the data root (HF_HOME)" in issue for issue in report["issues"])
 
 
 def test_tokenizer_cache_is_a_path_not_a_secret():

@@ -17,11 +17,11 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Any
 
-DATA_ROOT = r"D:\contextvoice-data"
-SHARED_PYTHON = r"D:\contextvoice-data\venv\Scripts\python.exe"
+from contextvoice.config_paths import default_data_root
+
 PACKAGES = (
     "contextvoice",
     "numpy",
@@ -98,19 +98,18 @@ def _attempt(function: Callable, *args) -> tuple[Any, str | None]:
         return None, type(error).__name__
 
 
-def _on_d(path: str) -> bool:
-    return PureWindowsPath(path).drive.casefold() == "d:"
+def _under(path: Path, root: Path) -> bool:
+    try:
+        return path.resolve().is_relative_to(root.resolve())
+    except (OSError, ValueError, RuntimeError):
+        return False
 
 
-def _same_path(left: str, right: str) -> bool:
-    return str(PureWindowsPath(left)).casefold() == str(PureWindowsPath(right)).casefold()
-
-
-def _path_info(path: Path, probes: Probes) -> dict:
+def _path_info(path: Path, probes: Probes, root: Path | None = None) -> dict:
     result, error = _attempt(probes.stat, path)
     return {
         "path": str(path),
-        "on_d_drive": _on_d(str(path)),
+        "under_data_root": None if root is None else _under(path, root),
         "status": "ERROR" if error else "PRESENT" if result["exists"] else "MISSING",
         "error_type": error,
     }
@@ -288,7 +287,7 @@ def _redact(value: Any, environment: Mapping[str, str]) -> Any:
 def collect_report(probes: Probes | None = None, *, runtime: bool = True) -> dict:
     """Collect metadata and optional lightweight torch/ORT imports, without inference."""
     probes = probes or Probes()
-    root = Path(probes.environ.get("CONTEXTVOICE_DATA", DATA_ROOT))
+    root = default_data_root(probes.environ)
     packages = {}
     for name in PACKAGES:
         value, error = _attempt(probes.version, name)
@@ -315,7 +314,7 @@ def collect_report(probes: Probes | None = None, *, runtime: bool = True) -> dic
         "UV_CACHE_DIR": "venv-cache",
     }.items():
         paths[variable] = Path(probes.environ.get(variable, str(root / default)))
-    storage = {name: _path_info(path, probes) for name, path in paths.items()}
+    storage = {name: _path_info(path, probes, root) for name, path in paths.items()}
     for name in paths:
         storage[name]["source"] = (
             "PROCESS_ENVIRONMENT" if name in probes.environ else "PROJECT_DEFAULT"
@@ -325,9 +324,6 @@ def collect_report(probes: Probes | None = None, *, runtime: bool = True) -> dic
     )
     free, error = _attempt(probes.disk_free, root)
     storage["data"].update(free_bytes=free, disk_error_type=error)
-    shared = _path_info(Path(SHARED_PYTHON), probes)
-    shared["active"] = _same_path(probes.executable, SHARED_PYTHON)
-    shared["packages_checked_in"] = "CURRENT_INTERPRETER"
     models = {
         "whisper_large_v3_turbo": _assets(
             probes,
@@ -379,13 +375,11 @@ def collect_report(probes: Probes | None = None, *, runtime: bool = True) -> dic
             "Both onnxruntime and onnxruntime-gpu are installed into the same namespace; "
             "coordinate a single-distribution repair with the lead, then rerun doctor."
         )
-    if not shared["active"]:
+    outside = sorted(name for name, info in storage.items() if not info["under_data_root"])
+    if outside:
         issues.append(
-            "Current interpreter differs from the shared venv; rerun with its python.exe."
-        )
-    if any(not info["on_d_drive"] for info in storage.values()):
-        issues.append(
-            "Some data/cache paths are outside D:; set the documented environment paths before downloads."
+            "Some cache paths are outside the data root (" + ", ".join(outside) + "); "
+            "downloads go there instead. Unset them or set CONTEXTVOICE_DATA if unintended."
         )
     if packages["openai-whisper"]["status"] != "PRESENT":
         issues.append(
@@ -402,7 +396,6 @@ def collect_report(probes: Probes | None = None, *, runtime: bool = True) -> dic
             "system": probes.system,
         },
         "packages": packages,
-        "shared_venv": shared,
         "storage": storage,
         "models": models,
         "torch": _torch(probes) if runtime else {"status": "NOT_TESTED"},
@@ -439,7 +432,7 @@ def collect_report(probes: Probes | None = None, *, runtime: bool = True) -> dic
             )
     if any(models[name]["missing_files"] for name in ("whisper_large_v3_turbo", "parakeet")):
         issues.append(
-            "Some ASR assets are missing/empty; explicitly run scripts/asr_download.py when needed."
+            "Some ASR assets are missing/empty; they download on first use, or run scripts/asr_download.py from a checkout."
         )
     return _redact(report, probes.environ)
 
@@ -448,7 +441,6 @@ def format_console(report: dict) -> str:
     lines = [
         f"ContextVoice runtime doctor ({report['mode']})",
         f"Python {report['python']['version']}: {report['python']['executable']}",
-        f"Shared venv: {report['shared_venv']['status']}; active={report['shared_venv']['active']}",
     ]
     for name, info in report["packages"].items():
         lines.append(f"Package {name}: {info['version'] or info['status']}")
@@ -461,7 +453,7 @@ def format_console(report: dict) -> str:
             else ""
         )
         lines.append(
-            f"Path {name}: {info['path']} ({info['status']}; D:={info['on_d_drive']}){free}"
+            f"Path {name}: {info['path']} ({info['status']}; under data root={info['under_data_root']}){free}"
         )
     for name, info in report["models"].items():
         lines.append(f"Model {name}: {json.dumps(info)}")

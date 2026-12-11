@@ -1,0 +1,192 @@
+# AI / LLM: providers, model families, model names (through 2026), concepts and serving stacks.
+Claude	ai-model	claude	cloud|clawed|claud
+Claude Code	ai-tool	claude code	cloud code|clawed code
+Claude Code CLI	ai-tool	claude code c l i	cloud code c l i
+Claude Opus	ai-model	claude opus	cloud opus|clawed opus
+Claude Sonnet	ai-model	claude sonnet	cloud sonnet|cloud son it
+Claude Haiku	ai-model	claude haiku	cloud high coo|cloud hi ku
+Claude Fable	ai-model	claude fable	cloud fable|clawed fable
+Opus	ai-model	opus	oh pus|opus
+Sonnet	ai-model	sonnet	son it|sonnett
+Haiku	ai-model	haiku	high coo|hi ku|hay coo
+Fable	ai-model	fable	foible|fay bull
+Anthropic	ai-provider	anthropic	an throppic|and thropic
+anthropic api	ai-provider	anthropic a p i	anthropic appy
+GPT	ai-model	g p t|gpt	jee pee tee|gee pee tee
+GPT-4	ai-model	g p t four	g p t for
+GPT-4o	ai-model	g p t four o	g p t for oh
+GPT-5	ai-model	g p t five	g p t fife
+GPT-6	ai-model	g p t six	g p t sex
+GPT-6.1 Sol	ai-model	g p t six point one sol	g p t six point won sol|g p t six one soul
+Sol	ai-model	sol	soul|sold
+OpenAI	ai-provider	open a i	open A I|open eye
+openai api	ai-provider	open a i a p i	open a i appy
+ChatGPT	ai-model	chat g p t	chat jee pee tee|chat gpt
+Codex	ai-tool	codex	code ex|kodeks|codecs
+OpenAI Codex	ai-tool	open a i codex	open a i code ex
+o1	ai-model	o one	oh one
+o3	ai-model	o three	oh three
+o4-mini	ai-model	o four mini	oh for mini
+Gemini	ai-model	gemini	gem in eye|gemmini|gem any
+Gemini Flash	ai-model	gemini flash	gemini flush
+Gemini Pro	ai-model	gemini pro	gemini prow
+Gemini Nano	ai-model	gemini nano	gemini nah no
+Gemma	ai-model	gemma	gamer|gemmer
+Gemma 3	ai-model	gemma three	gamer three
+EmbeddingGemma	ai-model	embedding gemma	in bedding gemma|embedding gamer
+Google DeepMind	ai-provider	google deep mind	google deepmine
+Gemini Live	ai-model	gemini live	gemini leave
+DeepSeek	ai-model	deep seek	deep sick|deap seek
+DeepSeek R1	ai-model	deep seek r one	deep sick are one
+DeepSeek V3	ai-model	deep seek v three	deep sick vee three
+Qwen	ai-model	qwen	queen|cu when|q when
+Qwen Coder	ai-model	qwen coder	queen coder
+QwQ	ai-model	q w q	cu double u cu
+Llama	ai-model	llama	lama|yama|llama
+Llama 3	ai-model	llama three	lama three
+Llama Guard	ai-model	llama guard	lama guard
+Mistral	ai-model	mistral	miss troll|mystery all|mist ral
+Mixtral	ai-model	mixtral	mix tral|mixed troll
+Codestral	ai-model	codestral	code stroller
+Devstral	ai-model	devstral	dev stroller|deaf stroller
+Mistral Large	ai-model	mistral large	miss troll large
+Nemo	ai-model	nemo	neemo|Nemo
+Mistral NeMo	ai-model	mistral nemo	miss troll neemo
+Whisper	asr-model	whisper	wisp er|whisper
+Large V3 Turbo	asr-model	large v three turbo	large vee three turbo
+Parakeet	asr-model	parakeet	para keet|parrot keet
+NeMo Parakeet	asr-model	nemo parakeet	neemo para keet
+Canary	asr-model	canary	kanary|canary
+Gemini ASR	asr-model	gemini a s r	gemini a s are
+Scribe	asr-model	scribe	skribe
+ElevenLabs	asr-provider	eleven labs	11 labs|eleven lab's
+ElevenLabs Scribe	asr-model	eleven labs scribe	eleven labs skribe|11 labs scribe
+Deepgram	asr-provider	deep gram	deepgram|deep graham
+AssemblyAI	asr-provider	assembly a i	assembly A I|assembly eye
+Azure Speech	asr-provider	azure speech	as you're speech
+Google Speech	asr-model	google speech	google speech
+Azure	cloud-azure	azure	as you're|azhure
+AWS Transcribe	asr-model	a w s transcribe	a w s skribe
+Muse Spark	ai-model	muse spark	mews spark|muse sparc
+Moonshot	ai-provider	moonshot	moon shot
+Kimi	ai-model	kimi	kimmy|key me
+Kimi K2	ai-model	kimi k two	kimmy k two
+MiMo	ai-model	mimo	me moe|my moe
+Xiaomi MiMo	ai-model	shao mi mimo	xiaomi me moe
+GLM	ai-model	g l m	gee el em
+ChatGLM	ai-model	chat g l m	chat gee el em
+Zhipu	ai-provider	zhipu	zhi poo
+Yi	ai-model	yi	yee|why
+Command R	ai-model	command r	command are
+Cohere	ai-provider	cohere	co hear|cohere
+Grok	ai-model	grok	grock|gork
+xAI	ai-provider	x a i	x A I|ex aye
+Perplexity	ai-provider	perplexity	per plexity
+Sonar	ai-model	sonar	so nar|sonar
+Composer	ai-tool	composer	compose er|compost er
+Cursor	ai-tool	cursor	curser|kursor
+Cursor Composer	ai-tool	cursor composer	curser compose er
+Windsurf	ai-tool	windsurf	wind surf
+Copilot	ai-tool	copilot	co pilot|cope ilot
+GitHub Copilot	ai-tool	git hub copilot	git hub co pilot|get hub copilot
+Devin	ai-tool	devin	dev in|devon
+Aider	ai-tool	aider	aid er|adder
+Continue	ai-tool	continue	con tin you
+Cline	ai-tool	cline	climb|klein
+Roo Code	ai-tool	roo code	rue code|roo coat
+OpenRouter	ai-provider	open router	open rooter|open rauter
+T3 Code	ai-tool	t three code	tea three code|t 3 code
+T3	ai-tool	t three	tea three|t 3
+LM Studio	ai-tool	l m studio	l m studio
+Ollama	ai-tool	ollama	oh llama|olama
+llama.cpp	ai-tool	llama c p p	lama c p p
+vLLM	ai-tool	v l l m	vee l l m|v llm
+TensorRT	ai-tool	tensor r t	tensor are tea
+llama-cpp-python	ai-tool	llama c p p python	lama c p p pie thon
+HuggingFace	ai-provider	hugging face	huggingface|hugging face
+Hugging Face Hub	ai-provider	hugging face hub	hugging face hubb
+Transformers	ai-lib	transformers	trans formers
+Diffusers	ai-lib	diffusers	diff users|de fusers
+Safetensors	ai-lib	safe tensors	safe tensors|safe ten sirs
+GGUF	ai-format	g g u f	gee gee you eff
+GGML	ai-format	g g m l	gee gee em el
+ONNX	ai-format	on x	on ex|onix
+safetensors format	ai-format	safe tensors format	safe tensors for mat
+fine-tuning	ai-concept	fine tuning	fine tune ing|find tuning
+LoRA	ai-concept	lora	laura|lo ra
+QLoRA	ai-concept	q lora	cu lora|q laura
+PEFT	ai-concept	peft	pef t|peft
+RLHF	ai-concept	r l h f	are el aitch eff
+DPO	ai-concept	d p o	dee pee oh
+SFT	ai-concept	s f t	ess eff tee
+RAG	ai-concept	rag	rack|rag
+retrieval augmented generation	ai-concept	retrieval augmented generation	re trieval augmented gen eration
+vector database	ai-concept	vector database	victor database
+embedding	ai-concept	embedding	in bedding|embedded
+embeddings	ai-concept	embeddings	in beddings
+cosine similarity	ai-concept	cosine similarity	co sign similarity
+semantic search	ai-concept	semantic search	se mantic search
+chunking	ai-concept	chunking	chonking
+reranking	ai-concept	reranking	re ranking
+RAG pipeline	ai-concept	rag pipeline	rack pipe line
+hallucination	ai-concept	hallucination	hal oo sin ation|hallucin ation
+prompt engineering	ai-concept	prompt engineering	prom engineering
+system prompt	ai-concept	system prompt	system prom
+few-shot	ai-concept	few shot	fue shot
+zero-shot	ai-concept	zero shot	zero shot
+chain of thought	ai-concept	chain of thought	chain a thought
+context window	ai-concept	context window	con text window
+token	ai-concept	token	toe can|toking
+tokenizer	ai-concept	tokenizer	toe can riser
+temperature	ai-concept	temperature	temper ature
+top-p	ai-concept	top p	top pee
+top-k	ai-concept	top k	top kay
+greedy decoding	ai-concept	greedy decoding	greedy de coding
+beam search	ai-concept	beam search	beem search
+sampling	ai-concept	sampling	sample ing
+grounding	ai-concept	grounding	ground ing
+guardrails	ai-concept	guardrails	guard rails
+jailbreak	ai-concept	jailbreak	jail brake
+alignment	ai-concept	alignment	a line ment
+red teaming	ai-concept	red teaming	red team ing
+evaluation harness	ai-concept	evaluation harness	eval you ation harness
+benchmark	ai-concept	benchmark	bench mark
+leaderboard	ai-concept	leaderboard	leader board
+MMLU	ai-benchmark	m m l u	em em el you
+HumanEval	ai-benchmark	human eval	human e val
+SWE-bench	ai-benchmark	swe bench	swe bench|sway bench
+TermAcc	metric	term acc	term accuracy
+WER	metric	wer|w e r	word error rate
+attention	ai-concept	attention	at tension
+transformer	ai-concept	transformer	trans former
+self-attention	ai-concept	self attention	self at tension
+KV cache	ai-concept	k v cache	k v cash|kay vee cache
+quantization	ai-concept	quantization	quant eye zation
+distillation	ai-concept	distillation	dis till ation
+pruning	ai-concept	pruning	prune ing
+speculative decoding	ai-concept	speculative decoding	speculative de coding
+MoE	ai-concept	m o e	em oh ee|moe
+mixture of experts	ai-concept	mixture of experts	mix ture of experts
+agentic	ai-concept	agentic	a gentic|agent ick
+tool calling	ai-concept	tool calling	tool coal ing
+function calling	ai-concept	function calling	function coal ing
+MCP	ai-protocol	m c p	em cee pee|mcp
+Model Context Protocol	ai-protocol	model context protocol	modal con text protocol
+A2A	ai-protocol	a two a	ay two ay
+agent	ai-concept	agent	a gent
+multi-agent	ai-concept	multi agent	multi a gent
+orchestrator	ai-concept	orchestrator	orchestra tor|orch estrator
+subagent	ai-concept	subagent	sub a gent
+TTS	ai-concept	t t s	tee tee ess
+STT	ai-concept	s t t	ess tee tee
+ASR	ai-concept	a s r	are ess are|a s are
+LLM	ai-concept	l l m	el el em|llm
+SLM	ai-concept	s l m	ess el em|slim
+VLM	ai-concept	v l m	vee el em
+multimodal	ai-concept	multimodal	multi modal
+modality	ai-concept	modality	modal ity
+latency	ai-concept	latency	latesy|lay ten see
+time to first token	metric	time to first token	time to first toe can
+throughput	metric	throughput	threw put
+tokens per second	metric	tokens per second	toe cans per second
+prompt caching	ai-concept	prompt caching	prom cashing
